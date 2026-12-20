@@ -16,6 +16,7 @@ TestResults/
 
 # Local agent settings
 .claude/
+.impeccable/review/
 
 # System files
 .DS_Store

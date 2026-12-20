@@ -203,7 +203,7 @@ public class WindowTests
     {
         var reader = new Reader
         {
-            Files = [new("src/Sidebar.cs", "MM"), new("src/Menu.cs", ".M"),
+            Files = [new("src/Sidebar.cs", "MM"), new("src/components/navigation/commands/context/Menu.cs", ".M"),
                 new("icons/leaf.svg", "??"), new("src/Tree.cs", "UU"),
                 new("docs/guide.md", "R.", "Old/Intro.md")]
         };
@@ -217,9 +217,12 @@ public class WindowTests
             await window.LoadAsync(repository);
             var summary = window.Summary.Text;
             Assert.EndsWith("1 conflict", summary);
+            Assert.Equal("5 files", window.FileCount.Text);
+            Capture(window, $"{theme}-working");
             window.PathFilter.Text = "SRC/";
             window.StateFilter.SelectedItem = "Unstaged";
             Assert.Equal(2, window.Changes.ItemCount);
+            Assert.Equal("2 of 5 files", window.FileCount.Text);
             Capture(window, $"{theme}-filtered");
             window.StateFilter.SelectedItem = "Staged";
             Assert.Equal(reader.Files[0], Assert.Single(window.Changes.Items));
@@ -235,6 +238,8 @@ public class WindowTests
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
             Assert.Equal(5, window.Changes.ItemCount);
+            Assert.Equal("5 files", window.FileCount.Text);
+            Capture(window, $"{theme}-working-small");
             window.StateFilter.SelectedItem = "Untracked";
             Assert.Equal(reader.Files[2], Assert.Single(window.Changes.Items));
             window.StateFilter.SelectedItem = "Conflicts";

@@ -20,6 +20,11 @@ public sealed record FileChange(string Path, string Code, string? OriginalPath =
         };
 
     public string DisplayPath => OriginalPath is null ? Path : $"{OriginalPath} → {Path}";
+    // Git uses forward slashes on every platform. A backslash can be part of a name.
+    private int NameStart => Path.AsSpan().TrimEnd('/').LastIndexOf('/') + 1;
+    public string FileName => Path[NameStart..];
+    public string PathContext => OriginalPath is null ? Path[..NameStart] :
+        NameStart == 0 ? $"(from {OriginalPath})" : $"{Path[..NameStart]} (from {OriginalPath})";
 }
 
 public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyList<FileChange> Files, string? Head = null)

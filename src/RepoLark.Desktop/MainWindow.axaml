@@ -82,7 +82,7 @@
           <Button Grid.Column="1" x:Name="Refresh" Content="Refresh" Click="Reload" Margin="8,0" />
           <Button Grid.Column="2" x:Name="Switch" Content="Switch folder…" Click="Pick" />
         </Grid>
-        <TextBlock Grid.Row="1" x:Name="Location" IsVisible="{Binding !#Details.IsVisible}" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,4,0,16" />
+        <TextBlock Grid.Row="1" x:Name="Location" IsVisible="{Binding !#Details.IsVisible}" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,4,0,10" />
         <Grid Grid.Row="2" IsVisible="{Binding !#Details.IsVisible}" ColumnDefinitions="*,*" Margin="0,0,0,14">
           <TextBlock x:Name="Branch" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
           <TextBlock Grid.Column="1" x:Name="Tracking" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
@@ -118,7 +118,7 @@
                 <Button Grid.Column="1" x:Name="CancelCompare" Content="Cancel comparison" Click="CancelComparison" />
               </Grid>
             </Grid>
-            <Grid Grid.Row="2" x:Name="ChangePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
+            <Grid Grid.Row="2" x:Name="ChangePanel" RowDefinitions="Auto,Auto,*" x:DataType="local:ChangesViewModel">
               <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8">
                 <TextBox x:Name="PathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter by path"
                          AutomationProperties.Name="Filter by path" />
@@ -127,17 +127,38 @@
                 <Button Grid.Column="2" x:Name="ClearFilters" Content="Clear" Command="{Binding ClearCommand}"
                         AutomationProperties.Name="Clear filters" />
               </Grid>
-              <TextBlock Grid.Row="1" x:Name="NoMatches" IsVisible="{Binding NoMatches}" Text="No matching changes"
+              <Border Grid.Row="1" IsVisible="{Binding HasFiles}" Background="{DynamicResource CanvasBrush}"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="0,1" Padding="14,4">
+                <Grid ColumnDefinitions="126,112,*,Auto">
+                  <TextBlock Text="Status" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="1" Text="Change" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="2" Text="File" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="3" x:Name="FileCount" Text="{Binding FileCount}" FontSize="12" />
+                </Grid>
+              </Border>
+              <TextBlock Grid.Row="2" x:Name="NoMatches" IsVisible="{Binding NoMatches}" Text="No matching changes"
                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <ListBox Grid.Row="1" x:Name="Changes" Background="Transparent" BorderThickness="0"
+              <ListBox Grid.Row="2" x:Name="Changes" Background="Transparent" BorderThickness="0"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                        ItemsSource="{Binding VisibleFiles}" AutomationProperties.Name="Working changes">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="14,3" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="30" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                  </Style>
+                </ListBox.Styles>
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="core:FileChange">
-                    <Grid ColumnDefinitions="126,112,*" Margin="4,3">
-                      <TextBlock Text="{Binding State}" Foreground="{DynamicResource Ink}" />
+                    <Grid ColumnDefinitions="126,112,*">
+                      <TextBlock Text="{Binding State}" Classes.added="{Binding !Conflict}"
+                                 Classes.removed="{Binding Conflict}" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding Action}" ToolTip.Tip="{Binding Code}" Opacity="0.8" />
-                      <TextBlock Grid.Column="2" Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
-                                 ToolTip.Tip="{Binding DisplayPath}" />
+                      <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayPath}">
+                        <Run Text="{Binding FileName}" FontWeight="SemiBold" />
+                        <Run Text="{Binding PathContext, StringFormat=' {0}'}" FontSize="12" />
+                      </TextBlock>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
