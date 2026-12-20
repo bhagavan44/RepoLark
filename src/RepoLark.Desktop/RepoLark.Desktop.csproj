@@ -14,4 +14,7 @@
     <ProjectReference Include="../RepoLark.Git/RepoLark.Git.csproj" />
     <ProjectReference Include="../RepoLark.Infrastructure/RepoLark.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RepoLark.Desktop.Tests" />
+  </ItemGroup>
 </Project>

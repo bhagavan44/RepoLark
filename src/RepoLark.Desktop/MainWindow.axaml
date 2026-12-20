@@ -1,13 +1,111 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="using:RepoLark.Core"
         x:Class="RepoLark.Desktop.MainWindow"
-        Title="RepoLark" Width="920" Height="600" MinWidth="420" MinHeight="300">
-  <Grid RowDefinitions="Auto,*" Margin="28">
-    <TextBlock Text="Repositories" FontSize="24" FontWeight="SemiBold" />
-    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-      <TextBlock Text="No repositories yet" FontSize="20" HorizontalAlignment="Center" />
-      <TextBlock Text="Repository registration is planned for the next milestone."
-                 TextWrapping="Wrap" TextAlignment="Center" Opacity="0.75" />
-    </StackPanel>
+        Title="RepoLark" Width="920" Height="600" MinWidth="560" MinHeight="420"
+        Background="{DynamicResource CanvasBrush}">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="CanvasBrush">#F6F8FA</SolidColorBrush>
+          <SolidColorBrush x:Key="Surface">#FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#D9E0E6</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#006B60</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="CanvasBrush">#15191E</SolidColorBrush>
+          <SolidColorBrush x:Key="Surface">#1F252C</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#37424C</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#6BE2C4</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#007568" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Padding" Value="16,8" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="0,0,0,1" Padding="22,14">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <PathIcon Width="22" Height="22" Foreground="{DynamicResource Ink}"
+                  Data="F1 M5,1 A4,4 0 1 1 4.9,1 Z M4,8 H6 V18 H4 Z M5,16 C15,16 20,14 20,7 H18 C18,13 12,14 5,14 Z M19,1 A4,4 0 1 1 18.9,1 Z M5,16 A4,4 0 1 1 4.9,16 Z" />
+        <TextBlock Grid.Column="1" Text="RepoLark" FontSize="19" FontWeight="Bold"
+                   Margin="10,0" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Text="Theme" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <ComboBox Grid.Column="3" x:Name="ThemePicker" SelectedIndex="0" Width="112"
+                  SelectionChanged="ThemeChanged" AutomationProperties.Name="Theme">
+          <ComboBoxItem>System</ComboBoxItem>
+          <ComboBoxItem>Light</ComboBoxItem>
+          <ComboBoxItem>Dark</ComboBoxItem>
+        </ComboBox>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" Margin="24,20">
+      <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+        <Path Stroke="{DynamicResource Ink}" StrokeThickness="3" HorizontalAlignment="Center"
+              Data="M2,10 L2,5 Q2,2 5,2 H20 L27,9 H51 Q54,9 54,12 V38 Q54,41 51,41 H5 Q2,41 2,38 Z M2,16 H54" />
+        <TextBlock Text="Open a repository" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="Review your branch and working changes locally." Opacity="0.8" />
+        <Button x:Name="Open" Classes="primary" Content="Choose folder…" Click="Pick"
+                HorizontalAlignment="Center" Margin="0,10" IsEnabled="False" />
+      </StackPanel>
+      <StackPanel x:Name="Trust" IsVisible="False" VerticalAlignment="Center" MaxWidth="480" Spacing="14">
+        <TextBlock Text="Trust this repository?" FontSize="24" FontWeight="SemiBold" />
+        <ScrollViewer MaxHeight="88">
+          <TextBlock x:Name="Candidate" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+        </ScrollViewer>
+        <TextBlock Text="Git configuration can run commands. Only continue if you trust this folder and its contents."
+                   TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="primary" Click="Approve" Content="Trust and open" />
+          <Button Click="Dismiss" Content="Cancel" />
+        </StackPanel>
+      </StackPanel>
+      <Grid x:Name="Workspace" IsVisible="False" RowDefinitions="Auto,Auto,Auto,*">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock x:Name="Project" FontWeight="SemiBold" FontSize="24" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="1" x:Name="Refresh" Content="Refresh" Click="Reload" Margin="8,0" />
+          <Button Grid.Column="2" x:Name="Switch" Content="Switch folder…" Click="Pick" />
+        </Grid>
+        <TextBlock Grid.Row="1" x:Name="Location" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,4,0,16" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,0,0,14">
+          <TextBlock x:Name="Branch" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="1" x:Name="Tracking" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+        </Grid>
+        <Border Grid.Row="3" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+                BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+          <Grid RowDefinitions="Auto,*">
+            <Border Padding="16,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+              <TextBlock x:Name="Summary" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </Border>
+            <ListBox Grid.Row="1" x:Name="Changes" Background="Transparent" BorderThickness="0">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="core:FileChange">
+                  <Grid ColumnDefinitions="126,112,*" Margin="4,3">
+                    <TextBlock Text="{Binding State}" Foreground="{DynamicResource Ink}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Action}" ToolTip.Tip="{Binding Code}" Opacity="0.8" />
+                    <TextBlock Grid.Column="2" Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding DisplayPath}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+    <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="22,10">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock x:Name="Message" Text="Looking for Git…" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" x:Name="Cancel" Content="Cancel" IsVisible="False" Click="Stop" />
+        <TextBlock x:Name="VersionLabel" Grid.Column="2" Margin="14,0,0,0" Opacity="0.75" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
   </Grid>
 </Window>

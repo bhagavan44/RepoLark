@@ -13,7 +13,7 @@ keep each pull request focused on a single change.
 | RepoLark.Infrastructure | Local storage, watchers and platform integrations |
 | RepoLark.Desktop | Avalonia UI, view models and dependency registration |
 
-The Git and Infrastructure projects start empty. Both reference Core.
+Git and Infrastructure both reference Core.
 Use Core.Tests for rules, IntegrationTests for real disposable repositories
 and Desktop.Tests for headless Avalonia interactions.
 
