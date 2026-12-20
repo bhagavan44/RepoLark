@@ -6,6 +6,8 @@ internal sealed class RepositoryFixture : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("RepoLark-");
 
+    public string Root => _root.FullName;
+
     public void Initialize()
     {
         Run("init", "--initial-branch=main", "--object-format=sha1", "--template=");
@@ -14,7 +16,9 @@ internal sealed class RepositoryFixture : IDisposable
         Run("commit", "-m", "Initial fixture");
     }
 
-    public string Run(params string[] arguments)
+    public string Run(params string[] arguments) => RunExpecting(0, arguments);
+
+    public string RunExpecting(int exitCode, params string[] arguments)
     {
         var start = new ProcessStartInfo("git")
         {
@@ -44,7 +48,7 @@ internal sealed class RepositoryFixture : IDisposable
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
+        Assert.Equal(exitCode, process.ExitCode);
         return output.TrimEnd();
     }
 

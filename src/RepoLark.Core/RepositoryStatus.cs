@@ -1,0 +1,35 @@
+namespace RepoLark.Core;
+
+public sealed record FileChange(string Path, string Code, string? OriginalPath = null)
+{
+    public bool Conflict => Code is "DD" or "AU" or "UD" or "UA" or "DU" or "AA" or "UU";
+    public bool Staged => !Conflict && Code[0] is not ('.' or '?');
+    public bool Unstaged => !Conflict && Code[1] is not ('.' or '?');
+    public string State => Conflict ? "Conflict" : Code == "??" ? "Untracked" :
+        Staged && Unstaged ? "Staged + edits" : Staged ? "Staged" : "Unstaged";
+    public string Action => Conflict ? "Unmerged" : Code == "??" ? "New" :
+        (Staged ? Code[0] : Code[1]) switch
+        {
+            'M' => "Modified",
+            'T' => "Type changed",
+            'A' => "Added",
+            'D' => "Deleted",
+            'R' => "Renamed",
+            'C' => "Copied",
+            _ => "Changed"
+        };
+
+    public string DisplayPath => OriginalPath is null ? Path : $"{OriginalPath} → {Path}";
+}
+
+public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyList<FileChange> Files)
+{
+    public string Summary => Files.Count == 0 ? "Working tree clean" :
+        $"{Files.Count(f => f.Staged)} staged    {Files.Count(f => f.Unstaged)} unstaged    " +
+        $"{Files.Count(f => f.Code == "??")} untracked    {Files.Count(f => f.Conflict)} conflicts";
+}
+
+public interface IRepositoryReader
+{
+    Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token);
+}

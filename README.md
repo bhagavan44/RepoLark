@@ -4,8 +4,20 @@ RepoLark is a desktop Git client in early development for Windows, macOS and Lin
 Its first goal is to help developers see which repositories need attention and review
 exactly what they are about to commit.
 
-The current prototype opens an empty repository manager. Repository registration,
-status, history and Git operations are planned. See the [delivery plan](docs/RepoLark-Plan.md).
+## Inspect a repository
+
+1. Choose a folder containing a working tree's `.git` directory or file.
+2. Review the full path. Select **Trust and open** only for a trusted repository.
+   Git configuration can run commands.
+3. Review the current branch, upstream and working changes. The upstream counts
+   use local tracking refs and can be stale. A file edited again after staging
+   counts in both columns. Conflicts have a separate count.
+4. Select **Refresh** after external changes. Canceling or failing a refresh keeps
+   the previous snapshot and its timestamp. **Switch folder** opens another repository.
+
+Use **Theme** to follow the system or select light or dark mode. Folder selection
+and theme apply to the current session. The prototype reads status only and limits
+Git output to 16 MiB. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally
 
