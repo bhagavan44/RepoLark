@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/RepoLark.Core/RepoLark.Core.csproj" />
+  </ItemGroup>
+</Project>

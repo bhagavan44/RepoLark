@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: friday
+      time: '16:00'
+      timezone: Asia/Kolkata
+    assignees:
+      - bhagavan44
+    open-pull-requests-limit: 10
+    groups:
+      avalonia:
+        patterns:
+          - 'Avalonia*'
+      testing:
+        patterns:
+          - 'xunit*'
+          - 'Microsoft.NET.Test.Sdk'
+          - 'coverlet.*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: friday
+      time: '16:00'
+      timezone: Asia/Kolkata
+    assignees:
+      - bhagavan44
+    groups:
+      github-actions:
+        patterns:
+          - '*'

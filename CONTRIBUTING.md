@@ -1,0 +1,30 @@
+# Contributing to RepoLark
+
+Start with the [development plan](docs/RepoLark-Plan.md) and the
+[local build instructions](README.md#run-locally). Work on a topic branch and
+keep each pull request focused on a single change.
+
+## Project layout
+
+| Directory under src | Responsibility |
+| --- | --- |
+| RepoLark.Core | UI-independent models, rules and service contracts |
+| RepoLark.Git | Git CLI adapter and parsers |
+| RepoLark.Infrastructure | Local storage, watchers and platform integrations |
+| RepoLark.Desktop | Avalonia UI, view models and dependency registration |
+
+The Git and Infrastructure projects start empty. Both reference Core.
+Use Core.Tests for rules, IntegrationTests for real disposable repositories
+and Desktop.Tests for headless Avalonia interactions.
+
+## Pull requests
+
+Follow .editorconfig and use a conventional title such as
+`feat: show the current branch`. Include regression tests and run the Release
+build and tests before opening a PR. For UI changes, include screenshots with
+synthetic data. Describe the platforms tested.
+
+CI builds and archives each target. Release Please tracks conventional commits
+on main, updates the changelog and version, and creates a GitHub release when
+the release PR merges. Maintainers should enable GitHub Actions pull request
+creation and private vulnerability reporting in repository settings.

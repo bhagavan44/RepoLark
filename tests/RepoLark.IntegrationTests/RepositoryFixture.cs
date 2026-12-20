@@ -1,0 +1,61 @@
+using System.Diagnostics;
+
+namespace RepoLark.IntegrationTests;
+
+internal sealed class RepositoryFixture : IDisposable
+{
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("RepoLark-");
+
+    public void Initialize()
+    {
+        Run("init", "--initial-branch=main", "--object-format=sha1", "--template=");
+        File.WriteAllText(Path.Combine(_root.FullName, "hello world.txt"), "first\n");
+        Run("add", "--", "hello world.txt");
+        Run("commit", "-m", "Initial fixture");
+    }
+
+    public string Run(params string[] arguments)
+    {
+        var start = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = _root.FullName,
+            UseShellExecute = false,
+            RedirectStandardOutput = true
+        };
+        foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            start.Environment.Remove(key);
+        }
+
+        start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_root.FullName, "empty.gitconfig");
+        foreach (var role in new[] { "AUTHOR", "COMMITTER" })
+        {
+            start.Environment[$"GIT_{role}_NAME"] = "Fixture";
+            start.Environment[$"GIT_{role}_EMAIL"] = "test@example.invalid";
+            start.Environment[$"GIT_{role}_DATE"] = "2025-01-01T00:00:00Z";
+        }
+
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+        return output.TrimEnd();
+    }
+
+    public void Dispose()
+    {
+        // Git objects can be read-only on Windows.
+        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            file.IsReadOnly = false;
+        }
+
+        _root.Delete(recursive: true);
+    }
+}
