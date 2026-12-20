@@ -5,6 +5,25 @@ namespace RepoLark.IntegrationTests;
 public class GitReaderTests
 {
     [Fact]
+    public async Task HistoryLabelsBranchesAndTagsByTargetAndSkipsSymbolicAliases()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Initialize();
+        var first = repo.Run("rev-parse", "HEAD");
+        repo.Run("tag", "-a", "v1", "-m", "Release");
+        repo.Run("branch", "topic/東京");
+        repo.Run("commit", "--allow-empty", "-m", "Next");
+        var head = repo.Run("rev-parse", "HEAD");
+        repo.Run("tag", "preview");
+        repo.Run("update-ref", "refs/remotes/origin/main", head);
+        repo.Run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        var page = await Git.HistoryAsync(new(repo.Root), head, 0, TestContext.Current.CancellationToken);
+        Assert.NotNull(page.LabelsById);
+        Assert.Equal("Branch topic/東京 · Tag v1", page.LabelsById[first]);
+        Assert.Equal("Branch main · Remote origin/main · Tag preview", page.LabelsById[head]);
+    }
+
+    [Fact]
     public async Task CommitFilesCompareToFirstParentAndPreservePaths()
     {
         using var repo = new RepositoryFixture();
@@ -56,6 +75,7 @@ public class GitReaderTests
         Assert.Equal("Fixture", merge.Author);
         Assert.Equal("2023-11-14", merge.Date);
         var next = await Git.HistoryAsync(root, head, 200, token);
+        Assert.Null(next.LabelsById);
         Assert.False(next.HasMore);
         Assert.Equal(3, next.Commits.Count);
         Assert.Equal(2, merge.Parents.Length);

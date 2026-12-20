@@ -18,6 +18,9 @@ exactly what they are about to commit.
    **Clear** or switching repositories resets both filters.
 5. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load older** for the next 200 commits. The graph follows parents across pages.
+   History labels local branches, remote-tracking branches and tags at their
+   target commits. Hover over a shortened label to see all names. Labels use
+   local refs from the first page. Select **Refresh** to pick up changes.
    Select a commit to see its full ID and changed files. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Use **← History** to return to the loaded list or **Changes** for the working tree.

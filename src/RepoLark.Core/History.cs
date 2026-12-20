@@ -5,11 +5,15 @@ public sealed record Commit(string Id, string[] Parents, string Author, string D
     public string Attribution => $"{Author} · {Date}";
     public string ParentIds => string.Join(Environment.NewLine, Parents);
     public string ShortId => Id[..8];
+    public string Labels { get; init; } = "";
+    public bool HasLabels => Labels.Length > 0;
 }
 
 public sealed record HistoryPage(IReadOnlyList<Commit> Commits, bool HasMore)
 {
     public const int Size = 200;
+    // The first page supplies a snapshot for the entire history traversal.
+    public IReadOnlyDictionary<string, string>? LabelsById { get; init; }
 }
 
 public sealed record GraphRow(Commit Commit, int Lane, int Incoming, int[] Continuing, int[] Targets);

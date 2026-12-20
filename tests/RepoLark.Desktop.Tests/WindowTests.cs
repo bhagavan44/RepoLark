@@ -123,11 +123,16 @@ public class WindowTests
             Assert.Equal([0, 1], rows.Single(r => r.Commit.ShortId == "000000c7").Targets);
             var side = rows.Single(r => r.Commit.ShortId == "000000c8");
             Assert.Equal(1, side.Incoming);
+            Assert.Equal("Branch feature/sidebar", side.Commit.Labels);
+            Assert.Contains(window.History.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.IsEffectivelyVisible && text.Text == side.Commit.Labels);
             Assert.Equal([0], side.Continuing);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             window.UpdateLayout();
-            window.History.ScrollIntoView(202);
+            window.CaptureRenderedFrame()?.Dispose(); // Apply the resized viewport before scrolling.
+            var scroll = window.History.GetVisualDescendants().OfType<ScrollViewer>().First();
+            scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 2 * cells[0].Bounds.Height);
             window.UpdateLayout();
             Capture(window, $"{theme}-history-small");
             window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -161,6 +166,8 @@ public class WindowTests
             reader.FailFiles = false;
             window.History.SelectedIndex = 199;
             Assert.True(window.Details.IsVisible);
+            Assert.Equal("Branch main · Remote origin/main · Tag v1.0", window.CommitLabels.Text);
+            Assert.True(window.CommitLabels.IsVisible);
             Assert.Contains("first parent 000000c9", window.Comparison.Text);
             Assert.Equal(3, window.CommitFiles.ItemCount);
             window.UpdateLayout();
@@ -177,6 +184,7 @@ public class WindowTests
             Assert.Equal(203, window.History.ItemCount);
             Assert.Equal(2, reader.HistoryCalls);
             window.History.SelectedIndex = 202;
+            Assert.False(window.CommitLabels.IsVisible);
             Assert.Contains("Root commit", window.Comparison.Text);
             window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(window.Changes.IsVisible);
@@ -330,7 +338,14 @@ public class WindowTests
                     _ => $"Refine navigation layout #{200 - i}"
                 });
             }).ToArray();
-            return Task.FromResult(new HistoryPage(commits, skip == 0));
+            return Task.FromResult(new HistoryPage(commits, skip == 0)
+            {
+                LabelsById = skip == 0 ? new Dictionary<string, string>
+                {
+                    [Id(199)] = "Branch main · Remote origin/main · Tag v1.0",
+                    [Id(200)] = "Branch feature/sidebar"
+                } : null
+            });
         }
 
         private static async Task<HistoryPage> WaitForCancel(CancellationToken token)
