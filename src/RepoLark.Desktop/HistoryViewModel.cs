@@ -10,6 +10,10 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     private readonly CommitGraph _graph = new();
     private IReadOnlyDictionary<string, string>? _labels;
     public ObservableCollection<GraphRow> Rows { get; } = [];
+    public IReadOnlyList<string> Kinds { get; } = ["All commits", "Merges", "Non-merges"];
+
+    [ObservableProperty]
+    public partial string Kind { get; set; } = "All commits";
 
     [ObservableProperty]
     public partial string? Query { get; set; }
@@ -24,19 +28,32 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     public partial bool NoMatches { get; private set; }
 
     [RelayCommand]
-    private void Clear() => Query = null;
+    private void Clear()
+    {
+        Query = null;
+        Kind = Kinds[0];
+    }
 
     partial void OnQueryChanged(string? value) => ApplyFilter();
+    partial void OnKindChanged(string value) => ApplyFilter();
+
+    private bool MatchesKind(Commit commit) => Kind switch
+    {
+        "Merges" => commit.Parents.Length > 1,
+        "Non-merges" => commit.Parents.Length <= 1,
+        _ => true
+    };
 
     private void ApplyFilter()
     {
         var query = Query?.Trim();
-        ShowGraph = string.IsNullOrEmpty(query);
-        VisibleRows = string.IsNullOrEmpty(query) ? Rows : Rows.Where(row =>
+        ShowGraph = Kind == Kinds[0] && string.IsNullOrEmpty(query);
+        VisibleRows = ShowGraph ? Rows : Rows.Where(row => MatchesKind(row.Commit) &&
+            (string.IsNullOrEmpty(query) ||
             row.Commit.Subject.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             row.Commit.Author.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             row.Commit.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            row.Commit.Labels.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            row.Commit.Labels.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
         NoMatches = Rows.Count > 0 && VisibleRows.Count == 0;
         Summary = !ShowGraph ? $"{VisibleRows.Count:N0} of {Rows.Count:N0} loaded"
             : Rows.Count == 1 ? "1 commit" : $"{Rows.Count:N0} commits";
