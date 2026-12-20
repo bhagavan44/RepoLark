@@ -77,6 +77,7 @@ public class WindowTests
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme.Key}-small");
+            Assert.True(window.Changes.Bounds.Height >= 3 * 30, window.Changes.Bounds.ToString());
             var refresh = window.LoadAsync(repository);
             Assert.True(window.Cancel.IsVisible);
             window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -132,6 +133,7 @@ public class WindowTests
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose(); // Apply the resized viewport before scrolling.
             var scroll = window.History.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Viewport.Height >= 2 * 48, scroll.Viewport.ToString());
             scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 2 * cells[0].Bounds.Height);
             window.UpdateLayout();
             Capture(window, $"{theme}-history-small");
