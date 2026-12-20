@@ -69,13 +69,43 @@ public sealed class GitReader(string executable) : IRepositoryReader
             for (int i = 0; i < fields.Length - 1; i += 5)
             {
                 token.ThrowIfCancellationRequested();
-                if (commits.Count == HistoryPage.Size) return new HistoryPage(commits, true);
+                if (commits.Count == HistoryPage.Size) break;
                 var parents = fields[i + 1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (!IsId(fields[i]) || !parents.All(IsId)) throw new InvalidDataException();
                 commits.Add(new(fields[i], parents, fields[i + 2], fields[i + 3], fields[i + 4]));
             }
-            return new HistoryPage(commits, false);
+            return new HistoryPage(commits, fields.Length - 1 > HistoryPage.Size * 5)
+            {
+                LabelsById = skip == 0 ? await ReadLabelsAsync(root, token) : null
+            };
         }, token);
+
+    private async Task<IReadOnlyDictionary<string, string>> ReadLabelsAsync(string root, CancellationToken token)
+    {
+        var output = await RunAsync(root, token, "for-each-ref", "--sort=refname",
+            "--format=%(objectname)%00%(*objectname)%00%(refname)%00%(symref)",
+            "refs/heads", "refs/remotes", "refs/tags");
+        var labels = new Dictionary<string, List<string>>();
+        foreach (var line in Encoding.UTF8.GetString(output).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            token.ThrowIfCancellationRequested();
+            var fields = line.TrimEnd('\r').Split('\0');
+            if (fields.Length != 4) throw new InvalidDataException();
+            if (fields[3].Length != 0) continue; // Skip aliases such as origin/HEAD.
+            var id = fields[1].Length == 0 ? fields[0] : fields[1]; // Peel annotated tags.
+            if (!IsId(id)) throw new InvalidDataException();
+            var label = fields[2].Split('/', 3) switch
+            {
+                ["refs", "heads", var name] => $"Branch {name}",
+                ["refs", "remotes", var name] => $"Remote {name}",
+                ["refs", "tags", var name] => $"Tag {name}",
+                _ => throw new InvalidDataException()
+            };
+            if (!labels.TryGetValue(id, out var names)) labels[id] = names = [];
+            names.Add(label);
+        }
+        return labels.ToDictionary(pair => pair.Key, pair => string.Join(" · ", pair.Value));
+    }
 
     public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token) =>
         Task.Run<IReadOnlyList<FileChange>>(async () =>

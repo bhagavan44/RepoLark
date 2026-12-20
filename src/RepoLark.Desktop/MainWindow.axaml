@@ -135,7 +135,14 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                       <TextBlock Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis"
                                  ToolTip.Tip="{Binding Commit.Subject}" FontWeight="SemiBold" />
-                      <TextBlock Text="{Binding Commit.Author}" TextTrimming="CharacterEllipsis" Opacity="0.8" FontSize="12" />
+                      <DockPanel>
+                        <TextBlock Text="{Binding Commit.Author}" ToolTip.Tip="{Binding Commit.Author}"
+                                   MaxWidth="160" TextTrimming="CharacterEllipsis" Opacity="0.8" FontSize="12" />
+                        <TextBlock Text="{Binding Commit.Labels}" IsVisible="{Binding Commit.HasLabels}"
+                                   ToolTip.Tip="{Binding Commit.Labels}" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12"
+                                   Margin="12,0,0,0" />
+                      </DockPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Commit.ShortId}" ToolTip.Tip="{Binding Commit.Id}"
@@ -151,6 +158,8 @@
                 <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
                            FontWeight="SemiBold" FontSize="16" />
                 <TextBlock Text="{Binding Attribution}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+                <SelectableTextBlock x:Name="CommitLabels" Text="{Binding Labels}" IsVisible="{Binding HasLabels}"
+                                     Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Labels}" />
                 <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Ink}" FontSize="12" />
                 <TextBlock x:Name="Comparison" ToolTip.Tip="{Binding ParentIds}" FontWeight="SemiBold" Margin="0,5,0,0" />
               </StackPanel>
