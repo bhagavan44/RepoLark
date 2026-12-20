@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T15:15:45Z",
+  "title": "Design System: RepoLark",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary Teal",
+        "canonical": "#007568",
+        "tonalRamp": [
+          "oklch(15% 0.0217 181.6)",
+          "oklch(26% 0.0435 181.6)",
+          "oklch(38% 0.0706 181.6)",
+          "oklch(49% 0.0906 181.6)",
+          "oklch(61% 0.0906 181.6)",
+          "oklch(72% 0.0770 181.6)",
+          "oklch(84% 0.0498 181.6)",
+          "oklch(95% 0.0181 181.6)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Teal",
+        "canonical": "#006B60",
+        "tonalRamp": [
+          "oklch(15% 0.0203 182.7)",
+          "oklch(26% 0.0406 182.7)",
+          "oklch(38% 0.0659 182.7)",
+          "oklch(49% 0.0845 182.7)",
+          "oklch(61% 0.0845 182.7)",
+          "oklch(72% 0.0719 182.7)",
+          "oklch(84% 0.0465 182.7)",
+          "oklch(95% 0.0169 182.7)"
+        ]
+      },
+      "ink-dark": {
+        "role": "primary",
+        "displayName": "Mint",
+        "canonical": "#6BE2C4",
+        "tonalRamp": [
+          "oklch(15% 0.0280 174.5)",
+          "oklch(26% 0.0560 174.5)",
+          "oklch(38% 0.0910 174.5)",
+          "oklch(49% 0.1167 174.5)",
+          "oklch(61% 0.1167 174.5)",
+          "oklch(72% 0.0992 174.5)",
+          "oklch(84% 0.0642 174.5)",
+          "oklch(95% 0.0233 174.5)"
+        ]
+      },
+      "removed": {
+        "role": "secondary",
+        "displayName": "Crimson",
+        "canonical": "#AB2636",
+        "tonalRamp": [
+          "oklch(15% 0.0403 20.0)",
+          "oklch(26% 0.0807 20.0)",
+          "oklch(38% 0.1311 20.0)",
+          "oklch(49% 0.1681 20.0)",
+          "oklch(61% 0.1681 20.0)",
+          "oklch(72% 0.1429 20.0)",
+          "oklch(84% 0.0925 20.0)",
+          "oklch(95% 0.0336 20.0)"
+        ]
+      },
+      "removed-dark": {
+        "role": "secondary",
+        "displayName": "Rose",
+        "canonical": "#FF9FA7",
+        "tonalRamp": [
+          "oklch(15% 0.0275 14.6)",
+          "oklch(26% 0.0550 14.6)",
+          "oklch(38% 0.0894 14.6)",
+          "oklch(49% 0.1146 14.6)",
+          "oklch(61% 0.1146 14.6)",
+          "oklch(72% 0.0974 14.6)",
+          "oklch(84% 0.0631 14.6)",
+          "oklch(95% 0.0229 14.6)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#F6F8FA",
+        "tonalRamp": [
+          "oklch(15% 0.0008 247.9)",
+          "oklch(26% 0.0016 247.9)",
+          "oklch(38% 0.0027 247.9)",
+          "oklch(49% 0.0034 247.9)",
+          "oklch(61% 0.0034 247.9)",
+          "oklch(72% 0.0029 247.9)",
+          "oklch(84% 0.0019 247.9)",
+          "oklch(95% 0.0007 247.9)"
+        ]
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "canonical": "#15191E",
+        "tonalRamp": [
+          "oklch(15% 0.0028 254.1)",
+          "oklch(26% 0.0056 254.1)",
+          "oklch(38% 0.0091 254.1)",
+          "oklch(49% 0.0117 254.1)",
+          "oklch(61% 0.0117 254.1)",
+          "oklch(72% 0.0099 254.1)",
+          "oklch(84% 0.0064 254.1)",
+          "oklch(95% 0.0023 254.1)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0.0000 162.1)",
+          "oklch(26% 0.0000 162.1)",
+          "oklch(38% 0.0000 162.1)",
+          "oklch(49% 0.0000 162.1)",
+          "oklch(61% 0.0000 162.1)",
+          "oklch(72% 0.0000 162.1)",
+          "oklch(84% 0.0000 162.1)",
+          "oklch(95% 0.0000 162.1)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#1F252C",
+        "tonalRamp": [
+          "oklch(15% 0.0038 252.4)",
+          "oklch(26% 0.0076 252.4)",
+          "oklch(38% 0.0123 252.4)",
+          "oklch(49% 0.0158 252.4)",
+          "oklch(61% 0.0158 252.4)",
+          "oklch(72% 0.0134 252.4)",
+          "oklch(84% 0.0087 252.4)",
+          "oklch(95% 0.0032 252.4)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Light Line",
+        "canonical": "#D9E0E6",
+        "tonalRamp": [
+          "oklch(15% 0.0027 243.7)",
+          "oklch(26% 0.0054 243.7)",
+          "oklch(38% 0.0087 243.7)",
+          "oklch(49% 0.0112 243.7)",
+          "oklch(61% 0.0112 243.7)",
+          "oklch(72% 0.0095 243.7)",
+          "oklch(84% 0.0061 243.7)",
+          "oklch(95% 0.0022 243.7)"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Dark Line",
+        "canonical": "#37424C",
+        "tonalRamp": [
+          "oklch(15% 0.0054 245.9)",
+          "oklch(26% 0.0108 245.9)",
+          "oklch(38% 0.0175 245.9)",
+          "oklch(49% 0.0225 245.9)",
+          "oklch(61% 0.0225 245.9)",
+          "oklch(72% 0.0191 245.9)",
+          "oklch(84% 0.0124 245.9)",
+          "oklch(95% 0.0045 245.9)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "welcome": {
+        "displayName": "Welcome",
+        "purpose": "Welcome heading"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Repository and trust headings"
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Window wordmark"
+      },
+      "subject": {
+        "displayName": "Subject",
+        "purpose": "Commit detail heading"
+      },
+      "metadata": {
+        "displayName": "Metadata",
+        "purpose": "Author, date and full ID"
+      },
+      "ref": {
+        "displayName": "Ref",
+        "purpose": "History ref labels"
+      },
+      "diff": {
+        "displayName": "Diff",
+        "purpose": "Line numbers and patch text"
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Open the folder chooser or confirm trust.",
+      "html": "<button class=\"ds-control\">Trust and open</button>",
+      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-control{background:#007568;color:white;padding:8px 16px;border:none}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+    },
+    {
+      "name": "Theme picker",
+      "kind": "input",
+      "refersTo": "theme-picker",
+      "description": "Select the desktop theme.",
+      "html": "<select class=\"ds-control\" aria-label=\"Theme\"><option>System</option><option>Light</option><option>Dark</option></select>",
+      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-control{width:112px}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+    },
+    {
+      "name": "Working changes filters",
+      "kind": "input",
+      "refersTo": "status-filter",
+      "description": "Narrow the working file list.",
+      "html": "<div class=\"ds-filters\"><input class=\"ds-control\" aria-label=\"Filter by path\" placeholder=\"Filter by path\"><select class=\"ds-control\" aria-label=\"Change status\"><option>All changes</option><option>Staged</option><option>Unstaged</option><option>Untracked</option><option>Conflicts</option></select><button class=\"ds-control\">Clear</button></div>",
+      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-filters{display:grid;grid-template-columns:minmax(0,1fr) 136px auto;gap:8px;margin:0 14px 8px}.ds-control{min-width:0}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+    },
+    {
+      "name": "Workspace navigation",
+      "kind": "nav",
+      "refersTo": "workspace",
+      "description": "Return to history or start a comparison.",
+      "html": "<nav class=\"ds-panel\"><button class=\"ds-control\">← History</button><button class=\"ds-control\">Compare from here</button><button class=\"ds-control\">Changes</button></nav>",
+      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-panel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #D9E0E6;border-radius:8px;padding:8px 14px}.ds-control:last-child{margin-left:auto}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+    },
+    {
+      "name": "History row",
+      "kind": "custom",
+      "refersTo": "history-row",
+      "description": "Inspect a commit in unfiltered history.",
+      "html": "<button class=\"ds-control\"><svg width=\"48\" height=\"48\" aria-hidden=\"true\"><path stroke=\"#006B60\" stroke-width=\"2\" d=\"M12 0V48M12 24L28 48\"/><circle cx=\"12\" cy=\"24\" r=\"5\" fill=\"#006B60\"/></svg><span class=\"ds-subject\">Update parser<br><small>Alex <strong>main</strong></small></span><span class=\"ds-id\">a472cde<br><small>2026-12-20</small></span></button>",
+      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-control{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;text-align:left;height:48px;padding:0 16px 0 10px;background:white;color:black;width:100%;border:none}.ds-subject{font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:12px}.ds-id{text-align:right;color:#006B60}.ds-control small{font:12px system-ui;color:#000c}.ds-control strong{color:#006B60;margin-left:12px;font-weight:600}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+    },
+    {
+      "name": "Unified diff",
+      "kind": "custom",
+      "refersTo": "diff-line",
+      "description": "Compare old and new line numbers with signed patch text.",
+      "html": "<div class=\"ds-patch\"><button class=\"ds-control\"><span>42</span><span></span><code>-return oldValue;</code></button><button class=\"ds-control\"><span></span><span>42</span><code>+return value;</code></button></div>",
+      "css": ".ds-patch{overflow:auto}.ds-control{display:grid;grid-template-columns:60px 60px auto;width:max-content;min-width:100%;padding:0 10px;border:0;background:#F6F8FA;font:13px Consolas,Menlo,\"DejaVu Sans Mono\",monospace;color:black;text-align:right}.ds-control span{opacity:.72}.ds-control code{white-space:pre;text-align:left;font:inherit;color:#AB2636;border-left:1px solid #D9E0E6;padding-left:10px;margin-left:10px}.ds-control:last-child code{color:#006B60}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Git Workbench",
+    "overview": "RepoLark keeps one steady workspace for inspecting changes. The repository stays in view while the same panel moves from working files to history, commit details and individual lines.\n\nThe interface is calm, precise and compact. Follow a graph lane down the left, scan subjects through the middle and check IDs on the right. In a diff, the two number columns keep their place even when one side of a change is empty.",
+    "keyCharacteristics": [
+      "One flat work surface with thin dividers.",
+      "Aligned columns for repeated comparisons.",
+      "Signed changes that remain readable without color."
+    ],
+    "rules": [
+      {
+        "name": "The Signed Change Rule",
+        "body": "Keep the sign beside every addition and removal, including the totals above the diff.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep history rows 48 units tall so graph segments meet.",
+      "Do give arrow controls accessible names and tooltips."
+    ],
+    "donts": [
+      "Don't turn list rows into floating cards or add decorative shadows.",
+      "Don't draw graph connections across filtered history."
+    ]
+  }
+}
