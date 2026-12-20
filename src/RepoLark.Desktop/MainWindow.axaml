@@ -3,6 +3,7 @@
         xmlns:local="using:RepoLark.Desktop"
         xmlns:core="using:RepoLark.Core"
         x:Class="RepoLark.Desktop.MainWindow"
+        Icon="avares://RepoLark.Desktop/Assets/RepoLark.ico"
         Title="RepoLark" Width="920" Height="600" MinWidth="560" MinHeight="420"
         Background="{DynamicResource CanvasBrush}">
   <Window.Resources>
@@ -77,8 +78,9 @@
     <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
             BorderThickness="0,0,0,1" Classes="appHeader">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-        <PathIcon Width="22" Height="22" Foreground="{DynamicResource Ink}"
-                  Data="F1 M5,1 A4,4 0 1 1 4.9,1 Z M4,8 H6 V18 H4 Z M5,16 C15,16 20,14 20,7 H18 C18,13 12,14 5,14 Z M19,1 A4,4 0 1 1 18.9,1 Z M5,16 A4,4 0 1 1 4.9,16 Z" />
+        <Image Width="28" Height="28" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
+               RenderOptions.BitmapInterpolationMode="HighQuality"
+               AutomationProperties.Name="RepoLark logo" />
         <TextBlock Grid.Column="1" Text="RepoLark" FontSize="19" FontWeight="Bold"
                    Margin="10,0" VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Text="Theme" VerticalAlignment="Center" Margin="0,0,10,0" />
