@@ -17,9 +17,11 @@ public partial class MainWindow : Window
     private HistoryViewModel? _history;
     private Commit? _comparisonBase;
     private string? _detailsBaseId;
-    private int[] _hunks = [];
-    private readonly ChangesViewModel _changes = new();
+    private readonly WorkingChangesViewModel _changes = new();
+    private readonly SidebarViewModel _sidebar = new();
     private string? _lastRefresh;
+    private bool _narrow;
+    private bool _syncingNav;
 
     public MainWindow()
     {
@@ -27,10 +29,18 @@ public partial class MainWindow : Window
         SizeChanged += (_, e) =>
         {
             Classes.Set("compact", e.NewSize.Height < 520);
-            Classes.Set("narrow", e.NewSize.Width < 700);
-            UpdateReviewLayout();
+            // Narrow windows give the diff more room by starting the side panes smaller.
+            var narrow = e.NewSize.Width < 900;
+            if (narrow != _narrow)
+            {
+                _narrow = narrow;
+                Workspace.ColumnDefinitions[0].Width = new GridLength(narrow ? 200 : 260);
+                LocalView.ColumnDefinitions[0].Width = new GridLength(narrow ? 250 : 320);
+            }
         };
+        HistoryView.SizeChanged += (_, _) => UpdateReviewLayout();
         ChangePanel.DataContext = _changes;
+        SidebarPanel.DataContext = _sidebar;
         Opened += DetectGit;
         Closed += (_, _) => _lifetime.Cancel();
     }
@@ -113,9 +123,11 @@ public partial class MainWindow : Window
         ResetComparison();
         Details.IsVisible = false;
         History.SelectedIndex = -1;
-        History.IsVisible = HistoryHeader.IsVisible = visible;
-        ChangePanel.IsVisible = Summary.IsVisible = !visible;
-        ToggleView.Content = visible ? "Changes" : "History";
+        History.IsVisible = HistoryHeader.IsVisible = HistoryView.IsVisible = visible;
+        LocalView.IsVisible = !visible;
+        _syncingNav = true;
+        Nav.SelectedIndex = visible ? 1 : 0;
+        _syncingNav = false;
     }
 
     private void BackToHistory(object? sender, RoutedEventArgs e)
@@ -146,64 +158,57 @@ public partial class MainWindow : Window
 
     private void UpdateReviewLayout()
     {
-        // Reserve 420 units for filters and at least 730 for the patch.
-        var split = DiffPanel.IsVisible && Bounds.Width >= 1200;
-        Details.ColumnDefinitions[0].Width = split ? new GridLength(420) : GridLength.Star;
+        // Reserve 380 units for filters and at least 600 for the patch.
+        var split = CommitDiff.IsVisible && HistoryView.Bounds.Width >= 980;
+        Details.ColumnDefinitions[0].Width = split ? new GridLength(380) : GridLength.Star;
         Details.ColumnDefinitions[1].Width = split ? GridLength.Star : new GridLength(0);
-        Grid.SetColumn(DiffPanel, split ? 1 : 0);
-        CommitFilePanel.IsVisible = split || !DiffPanel.IsVisible;
-        BackToFiles.Content = split ? "Close diff" : "← Files";
+        Grid.SetColumn(CommitDiff, split ? 1 : 0);
+        CommitFilePanel.IsVisible = split || !CommitDiff.IsVisible;
+        CommitDiff.CloseText = split ? "Close diff" : "← Files";
     }
 
     private void ClearDiff()
     {
-        DiffPanel.IsVisible = false;
+        CommitDiff.IsVisible = false;
         UpdateReviewLayout();
-        _hunks = [];
-        DiffLines.ItemsSource = null;
+        CommitDiff.Clear();
         CommitFiles.SelectedIndex = -1;
     }
 
-    // The selected line belongs to the last hunk starting at or before it.
-    private int CurrentHunk()
-    {
-        var index = Array.BinarySearch(_hunks, DiffLines.SelectedIndex);
-        return index >= 0 ? index : ~index - 1;
-    }
-
-    private void DiffSelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateHunks();
-
-    private void UpdateHunks()
-    {
-        HunkNavigation.IsVisible = _hunks.Length > 0;
-        var current = CurrentHunk();
-        PreviousHunk.IsEnabled = current > 0;
-        NextHunk.IsEnabled = current + 1 < _hunks.Length;
-        HunkPosition.Text = current >= 0 ? $"Hunk {current + 1} of {_hunks.Length}"
-            : _hunks.Length == 1 ? "1 hunk" : $"{_hunks.Length} hunks";
-    }
-
-    private void JumpToHunk(object? sender, RoutedEventArgs e)
-    {
-        var target = CurrentHunk() + (sender == NextHunk ? 1 : -1);
-        if (target < 0 || target >= _hunks.Length) return;
-        var row = _hunks[target];
-        DiffLines.SelectedIndex = row;
-        DiffLines.ScrollIntoView(Math.Min(row + 4, DiffLines.ItemCount - 1));
-        DiffLines.ScrollIntoView(row);
-    }
-
-    private void CloseDiff(object? sender, RoutedEventArgs e)
+    private void CloseDiff(object? sender, EventArgs e)
     {
         ClearDiff();
         CommitFiles.Focus();
+    }
+
+    private void ShowWorkingDiff(bool visible)
+    {
+        WorkingDiff.IsVisible = visible;
+        WorkingEmpty.IsVisible = !visible;
+    }
+
+    private async void SelectChange(object? sender, SelectionChangedEventArgs e)
+    {
+        var list = (ListBox)sender!;
+        if (list.SelectedItem is not ChangeEntry entry)
+        {
+            if (Unstaged.SelectedItem == null && Staged.SelectedItem == null)
+            {
+                WorkingDiff.Clear();
+                ShowWorkingDiff(false);
+            }
+            return;
+        }
+        // A file edited after staging appears in both lists. Only one side is open at a time.
+        (list == Unstaged ? Staged : Unstaged).SelectedIndex = -1;
+        if (_current != null) await LoadAsync(_current, change: entry);
     }
 
     private async void SelectFile(object? sender, SelectionChangedEventArgs e)
     {
         if (CommitFiles.SelectedItem is FileChange file && _current != null)
             await LoadAsync(_current, file: file);
-        else if (DiffPanel.IsVisible)
+        else if (CommitDiff.IsVisible)
             ClearDiff();
     }
 
@@ -213,60 +218,69 @@ public partial class MainWindow : Window
             await LoadAsync(_current, selected: row.Commit);
     }
 
-    private async void ChangeView(object? sender, RoutedEventArgs e)
+    private async void ChangeView(object? sender, SelectionChangedEventArgs e)
     {
-        ShowHistory(ChangePanel.IsVisible);
-        if (History.IsVisible && _history is { Rows.Count: 0, HasMore: true })
-            await LoadAsync(_current!, historyOnly: true);
+        if (_syncingNav || _current == null) return; // Also skips the initial selection during startup.
+        var history = Nav.SelectedIndex == 1;
+        if (history == HistoryView.IsVisible) return;
+        ShowHistory(history);
+        if (history && _history is { Rows.Count: 0, HasMore: true })
+            await LoadAsync(_current, historyOnly: true);
     }
 
     private async void Older(object? sender, RoutedEventArgs e) => await LoadAsync(_current!, historyOnly: true);
 
+    private void SetBusy(bool busy)
+    {
+        CommitFilePanel.IsEnabled = CommitDiff.IsEnabled = !busy;
+        HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = !busy;
+        Nav.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = !busy;
+        Cancel.IsVisible = busy;
+    }
+
     internal async Task LoadAsync(Repository repository, bool historyOnly = false, Commit? selected = null,
-        FileChange? file = null)
+        FileChange? file = null, ChangeEntry? change = null)
     {
         if (_operation != null || _reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
-        CommitFilePanel.IsEnabled = BackToFiles.IsEnabled = false;
-        HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = false;
-        ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
-        Cancel.IsVisible = true;
+        SetBusy(true);
         var readingHistory = historyOnly;
         Message.Text = historyOnly ? "Reading history…" : $"Reading {repository.Name}…";
         try
         {
+            if (change != null)
+            {
+                WorkingDiff.Begin(change.File.DisplayPath);
+                ShowWorkingDiff(true);
+                if (change.File.Untracked)
+                {
+                    WorkingDiff.ShowNotice("New file that Git is not tracking yet, so there is no diff to show.");
+                    Message.Text = _lastRefresh;
+                    return;
+                }
+                Message.Text = "Reading diff…";
+                var patch = await _reader.WorkingDiffAsync(repository, change.File, change.Staged, operation.Token);
+                var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
+                operation.Token.ThrowIfCancellationRequested();
+                // The selection can move or clear while Git runs.
+                if (!ReferenceEquals(Unstaged.SelectedItem, change) && !ReferenceEquals(Staged.SelectedItem, change))
+                    return;
+                WorkingDiff.Show(parsed);
+                Message.Text = _lastRefresh;
+                return;
+            }
             if (file != null && Details.DataContext is Commit target)
             {
-                DiffLines.ItemsSource = null;
-                HunkNavigation.IsVisible = false;
-                DiffPath.Text = file.DisplayPath;
-                ToolTip.SetTip(DiffPath, file.DisplayPath);
+                CommitDiff.Begin(file.DisplayPath);
                 Message.Text = "Reading diff…";
                 var patch = await _reader.CommitDiffAsync(repository, target, file, operation.Token, _detailsBaseId);
-                var (lines, hunks, added, removed) = await Task.Run(() =>
-                {
-                    var parsed = DiffLine.Parse(patch, operation.Token);
-                    var headers = new List<int>();
-                    int additions = 0, deletions = 0;
-                    foreach (var (index, line) in parsed.Index())
-                    {
-                        if (line.IsHunkHeader) headers.Add(index);
-                        else if (line.Added) additions++;
-                        else if (line.Removed) deletions++;
-                    }
-                    return (parsed, headers.ToArray(), additions, deletions);
-                }, operation.Token);
+                var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
-                _hunks = hunks;
-                AddedCount.Text = $"+{added}";
-                RemovedCount.Text = $"−{removed}";
-                DiffLines.ItemsSource = lines;
-                UpdateHunks();
-                DiffPanel.IsVisible = true;
+                CommitDiff.Show(parsed);
+                CommitDiff.IsVisible = true;
                 UpdateReviewLayout();
-                DiffLines.ScrollIntoView(0);
-                DiffLines.Focus();
+                CommitDiff.DiffLines.Focus();
                 Message.Text = _lastRefresh;
                 return;
             }
@@ -301,6 +315,7 @@ public partial class MainWindow : Window
             }
 
             var status = await _reader.ReadAsync(repository, operation.Token);
+            var refs = await _reader.RefsAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head);
             if (_current == repository && status.Head != null && _history != null)
             {
@@ -318,13 +333,16 @@ public partial class MainWindow : Window
             HistorySearch.DataContext = History.DataContext = HistoryHeader.DataContext = history;
             ShowHistory(keepHistory);
             _changes.Update(status.Files, reset: _current != repository);
+            _sidebar.Update(repository.RootPath, refs);
             _current = repository;
             Project.Text = repository.Name;
-            Location.Text = repository.RootPath;
-            ToolTip.SetTip(Location, repository.RootPath);
+            Project.Tag = repository.RootPath;
             Branch.Text = status.Branch;
             Tracking.Text = status.Tracking;
-            Summary.Text = status.Summary;
+            LocalCount.Text = status.Files.Count.ToString("N0");
+            LocalBadge.IsVisible = status.Files.Count > 0;
+            ToolTip.SetTip(LocalNav, status.Summary);
+            WorkingHint.Text = status.Files.Count == 0 ? status.Summary : "Select a file to review its changes";
             Welcome.IsVisible = false;
             Workspace.IsVisible = true;
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
@@ -340,8 +358,8 @@ public partial class MainWindow : Window
             {
                 DirectoryNotFoundException => "Cannot find .git. Choose the repository root folder.",
                 FileNotFoundException => "Cannot find Git. Check PATH and restart RepoLark.",
-                InvalidDataException when file != null => "Cannot show this diff. Check it in Git. Preview limit is 2 MiB.",
-                _ when file != null => "Cannot read diff. Select the file to retry.",
+                InvalidDataException when file != null || change != null => "Cannot show this diff. Check it in Git. Preview limit is 2 MiB.",
+                _ when file != null || change != null => "Cannot read diff. Select the file to retry.",
                 _ when selected != null => "Cannot read changed files. Select the commit to retry.",
                 _ when readingHistory => "Cannot read history. Refresh to reload the latest commits.",
                 InvalidDataException => "Cannot show the full status. Run git status in the repository.",
@@ -352,12 +370,15 @@ public partial class MainWindow : Window
         finally
         {
             _operation = null;
-            CommitFilePanel.IsEnabled = BackToFiles.IsEnabled = true;
-            if (file != null && DiffLines.ItemsSource == null) ClearDiff();
-            HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = true;
+            if (file != null && CommitDiff.DiffLines.ItemsSource == null) ClearDiff();
+            if (change != null && !WorkingDiff.HasContent)
+            {
+                Unstaged.SelectedIndex = Staged.SelectedIndex = -1;
+                WorkingDiff.Clear();
+                ShowWorkingDiff(false);
+            }
             if (selected != null && !Details.IsVisible) History.SelectedIndex = -1;
-            Cancel.IsVisible = false;
-            ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = true;
+            SetBusy(false);
         }
     }
 }
