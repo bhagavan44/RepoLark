@@ -17,13 +17,13 @@ exactly what they are about to commit.
    cover the whole working tree. Filters survive refresh and history navigation.
    **Clear** or switching repositories resets both filters.
 5. Select **History** to inspect commits reachable from the current HEAD. Select
-   **Load older** for the next 200 commits. The graph follows parents across pages.
+   **Load more** for the next 200 commits. The graph follows parents across pages.
    History labels local branches, remote-tracking branches and tags at their
    target commits. Hover over a shortened label to see all names. Labels use
    local refs from the first page. Select **Refresh** to pick up changes.
    Search loaded commits by subject, author, ID or ref label. Matching ignores
    case. Choose **Merges** for commits with multiple parents or **Non-merges**
-   for commits with one or no parents. **Load older** applies both filters to
+   for commits with one or no parents. **Load more** applies both filters to
    another page. **Clear** resets both filters and restores the full graph.
    Refresh keeps the filters and reloads the first page.
    Select a commit to see its full ID and changed files. Merge commits show
@@ -31,8 +31,8 @@ exactly what they are about to commit.
    Filter files by path or change type. Path searches ignore case and include
    both names of a rename. The count covers the entire commit. Opening another
    commit resets these filters and keeps your history search.
-   To compare two commits, open the starting commit and select **Compare from here**.
-   Choose a target in history, using search or **Load older** as needed. The file
+   To compare two commits, open the starting commit and select **Compare from this commit**.
+   Choose a target in history, using search or **Load more** as needed. The file
    list shows changes from the starting tree to the target tree. Hover over the
    comparison summary for both full IDs. **Cancel comparison** returns to normal
    selection. Refreshing or leaving history also clears the starting commit.

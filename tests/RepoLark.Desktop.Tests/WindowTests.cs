@@ -78,14 +78,19 @@ public class WindowTests
             window.Height = window.MinHeight;
             Capture(window, $"{theme.Key}-small");
             Assert.True(window.Changes.Bounds.Height >= 3 * 30, window.Changes.Bounds.ToString());
+            var lastRefresh = window.Message.Text;
+            Assert.StartsWith("Last refresh ", lastRefresh);
             var refresh = window.LoadAsync(repository);
             Assert.True(window.Cancel.IsVisible);
             window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await refresh;
             Assert.StartsWith("Canceled", window.Message.Text);
+            Assert.EndsWith(lastRefresh, window.Message.Text);
             Assert.True(window.Refresh.IsEnabled);
             await window.LoadAsync(repository);
-            Assert.StartsWith("Cannot read", window.Message.Text);
+            Assert.StartsWith("Cannot read status", window.Message.Text);
+            Assert.EndsWith(lastRefresh, window.Message.Text);
+            Capture(window, $"{theme.Key}-refresh-error");
             Assert.Equal(3, window.Changes.ItemCount);
         }
         finally
@@ -318,11 +323,15 @@ public class WindowTests
             window.HistoryFilter.Text = "000000C7AA";
             Assert.Single(window.History.Items);
             window.HistoryFilter.Text = " selected folder ";
+            Assert.Contains("Load more", window.NoHistoryMatches.Text);
             Assert.Empty(window.History.Items);
             Assert.True(window.NoHistoryMatches.IsEffectivelyVisible);
             Assert.Equal(1, reader.HistoryCalls);
             window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Single(window.History.Items);
+            window.HistoryFilter.Text = "missing";
+            Assert.DoesNotContain("Load more", window.NoHistoryMatches.Text);
+            Assert.Contains("Clear filters", window.NoHistoryMatches.Text);
             window.HistoryFilter.Text = "SIDEBAR";
             Assert.Equal(2, window.History.ItemCount);
             Capture(window, $"{theme}-search");
@@ -481,6 +490,7 @@ public class WindowTests
             window.Height = window.MinHeight;
             window.UpdateLayout();
             var theme = window.ActualThemeVariant.Key;
+            Assert.Contains(start.ShortId, window.CompareHint.Text);
             Capture(window, $"{theme}-choose-target");
             reader.FailFiles = true;
             window.History.SelectedIndex = 0;

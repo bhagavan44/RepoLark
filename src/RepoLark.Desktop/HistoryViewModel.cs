@@ -27,6 +27,10 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     [ObservableProperty]
     public partial bool NoMatches { get; private set; }
 
+    public string NoMatchesText => HasMore
+        ? "No loaded commits match. Load more or clear filters."
+        : "No commits match. Clear filters to see all commits.";
+
     [RelayCommand]
     private void Clear()
     {
@@ -60,6 +64,7 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoMatchesText))]
     public partial bool HasMore { get; set; } = head != null;
 
     [ObservableProperty]
