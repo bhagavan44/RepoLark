@@ -12,6 +12,10 @@ internal sealed partial class ChangesViewModel : ObservableObject
 
     public bool HasFiles => _files.Count > 0;
 
+    public string FileCount => VisibleFiles.Count == _files.Count
+        ? _files.Count == 1 ? "1 file" : $"{_files.Count} files"
+        : $"{VisibleFiles.Count} of {_files.Count} files";
+
     public static ChangesViewModel ForCommit(IReadOnlyList<FileChange> files)
     {
         var model = new ChangesViewModel
@@ -60,6 +64,8 @@ internal sealed partial class ChangesViewModel : ObservableObject
                 file.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 file.OriginalPath?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
         NoMatches = _files.Count > 0 && VisibleFiles.Count == 0;
+        OnPropertyChanged(nameof(FileCount));
+        OnPropertyChanged(nameof(HasFiles));
     }
 
     private bool MatchesState(FileChange file) => State switch
