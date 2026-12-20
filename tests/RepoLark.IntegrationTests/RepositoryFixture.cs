@@ -18,12 +18,17 @@ internal sealed class RepositoryFixture : IDisposable
 
     public string Run(params string[] arguments) => RunExpecting(0, arguments);
 
-    public string RunExpecting(int exitCode, params string[] arguments)
+    public string RunExpecting(int exitCode, params string[] arguments) => Execute(exitCode, null, arguments);
+
+    public void Import(string data) => Execute(0, data, ["fast-import", "--quiet"]);
+
+    private string Execute(int exitCode, string? input, string[] arguments)
     {
         var start = new ProcessStartInfo("git")
         {
             WorkingDirectory = _root.FullName,
             UseShellExecute = false,
+            RedirectStandardInput = input != null,
             RedirectStandardOutput = true
         };
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
@@ -46,6 +51,11 @@ internal sealed class RepositoryFixture : IDisposable
         }
 
         using var process = Process.Start(start)!;
+        if (input != null)
+        {
+            process.StandardInput.Write(input);
+            process.StandardInput.Close();
+        }
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         Assert.Equal(exitCode, process.ExitCode);

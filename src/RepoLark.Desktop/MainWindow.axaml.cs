@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _operation;
     private IRepositoryReader? _reader;
     private Repository? _current;
+    private HistoryViewModel? _history;
     private string? _lastRefresh;
 
     public MainWindow()
@@ -94,18 +95,52 @@ public partial class MainWindow : Window
 
     private void Stop(object? sender, RoutedEventArgs e) => _operation?.Cancel();
 
-    internal async Task LoadAsync(Repository repository)
+    private void ShowHistory(bool visible)
+    {
+        History.IsVisible = HistoryHeader.IsVisible = visible;
+        Changes.IsVisible = Summary.IsVisible = !visible;
+        ToggleView.Content = visible ? "Changes" : "History";
+    }
+
+    private async void ChangeView(object? sender, RoutedEventArgs e)
+    {
+        ShowHistory(!History.IsVisible);
+        if (History.IsVisible && _history is { Rows.Count: 0, HasMore: true })
+            await LoadAsync(_current!, historyOnly: true);
+    }
+
+    private async void Older(object? sender, RoutedEventArgs e) => await LoadAsync(_current!, historyOnly: true);
+
+    internal async Task LoadAsync(Repository repository, bool historyOnly = false)
     {
         if (_operation != null || _reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
-        Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
+        ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
         Cancel.IsVisible = true;
-        Message.Text = $"Reading {repository.Name}…";
+        var readingHistory = historyOnly;
+        Message.Text = historyOnly ? "Reading history…" : $"Reading {repository.Name}…";
         try
         {
+            if (historyOnly)
+            {
+                await _history!.LoadAsync(_reader, repository, operation.Token);
+                Message.Text = _lastRefresh;
+                return;
+            }
+
             var status = await _reader.ReadAsync(repository, operation.Token);
+            var history = new HistoryViewModel(status.Head);
+            var keepHistory = _current == repository && History.IsVisible;
+            if (keepHistory)
+            {
+                readingHistory = true;
+                await history.LoadAsync(_reader, repository, operation.Token);
+            }
             operation.Token.ThrowIfCancellationRequested();
+            _history = history;
+            History.DataContext = HistoryHeader.DataContext = history;
+            ShowHistory(keepHistory);
             _current = repository;
             Project.Text = repository.Name;
             Location.Text = repository.RootPath;
@@ -129,6 +164,7 @@ public partial class MainWindow : Window
             {
                 DirectoryNotFoundException => "Choose a working tree root containing .git.",
                 FileNotFoundException => "Git unavailable. Check PATH and restart.",
+                _ when readingHistory => "Cannot read history. Refresh to check for a new HEAD.",
                 InvalidDataException => "Git status is incomplete or too large to display.",
                 _ => "Cannot read status. Check repository access and Git ownership."
             }) + " " + _lastRefresh;
@@ -137,7 +173,7 @@ public partial class MainWindow : Window
         {
             _operation = null;
             Cancel.IsVisible = false;
-            Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = true;
+            ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = true;
         }
     }
 }

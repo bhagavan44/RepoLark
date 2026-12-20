@@ -12,12 +12,15 @@ exactly what they are about to commit.
 3. Review the current branch, upstream and working changes. The upstream counts
    use local tracking refs and can be stale. A file edited again after staging
    counts in both columns. Conflicts have a separate count.
-4. Select **Refresh** after external changes. Canceling or failing a refresh keeps
+4. Select **History** to inspect commits reachable from the current HEAD. Select
+   **Load older** for the next 200 commits. The graph follows parents across pages.
+   Select **Changes** to return to the working tree.
+5. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.
 
 Use **Theme** to follow the system or select light or dark mode. Folder selection
-and theme apply to the current session. The prototype reads status only and limits
-Git output to 16 MiB. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
+and theme apply to the current session. The prototype is read-only and limits
+Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally
 

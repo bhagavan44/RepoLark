@@ -22,7 +22,7 @@ public sealed record FileChange(string Path, string Code, string? OriginalPath =
     public string DisplayPath => OriginalPath is null ? Path : $"{OriginalPath} → {Path}";
 }
 
-public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyList<FileChange> Files)
+public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyList<FileChange> Files, string? Head = null)
 {
     public string Summary => Files.Count == 0 ? "Working tree clean" :
         $"{Files.Count(f => f.Staged)} staged    {Files.Count(f => f.Unstaged)} unstaged    " +
@@ -31,5 +31,6 @@ public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyL
 
 public interface IRepositoryReader
 {
+    Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token);
     Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token);
 }

@@ -4,6 +4,42 @@ namespace RepoLark.IntegrationTests;
 
 public class GitReaderTests
 {
+    [Fact]
+    public async Task HistoryCrossesMergeBoundaryAndRejectsMovedHead()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Run("init", "-b", "main", "--template=");
+        var token = TestContext.Current.CancellationToken;
+        Assert.Null((await Git.ReadAsync(new(repo.Root), token)).Head);
+        var data = new System.Text.StringBuilder();
+        for (int i = 1; i <= 203; i++)
+        {
+            data.Append($"commit refs/heads/main\nmark :{i}\ncommitter Fixture <test@example.invalid> 1700000000 +0000\ndata 5\nrow {i % 10}\n");
+            if (i > 1) data.Append($"from :{(i == 3 ? 1 : i - 1)}\n");
+            if (i == 4) data.Append("merge :2\n");
+            data.Append('\n');
+        }
+        repo.Import(data.ToString());
+        var root = new Core.Repository(repo.Root);
+        var head = Assert.IsType<string>((await Git.ReadAsync(root, token)).Head);
+        var first = await Git.HistoryAsync(root, head, 0, token);
+        Assert.True(first.HasMore);
+        Assert.Equal(200, first.Commits.Count);
+        Assert.Equal(head, first.Commits[0].Id);
+        var merge = first.Commits[^1];
+        Assert.Equal("row 4", merge.Subject);
+        Assert.Equal("Fixture", merge.Author);
+        Assert.Equal("2023-11-14", merge.Date);
+        var next = await Git.HistoryAsync(root, head, 200, token);
+        Assert.False(next.HasMore);
+        Assert.Equal(3, next.Commits.Count);
+        Assert.Equal(2, merge.Parents.Length);
+        Assert.Equal(merge.Parents.Order(), next.Commits.Take(2).Select(c => c.Id).Order());
+        Assert.Empty(next.Commits[^1].Parents);
+        repo.Run("checkout", "--detach", merge.Id);
+        await Assert.ThrowsAsync<IOException>(() => Git.HistoryAsync(root, head, 200, token));
+    }
+
     private static GitReader Git => new(GitReader.Discover() ?? throw new FileNotFoundException());
 
     [Fact]
