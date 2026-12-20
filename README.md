@@ -12,12 +12,16 @@ exactly what they are about to commit.
 3. Review the current branch, upstream and working changes. The upstream counts
    use local tracking refs and can be stale. A file edited again after staging
    counts in both columns. Conflicts have a separate count.
-4. Select **History** to inspect commits reachable from the current HEAD. Select
+4. Filter working changes by status and type part of a path to narrow the list.
+   Search ignores case and matches either name of a renamed file. Counts always
+   cover the whole working tree. Filters survive refresh and history navigation.
+   **Clear** or switching repositories resets both filters.
+5. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load older** for the next 200 commits. The graph follows parents across pages.
    Select a commit to see its full ID and changed files. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
-5. Select **Refresh** after external changes. Canceling or failing a refresh keeps
+6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.
 
 Use **Theme** to follow the system or select light or dark mode. Folder selection
