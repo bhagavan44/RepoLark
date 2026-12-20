@@ -35,14 +35,49 @@ public sealed class GitReader(string executable) : IRepositoryReader
     public Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token) =>
         Task.Run(async () =>
         {
-            var root = trustedRoot.RootPath;
-            if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
-                throw new DirectoryNotFoundException("Select a Git working tree root.");
-
+            var root = ValidateRoot(trustedRoot);
             var output = await RunAsync(root, token, "--no-optional-locks", "-c", "core.fsmonitor=false",
                 "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all");
             return StatusParser.Parse(output, token);
         }, token);
+
+    private static string ValidateRoot(Repository repository)
+    {
+        var root = repository.RootPath;
+        if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
+            throw new DirectoryNotFoundException("Select a Git working tree root.");
+        return root;
+    }
+
+    public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            ArgumentOutOfRangeException.ThrowIfNegative(skip);
+            if (!IsId(head)) throw new InvalidDataException();
+            var current = await RunAsync(root, token, "rev-parse", "--verify", "HEAD");
+            if (Encoding.ASCII.GetString(current).Trim() != head)
+                throw new IOException("HEAD changed.");
+
+            var output = await RunAsync(root, token, "--no-pager", "log", "--topo-order", "--no-color",
+                "--no-show-signature", "--no-notes", "--no-patch", "--encoding=UTF-8", "-z",
+                "--format=%H%x00%P%x00%an%x00%as%x00%s", $"--skip={skip}",
+                $"--max-count={HistoryPage.Size + 1}", head, "--");
+            var fields = Encoding.UTF8.GetString(output).Split('\0');
+            if (fields[^1] != "" || (fields.Length - 1) % 5 != 0) throw new InvalidDataException();
+            var commits = new List<Commit>();
+            for (int i = 0; i < fields.Length - 1; i += 5)
+            {
+                token.ThrowIfCancellationRequested();
+                if (commits.Count == HistoryPage.Size) return new HistoryPage(commits, true);
+                var parents = fields[i + 1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (!IsId(fields[i]) || !parents.All(IsId)) throw new InvalidDataException();
+                commits.Add(new(fields[i], parents, fields[i + 2], fields[i + 3], fields[i + 4]));
+            }
+            return new HistoryPage(commits, false);
+        }, token);
+
+    private static bool IsId(string value) => value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
     private async Task<byte[]> RunAsync(string directory, CancellationToken token, params string[] arguments)
     {

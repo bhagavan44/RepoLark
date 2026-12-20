@@ -93,6 +93,87 @@ public class WindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task VirtualizedHistoryKeepsMergeLanesAcrossPages(int mode)
+    {
+        var reader = new Reader();
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            await window.LoadAsync(new("Projects/Orchard"));
+            Assert.Equal(0, reader.HistoryCalls);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(200, window.History.ItemCount);
+            Assert.True(window.More.IsVisible);
+            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(203, window.History.ItemCount);
+            Assert.False(window.More.IsVisible);
+            window.UpdateLayout();
+            window.History.ScrollIntoView(202);
+            window.UpdateLayout();
+            var theme = window.ActualThemeVariant.Key;
+            Capture(window, $"{theme}-history");
+            var cells = window.History.GetVisualDescendants().OfType<GraphCell>().ToArray();
+            Assert.InRange(cells.Length, 4, 30);
+            var rows = cells.Select(c => c.DataContext).OfType<GraphRow>().ToArray();
+            Assert.Equal([0, 1], rows.Single(r => r.Commit.Id == "000000c7").Targets);
+            var side = rows.Single(r => r.Commit.Id == "000000c8");
+            Assert.Equal(1, side.Incoming);
+            Assert.Equal([0], side.Continuing);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            window.UpdateLayout();
+            window.History.ScrollIntoView(202);
+            window.UpdateLayout();
+            Capture(window, $"{theme}-history-small");
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.Changes.IsVisible);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, reader.HistoryCalls);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task InterruptedPagesPreserveHistoryAndAllowRetry()
+    {
+        var reader = new Reader();
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            var repository = new Repository("Projects/Orchard");
+            await window.LoadAsync(repository);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            reader.DelayHistory = true;
+            var loading = window.LoadAsync(repository, historyOnly: true);
+            Assert.False(window.Switch.IsEnabled);
+            window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await loading;
+            Assert.StartsWith("Canceled", window.Message.Text);
+            Assert.Equal(200, window.History.ItemCount);
+            reader.DelayHistory = false;
+            reader.FailHistory = true;
+            await window.LoadAsync(repository, historyOnly: true);
+            Assert.StartsWith("Cannot read history", window.Message.Text);
+            Assert.Equal(200, window.History.ItemCount);
+            reader.FailHistory = false;
+            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(203, window.History.ItemCount);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();
@@ -103,6 +184,42 @@ public class WindowTests
 
     private sealed class Reader : IRepositoryReader
     {
+        public bool DelayHistory { get; set; }
+        public bool FailHistory { get; set; }
+        public int HistoryCalls { get; private set; }
+
+        public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token)
+        {
+            HistoryCalls++;
+            if (FailHistory) throw new IOException();
+            if (DelayHistory) return WaitForCancel(token);
+            var commits = Enumerable.Range(skip, skip == 0 ? 200 : 3).Select(i =>
+            {
+                string[] parents = i switch
+                {
+                    199 => ["000000c9", "000000c8"],
+                    200 or 201 => ["000000ca"],
+                    202 => [],
+                    _ => [(i + 1).ToString("x8")]
+                };
+                return new Commit(i.ToString("x8"), parents, "Avery Chen", "2026-06-12", i switch
+                {
+                    199 => "Merge branch 'feature/sidebar'",
+                    200 => "Remember the selected folder",
+                    201 => "Update keyboard shortcuts",
+                    202 => "Create Orchard workspace",
+                    _ => $"Refine navigation layout #{200 - i}"
+                });
+            }).ToArray();
+            return Task.FromResult(new HistoryPage(commits, skip == 0));
+        }
+
+        private static async Task<HistoryPage> WaitForCancel(CancellationToken token)
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        }
+
         public int Calls { get; private set; }
 
         public async Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token)
@@ -110,7 +227,7 @@ public class WindowTests
             if (++Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
-                [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")]);
+                [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")], "00000000");
         }
     }
 }

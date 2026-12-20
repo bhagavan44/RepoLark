@@ -43,7 +43,7 @@ public static class StatusParser
         var branch = head == "(detached)" ? $"Detached at {oid[..Math.Min(8, oid.Length)]}" :
             oid == "(initial)" ? $"{head} · No commits" : head;
         var tracking = upstream is null ? "No upstream" : $"{upstream}  {counts ?? "Unknown"}";
-        return new(branch, tracking, files);
+        return new(branch, tracking, files, oid == "(initial)" ? null : oid);
     }
 
     private static string Next(ref ReadOnlySpan<byte> data)
