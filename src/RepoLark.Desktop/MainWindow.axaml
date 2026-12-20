@@ -211,9 +211,18 @@
                     </Style>
                   </ListBox.Styles>
                   <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="local:DiffLine">
-                      <TextBlock Text="{Binding Text}" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}"
-                                 FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="13" />
+                    <DataTemplate x:DataType="core:DiffLine">
+                      <Grid ColumnDefinitions="60,60,Auto" TextElement.FontSize="13"
+                            TextElement.FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace">
+                        <TextBlock Text="{Binding OldNumber}" TextAlignment="Right" Opacity="0.72"
+                                   AutomationProperties.Name="Old line" />
+                        <TextBlock Grid.Column="1" Text="{Binding NewNumber}" TextAlignment="Right" Opacity="0.72"
+                                   AutomationProperties.Name="New line" />
+                        <Border Grid.Column="2" Margin="10,0,0,0" Padding="10,0,0,0"
+                                BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Line}">
+                          <TextBlock Text="{Binding Text}" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}" />
+                        </Border>
+                      </Grid>
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>

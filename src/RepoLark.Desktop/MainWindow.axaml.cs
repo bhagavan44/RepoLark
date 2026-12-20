@@ -8,12 +8,6 @@ using RepoLark.Git;
 
 namespace RepoLark.Desktop;
 
-internal sealed record DiffLine(string Text)
-{
-    public bool Added => Text.StartsWith('+');
-    public bool Removed => Text.StartsWith('-');
-}
-
 public partial class MainWindow : Window
 {
     private readonly CancellationTokenSource _lifetime = new();
@@ -195,8 +189,7 @@ public partial class MainWindow : Window
             {
                 Message.Text = "Reading diff…";
                 var patch = await _reader.CommitDiffAsync(repository, target, file, operation.Token, _detailsBaseId);
-                var lines = await Task.Run(() => patch.TrimEnd('\n').Split('\n')
-                    .Select(line => new DiffLine(line.TrimEnd('\r'))).ToArray(), operation.Token);
+                var lines = await Task.Run(() => DiffLine.Parse(patch, operation.Token), operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 DiffPath.Text = file.DisplayPath;
                 ToolTip.SetTip(DiffPath, file.DisplayPath);

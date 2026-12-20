@@ -511,7 +511,18 @@ public class WindowTests
             window.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
             Assert.Null(reader.DiffBaseId);
+            var lines = window.DiffLines.Items.Cast<DiffLine>().ToArray();
+            Assert.False(lines[1].Removed);
+            Assert.False(lines[2].Added);
+            Assert.Equal(1, lines[^2].OldNumber);
+            Assert.Equal(1, lines[^1].NewNumber);
             Capture(window, $"{theme}-diff");
+            window.Width = 560;
+            window.Height = 420;
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose();
+            window.DiffLines.ScrollIntoView(lines.Length - 1);
+            Capture(window, $"{theme}-numbered-small");
             window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Null(window.DiffLines.ItemsSource);
             reader.Files = [];

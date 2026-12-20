@@ -36,7 +36,8 @@ exactly what they are about to commit.
    list shows changes from the starting tree to the target tree. Hover over the
    comparison summary for both full IDs. **Cancel comparison** returns to normal
    selection. Refreshing or leaving history also clears the starting commit.
-   Select a changed file in either view to read its unified diff. Added lines
+   Select a changed file in either view to read its unified diff. The two columns
+   on the left show line numbers before and after the change. Added lines
    start with `+` and removed lines with `-`. Git reports binary changes without
    showing file contents. Previews are limited to 2 MiB per file. Select
    **← Files** to return to the filtered list.
