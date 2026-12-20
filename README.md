@@ -22,8 +22,10 @@ exactly what they are about to commit.
    target commits. Hover over a shortened label to see all names. Labels use
    local refs from the first page. Select **Refresh** to pick up changes.
    Search loaded commits by subject, author, ID or ref label. Matching ignores
-   case. **Load older** extends the search by another page. **Clear** restores
-   the full graph. Refresh keeps the query and reloads the first page.
+   case. Choose **Merges** for commits with multiple parents or **Non-merges**
+   for commits with one or no parents. **Load older** applies both filters to
+   another page. **Clear** resets both filters and restores the full graph.
+   Refresh keeps the filters and reloads the first page.
    Select a commit to see its full ID and changed files. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Filter files by path or change type. Path searches ignore case and include

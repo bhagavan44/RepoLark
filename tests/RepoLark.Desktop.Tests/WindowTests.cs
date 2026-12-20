@@ -399,6 +399,57 @@ public class WindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task FilterHistoryByParentCountInEachTheme(int mode)
+    {
+        var reader = new Reader { Files = [] };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            var theme = window.ActualThemeVariant.Key;
+            var repository = new Repository("Projects/Orchard");
+            await window.LoadAsync(repository);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.HistoryKind.SelectedItem = "Merges";
+            Assert.Single(window.History.Items);
+            Assert.Equal(1, reader.HistoryCalls);
+            Capture(window, $"{theme}-merges");
+            Assert.DoesNotContain(window.History.GetVisualDescendants().OfType<GraphCell>(),
+                cell => cell.IsEffectivelyVisible);
+            window.History.SelectedIndex = 0;
+            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.History.Items);
+            window.HistoryKind.SelectedItem = "Non-merges";
+            Assert.Equal(199, window.History.ItemCount);
+            window.HistoryFilter.Text = "sidebar";
+            Assert.True(window.NoHistoryMatches.IsEffectivelyVisible);
+            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.History.Items);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            Capture(window, $"{theme}-non-merges-small");
+            window.HistoryFilter.Text = "";
+            Assert.Equal(202, window.History.ItemCount);
+            await window.LoadAsync(repository);
+            Assert.Equal(199, window.History.ItemCount);
+            window.ClearHistoryFilter.Command!.Execute(null);
+            Assert.Equal(200, window.History.ItemCount);
+            Assert.Equal("All commits", window.HistoryKind.SelectedItem);
+            window.HistoryKind.SelectedItem = "Merges";
+            await window.LoadAsync(new("Projects/Meadow"));
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(200, window.History.ItemCount);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();

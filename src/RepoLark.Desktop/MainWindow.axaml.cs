@@ -169,7 +169,11 @@ public partial class MainWindow : Window
 
             var status = await _reader.ReadAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head);
-            if (_current == repository && status.Head != null) history.Query = _history?.Query;
+            if (_current == repository && status.Head != null && _history != null)
+            {
+                history.Query = _history.Query;
+                history.Kind = _history.Kind;
+            }
             var keepHistory = _current == repository && (History.IsVisible || Details.IsVisible);
             if (keepHistory)
             {

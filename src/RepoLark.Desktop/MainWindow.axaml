@@ -93,12 +93,14 @@
               <Button Grid.Column="1" x:Name="ToggleView" Content="History" Click="ChangeView" />
             </Grid>
             <Grid Grid.Row="1" x:Name="HistorySearch" IsVisible="{Binding #HistoryHeader.IsVisible}"
-                  ColumnDefinitions="*,Auto" Margin="14,0,14,8" ColumnSpacing="8" x:DataType="local:HistoryViewModel">
+                  ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8" x:DataType="local:HistoryViewModel">
               <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
-                       PlaceholderText="Search loaded commits by subject, author, ID or ref"
+                     PlaceholderText="Search loaded commits" ToolTip.Tip="Search by subject, author, ID or ref"
                        AutomationProperties.Name="Search loaded commits" />
-              <Button Grid.Column="1" x:Name="ClearHistoryFilter" Content="Clear" Command="{Binding ClearCommand}"
-                      AutomationProperties.Name="Clear history search" />
+              <ComboBox Grid.Column="1" x:Name="HistoryKind" ItemsSource="{Binding Kinds}" Width="150"
+                        SelectedItem="{Binding Kind, Mode=TwoWay}" AutomationProperties.Name="Commit type" />
+              <Button Grid.Column="2" x:Name="ClearHistoryFilter" Content="Clear" Command="{Binding ClearCommand}"
+                      AutomationProperties.Name="Clear history filters" />
             </Grid>
             <Grid Grid.Row="2" x:Name="ChangePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
               <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8">
