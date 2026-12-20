@@ -247,6 +247,10 @@ public class WindowTests
             Assert.Equal(5, window.Changes.ItemCount);
             Assert.Equal("5 files", window.FileCount.Text);
             Capture(window, $"{theme}-working-small");
+            var path = window.Changes.ContainerFromIndex(0)!.GetVisualDescendants()
+                .OfType<TextBlock>().Single(block => block.Classes.Contains("filePath"));
+            Assert.True(path.Bounds.Width > 450);
+            Assert.True(path.Bounds.Top > 0);
             window.StateFilter.SelectedItem = "Untracked";
             Assert.Equal(reader.Files[2], Assert.Single(window.Changes.Items));
             window.StateFilter.SelectedItem = "Conflicts";
@@ -571,13 +575,65 @@ public class WindowTests
         }
     }
 
-    private static async Task WaitForDiff(MainWindow window)
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ReviewFilesAcrossWindowSizes(int mode)
+    {
+        var reader = new Reader();
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            await window.LoadAsync(new("Projects/Orchard"));
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.History.SelectedIndex = 0;
+            window.CommitFiles.SelectedIndex = 0;
+            await WaitForDiff(window);
+            window.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Width = 1200;
+            window.UpdateLayout();
+            Capture(window, $"{window.ActualThemeVariant.Key}-wide");
+            Assert.True(window.CommitFilePanel.IsEffectivelyVisible);
+            Assert.True(window.CommitFilePanel.Bounds.Right <= window.DiffPanel.Bounds.Left);
+            Assert.True(window.DiffPanel.Bounds.Width >= 730);
+            window.Width = 1199;
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose();
+            Assert.False(window.CommitFilePanel.IsVisible);
+            Assert.Equal(3, window.DiffLines.SelectedIndex);
+            window.Width = 1280;
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose();
+            window.CommitFiles.SelectedIndex = 1;
+            await WaitForDiff(window, split: true);
+            Assert.Contains("leaf.svg", window.DiffPath.Text);
+            Assert.False(window.HunkNavigation.IsVisible);
+            window.CommitPathFilter.Text = "src";
+            Assert.False(window.DiffPanel.IsVisible);
+            Assert.Single(window.CommitFiles.Items);
+            window.CommitPathFilter.Text = "";
+            window.CommitFiles.SelectedIndex = 0;
+            await WaitForDiff(window, split: true);
+            reader.FailFiles = true;
+            window.CommitFiles.SelectedIndex = 1;
+            Assert.False(window.DiffPanel.IsVisible);
+            Assert.Equal(-1, window.CommitFiles.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task WaitForDiff(MainWindow window, bool split = false)
     {
         for (var i = 0; i < 100 && window.Cancel.IsVisible; i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         window.UpdateLayout();
         Assert.True(window.DiffPanel.IsEffectivelyVisible, window.Message.Text);
-        Assert.False(window.CommitFilePanel.IsVisible);
+        Assert.Equal(split, window.CommitFilePanel.IsVisible);
         Assert.NotEmpty(window.DiffLines.Items);
     }
 

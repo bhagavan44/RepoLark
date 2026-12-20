@@ -24,7 +24,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Classes.Set("compact", e.NewSize.Height < 520);
+        SizeChanged += (_, e) =>
+        {
+            Classes.Set("compact", e.NewSize.Height < 520);
+            Classes.Set("narrow", e.NewSize.Width < 700);
+            UpdateReviewLayout();
+        };
         ChangePanel.DataContext = _changes;
         Opened += DetectGit;
         Closed += (_, _) => _lifetime.Cancel();
@@ -139,9 +144,21 @@ public partial class MainWindow : Window
         ComparePrompt.IsVisible = false;
     }
 
+    private void UpdateReviewLayout()
+    {
+        // Reserve 420 units for filters and at least 730 for the patch.
+        var split = DiffPanel.IsVisible && Bounds.Width >= 1200;
+        Details.ColumnDefinitions[0].Width = split ? new GridLength(420) : GridLength.Star;
+        Details.ColumnDefinitions[1].Width = split ? GridLength.Star : new GridLength(0);
+        Grid.SetColumn(DiffPanel, split ? 1 : 0);
+        CommitFilePanel.IsVisible = split || !DiffPanel.IsVisible;
+        BackToFiles.Content = split ? "Close diff" : "← Files";
+    }
+
     private void ClearDiff()
     {
         DiffPanel.IsVisible = false;
+        UpdateReviewLayout();
         _hunks = [];
         DiffLines.ItemsSource = null;
         CommitFiles.SelectedIndex = -1;
@@ -186,6 +203,8 @@ public partial class MainWindow : Window
     {
         if (CommitFiles.SelectedItem is FileChange file && _current != null)
             await LoadAsync(_current, file: file);
+        else if (DiffPanel.IsVisible)
+            ClearDiff();
     }
 
     private async void SelectCommit(object? sender, SelectionChangedEventArgs e)
@@ -219,6 +238,10 @@ public partial class MainWindow : Window
         {
             if (file != null && Details.DataContext is Commit target)
             {
+                DiffLines.ItemsSource = null;
+                HunkNavigation.IsVisible = false;
+                DiffPath.Text = file.DisplayPath;
+                ToolTip.SetTip(DiffPath, file.DisplayPath);
                 Message.Text = "Reading diff…";
                 var patch = await _reader.CommitDiffAsync(repository, target, file, operation.Token, _detailsBaseId);
                 var (lines, hunks, added, removed) = await Task.Run(() =>
@@ -235,14 +258,13 @@ public partial class MainWindow : Window
                     return (parsed, headers.ToArray(), additions, deletions);
                 }, operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
-                DiffPath.Text = file.DisplayPath;
-                ToolTip.SetTip(DiffPath, file.DisplayPath);
                 _hunks = hunks;
                 AddedCount.Text = $"+{added}";
                 RemovedCount.Text = $"−{removed}";
                 DiffLines.ItemsSource = lines;
                 UpdateHunks();
                 DiffPanel.IsVisible = true;
+                UpdateReviewLayout();
                 DiffLines.ScrollIntoView(0);
                 DiffLines.Focus();
                 Message.Text = _lastRefresh;
@@ -331,7 +353,7 @@ public partial class MainWindow : Window
         {
             _operation = null;
             CommitFilePanel.IsEnabled = BackToFiles.IsEnabled = true;
-            if (file != null && !DiffPanel.IsVisible) CommitFiles.SelectedIndex = -1;
+            if (file != null && DiffLines.ItemsSource == null) ClearDiff();
             HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = true;
             if (selected != null && !Details.IsVisible) History.SelectedIndex = -1;
             Cancel.IsVisible = false;
