@@ -41,6 +41,12 @@ public class GitReaderTests
         var renamed = Assert.Single(await Git.CommitFilesAsync(root, merge, token));
         Assert.Equal("Renamed", renamed.Action);
         Assert.Equal("hello world.txt → -東京 file.txt", renamed.DisplayPath);
+        var initial = page.Commits[^1];
+        var reverse = Assert.Single(await Git.CommitFilesAsync(root, initial, token, merge.Id));
+        Assert.Equal("-東京 file.txt → hello world.txt", reverse.DisplayPath);
+        Assert.Empty(await Git.CommitFilesAsync(root, merge, token, merge.Parents[1]));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            Git.CommitFilesAsync(root, initial, token, "--help"));
         var empty = page.Commits.Single(c => c.Subject == "Empty");
         Assert.Empty(await Git.CommitFilesAsync(root, empty, token));
         Assert.Equal("Added", Assert.Single(await Git.CommitFilesAsync(root, page.Commits[^1], token)).Action);

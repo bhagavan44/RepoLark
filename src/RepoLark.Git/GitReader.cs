@@ -107,12 +107,15 @@ public sealed class GitReader(string executable) : IRepositoryReader
         return labels.ToDictionary(pair => pair.Key, pair => string.Join(" · ", pair.Value));
     }
 
-    public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token) =>
+    public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
+        string? baseId = null) =>
         Task.Run<IReadOnlyList<FileChange>>(async () =>
         {
             var root = ValidateRoot(trustedRoot);
             if (!IsId(commit.Id) || !commit.Parents.All(IsId)) throw new InvalidDataException();
-            string[] revisions = commit.Parents.Length == 0 ? [commit.Id] : [commit.Parents[0], commit.Id];
+            if (baseId != null && !IsId(baseId)) throw new InvalidDataException();
+            var from = baseId ?? commit.Parents.FirstOrDefault();
+            string[] revisions = from == null ? [commit.Id] : [from, commit.Id];
             var output = await RunAsync(root, token, ["diff-tree", "--root", "-r", "--no-commit-id",
                 "--name-status", "-z", "-M", "--no-ext-diff", "--no-textconv", .. revisions, "--"]);
             var fields = Encoding.UTF8.GetString(output).Split('\0');

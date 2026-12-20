@@ -450,6 +450,59 @@ public class WindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task CompareCommitsAcrossPagesInEachTheme(int mode)
+    {
+        var reader = new Reader();
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            await window.LoadAsync(new("Projects/Orchard"));
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.History.SelectedIndex = 199;
+            var start = Assert.IsType<Core.Commit>(window.Details.DataContext);
+            window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.ComparePrompt.IsEffectivelyVisible);
+            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.HistoryFilter.Text = "Create Orchard";
+            Assert.Single(window.History.Items);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            window.UpdateLayout();
+            var theme = window.ActualThemeVariant.Key;
+            Capture(window, $"{theme}-choose-target");
+            reader.FailFiles = true;
+            window.History.SelectedIndex = 0;
+            Assert.True(window.ComparePrompt.IsEffectivelyVisible);
+            reader.FailFiles = false;
+            window.History.SelectedIndex = 0;
+            Assert.Equal(start.Id, reader.BaseId);
+            Assert.Contains("000000c7 → 000000ca", window.Comparison.Text);
+            window.UpdateLayout();
+            Capture(window, $"{theme}-comparison");
+            window.CommitActionFilter.SelectedItem = "Renamed";
+            Assert.Single(window.CommitFiles.Items);
+            window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.CancelCompare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(window.ComparePrompt.IsVisible);
+            window.History.SelectedIndex = 0;
+            Assert.Null(reader.BaseId);
+            Assert.Contains("Root commit", window.Comparison.Text);
+            window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            reader.Files = [];
+            await window.LoadAsync(new("Projects/Orchard"));
+            Assert.False(window.ComparePrompt.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();
@@ -462,8 +515,12 @@ public class WindowTests
     {
         public bool FailFiles { get; set; }
 
-        public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token)
+        public string? BaseId { get; private set; }
+
+        public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit,
+            CancellationToken token, string? baseId = null)
         {
+            BaseId = baseId;
             if (FailFiles) throw new IOException();
             return Task.FromResult<IReadOnlyList<FileChange>>([
                 new("src/Sidebar.cs", "M."), new("images/leaf.svg", "R.", "icons/leaf.svg"), new("README.md", "A.")]);

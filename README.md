@@ -31,6 +31,11 @@ exactly what they are about to commit.
    Filter files by path or change type. Path searches ignore case and include
    both names of a rename. The count covers the entire commit. Opening another
    commit resets these filters and keeps your history search.
+   To compare two commits, open the starting commit and select **Compare from here**.
+   Choose a target in history, using search or **Load older** as needed. The file
+   list shows changes from the starting tree to the target tree. Hover over the
+   comparison summary for both full IDs. **Cancel comparison** returns to normal
+   selection. Refreshing or leaving history also clears the starting commit.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.

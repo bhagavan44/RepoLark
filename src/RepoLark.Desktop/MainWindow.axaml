@@ -89,11 +89,14 @@
                 <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button x:Name="More" Content="Load older" Click="Older" IsVisible="{Binding HasMore}" />
               </StackPanel>
-              <Button x:Name="Back" Content="← History" IsVisible="{Binding #Details.IsVisible}" Click="BackToHistory" />
+              <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding #Details.IsVisible}">
+                <Button x:Name="Back" Content="← History" IsVisible="{Binding #Details.IsVisible}" Click="BackToHistory" />
+                <Button x:Name="CompareFrom" Content="Compare from here" Click="BeginComparison" />
+              </StackPanel>
               <Button Grid.Column="1" x:Name="ToggleView" Content="History" Click="ChangeView" />
             </Grid>
             <Grid Grid.Row="1" x:Name="HistorySearch" IsVisible="{Binding #HistoryHeader.IsVisible}"
-                  ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8" x:DataType="local:HistoryViewModel">
+                  RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8" x:DataType="local:HistoryViewModel">
               <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
                      PlaceholderText="Search loaded commits" ToolTip.Tip="Search by subject, author, ID or ref"
                        AutomationProperties.Name="Search loaded commits" />
@@ -101,6 +104,11 @@
                         SelectedItem="{Binding Kind, Mode=TwoWay}" AutomationProperties.Name="Commit type" />
               <Button Grid.Column="2" x:Name="ClearHistoryFilter" Content="Clear" Command="{Binding ClearCommand}"
                       AutomationProperties.Name="Clear history filters" />
+              <Grid x:Name="ComparePrompt" Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto"
+                    Margin="0,6,0,0" ColumnSpacing="8" IsVisible="False">
+                <TextBlock x:Name="CompareHint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1" x:Name="CancelCompare" Content="Cancel comparison" Click="CancelComparison" />
+              </Grid>
             </Grid>
             <Grid Grid.Row="2" x:Name="ChangePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
               <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8">
@@ -178,7 +186,7 @@
                 <SelectableTextBlock x:Name="CommitLabels" Text="{Binding Labels}" IsVisible="{Binding HasLabels}"
                                      Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Labels}" />
                 <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Ink}" FontSize="12" />
-                <TextBlock x:Name="Comparison" ToolTip.Tip="{Binding ParentIds}" FontWeight="SemiBold" Margin="0,5,0,0" />
+                <TextBlock x:Name="Comparison" FontWeight="SemiBold" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <Grid Grid.Row="1" x:Name="CommitFilePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8"

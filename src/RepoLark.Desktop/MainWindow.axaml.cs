@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private IRepositoryReader? _reader;
     private Repository? _current;
     private HistoryViewModel? _history;
+    private Commit? _comparisonBase;
     private readonly ChangesViewModel _changes = new();
     private string? _lastRefresh;
 
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
 
     private void ShowHistory(bool visible)
     {
+        ResetComparison();
         Details.IsVisible = false;
         History.SelectedIndex = -1;
         History.IsVisible = HistoryHeader.IsVisible = visible;
@@ -112,6 +114,24 @@ public partial class MainWindow : Window
         ShowHistory(true);
         History.ScrollIntoView(index);
         History.Focus();
+    }
+
+    private void BeginComparison(object? sender, RoutedEventArgs e)
+    {
+        if (Details.DataContext is not Commit commit) return;
+        BackToHistory(sender, e);
+        _comparisonBase = commit;
+        CompareHint.Text = $"Select a target for {commit.ShortId} · {commit.Subject}";
+        ToolTip.SetTip(CompareHint, $"{commit.Id}\n{commit.Subject}");
+        ComparePrompt.IsVisible = true;
+    }
+
+    private void CancelComparison(object? sender, RoutedEventArgs e) => ResetComparison();
+
+    private void ResetComparison()
+    {
+        _comparisonBase = null;
+        ComparePrompt.IsVisible = false;
     }
 
     private async void SelectCommit(object? sender, SelectionChangedEventArgs e)
@@ -134,7 +154,7 @@ public partial class MainWindow : Window
         if (_operation != null || _reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
-        HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = false;
+        HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = false;
         ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
         Cancel.IsVisible = true;
         var readingHistory = historyOnly;
@@ -144,17 +164,20 @@ public partial class MainWindow : Window
             if (selected != null)
             {
                 Message.Text = "Reading changed files…";
-                var files = await _reader.CommitFilesAsync(repository, selected, operation.Token);
+                var from = _comparisonBase;
+                var files = await _reader.CommitFilesAsync(repository, selected, operation.Token, from?.Id);
                 operation.Token.ThrowIfCancellationRequested();
                 Details.DataContext = selected;
                 CommitFilePanel.DataContext = ChangesViewModel.ForCommit(files);
                 var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
-                Comparison.Text = selected.Parents.Length switch
+                ToolTip.SetTip(Comparison, from == null ? selected.ParentIds : $"From {from.Id}\n{from.Subject}\nTo {selected.Id}");
+                Comparison.Text = from != null ? $"{count} · {from.ShortId} → {selected.ShortId}" : selected.Parents.Length switch
                 {
                     0 => $"{count} · Root commit",
                     1 => $"{count} · Parent {selected.Parents[0][..8]}",
                     _ => $"{count} · Compared with first parent {selected.Parents[0][..8]}"
                 };
+                ResetComparison();
                 History.IsVisible = HistoryHeader.IsVisible = false;
                 Details.IsVisible = true;
                 Message.Text = _lastRefresh;
@@ -216,7 +239,7 @@ public partial class MainWindow : Window
         finally
         {
             _operation = null;
-            HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = true;
+            HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = true;
             if (selected != null && !Details.IsVisible) History.SelectedIndex = -1;
             Cancel.IsVisible = false;
             ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = true;
