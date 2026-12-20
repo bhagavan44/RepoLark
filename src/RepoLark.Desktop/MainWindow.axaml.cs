@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => Classes.Set("compact", e.NewSize.Height < 520);
         ChangePanel.DataContext = _changes;
         Opened += DetectGit;
         Closed += (_, _) => _lifetime.Cancel();
