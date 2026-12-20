@@ -10,6 +10,7 @@ public class DiffLineTests
         var lines = DiffLine.Parse("@@ -8,2 +10,2 @@ Section\r\n context\r\n--- old\n" +
             "\\ No newline at end of file\n+++ new\n@@ -30 +32 @@\n final\n",
             TestContext.Current.CancellationToken);
+        Assert.Equal([0, 5], lines.Index().Where(pair => pair.Item.IsHunkHeader).Select(pair => pair.Index));
         Assert.Equal(new DiffLine(" context", 8, 10), lines[1]);
         Assert.Equal(new DiffLine("--- old", 9), lines[2]);
         Assert.True(lines[2].Removed);

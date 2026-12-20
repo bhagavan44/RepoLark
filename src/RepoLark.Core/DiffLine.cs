@@ -6,6 +6,7 @@ public sealed partial record DiffLine(string Text, int? OldNumber = null, int? N
 {
     public bool Added => OldNumber is null && NewNumber.HasValue;
     public bool Removed => OldNumber.HasValue && NewNumber is null;
+    public bool IsHunkHeader { get; private init; }
 
     [GeneratedRegex(@"^@@ -([0-9]+)(?:,[0-9]+)? \+([0-9]+)(?:,[0-9]+)? @@")]
     private static partial Regex HunkHeader();
@@ -34,7 +35,7 @@ public sealed partial record DiffLine(string Text, int? OldNumber = null, int? N
                 inHunk = match.Success && int.TryParse(match.Groups[1].ValueSpan, out old)
                     && int.TryParse(match.Groups[2].ValueSpan, out current);
             }
-            lines.Add(new(text));
+            lines.Add(new(text) { IsHunkHeader = inHunk && text[0] != '\\' });
         }
         return lines;
     }

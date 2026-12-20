@@ -197,12 +197,20 @@
                 <TextBlock x:Name="Comparison" FontWeight="SemiBold" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <Grid Grid.Row="1" x:Name="DiffPanel" IsVisible="False" RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="Auto,*" Margin="14,0,14,6" ColumnSpacing="10">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,0,14,6" ColumnSpacing="10">
                   <Button x:Name="BackToFiles" Content="← Files" Click="CloseDiff" />
                   <TextBlock Grid.Column="1" x:Name="DiffPath" TextTrimming="CharacterEllipsis"
                              VerticalAlignment="Center" FontWeight="SemiBold" />
+                  <StackPanel Grid.Column="2" x:Name="HunkNavigation" Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="HunkPosition" VerticalAlignment="Center" />
+                    <Button x:Name="PreviousHunk" Content="↑" Click="JumpToHunk"
+                            AutomationProperties.Name="Previous hunk" ToolTip.Tip="Previous hunk" />
+                    <Button x:Name="NextHunk" Content="↓" Click="JumpToHunk"
+                            AutomationProperties.Name="Next hunk" ToolTip.Tip="Next hunk" />
+                  </StackPanel>
                 </Grid>
                 <ListBox Grid.Row="1" x:Name="DiffLines" Background="{DynamicResource CanvasBrush}"
+                         SelectionChanged="DiffSelectionChanged"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Unified diff">
                   <ListBox.Styles>
                     <Style Selector="ListBoxItem">

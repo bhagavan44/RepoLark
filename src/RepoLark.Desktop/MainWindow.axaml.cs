@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private HistoryViewModel? _history;
     private Commit? _comparisonBase;
     private string? _detailsBaseId;
+    private int[] _hunks = [];
     private readonly ChangesViewModel _changes = new();
     private string? _lastRefresh;
 
@@ -140,8 +141,38 @@ public partial class MainWindow : Window
     private void ClearDiff()
     {
         DiffPanel.IsVisible = false;
+        _hunks = [];
         DiffLines.ItemsSource = null;
         CommitFiles.SelectedIndex = -1;
+    }
+
+    // The selected line belongs to the last hunk starting at or before it.
+    private int CurrentHunk()
+    {
+        var index = Array.BinarySearch(_hunks, DiffLines.SelectedIndex);
+        return index >= 0 ? index : ~index - 1;
+    }
+
+    private void DiffSelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateHunks();
+
+    private void UpdateHunks()
+    {
+        HunkNavigation.IsVisible = _hunks.Length > 0;
+        var current = CurrentHunk();
+        PreviousHunk.IsEnabled = current > 0;
+        NextHunk.IsEnabled = current + 1 < _hunks.Length;
+        HunkPosition.Text = current >= 0 ? $"Hunk {current + 1} of {_hunks.Length}"
+            : _hunks.Length == 1 ? "1 hunk" : $"{_hunks.Length} hunks";
+    }
+
+    private void JumpToHunk(object? sender, RoutedEventArgs e)
+    {
+        var target = CurrentHunk() + (sender == NextHunk ? 1 : -1);
+        if (target < 0 || target >= _hunks.Length) return;
+        var row = _hunks[target];
+        DiffLines.SelectedIndex = row;
+        DiffLines.ScrollIntoView(Math.Min(row + 4, DiffLines.ItemCount - 1));
+        DiffLines.ScrollIntoView(row);
     }
 
     private void CloseDiff(object? sender, RoutedEventArgs e)
@@ -189,11 +220,18 @@ public partial class MainWindow : Window
             {
                 Message.Text = "Reading diff…";
                 var patch = await _reader.CommitDiffAsync(repository, target, file, operation.Token, _detailsBaseId);
-                var lines = await Task.Run(() => DiffLine.Parse(patch, operation.Token), operation.Token);
+                var (lines, hunks) = await Task.Run(() =>
+                {
+                    var parsed = DiffLine.Parse(patch, operation.Token);
+                    var headers = parsed.Index().Where(pair => pair.Item.IsHunkHeader).Select(pair => pair.Index);
+                    return (parsed, headers.ToArray());
+                }, operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 DiffPath.Text = file.DisplayPath;
                 ToolTip.SetTip(DiffPath, file.DisplayPath);
+                _hunks = hunks;
                 DiffLines.ItemsSource = lines;
+                UpdateHunks();
                 DiffPanel.IsVisible = true;
                 DiffLines.ScrollIntoView(0);
                 DiffLines.Focus();

@@ -492,6 +492,7 @@ public class WindowTests
             Assert.Equal("icons/leaf.svg → images/leaf.svg", window.DiffPath.Text);
             Capture(window, $"{theme}-diff-small");
             Assert.True(window.DiffLines.Bounds.Height > 32);
+            Assert.False(window.HunkNavigation.IsVisible);
             window.BackToFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Single(window.CommitFiles.Items);
             Assert.False(window.DiffPanel.IsVisible);
@@ -514,14 +515,28 @@ public class WindowTests
             var lines = window.DiffLines.Items.Cast<DiffLine>().ToArray();
             Assert.False(lines[1].Removed);
             Assert.False(lines[2].Added);
-            Assert.Equal(1, lines[^2].OldNumber);
-            Assert.Equal(1, lines[^1].NewNumber);
+            Assert.Equal(41, lines[^2].OldNumber);
+            Assert.Equal(42, lines[^1].NewNumber);
+            Assert.True(window.HunkNavigation.IsEffectivelyVisible);
+            Assert.False(window.PreviousHunk.IsEnabled);
+            Assert.Equal("2 hunks", window.HunkPosition.Text);
+            window.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.DiffLines.SelectedIndex);
+            Assert.False(window.PreviousHunk.IsEnabled);
+            window.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(6, window.DiffLines.SelectedIndex);
+            Assert.Equal("Hunk 2 of 2", window.HunkPosition.Text);
+            Assert.False(window.NextHunk.IsEnabled);
             Capture(window, $"{theme}-diff");
             window.Width = 560;
             window.Height = 420;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
-            window.DiffLines.ScrollIntoView(lines.Length - 1);
+            window.DiffLines.SelectedIndex = lines.Length - 1;
+            window.PreviousHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.DiffLines.SelectedIndex);
+            window.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(6, window.DiffLines.SelectedIndex);
             Capture(window, $"{theme}-numbered-small");
             window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Null(window.DiffLines.ItemsSource);
@@ -567,7 +582,7 @@ public class WindowTests
             if (FailFiles) throw new IOException();
             return Task.FromResult(file.OriginalPath != null
                 ? $"similarity index 100%\nrename from {file.OriginalPath}\nrename to {file.Path}\n"
-                : $"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1 @@\n-Title = \"Tree\";\n+Title = \"Orchard\";\n");
+                : $"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1 @@\n-using Tree;\n+using Orchard;\n@@ -41 +42 @@\n-Title = \"Tree\";\n+Title = \"Orchard\";\n");
         }
 
         public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit,
