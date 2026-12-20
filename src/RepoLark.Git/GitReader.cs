@@ -77,6 +77,33 @@ public sealed class GitReader(string executable) : IRepositoryReader
             return new HistoryPage(commits, false);
         }, token);
 
+    public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token) =>
+        Task.Run<IReadOnlyList<FileChange>>(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            if (!IsId(commit.Id) || !commit.Parents.All(IsId)) throw new InvalidDataException();
+            string[] revisions = commit.Parents.Length == 0 ? [commit.Id] : [commit.Parents[0], commit.Id];
+            var output = await RunAsync(root, token, ["diff-tree", "--root", "-r", "--no-commit-id",
+                "--name-status", "-z", "-M", "--no-ext-diff", "--no-textconv", .. revisions, "--"]);
+            var fields = Encoding.UTF8.GetString(output).Split('\0');
+            if (fields[^1].Length != 0) throw new InvalidDataException();
+            var files = new List<FileChange>();
+            int index = 0;
+            string Next()
+            {
+                if (index >= fields.Length - 1 || fields[index].Length == 0) throw new InvalidDataException();
+                return fields[index++];
+            }
+            while (index < fields.Length - 1)
+            {
+                token.ThrowIfCancellationRequested();
+                var action = Next()[0];
+                var original = action is 'R' or 'C' ? Next() : null;
+                files.Add(new(Next(), $"{action}.", original));
+            }
+            return files;
+        }, token);
+
     private static bool IsId(string value) => value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
     private async Task<byte[]> RunAsync(string directory, CancellationToken token, params string[] arguments)

@@ -14,7 +14,9 @@ exactly what they are about to commit.
    counts in both columns. Conflicts have a separate count.
 4. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load older** for the next 200 commits. The graph follows parents across pages.
-   Select **Changes** to return to the working tree.
+   Select a commit to see its full ID and changed files. Merge commits show
+   changes against the first parent. Hover over the file count for parent IDs.
+   Use **← History** to return to the loaded list or **Changes** for the working tree.
 5. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.
 

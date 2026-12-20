@@ -70,12 +70,12 @@
       </StackPanel>
       <Grid x:Name="Workspace" IsVisible="False" RowDefinitions="Auto,Auto,Auto,*">
         <Grid ColumnDefinitions="*,Auto,Auto">
-          <TextBlock x:Name="Project" FontWeight="SemiBold" FontSize="24" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="Project" Margin="0,0,0,6" FontWeight="SemiBold" FontSize="24" TextTrimming="CharacterEllipsis" />
           <Button Grid.Column="1" x:Name="Refresh" Content="Refresh" Click="Reload" Margin="8,0" />
           <Button Grid.Column="2" x:Name="Switch" Content="Switch folder…" Click="Pick" />
         </Grid>
-        <TextBlock Grid.Row="1" x:Name="Location" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,4,0,16" />
-        <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,0,0,14">
+        <TextBlock Grid.Row="1" x:Name="Location" IsVisible="{Binding !#Details.IsVisible}" TextTrimming="CharacterEllipsis" Opacity="0.75" Margin="0,4,0,16" />
+        <Grid Grid.Row="2" IsVisible="{Binding !#Details.IsVisible}" ColumnDefinitions="*,*" Margin="0,0,0,14">
           <TextBlock x:Name="Branch" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
           <TextBlock Grid.Column="1" x:Name="Tracking" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
         </Grid>
@@ -89,6 +89,7 @@
                 <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button x:Name="More" Content="Load older" Click="Older" IsVisible="{Binding HasMore}" />
               </StackPanel>
+              <Button x:Name="Back" Content="← History" IsVisible="{Binding #Details.IsVisible}" Click="BackToHistory" />
               <Button Grid.Column="1" x:Name="ToggleView" Content="History" Click="ChangeView" />
             </Grid>
             <ListBox Grid.Row="1" x:Name="Changes" Background="Transparent" BorderThickness="0">
@@ -103,7 +104,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <ListBox Grid.Row="1" x:Name="History" Background="Transparent" IsVisible="False"
+            <ListBox Grid.Row="1" x:Name="History" SelectionChanged="SelectCommit" Background="Transparent" IsVisible="False"
                      BorderThickness="0" ItemsSource="{Binding Rows}" x:DataType="local:HistoryViewModel"
                      AutomationProperties.Name="Commit history">
               <ListBox.Styles>
@@ -132,6 +133,27 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            <Grid Grid.Row="1" x:Name="Details" IsVisible="False" RowDefinitions="Auto,*" x:DataType="core:Commit">
+              <StackPanel Margin="14,0,14,6" Spacing="3">
+                <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
+                           FontWeight="SemiBold" FontSize="16" />
+                <TextBlock Text="{Binding Attribution}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+                <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Ink}" FontSize="12" />
+                <TextBlock x:Name="Comparison" ToolTip.Tip="{Binding ParentIds}" FontWeight="SemiBold" Margin="0,5,0,0" />
+              </StackPanel>
+              <ListBox Grid.Row="1" x:Name="CommitFiles" Background="Transparent" BorderThickness="0"
+                       AutomationProperties.Name="Changed files">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="core:FileChange">
+                    <Grid ColumnDefinitions="110,*" Margin="4,3">
+                      <TextBlock Text="{Binding Action}" Foreground="{DynamicResource Ink}" />
+                      <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding DisplayPath}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
           </Grid>
         </Border>
       </Grid>

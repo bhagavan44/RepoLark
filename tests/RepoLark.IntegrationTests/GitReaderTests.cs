@@ -5,6 +5,31 @@ namespace RepoLark.IntegrationTests;
 public class GitReaderTests
 {
     [Fact]
+    public async Task CommitFilesCompareToFirstParentAndPreservePaths()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Initialize();
+        var token = TestContext.Current.CancellationToken;
+        var root = new Core.Repository(repo.Root);
+        repo.Run("checkout", "-b", "topic");
+        repo.Run("mv", "--", "hello world.txt", "-東京 file.txt");
+        repo.Run("commit", "-m", "Rename");
+        repo.Run("checkout", "main");
+        repo.Run("commit", "--allow-empty", "-m", "Empty");
+        repo.Run("merge", "--no-ff", "topic", "-m", "Merge");
+        var page = await Git.HistoryAsync(root, repo.Run("rev-parse", "HEAD"), 0, token);
+        var merge = page.Commits[0];
+        var renamed = Assert.Single(await Git.CommitFilesAsync(root, merge, token));
+        Assert.Equal("Renamed", renamed.Action);
+        Assert.Equal("hello world.txt → -東京 file.txt", renamed.DisplayPath);
+        var empty = page.Commits.Single(c => c.Subject == "Empty");
+        Assert.Empty(await Git.CommitFilesAsync(root, empty, token));
+        Assert.Equal("Added", Assert.Single(await Git.CommitFilesAsync(root, page.Commits[^1], token)).Action);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            Git.CommitFilesAsync(root, merge with { Parents = ["--help"] }, token));
+    }
+
+    [Fact]
     public async Task HistoryCrossesMergeBoundaryAndRejectsMovedHead()
     {
         using var repo = new RepositoryFixture();
