@@ -486,13 +486,34 @@ public class WindowTests
             Capture(window, $"{theme}-comparison");
             window.CommitActionFilter.SelectedItem = "Renamed";
             Assert.Single(window.CommitFiles.Items);
+            window.CommitFiles.SelectedIndex = 0;
+            await WaitForDiff(window);
+            Assert.Equal(start.Id, reader.DiffBaseId);
+            Assert.Equal("icons/leaf.svg → images/leaf.svg", window.DiffPath.Text);
+            Capture(window, $"{theme}-diff-small");
+            Assert.True(window.DiffLines.Bounds.Height > 32);
+            window.BackToFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.CommitFiles.Items);
+            Assert.False(window.DiffPanel.IsVisible);
             window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.CancelCompare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.False(window.ComparePrompt.IsVisible);
             window.History.SelectedIndex = 0;
             Assert.Null(reader.BaseId);
             Assert.Contains("Root commit", window.Comparison.Text);
+            window.Width = 920;
+            window.Height = 600;
+            reader.FailFiles = true;
+            window.CommitFiles.SelectedIndex = 0;
+            Assert.Contains("Cannot read diff", window.Message.Text);
+            Assert.Equal(-1, window.CommitFiles.SelectedIndex);
+            reader.FailFiles = false;
+            window.CommitFiles.SelectedIndex = 0;
+            await WaitForDiff(window);
+            Assert.Null(reader.DiffBaseId);
+            Capture(window, $"{theme}-diff");
             window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Null(window.DiffLines.ItemsSource);
             reader.Files = [];
             await window.LoadAsync(new("Projects/Orchard"));
             Assert.False(window.ComparePrompt.IsVisible);
@@ -501,6 +522,16 @@ public class WindowTests
         {
             window.Close();
         }
+    }
+
+    private static async Task WaitForDiff(MainWindow window)
+    {
+        for (var i = 0; i < 100 && window.Cancel.IsVisible; i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        window.UpdateLayout();
+        Assert.True(window.DiffPanel.IsEffectivelyVisible, window.Message.Text);
+        Assert.False(window.CommitFilePanel.IsVisible);
+        Assert.NotEmpty(window.DiffLines.Items);
     }
 
     private static void Capture(Window window, string name)
@@ -516,6 +547,17 @@ public class WindowTests
         public bool FailFiles { get; set; }
 
         public string? BaseId { get; private set; }
+        public string? DiffBaseId { get; private set; }
+
+        public Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file,
+            CancellationToken token, string? baseId = null)
+        {
+            DiffBaseId = baseId;
+            if (FailFiles) throw new IOException();
+            return Task.FromResult(file.OriginalPath != null
+                ? $"similarity index 100%\nrename from {file.OriginalPath}\nrename to {file.Path}\n"
+                : $"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1 @@\n-Title = \"Tree\";\n+Title = \"Orchard\";\n");
+        }
 
         public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit,
             CancellationToken token, string? baseId = null)

@@ -13,17 +13,25 @@
           <SolidColorBrush x:Key="Surface">#FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#D9E0E6</SolidColorBrush>
           <SolidColorBrush x:Key="Ink">#006B60</SolidColorBrush>
+          <SolidColorBrush x:Key="Removed">#AB2636</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="CanvasBrush">#15191E</SolidColorBrush>
           <SolidColorBrush x:Key="Surface">#1F252C</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#37424C</SolidColorBrush>
           <SolidColorBrush x:Key="Ink">#6BE2C4</SolidColorBrush>
+          <SolidColorBrush x:Key="Removed">#FF9FA7</SolidColorBrush>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Window.Resources>
   <Window.Styles>
+    <Style Selector="TextBlock.added">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="TextBlock.removed">
+      <Setter Property="Foreground" Value="{DynamicResource Removed}" />
+    </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="#007568" />
       <Setter Property="Foreground" Value="White" />
@@ -188,7 +196,30 @@
                 <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Ink}" FontSize="12" />
                 <TextBlock x:Name="Comparison" FontWeight="SemiBold" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Grid Grid.Row="1" x:Name="CommitFilePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
+              <Grid Grid.Row="1" x:Name="DiffPanel" IsVisible="False" RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="Auto,*" Margin="14,0,14,6" ColumnSpacing="10">
+                  <Button x:Name="BackToFiles" Content="← Files" Click="CloseDiff" />
+                  <TextBlock Grid.Column="1" x:Name="DiffPath" TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" FontWeight="SemiBold" />
+                </Grid>
+                <ListBox Grid.Row="1" x:Name="DiffLines" Background="{DynamicResource CanvasBrush}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Unified diff">
+                  <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                      <Setter Property="Padding" Value="10,0" />
+                      <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                  </ListBox.Styles>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="local:DiffLine">
+                      <TextBlock Text="{Binding Text}" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}"
+                                 FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="13" />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+              <Grid Grid.Row="1" x:Name="CommitFilePanel" IsVisible="{Binding !#DiffPanel.IsVisible}"
+                    RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8"
                       IsVisible="{Binding HasFiles}">
                   <TextBox x:Name="CommitPathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter by path"
@@ -200,11 +231,12 @@
                 </Grid>
                 <TextBlock Grid.Row="1" x:Name="NoCommitMatches" Text="No matching files" IsVisible="{Binding NoMatches}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <ListBox Grid.Row="1" x:Name="CommitFiles" Background="Transparent" BorderThickness="0"
+                <ListBox Grid.Row="1" x:Name="CommitFiles" SelectionChanged="SelectFile" Background="Transparent" BorderThickness="0"
                          ItemsSource="{Binding VisibleFiles}" AutomationProperties.Name="Changed files">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="core:FileChange">
-                      <Grid ColumnDefinitions="110,*" Margin="4,3">
+                      <Grid ColumnDefinitions="110,*,Auto" Margin="4,3">
+                        <TextBlock Grid.Column="2" Text="Diff →" Foreground="{DynamicResource Ink}" Margin="8,0,0,0" />
                         <TextBlock Text="{Binding Action}" Foreground="{DynamicResource Ink}" />
                         <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
                                    ToolTip.Tip="{Binding DisplayPath}" />

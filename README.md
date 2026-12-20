@@ -36,6 +36,10 @@ exactly what they are about to commit.
    list shows changes from the starting tree to the target tree. Hover over the
    comparison summary for both full IDs. **Cancel comparison** returns to normal
    selection. Refreshing or leaving history also clears the starting commit.
+   Select a changed file in either view to read its unified diff. Added lines
+   start with `+` and removed lines with `-`. Git reports binary changes without
+   showing file contents. Previews are limited to 2 MiB per file. Select
+   **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.

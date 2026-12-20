@@ -32,6 +32,8 @@ public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyL
 
 public interface IRepositoryReader
 {
+    Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,
+        string? baseId = null);
     Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
         string? baseId = null);
     Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token);

@@ -41,9 +41,12 @@ public class GitReaderTests
         var renamed = Assert.Single(await Git.CommitFilesAsync(root, merge, token));
         Assert.Equal("Renamed", renamed.Action);
         Assert.Equal("hello world.txt → -東京 file.txt", renamed.DisplayPath);
+        Assert.Contains("rename from hello world.txt", await Git.CommitDiffAsync(root, merge, renamed, token));
         var initial = page.Commits[^1];
         var reverse = Assert.Single(await Git.CommitFilesAsync(root, initial, token, merge.Id));
         Assert.Equal("-東京 file.txt → hello world.txt", reverse.DisplayPath);
+        Assert.Contains("rename to hello world.txt", await Git.CommitDiffAsync(root, initial, reverse, token, merge.Id));
+        Assert.Contains("+first", await Git.CommitDiffAsync(root, initial, reverse with { OriginalPath = null }, token));
         Assert.Empty(await Git.CommitFilesAsync(root, merge, token, merge.Parents[1]));
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             Git.CommitFilesAsync(root, initial, token, "--help"));
@@ -52,6 +55,28 @@ public class GitReaderTests
         Assert.Equal("Added", Assert.Single(await Git.CommitFilesAsync(root, page.Commits[^1], token)).Action);
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             Git.CommitFilesAsync(root, merge with { Parents = ["--help"] }, token));
+    }
+
+    [Fact]
+    public async Task DiffUsesLiteralPathsAndLimitsLargePatches()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Initialize();
+        var token = TestContext.Current.CancellationToken;
+        var root = new Core.Repository(repo.Root);
+        File.WriteAllText(Path.Combine(repo.Root, "[a]"), "literal\n");
+        File.WriteAllText(Path.Combine(repo.Root, "a"), "unrelated\n");
+        File.WriteAllBytes(Path.Combine(repo.Root, "binary"), [0, 1, 2]);
+        File.WriteAllText(Path.Combine(repo.Root, "large"), new string('x', 2 * 1024 * 1024));
+        repo.Run("add", ".");
+        repo.Run("commit", "-m", "Add fixtures");
+        var commit = (await Git.HistoryAsync(root, repo.Run("rev-parse", "HEAD"), 0, token)).Commits[0];
+        var patch = await Git.CommitDiffAsync(root, commit, new("[a]", "A."), token);
+        Assert.Contains("+literal", patch);
+        Assert.DoesNotContain("unrelated", patch);
+        Assert.Contains("Binary files", await Git.CommitDiffAsync(root, commit, new("binary", "A."), token));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            Git.CommitDiffAsync(root, commit, new("large", "A."), token));
     }
 
     [Fact]

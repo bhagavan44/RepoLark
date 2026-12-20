@@ -8,6 +8,12 @@ using RepoLark.Git;
 
 namespace RepoLark.Desktop;
 
+internal sealed record DiffLine(string Text)
+{
+    public bool Added => Text.StartsWith('+');
+    public bool Removed => Text.StartsWith('-');
+}
+
 public partial class MainWindow : Window
 {
     private readonly CancellationTokenSource _lifetime = new();
@@ -16,6 +22,7 @@ public partial class MainWindow : Window
     private Repository? _current;
     private HistoryViewModel? _history;
     private Commit? _comparisonBase;
+    private string? _detailsBaseId;
     private readonly ChangesViewModel _changes = new();
     private string? _lastRefresh;
 
@@ -100,6 +107,8 @@ public partial class MainWindow : Window
 
     private void ShowHistory(bool visible)
     {
+        ClearDiff();
+        _detailsBaseId = null;
         ResetComparison();
         Details.IsVisible = false;
         History.SelectedIndex = -1;
@@ -134,6 +143,25 @@ public partial class MainWindow : Window
         ComparePrompt.IsVisible = false;
     }
 
+    private void ClearDiff()
+    {
+        DiffPanel.IsVisible = false;
+        DiffLines.ItemsSource = null;
+        CommitFiles.SelectedIndex = -1;
+    }
+
+    private void CloseDiff(object? sender, RoutedEventArgs e)
+    {
+        ClearDiff();
+        CommitFiles.Focus();
+    }
+
+    private async void SelectFile(object? sender, SelectionChangedEventArgs e)
+    {
+        if (CommitFiles.SelectedItem is FileChange file && _current != null)
+            await LoadAsync(_current, file: file);
+    }
+
     private async void SelectCommit(object? sender, SelectionChangedEventArgs e)
     {
         if (History.SelectedItem is GraphRow row && _current != null)
@@ -149,11 +177,13 @@ public partial class MainWindow : Window
 
     private async void Older(object? sender, RoutedEventArgs e) => await LoadAsync(_current!, historyOnly: true);
 
-    internal async Task LoadAsync(Repository repository, bool historyOnly = false, Commit? selected = null)
+    internal async Task LoadAsync(Repository repository, bool historyOnly = false, Commit? selected = null,
+        FileChange? file = null)
     {
         if (_operation != null || _reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
+        CommitFilePanel.IsEnabled = BackToFiles.IsEnabled = false;
         HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = false;
         ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
         Cancel.IsVisible = true;
@@ -161,6 +191,22 @@ public partial class MainWindow : Window
         Message.Text = historyOnly ? "Reading history…" : $"Reading {repository.Name}…";
         try
         {
+            if (file != null && Details.DataContext is Commit target)
+            {
+                Message.Text = "Reading diff…";
+                var patch = await _reader.CommitDiffAsync(repository, target, file, operation.Token, _detailsBaseId);
+                var lines = await Task.Run(() => patch.TrimEnd('\n').Split('\n')
+                    .Select(line => new DiffLine(line.TrimEnd('\r'))).ToArray(), operation.Token);
+                operation.Token.ThrowIfCancellationRequested();
+                DiffPath.Text = file.DisplayPath;
+                ToolTip.SetTip(DiffPath, file.DisplayPath);
+                DiffLines.ItemsSource = lines;
+                DiffPanel.IsVisible = true;
+                DiffLines.ScrollIntoView(0);
+                DiffLines.Focus();
+                Message.Text = _lastRefresh;
+                return;
+            }
             if (selected != null)
             {
                 Message.Text = "Reading changed files…";
@@ -168,6 +214,7 @@ public partial class MainWindow : Window
                 var files = await _reader.CommitFilesAsync(repository, selected, operation.Token, from?.Id);
                 operation.Token.ThrowIfCancellationRequested();
                 Details.DataContext = selected;
+                _detailsBaseId = from?.Id;
                 CommitFilePanel.DataContext = ChangesViewModel.ForCommit(files);
                 var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
                 ToolTip.SetTip(Comparison, from == null ? selected.ParentIds : $"From {from.Id}\n{from.Subject}\nTo {selected.Id}");
@@ -230,6 +277,8 @@ public partial class MainWindow : Window
             {
                 DirectoryNotFoundException => "Choose a working tree root containing .git.",
                 FileNotFoundException => "Git unavailable. Check PATH and restart.",
+                InvalidDataException when file != null => "Diff unavailable or larger than 2 MiB.",
+                _ when file != null => "Cannot read diff. Select the file to retry.",
                 _ when selected != null => "Cannot read changed files. Select the commit to retry.",
                 _ when readingHistory => "Cannot read history. Refresh to check for a new HEAD.",
                 InvalidDataException => "Git status is incomplete or too large to display.",
@@ -239,6 +288,8 @@ public partial class MainWindow : Window
         finally
         {
             _operation = null;
+            CommitFilePanel.IsEnabled = BackToFiles.IsEnabled = true;
+            if (file != null && !DiffPanel.IsVisible) CommitFiles.SelectedIndex = -1;
             HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = true;
             if (selected != null && !Details.IsVisible) History.SelectedIndex = -1;
             Cancel.IsVisible = false;
