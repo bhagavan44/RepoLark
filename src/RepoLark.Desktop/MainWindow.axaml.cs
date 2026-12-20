@@ -220,16 +220,25 @@ public partial class MainWindow : Window
             {
                 Message.Text = "Reading diff…";
                 var patch = await _reader.CommitDiffAsync(repository, target, file, operation.Token, _detailsBaseId);
-                var (lines, hunks) = await Task.Run(() =>
+                var (lines, hunks, added, removed) = await Task.Run(() =>
                 {
                     var parsed = DiffLine.Parse(patch, operation.Token);
-                    var headers = parsed.Index().Where(pair => pair.Item.IsHunkHeader).Select(pair => pair.Index);
-                    return (parsed, headers.ToArray());
+                    var headers = new List<int>();
+                    int additions = 0, deletions = 0;
+                    foreach (var (index, line) in parsed.Index())
+                    {
+                        if (line.IsHunkHeader) headers.Add(index);
+                        else if (line.Added) additions++;
+                        else if (line.Removed) deletions++;
+                    }
+                    return (parsed, headers.ToArray(), additions, deletions);
                 }, operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 DiffPath.Text = file.DisplayPath;
                 ToolTip.SetTip(DiffPath, file.DisplayPath);
                 _hunks = hunks;
+                AddedCount.Text = $"+{added}";
+                RemovedCount.Text = $"−{removed}";
                 DiffLines.ItemsSource = lines;
                 UpdateHunks();
                 DiffPanel.IsVisible = true;

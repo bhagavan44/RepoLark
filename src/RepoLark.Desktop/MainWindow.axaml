@@ -202,6 +202,10 @@
                   <TextBlock Grid.Column="1" x:Name="DiffPath" TextTrimming="CharacterEllipsis"
                              VerticalAlignment="Center" FontWeight="SemiBold" />
                   <StackPanel Grid.Column="2" x:Name="HunkNavigation" Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="AddedCount" Classes="added" VerticalAlignment="Center"
+                               AutomationProperties.Name="Lines added" ToolTip.Tip="Lines added" />
+                    <TextBlock x:Name="RemovedCount" Classes="removed" VerticalAlignment="Center" Margin="0,0,6,0"
+                               AutomationProperties.Name="Lines removed" ToolTip.Tip="Lines removed" />
                     <TextBlock x:Name="HunkPosition" VerticalAlignment="Center" />
                     <Button x:Name="PreviousHunk" Content="↑" Click="JumpToHunk"
                             AutomationProperties.Name="Previous hunk" ToolTip.Tip="Previous hunk" />

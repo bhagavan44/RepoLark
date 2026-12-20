@@ -39,7 +39,8 @@ exactly what they are about to commit.
    Select a changed file in either view to read its unified diff. The two columns
    on the left show line numbers before and after the change. Added lines
    start with `+` and removed lines with `-`. Git reports binary changes without
-   showing file contents. Use **↓** and **↑** beside the file path to jump
+   showing file contents. For text changes, the **+** and **−** counts beside
+   the file path total added and removed lines across all hunks. Use **↓** and **↑** to jump
    between hunks. Select a line to navigate from its hunk.
    Previews are limited to 2 MiB per file. Select
    **← Files** to return to the filtered list.
