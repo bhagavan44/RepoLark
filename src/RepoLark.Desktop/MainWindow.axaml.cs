@@ -64,13 +64,13 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
         {
-            Message.Text = "Git unavailable. Install Git on PATH and restart RepoLark.";
+            Message.Text = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
         }
     }
 
     private async void Pick(object? sender, RoutedEventArgs e)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose a Git working tree root" });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose the folder containing .git" });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
         {
             ConfirmFolder(path);
@@ -126,7 +126,7 @@ public partial class MainWindow : Window
         if (Details.DataContext is not Commit commit) return;
         BackToHistory(sender, e);
         _comparisonBase = commit;
-        CompareHint.Text = $"Select a target for {commit.ShortId} · {commit.Subject}";
+        CompareHint.Text = $"Base {commit.ShortId} · Select a second commit";
         ToolTip.SetTip(CompareHint, $"{commit.Id}\n{commit.Subject}");
         ComparePrompt.IsVisible = true;
     }
@@ -305,26 +305,27 @@ public partial class MainWindow : Window
             Summary.Text = status.Summary;
             Welcome.IsVisible = false;
             Workspace.IsVisible = true;
-            _lastRefresh = $"Updated {DateTime.Now:T}";
+            _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Message.Text = _lastRefresh;
         }
         catch (OperationCanceledException)
         {
-            Message.Text = "Canceled. " + _lastRefresh;
+            Message.Text = _lastRefresh == null ? "Opening canceled." : $"Canceled. {_lastRefresh}";
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
         {
-            Message.Text = (ex switch
+            var error = ex switch
             {
-                DirectoryNotFoundException => "Choose a working tree root containing .git.",
-                FileNotFoundException => "Git unavailable. Check PATH and restart.",
-                InvalidDataException when file != null => "Diff unavailable or larger than 2 MiB.",
+                DirectoryNotFoundException => "Cannot find .git. Choose the repository root folder.",
+                FileNotFoundException => "Cannot find Git. Check PATH and restart RepoLark.",
+                InvalidDataException when file != null => "Cannot show this diff. Check it in Git. Preview limit is 2 MiB.",
                 _ when file != null => "Cannot read diff. Select the file to retry.",
                 _ when selected != null => "Cannot read changed files. Select the commit to retry.",
-                _ when readingHistory => "Cannot read history. Refresh to check for a new HEAD.",
-                InvalidDataException => "Git status is incomplete or too large to display.",
-                _ => "Cannot read status. Check repository access and Git ownership."
-            }) + " " + _lastRefresh;
+                _ when readingHistory => "Cannot read history. Refresh to reload the latest commits.",
+                InvalidDataException => "Cannot show the full status. Run git status in the repository.",
+                _ => "Cannot read status. Check folder access and ownership."
+            };
+            Message.Text = _lastRefresh == null ? error : $"{error} {_lastRefresh}";
         }
         finally
         {

@@ -84,7 +84,7 @@
         <Path Stroke="{DynamicResource Ink}" StrokeThickness="3" HorizontalAlignment="Center"
               Data="M2,10 L2,5 Q2,2 5,2 H20 L27,9 H51 Q54,9 54,12 V38 Q54,41 51,41 H5 Q2,41 2,38 Z M2,16 H54" />
         <TextBlock Text="Open a repository" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
-        <TextBlock Text="Review your branch and working changes locally." Opacity="0.8" />
+        <TextBlock Text="Choose the folder containing .git to review changes and history." Opacity="0.8" />
         <Button x:Name="Open" Classes="primary" Content="Choose folder…" Click="Pick"
                 HorizontalAlignment="Center" Margin="0,10" IsEnabled="False" />
       </StackPanel>
@@ -93,7 +93,7 @@
         <ScrollViewer MaxHeight="88">
           <TextBlock x:Name="Candidate" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
         </ScrollViewer>
-        <TextBlock Text="Git configuration can run commands. Only continue if you trust this folder and its contents."
+        <TextBlock Text="Git can run commands from the configuration in this repository. Open it only if you trust its contents."
                    TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Button Classes="primary" Click="Approve" Content="Trust and open" />
@@ -120,11 +120,11 @@
               <StackPanel x:Name="HistoryHeader" Orientation="Horizontal" Spacing="14" IsVisible="False"
                           x:DataType="local:HistoryViewModel">
                 <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Button x:Name="More" Content="Load older" Click="Older" IsVisible="{Binding HasMore}" />
+                <Button x:Name="More" Content="Load more" Click="Older" IsVisible="{Binding HasMore}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding #Details.IsVisible}">
                 <Button x:Name="Back" Content="← History" IsVisible="{Binding #Details.IsVisible}" Click="BackToHistory" />
-                <Button x:Name="CompareFrom" Content="Compare from here" Click="BeginComparison" />
+                <Button x:Name="CompareFrom" Content="Compare from this commit" Click="BeginComparison" />
               </StackPanel>
               <Button Grid.Column="1" x:Name="ToggleView" Content="History" Click="ChangeView" />
             </Grid>
@@ -161,7 +161,7 @@
                   <TextBlock Grid.Column="3" x:Name="FileCount" Text="{Binding FileCount}" FontSize="12" />
                 </Grid>
               </Border>
-              <TextBlock Grid.Row="2" x:Name="NoMatches" IsVisible="{Binding NoMatches}" Text="No matching changes"
+              <TextBlock Grid.Row="2" x:Name="NoMatches" IsVisible="{Binding NoMatches}" Text="No changes match. Clear filters to see all changes."
                          HorizontalAlignment="Center" VerticalAlignment="Center" />
               <ListBox Grid.Row="2" x:Name="Changes" Classes="files" Background="Transparent" BorderThickness="0"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -182,7 +182,7 @@
               </ListBox>
             </Grid>
             <Grid Grid.Row="2" IsVisible="{Binding #History.IsVisible}">
-              <TextBlock x:Name="NoHistoryMatches" Text="No matching loaded commits"
+              <TextBlock x:Name="NoHistoryMatches" Text="{Binding NoMatchesText}"
                        DataContext="{Binding #HistorySearch.DataContext}" x:DataType="local:HistoryViewModel"
                        IsVisible="{Binding NoMatches}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -288,7 +288,7 @@
                   <Button Grid.Column="2" x:Name="ClearCommitFilters" Content="Clear" Command="{Binding ClearCommand}"
                           AutomationProperties.Name="Clear commit file filters" />
                 </Grid>
-                <TextBlock Grid.Row="1" x:Name="NoCommitMatches" Text="No matching files" IsVisible="{Binding NoMatches}"
+                <TextBlock Grid.Row="1" x:Name="NoCommitMatches" Text="No files match. Clear filters to see all files." IsVisible="{Binding NoMatches}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <ListBox Grid.Row="1" x:Name="CommitFiles" Classes="files" SelectionChanged="SelectFile" Background="Transparent" BorderThickness="0"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -312,7 +312,7 @@
     </Grid>
     <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Classes="statusBar">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <TextBlock x:Name="Message" Text="Looking for Git…" TextWrapping="Wrap" VerticalAlignment="Center"
+        <TextBlock x:Name="Message" Text="Checking Git version…" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center"
                    MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #Message.Text}" />
         <Button Grid.Column="1" x:Name="Cancel" Content="Cancel" IsVisible="False" Click="Stop" />
         <TextBlock x:Name="VersionLabel" Grid.Column="2" Opacity="0.75" VerticalAlignment="Center" />
