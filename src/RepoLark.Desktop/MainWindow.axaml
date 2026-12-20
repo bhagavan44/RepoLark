@@ -44,6 +44,17 @@
     <Style Selector="Window.compact Border.statusBar">
       <Setter Property="Padding" Value="16,4" />
     </Style>
+    <Style Selector="TextBlock.filePath">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="Window.narrow TextBlock.filePath">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Grid.Row" Value="1" />
+    </Style>
+    <Style Selector="Window.narrow TextBlock.fileHeading">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <Style Selector="ListBox.files ListBoxItem">
       <Setter Property="Padding" Value="14,3" />
       <Setter Property="Margin" Value="0" />
@@ -157,7 +168,7 @@
                 <Grid ColumnDefinitions="126,112,*,Auto">
                   <TextBlock Text="Status" FontSize="12" FontWeight="SemiBold" />
                   <TextBlock Grid.Column="1" Text="Change" FontSize="12" FontWeight="SemiBold" />
-                  <TextBlock Grid.Column="2" Text="File" FontSize="12" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="2" Classes="fileHeading" Text="File" FontSize="12" FontWeight="SemiBold" />
                   <TextBlock Grid.Column="3" x:Name="FileCount" Text="{Binding FileCount}" FontSize="12" />
                 </Grid>
               </Border>
@@ -168,11 +179,11 @@
                        ItemsSource="{Binding VisibleFiles}" AutomationProperties.Name="Working changes">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="core:FileChange">
-                    <Grid ColumnDefinitions="126,112,*">
+                    <Grid ColumnDefinitions="126,112,*" RowDefinitions="Auto,Auto">
                       <TextBlock Text="{Binding State}" Classes.added="{Binding !Conflict}"
                                  Classes.removed="{Binding Conflict}" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding Action}" ToolTip.Tip="{Binding Code}" Opacity="0.8" />
-                      <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayPath}">
+                      <TextBlock Classes="filePath" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayPath}">
                         <Run Text="{Binding FileName}" FontWeight="SemiBold" />
                         <Run Text="{Binding PathContext, StringFormat=' {0}'}" FontSize="12" />
                       </TextBlock>
@@ -224,8 +235,8 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <Grid Grid.Row="2" x:Name="Details" IsVisible="False" RowDefinitions="Auto,*" x:DataType="core:Commit">
-              <StackPanel Margin="14,0,14,6" Spacing="3">
+            <Grid Grid.Row="2" x:Name="Details" IsVisible="False" RowDefinitions="Auto,*" ColumnDefinitions="*,0" x:DataType="core:Commit">
+              <StackPanel Grid.ColumnSpan="2" Margin="14,0,14,6" Spacing="3">
                 <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
                            FontWeight="SemiBold" FontSize="16" />
                 <TextBlock Text="{Binding Attribution}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
@@ -277,7 +288,7 @@
                   </ListBox.ItemTemplate>
                 </ListBox>
               </Grid>
-              <Grid Grid.Row="1" x:Name="CommitFilePanel" IsVisible="{Binding !#DiffPanel.IsVisible}"
+              <Grid Grid.Row="1" x:Name="CommitFilePanel"
                     RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8"
                       IsVisible="{Binding HasFiles}">

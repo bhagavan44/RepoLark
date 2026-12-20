@@ -108,7 +108,9 @@ Measurements in `px` represent Avalonia device-independent units. Padding in the
 
 The header, workspace and footer share a 24-unit horizontal inset. Vertical insets are 12, 16 and 8 units respectively. Below 520 units of window height, the horizontal inset drops to 16 and vertical insets to 6, 8 and 4. Controls and graph rows keep their size.
 
-Inside the workspace, headings, filters and file rows share a 14-unit inset. Flexible columns absorb resizing. Long subjects and file paths truncate with tooltips. The trust path wraps and scrolls within 88 units of height. There are no width breakpoints.
+Inside the workspace, headings, filters and file rows share a 14-unit inset. Flexible columns absorb resizing. Long subjects and file paths truncate with tooltips. The trust path wraps and scrolls within 88 units of height.
+
+Below 700 units of window width, each working file uses a full second line beneath its status and change type. At 1200 units and above, opening a diff keeps the filtered commit files in a 420-unit pane on the left. The patch fills the remaining width. Narrowing the window keeps the patch and selected hunk in view, with **← Files** returning to the list.
 
 ## Elevation & Depth
 
