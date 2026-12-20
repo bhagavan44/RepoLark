@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RepoLark.Desktop.MainWindow"
+        Title="RepoLark" Width="920" Height="600" MinWidth="420" MinHeight="300">
+  <Grid RowDefinitions="Auto,*" Margin="28">
+    <TextBlock Text="Repositories" FontSize="24" FontWeight="SemiBold" />
+    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+      <TextBlock Text="No repositories yet" FontSize="20" HorizontalAlignment="Center" />
+      <TextBlock Text="Repository registration is planned for the next milestone."
+                 TextWrapping="Wrap" TextAlignment="Center" Opacity="0.75" />
+    </StackPanel>
+  </Grid>
+</Window>
