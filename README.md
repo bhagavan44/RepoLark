@@ -21,6 +21,9 @@ exactly what they are about to commit.
    History labels local branches, remote-tracking branches and tags at their
    target commits. Hover over a shortened label to see all names. Labels use
    local refs from the first page. Select **Refresh** to pick up changes.
+   Search loaded commits by subject, author, ID or ref label. Matching ignores
+   case. **Load older** extends the search by another page. **Clear** restores
+   the full graph. Refresh keeps the query and reloads the first page.
    Select a commit to see its full ID and changed files. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Use **← History** to return to the loaded list or **Changes** for the working tree.

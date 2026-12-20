@@ -81,7 +81,7 @@
         </Grid>
         <Border Grid.Row="3" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="1" CornerRadius="8" ClipToBounds="True">
-          <Grid RowDefinitions="Auto,*">
+          <Grid RowDefinitions="Auto,Auto,*">
             <Grid ColumnDefinitions="*,Auto" Margin="14,8">
               <TextBlock x:Name="Summary" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
               <StackPanel x:Name="HistoryHeader" Orientation="Horizontal" Spacing="14" IsVisible="False"
@@ -92,7 +92,15 @@
               <Button x:Name="Back" Content="← History" IsVisible="{Binding #Details.IsVisible}" Click="BackToHistory" />
               <Button Grid.Column="1" x:Name="ToggleView" Content="History" Click="ChangeView" />
             </Grid>
-            <Grid Grid.Row="1" x:Name="ChangePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
+            <Grid Grid.Row="1" x:Name="HistorySearch" IsVisible="{Binding #HistoryHeader.IsVisible}"
+                  ColumnDefinitions="*,Auto" Margin="14,0,14,8" ColumnSpacing="8" x:DataType="local:HistoryViewModel">
+              <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
+                       PlaceholderText="Search loaded commits by subject, author, ID or ref"
+                       AutomationProperties.Name="Search loaded commits" />
+              <Button Grid.Column="1" x:Name="ClearHistoryFilter" Content="Clear" Command="{Binding ClearCommand}"
+                      AutomationProperties.Name="Clear history search" />
+            </Grid>
+            <Grid Grid.Row="2" x:Name="ChangePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
               <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8">
                 <TextBox x:Name="PathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter by path"
                          AutomationProperties.Name="Filter by path" />
@@ -117,8 +125,14 @@
                 </ListBox.ItemTemplate>
               </ListBox>
             </Grid>
-            <ListBox Grid.Row="1" x:Name="History" SelectionChanged="SelectCommit" Background="Transparent" IsVisible="False"
-                     BorderThickness="0" ItemsSource="{Binding Rows}" x:DataType="local:HistoryViewModel"
+            <Grid Grid.Row="2" IsVisible="{Binding #History.IsVisible}">
+              <TextBlock x:Name="NoHistoryMatches" Text="No matching loaded commits"
+                       DataContext="{Binding #HistorySearch.DataContext}" x:DataType="local:HistoryViewModel"
+                       IsVisible="{Binding NoMatches}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+            <ListBox Grid.Row="2" x:Name="History" SelectionChanged="SelectCommit" Background="Transparent" IsVisible="False"
+                     BorderThickness="0" ItemsSource="{Binding VisibleRows}" x:DataType="local:HistoryViewModel"
                      AutomationProperties.Name="Commit history">
               <ListBox.Styles>
                 <Style Selector="ListBoxItem">
@@ -131,6 +145,7 @@
                 <DataTemplate x:DataType="core:GraphRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" Height="48" Margin="10,0,16,0">
                     <local:GraphCell Ink="{DynamicResource Ink}"
+                       IsVisible="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).ShowGraph}"
                        Width="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).GraphWidth}" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                       <TextBlock Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis"
@@ -153,7 +168,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <Grid Grid.Row="1" x:Name="Details" IsVisible="False" RowDefinitions="Auto,*" x:DataType="core:Commit">
+            <Grid Grid.Row="2" x:Name="Details" IsVisible="False" RowDefinitions="Auto,*" x:DataType="core:Commit">
               <StackPanel Margin="14,0,14,6" Spacing="3">
                 <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
                            FontWeight="SemiBold" FontSize="16" />

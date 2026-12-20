@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -9,6 +10,37 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     private readonly CommitGraph _graph = new();
     private IReadOnlyDictionary<string, string>? _labels;
     public ObservableCollection<GraphRow> Rows { get; } = [];
+
+    [ObservableProperty]
+    public partial string? Query { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<GraphRow> VisibleRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool ShowGraph { get; private set; } = true;
+
+    [ObservableProperty]
+    public partial bool NoMatches { get; private set; }
+
+    [RelayCommand]
+    private void Clear() => Query = null;
+
+    partial void OnQueryChanged(string? value) => ApplyFilter();
+
+    private void ApplyFilter()
+    {
+        var query = Query?.Trim();
+        ShowGraph = string.IsNullOrEmpty(query);
+        VisibleRows = string.IsNullOrEmpty(query) ? Rows : Rows.Where(row =>
+            row.Commit.Subject.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Commit.Author.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Commit.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Commit.Labels.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        NoMatches = Rows.Count > 0 && VisibleRows.Count == 0;
+        Summary = !ShowGraph ? $"{VisibleRows.Count:N0} of {Rows.Count:N0} loaded"
+            : Rows.Count == 1 ? "1 commit" : $"{Rows.Count:N0} commits";
+    }
 
     [ObservableProperty]
     public partial bool HasMore { get; set; } = head != null;
@@ -33,6 +65,6 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
             Rows.Add(row);
         }
         HasMore = page.HasMore;
-        Summary = Rows.Count == 1 ? "1 commit" : $"{Rows.Count:N0} commits";
+        ApplyFilter();
     }
 }
