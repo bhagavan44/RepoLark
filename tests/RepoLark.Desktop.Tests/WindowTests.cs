@@ -291,6 +291,64 @@ public class WindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SearchLoadedHistoryInEachTheme(int mode)
+    {
+        var reader = new Reader { Files = [] };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            var theme = window.ActualThemeVariant.Key;
+            var repository = new Repository("Projects/Orchard");
+            await window.LoadAsync(repository);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.HistoryFilter.Text = "CHEN";
+            Assert.Equal(200, window.History.ItemCount);
+            window.HistoryFilter.Text = "000000C7AA";
+            Assert.Single(window.History.Items);
+            window.HistoryFilter.Text = " selected folder ";
+            Assert.Empty(window.History.Items);
+            Assert.True(window.NoHistoryMatches.IsEffectivelyVisible);
+            Assert.Equal(1, reader.HistoryCalls);
+            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.History.Items);
+            window.HistoryFilter.Text = "SIDEBAR";
+            Assert.Equal(2, window.History.ItemCount);
+            Capture(window, $"{theme}-search");
+            Assert.DoesNotContain(window.History.GetVisualDescendants().OfType<GraphCell>(),
+                cell => cell.IsEffectivelyVisible);
+            window.History.SelectedIndex = 1;
+            Assert.Equal("Branch feature/sidebar", window.CommitLabels.Text);
+            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, window.History.ItemCount);
+            await window.LoadAsync(repository);
+            Assert.Single(window.History.Items);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            window.HistoryFilter.Text = "missing";
+            Capture(window, $"{theme}-search-small");
+            var point = window.ClearHistoryFilter.TranslatePoint(new Point(8, 8), window)!.Value;
+            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            Assert.Equal(200, window.History.ItemCount);
+            Assert.False(window.NoHistoryMatches.IsVisible);
+            window.HistoryFilter.Text = "missing";
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(window.NoHistoryMatches.IsEffectivelyVisible);
+            await window.LoadAsync(new("Projects/Meadow"));
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(200, window.History.ItemCount);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();

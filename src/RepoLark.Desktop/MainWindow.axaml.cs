@@ -134,7 +134,7 @@ public partial class MainWindow : Window
         if (_operation != null || _reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
-        History.IsEnabled = Back.IsEnabled = false;
+        HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = false;
         ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
         Cancel.IsVisible = true;
         var readingHistory = historyOnly;
@@ -169,6 +169,7 @@ public partial class MainWindow : Window
 
             var status = await _reader.ReadAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head);
+            if (_current == repository && status.Head != null) history.Query = _history?.Query;
             var keepHistory = _current == repository && (History.IsVisible || Details.IsVisible);
             if (keepHistory)
             {
@@ -177,7 +178,7 @@ public partial class MainWindow : Window
             }
             operation.Token.ThrowIfCancellationRequested();
             _history = history;
-            History.DataContext = HistoryHeader.DataContext = history;
+            HistorySearch.DataContext = History.DataContext = HistoryHeader.DataContext = history;
             ShowHistory(keepHistory);
             _changes.Update(status.Files, reset: _current != repository);
             _current = repository;
@@ -211,7 +212,7 @@ public partial class MainWindow : Window
         finally
         {
             _operation = null;
-            History.IsEnabled = Back.IsEnabled = true;
+            HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = true;
             if (selected != null && !Details.IsVisible) History.SelectedIndex = -1;
             Cancel.IsVisible = false;
             ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = true;
