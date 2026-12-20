@@ -120,8 +120,8 @@ public class WindowTests
             var cells = window.History.GetVisualDescendants().OfType<GraphCell>().ToArray();
             Assert.InRange(cells.Length, 4, 30);
             var rows = cells.Select(c => c.DataContext).OfType<GraphRow>().ToArray();
-            Assert.Equal([0, 1], rows.Single(r => r.Commit.Id == "000000c7").Targets);
-            var side = rows.Single(r => r.Commit.Id == "000000c8");
+            Assert.Equal([0, 1], rows.Single(r => r.Commit.ShortId == "000000c7").Targets);
+            var side = rows.Single(r => r.Commit.ShortId == "000000c8");
             Assert.Equal(1, side.Incoming);
             Assert.Equal([0], side.Continuing);
             window.Width = window.MinWidth;
@@ -134,6 +134,53 @@ public class WindowTests
             Assert.True(window.Changes.IsVisible);
             window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(2, reader.HistoryCalls);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task InspectMergeAndReturnToPagedHistory(int mode)
+    {
+        var reader = new Reader { FailFiles = true };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            await window.LoadAsync(new("Projects/Orchard"));
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.History.SelectedIndex = 199;
+            Assert.StartsWith("Cannot read changed files", window.Message.Text);
+            Assert.Equal(-1, window.History.SelectedIndex);
+            reader.FailFiles = false;
+            window.History.SelectedIndex = 199;
+            Assert.True(window.Details.IsVisible);
+            Assert.Contains("first parent 000000c9", window.Comparison.Text);
+            Assert.Equal(3, window.CommitFiles.ItemCount);
+            window.UpdateLayout();
+            Assert.True(window.Back.IsVisible);
+            var theme = window.ActualThemeVariant.Key;
+            Capture(window, $"{theme}-details");
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            window.UpdateLayout();
+            Capture(window, $"{theme}-details-small");
+            Assert.True(window.CommitFiles.Bounds.Height > 32);
+            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.History.IsVisible);
+            Assert.Equal(203, window.History.ItemCount);
+            Assert.Equal(2, reader.HistoryCalls);
+            window.History.SelectedIndex = 202;
+            Assert.Contains("Root commit", window.Comparison.Text);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.Changes.IsVisible);
+            Assert.False(window.Details.IsVisible);
         }
         finally
         {
@@ -184,6 +231,15 @@ public class WindowTests
 
     private sealed class Reader : IRepositoryReader
     {
+        public bool FailFiles { get; set; }
+
+        public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token)
+        {
+            if (FailFiles) throw new IOException();
+            return Task.FromResult<IReadOnlyList<FileChange>>([
+                new("src/Sidebar.cs", "M."), new("images/leaf.svg", "R.", "icons/leaf.svg"), new("README.md", "A.")]);
+        }
+
         public bool DelayHistory { get; set; }
         public bool FailHistory { get; set; }
         public int HistoryCalls { get; private set; }
@@ -193,16 +249,17 @@ public class WindowTests
             HistoryCalls++;
             if (FailHistory) throw new IOException();
             if (DelayHistory) return WaitForCancel(token);
+            static string Id(int index) => index.ToString("x8").PadRight(40, 'a');
             var commits = Enumerable.Range(skip, skip == 0 ? 200 : 3).Select(i =>
             {
                 string[] parents = i switch
                 {
-                    199 => ["000000c9", "000000c8"],
-                    200 or 201 => ["000000ca"],
+                    199 => [Id(201), Id(200)],
+                    200 or 201 => [Id(202)],
                     202 => [],
-                    _ => [(i + 1).ToString("x8")]
+                    _ => [Id(i + 1)]
                 };
-                return new Commit(i.ToString("x8"), parents, "Avery Chen", "2026-06-12", i switch
+                return new Commit(Id(i), parents, "Avery Chen", "2026-06-12", i switch
                 {
                     199 => "Merge branch 'feature/sidebar'",
                     200 => "Remember the selected folder",

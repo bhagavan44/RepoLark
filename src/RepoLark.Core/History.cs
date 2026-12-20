@@ -2,6 +2,8 @@ namespace RepoLark.Core;
 
 public sealed record Commit(string Id, string[] Parents, string Author, string Date, string Subject)
 {
+    public string Attribution => $"{Author} · {Date}";
+    public string ParentIds => string.Join(Environment.NewLine, Parents);
     public string ShortId => Id[..8];
 }
 

@@ -97,31 +97,67 @@ public partial class MainWindow : Window
 
     private void ShowHistory(bool visible)
     {
+        Details.IsVisible = false;
+        History.SelectedIndex = -1;
         History.IsVisible = HistoryHeader.IsVisible = visible;
         Changes.IsVisible = Summary.IsVisible = !visible;
         ToggleView.Content = visible ? "Changes" : "History";
     }
 
+    private void BackToHistory(object? sender, RoutedEventArgs e)
+    {
+        var index = History.SelectedIndex;
+        ShowHistory(true);
+        History.ScrollIntoView(index);
+        History.Focus();
+    }
+
+    private async void SelectCommit(object? sender, SelectionChangedEventArgs e)
+    {
+        if (History.SelectedItem is GraphRow row && _current != null)
+            await LoadAsync(_current, selected: row.Commit);
+    }
+
     private async void ChangeView(object? sender, RoutedEventArgs e)
     {
-        ShowHistory(!History.IsVisible);
+        ShowHistory(Changes.IsVisible);
         if (History.IsVisible && _history is { Rows.Count: 0, HasMore: true })
             await LoadAsync(_current!, historyOnly: true);
     }
 
     private async void Older(object? sender, RoutedEventArgs e) => await LoadAsync(_current!, historyOnly: true);
 
-    internal async Task LoadAsync(Repository repository, bool historyOnly = false)
+    internal async Task LoadAsync(Repository repository, bool historyOnly = false, Commit? selected = null)
     {
         if (_operation != null || _reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
+        History.IsEnabled = Back.IsEnabled = false;
         ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = false;
         Cancel.IsVisible = true;
         var readingHistory = historyOnly;
         Message.Text = historyOnly ? "Reading history…" : $"Reading {repository.Name}…";
         try
         {
+            if (selected != null)
+            {
+                Message.Text = "Reading changed files…";
+                var files = await _reader.CommitFilesAsync(repository, selected, operation.Token);
+                operation.Token.ThrowIfCancellationRequested();
+                Details.DataContext = selected;
+                CommitFiles.ItemsSource = files;
+                var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
+                Comparison.Text = selected.Parents.Length switch
+                {
+                    0 => $"{count} · Root commit",
+                    1 => $"{count} · Parent {selected.Parents[0][..8]}",
+                    _ => $"{count} · Compared with first parent {selected.Parents[0][..8]}"
+                };
+                History.IsVisible = HistoryHeader.IsVisible = false;
+                Details.IsVisible = true;
+                Message.Text = _lastRefresh;
+                return;
+            }
             if (historyOnly)
             {
                 await _history!.LoadAsync(_reader, repository, operation.Token);
@@ -131,7 +167,7 @@ public partial class MainWindow : Window
 
             var status = await _reader.ReadAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head);
-            var keepHistory = _current == repository && History.IsVisible;
+            var keepHistory = _current == repository && (History.IsVisible || Details.IsVisible);
             if (keepHistory)
             {
                 readingHistory = true;
@@ -164,6 +200,7 @@ public partial class MainWindow : Window
             {
                 DirectoryNotFoundException => "Choose a working tree root containing .git.",
                 FileNotFoundException => "Git unavailable. Check PATH and restart.",
+                _ when selected != null => "Cannot read changed files. Select the commit to retry.",
                 _ when readingHistory => "Cannot read history. Refresh to check for a new HEAD.",
                 InvalidDataException => "Git status is incomplete or too large to display.",
                 _ => "Cannot read status. Check repository access and Git ownership."
@@ -172,6 +209,8 @@ public partial class MainWindow : Window
         finally
         {
             _operation = null;
+            History.IsEnabled = Back.IsEnabled = true;
+            if (selected != null && !Details.IsVisible) History.SelectedIndex = -1;
             Cancel.IsVisible = false;
             ToggleView.IsEnabled = More.IsEnabled = Open.IsEnabled = Switch.IsEnabled = Refresh.IsEnabled = true;
         }
