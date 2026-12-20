@@ -116,6 +116,92 @@ public class GitReaderTests
         await Assert.ThrowsAsync<IOException>(() => Git.HistoryAsync(root, head, 200, token));
     }
 
+    [Fact]
+    public async Task RefsGroupBranchesRemotesTagsStashesAndSubmodules()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Initialize();
+        var token = TestContext.Current.CancellationToken;
+        var root = new Core.Repository(repo.Root);
+        var empty = await Git.RefsAsync(root, token);
+        Assert.Equal("main", empty.CurrentBranch);
+        Assert.Equal(["main"], empty.Branches);
+        Assert.Empty(empty.Tags);
+        Assert.Empty(empty.Stashes);
+        Assert.Empty(empty.Submodules);
+
+        var head = repo.Run("rev-parse", "HEAD");
+        repo.Run("branch", "feat/login");
+        repo.Run("branch", "fix/東京");
+        repo.Run("tag", "v1.9.0");
+        repo.Run("tag", "v1.10.0");
+        repo.Run("tag", "v1.2.0");
+        repo.Run("update-ref", "refs/remotes/origin/main", head);
+        repo.Run("update-ref", "refs/remotes/origin/feat/login", head);
+        repo.Run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+        File.AppendAllText(Path.Combine(repo.Root, "hello world.txt"), "more\n");
+        repo.Run("stash", "push", "-m", "Keep this: for later");
+        File.WriteAllText(Path.Combine(repo.Root, ".gitmodules"),
+            "[submodule \"vendor.one\"]\n\tpath = libs/zeta\n\turl = ../one\n[submodule \"two\"]\n\tpath = libs/alpha\n\turl = ../two\n");
+
+        var refs = await Git.RefsAsync(root, token);
+        Assert.Equal("main", refs.CurrentBranch);
+        Assert.Equal(["feat/login", "fix/東京", "main"], refs.Branches);
+        Assert.Equal([new("origin", "feat/login"), new("origin", "main")], refs.RemoteBranches);
+        Assert.Equal(["v1.10.0", "v1.9.0", "v1.2.0"], refs.Tags);
+        Assert.StartsWith("stash@{0}: ", Assert.Single(refs.Stashes));
+        Assert.Contains("Keep this: for later", refs.Stashes[0]);
+        Assert.Equal(["libs/alpha", "libs/zeta"], refs.Submodules);
+
+        File.WriteAllText(Path.Combine(repo.Root, ".gitmodules"), "");
+        Assert.Empty((await Git.RefsAsync(root, token)).Submodules);
+        repo.Run("checkout", "--detach");
+        Assert.Null((await Git.RefsAsync(root, token)).CurrentBranch);
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() =>
+            Git.RefsAsync(new(Path.Combine(repo.Root, "missing")), token));
+    }
+
+    [Fact]
+    public async Task WorkingDiffSeparatesIndexFromWorktreeAndUsesLiteralPaths()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Initialize();
+        var token = TestContext.Current.CancellationToken;
+        var root = new Core.Repository(repo.Root);
+        var file = Path.Combine(repo.Root, "hello world.txt");
+        File.AppendAllText(file, "staged\n");
+        repo.Run("add", "--", "hello world.txt");
+        File.AppendAllText(file, "unstaged\n");
+        File.WriteAllText(Path.Combine(repo.Root, "[a]"), "literal\n");
+        File.WriteAllText(Path.Combine(repo.Root, "a"), "unrelated\n");
+        repo.Run("add", "--intent-to-add", "--", "[a]", "a");
+        var edited = new Core.FileChange("hello world.txt", "MM");
+
+        var unstaged = await Git.WorkingDiffAsync(root, edited, staged: false, token);
+        Assert.Contains("+unstaged", unstaged);
+        Assert.DoesNotContain("+staged", unstaged);
+        var cached = await Git.WorkingDiffAsync(root, edited, staged: true, token);
+        Assert.Contains("+staged", cached);
+        Assert.DoesNotContain("unstaged", cached);
+
+        var literal = await Git.WorkingDiffAsync(root, new("[a]", ".A"), staged: false, token);
+        Assert.Contains("+literal", literal);
+        Assert.DoesNotContain("unrelated", literal);
+        Assert.Equal("", await Git.WorkingDiffAsync(root, new("new.txt", "??"), staged: false, token));
+
+        repo.Run("reset", "--quiet");
+        repo.Run("mv", "--", "hello world.txt", "renamed.txt");
+        var renamed = new Core.FileChange("renamed.txt", "R.", "hello world.txt");
+        var rename = await Git.WorkingDiffAsync(root, renamed, staged: true, token);
+        Assert.Contains("rename from hello world.txt", rename);
+        Assert.Contains("rename to renamed.txt", rename);
+
+        File.WriteAllText(Path.Combine(repo.Root, "large"), new string('x', 2 * 1024 * 1024));
+        repo.Run("add", "--intent-to-add", "--", "large");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            Git.WorkingDiffAsync(root, new("large", ".A"), staged: false, token));
+    }
+
     private static GitReader Git => new(GitReader.Discover() ?? throw new FileNotFoundException());
 
     [Fact]
