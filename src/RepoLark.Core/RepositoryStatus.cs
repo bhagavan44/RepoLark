@@ -26,7 +26,8 @@ public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyL
 {
     public string Summary => Files.Count == 0 ? "Working tree clean" :
         $"{Files.Count(f => f.Staged)} staged    {Files.Count(f => f.Unstaged)} unstaged    " +
-        $"{Files.Count(f => f.Code == "??")} untracked    {Files.Count(f => f.Conflict)} conflicts";
+        $"{Files.Count(f => f.Code == "??")} untracked    " +
+        (Files.Count(f => f.Conflict) switch { 1 => "1 conflict", var count => $"{count} conflicts" });
 }
 
 public interface IRepositoryReader

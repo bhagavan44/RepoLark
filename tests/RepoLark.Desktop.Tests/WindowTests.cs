@@ -188,6 +188,68 @@ public class WindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task FilterWorkingChangesInEachTheme(int mode)
+    {
+        var reader = new Reader
+        {
+            Files = [new("src/Sidebar.cs", "MM"), new("src/Menu.cs", ".M"),
+                new("icons/leaf.svg", "??"), new("src/Tree.cs", "UU"),
+                new("docs/guide.md", "R.", "Old/Intro.md")]
+        };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            var theme = window.ActualThemeVariant.Key;
+            var repository = new Repository("Projects/Orchard");
+            await window.LoadAsync(repository);
+            var summary = window.Summary.Text;
+            Assert.EndsWith("1 conflict", summary);
+            window.PathFilter.Text = "SRC/";
+            window.StateFilter.SelectedItem = "Unstaged";
+            Assert.Equal(2, window.Changes.ItemCount);
+            Capture(window, $"{theme}-filtered");
+            window.StateFilter.SelectedItem = "Staged";
+            Assert.Equal(reader.Files[0], Assert.Single(window.Changes.Items));
+            window.PathFilter.Text = "intro";
+            Assert.Equal(reader.Files[4], Assert.Single(window.Changes.Items));
+            window.StateFilter.SelectedItem = "Untracked";
+            Assert.True(window.NoMatches.IsVisible);
+            Assert.Equal(summary, window.Summary.Text);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            Capture(window, $"{theme}-empty");
+            var point = window.ClearFilters.TranslatePoint(new Point(8, 8), window)!.Value;
+            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            Assert.Equal(5, window.Changes.ItemCount);
+            window.StateFilter.SelectedItem = "Untracked";
+            Assert.Equal(reader.Files[2], Assert.Single(window.Changes.Items));
+            window.StateFilter.SelectedItem = "Conflicts";
+            window.PathFilter.Text = "tree";
+            Assert.Equal(reader.Files[3], Assert.Single(window.Changes.Items));
+            Assert.Equal(1, reader.Calls);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(window.ChangePanel.IsVisible);
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.Changes.Items);
+            reader.Files = [new("src/Tree.cs", "M."), new("README.md", "UU")];
+            await window.LoadAsync(repository);
+            Assert.True(window.NoMatches.IsVisible);
+            await window.LoadAsync(new("Projects/Meadow"));
+            Assert.Equal(2, window.Changes.ItemCount);
+            Assert.False(window.NoMatches.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task InterruptedPagesPreserveHistoryAndAllowRetry()
     {
@@ -278,10 +340,13 @@ public class WindowTests
         }
 
         public int Calls { get; private set; }
+        public IReadOnlyList<FileChange>? Files { get; set; }
 
         public async Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token)
         {
-            if (++Calls == 2) await Task.Delay(Timeout.Infinite, token);
+            Calls++;
+            if (Files != null) return new("main", "No upstream", Files, "00000000");
+            if (Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
                 [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")], "00000000");

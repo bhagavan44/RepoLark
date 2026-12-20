@@ -15,11 +15,13 @@ public partial class MainWindow : Window
     private IRepositoryReader? _reader;
     private Repository? _current;
     private HistoryViewModel? _history;
+    private readonly ChangesViewModel _changes = new();
     private string? _lastRefresh;
 
     public MainWindow()
     {
         InitializeComponent();
+        ChangePanel.DataContext = _changes;
         Opened += DetectGit;
         Closed += (_, _) => _lifetime.Cancel();
     }
@@ -100,7 +102,7 @@ public partial class MainWindow : Window
         Details.IsVisible = false;
         History.SelectedIndex = -1;
         History.IsVisible = HistoryHeader.IsVisible = visible;
-        Changes.IsVisible = Summary.IsVisible = !visible;
+        ChangePanel.IsVisible = Summary.IsVisible = !visible;
         ToggleView.Content = visible ? "Changes" : "History";
     }
 
@@ -120,7 +122,7 @@ public partial class MainWindow : Window
 
     private async void ChangeView(object? sender, RoutedEventArgs e)
     {
-        ShowHistory(Changes.IsVisible);
+        ShowHistory(ChangePanel.IsVisible);
         if (History.IsVisible && _history is { Rows.Count: 0, HasMore: true })
             await LoadAsync(_current!, historyOnly: true);
     }
@@ -177,13 +179,13 @@ public partial class MainWindow : Window
             _history = history;
             History.DataContext = HistoryHeader.DataContext = history;
             ShowHistory(keepHistory);
+            _changes.Update(status.Files, reset: _current != repository);
             _current = repository;
             Project.Text = repository.Name;
             Location.Text = repository.RootPath;
             ToolTip.SetTip(Location, repository.RootPath);
             Branch.Text = status.Branch;
             Tracking.Text = status.Tracking;
-            Changes.ItemsSource = status.Files;
             Summary.Text = status.Summary;
             Welcome.IsVisible = false;
             Workspace.IsVisible = true;
