@@ -8,7 +8,19 @@ internal sealed partial class ChangesViewModel : ObservableObject
 {
     private IReadOnlyList<FileChange> _files = [];
 
-    public IReadOnlyList<string> States { get; } = ["All changes", "Staged", "Unstaged", "Untracked", "Conflicts"];
+    public IReadOnlyList<string> States { get; private init; } = ["All changes", "Staged", "Unstaged", "Untracked", "Conflicts"];
+
+    public bool HasFiles => _files.Count > 0;
+
+    public static ChangesViewModel ForCommit(IReadOnlyList<FileChange> files)
+    {
+        var model = new ChangesViewModel
+        {
+            States = ["All changes", .. files.Select(file => file.Action).Distinct().Order(StringComparer.Ordinal)]
+        };
+        model.Update(files, reset: false);
+        return model;
+    }
 
     [ObservableProperty]
     public partial string? Query { get; set; }
@@ -56,6 +68,7 @@ internal sealed partial class ChangesViewModel : ObservableObject
         "Unstaged" => file.Unstaged,
         "Untracked" => file.Code == "??",
         "Conflicts" => file.Conflict,
-        _ => true
+        "All changes" => true,
+        _ => file.Action == State
     };
 }

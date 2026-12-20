@@ -147,7 +147,7 @@ public partial class MainWindow : Window
                 var files = await _reader.CommitFilesAsync(repository, selected, operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 Details.DataContext = selected;
-                CommitFiles.ItemsSource = files;
+                CommitFilePanel.DataContext = ChangesViewModel.ForCommit(files);
                 var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
                 Comparison.Text = selected.Parents.Length switch
                 {

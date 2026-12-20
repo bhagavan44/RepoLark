@@ -26,6 +26,9 @@ exactly what they are about to commit.
    the full graph. Refresh keeps the query and reloads the first page.
    Select a commit to see its full ID and changed files. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
+   Filter files by path or change type. Path searches ignore case and include
+   both names of a rename. The count covers the entire commit. Opening another
+   commit resets these filters and keeps your history search.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.

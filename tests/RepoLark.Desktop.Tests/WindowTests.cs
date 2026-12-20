@@ -349,6 +349,56 @@ public class WindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task FilterCommitFilesInEachTheme(int mode)
+    {
+        var window = new MainWindow(new Reader());
+        window.Show();
+        try
+        {
+            window.ThemePicker.SelectedIndex = mode;
+            var theme = window.ActualThemeVariant.Key;
+            await window.LoadAsync(new("Projects/Orchard"));
+            window.PathFilter.Text = "src";
+            window.ToggleView.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.HistoryFilter.Text = "CHEN";
+            window.History.SelectedIndex = 0;
+            Assert.Equal(["All changes", "Added", "Modified", "Renamed"], window.CommitActionFilter.Items.Cast<string>());
+            window.CommitPathFilter.Text = "ICONS/";
+            window.CommitActionFilter.SelectedItem = "Renamed";
+            Assert.Single(window.CommitFiles.Items);
+            window.CommitPathFilter.Text = "IMAGES/";
+            Assert.Single(window.CommitFiles.Items);
+            Capture(window, $"{theme}-commit-filter");
+            window.CommitActionFilter.SelectedItem = "Modified";
+            Assert.Empty(window.CommitFiles.Items);
+            Assert.True(window.NoCommitMatches.IsVisible);
+            Assert.Contains("3 changed files", window.Comparison.Text);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            Capture(window, $"{theme}-commit-empty");
+            var point = window.ClearCommitFilters.TranslatePoint(new Point(8, 8), window)!.Value;
+            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            Assert.Equal(3, window.CommitFiles.ItemCount);
+            window.CommitActionFilter.SelectedItem = "Added";
+            window.CommitPathFilter.Text = "readme";
+            Assert.Single(window.CommitFiles.Items);
+            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("CHEN", window.HistoryFilter.Text);
+            window.History.SelectedIndex = 1;
+            Assert.Equal(3, window.CommitFiles.ItemCount);
+            Assert.Equal("All changes", window.CommitActionFilter.SelectedItem);
+            Assert.Equal("src", window.PathFilter.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();
