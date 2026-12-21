@@ -6,6 +6,9 @@
   <Grid RowDefinitions="Auto,*">
     <TextBox x:Name="StashFilter" Margin="20,16,20,0" Width="360" HorizontalAlignment="Left" IsVisible="{Binding HasStashes}"
              Text="{Binding StashQuery, Mode=TwoWay}" PlaceholderText="Filter stashes" AutomationProperties.Name="Filter stashes">
+      <TextBox.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding ClearStashQueryCommand}" />
+      </TextBox.KeyBindings>
       <TextBox.InnerLeftContent>
         <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
       </TextBox.InnerLeftContent>
