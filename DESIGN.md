@@ -254,7 +254,7 @@ Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
   210 wide, show name over branch, a dirty dot and a close button, and scroll
   sideways. The active one takes the `Panel` fill and a 2-unit `Accent` line.
 - **Buttons.** Secondary is the default at 32 units. Primary is 36 and reserved
-  for adding a repository, confirming trust and pushing when ahead. `small`,
+  for adding a repository, confirming trust, committing and pushing when ahead. `small`,
   `link`, `danger` and `iconButton` cover the rest. Actions that are not built
   yet stay visible, disabled, with a tooltip that says so.
 - **Search and chips.** Search filters as you type and Esc clears it. One chip

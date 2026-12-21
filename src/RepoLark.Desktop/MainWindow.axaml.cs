@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly AppState _state;
     private readonly ShellViewModel _shell;
     private IRepositoryReader? _reader;
+    private IRepositoryWriter? _writer;
     private string _notice = "Checking Git version…";
 
     public MainWindow() : this(null)
@@ -56,7 +57,8 @@ public partial class MainWindow : Window
             _lifetime.Cancel();
             foreach (var view in _views.Values) view.Workspace.Close();
         };
-        if (reader != null) UseReader(reader);
+        // A test's reader can write too. The real one is paired with a writer once Git is found.
+        if (reader != null) UseGit(reader, reader as IRepositoryWriter);
     }
 
     // The view of the active repository tab, or null on the home tab.
@@ -64,9 +66,10 @@ public partial class MainWindow : Window
 
     internal ShellViewModel Shell => _shell;
 
-    private void UseReader(IRepositoryReader reader)
+    private void UseGit(IRepositoryReader reader, IRepositoryWriter? writer)
     {
         _reader = reader;
+        _writer = writer;
         _notice = "Ready";
         Home.Add.IsEnabled = true;
         _shell.Restore();
@@ -103,7 +106,7 @@ public partial class MainWindow : Window
 
     private void AddView(RepositoryTab tab)
     {
-        var view = new RepositoryTabView(tab.Item, _reader!, _state.IsTrusted(tab.Item));
+        var view = new RepositoryTabView(tab.Item, _reader!, _writer, _state.IsTrusted(tab.Item));
         view.Trust.Dismissed += (_, _) => _shell.Close(tab);
         view.Workspace.StatusChanged += () =>
         {
@@ -177,7 +180,7 @@ public partial class MainWindow : Window
             if (path == null) throw new FileNotFoundException();
             var git = new GitReader(path);
             StatusBar.VersionLabel.Text = $"Git {await git.VersionAsync(timeout.Token)}";
-            UseReader(git);
+            UseGit(git, new GitWriter(path));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
         {

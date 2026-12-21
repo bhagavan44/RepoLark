@@ -12,11 +12,12 @@ public partial class RepositoryTabView : UserControl
 
     public RepositoryTabView() => InitializeComponent();
 
-    internal RepositoryTabView(RepositoryItem item, IRepositoryReader reader, bool trusted) : this()
+    internal RepositoryTabView(RepositoryItem item, IRepositoryReader reader, IRepositoryWriter? writer, bool trusted) : this()
     {
         _item = item;
         _trusted = trusted;
         Workspace.Reader = reader;
+        Workspace.Writer = writer;
         Trust.Folder = item.Path;
         Trust.IsVisible = !trusted;
         Workspace.IsVisible = trusted;
