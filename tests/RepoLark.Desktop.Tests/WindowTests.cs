@@ -518,9 +518,9 @@ public class WindowTests
             await WaitForWorkingDiff(window);
             Assert.Equal("icons/leaf.svg", window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffPath.Text);
             Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex);
-            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.IsVisible);
-            Assert.Contains("not tracking", window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.Text);
-            Assert.Equal(2, reader.WorkingCalls);
+            await WaitForWorkingDiff(window);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.IsVisible);
+            Assert.Equal(3, reader.WorkingCalls);
             Capture(window, $"{theme}-untracked");
 
             reader.FailFiles = true;

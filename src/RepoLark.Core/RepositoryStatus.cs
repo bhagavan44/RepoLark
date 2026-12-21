@@ -52,7 +52,8 @@ public sealed record RepositorySummary(RepositoryStatus Status, string? RemoteHo
 public interface IRepositoryReader
 {
     Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token);
-    // Untracked files have no diff to read. Staged compares the index with HEAD, otherwise the worktree with the index.
+    // An untracked file is all added lines. Otherwise staged compares the index with HEAD, and unstaged the worktree
+    // with the index.
     Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token);
     Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token);
     Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,

@@ -221,7 +221,20 @@ public class GitReaderTests
         var literal = await Git.WorkingDiffAsync(root, new("[a]", ".A"), staged: false, token);
         Assert.Contains("+literal", literal);
         Assert.DoesNotContain("unrelated", literal);
-        Assert.Equal("", await Git.WorkingDiffAsync(root, new("new.txt", "??"), staged: false, token));
+
+        File.WriteAllText(Path.Combine(repo.Root, "new.txt"), "first\nsecond\n");
+        File.WriteAllText(Path.Combine(repo.Root, "empty"), "");
+        var added = await Git.WorkingDiffAsync(root, new("new.txt", "??"), staged: false, token);
+        Assert.Contains("+first", added);
+        Assert.Contains("+second", added);
+        Assert.Contains("new file mode", await Git.WorkingDiffAsync(root, new("empty", "??"), staged: false, token));
+        await Assert.ThrowsAsync<Core.GitException>(() =>
+            Git.WorkingDiffAsync(root, new("missing", "??"), staged: false, token));
+
+        File.WriteAllText(Path.Combine(repo.Root, "kept"), "removed line\n");
+        repo.Run("add", "--", "kept");
+        File.Delete(Path.Combine(repo.Root, "kept"));
+        Assert.Contains("-removed line", await Git.WorkingDiffAsync(root, new("kept", "AD"), staged: false, token));
 
         repo.Run("reset", "--quiet");
         repo.Run("mv", "--", "hello world.txt", "renamed.txt");
@@ -229,6 +242,11 @@ public class GitReaderTests
         var rename = await Git.WorkingDiffAsync(root, renamed, staged: true, token);
         Assert.Contains("rename from hello world.txt", rename);
         Assert.Contains("rename to renamed.txt", rename);
+
+        repo.Run("rm", "--cached", "--force", "--quiet","--", "renamed.txt");
+        var deleted = await Git.WorkingDiffAsync(root, new("hello world.txt", "D."), staged: true, token);
+        Assert.Contains("deleted file mode", deleted);
+        Assert.Contains("\n-", deleted);
 
         File.WriteAllText(Path.Combine(repo.Root, "large"), new string('x', 2 * 1024 * 1024));
         repo.Run("add", "--intent-to-add", "--", "large");
