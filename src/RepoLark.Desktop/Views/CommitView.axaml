@@ -29,6 +29,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock x:Name="Comparison" FontSize="12" FontWeight="SemiBold" FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
+        <local:ErrorNote x:Name="Problem" />
       </StackPanel>
     </Border>
     <Grid Grid.Row="1" x:Name="CommitFilePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">

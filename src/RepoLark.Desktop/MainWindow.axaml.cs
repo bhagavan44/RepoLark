@@ -32,13 +32,19 @@ public partial class MainWindow : Window
         Home.DataContext = _shell.AllRepositories;
         TabStrip.ThemePicker.SelectionChanged += (_, _) => ApplyTheme((ThemePreference)TabStrip.ThemePicker.SelectedIndex);
         TabStrip.ThemePicker.SelectedIndex = (int)_state.Theme;
-        _state.SaveFailed += () => Message.Text = "Cannot save your settings. Changes apply until you close RepoLark.";
+        _state.SaveFailed += () => StatusBar.Warn("Cannot save your settings. Changes apply until you close RepoLark.");
+        _state.Repositories.CollectionChanged += (_, _) => ShowStatus();
         _shell.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShellViewModel.ActiveTab)) ShowActiveTab();
         };
-        _shell.Tabs.CollectionChanged += (_, _) => CloseViews();
+        _shell.Tabs.CollectionChanged += (_, _) =>
+        {
+            CloseViews();
+            ShowStatus();
+        };
         Home.Add.Click += Pick;
+        StatusBar.Cancel.Click += Stop;
         Home.OpenRequested += item => _shell.Open(item.Path);
         Home.ForgetRequested += _shell.Forget;
         Home.PinRequested += _state.TogglePin;
@@ -129,8 +135,9 @@ public partial class MainWindow : Window
     private void ShowStatus()
     {
         var workspace = ActiveView?.Workspace;
-        Message.Text = workspace?.Message ?? _notice;
-        Cancel.IsVisible = workspace?.IsBusy == true;
+        StatusBar.ShowRepository((_shell.ActiveTab as RepositoryTab)?.Item);
+        StatusBar.ShowActivity(workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
+        StatusBar.ShowOpenCount(_state.Repositories.Count(r => r.IsOpen), _state.Repositories.Count);
     }
 
     private void ApplyTheme(ThemePreference theme)
@@ -154,12 +161,14 @@ public partial class MainWindow : Window
             var path = await Task.Run(GitReader.Discover, timeout.Token);
             if (path == null) throw new FileNotFoundException();
             var git = new GitReader(path);
-            VersionLabel.Text = $"Git {await git.VersionAsync(timeout.Token)}";
+            StatusBar.VersionLabel.Text = $"Git {await git.VersionAsync(timeout.Token)}";
             UseReader(git);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
         {
-            _notice = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
+            // The home tab is all there is without Git, and adding a repository is what it cannot do.
+            Home.Problem.Text = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
+            _notice = "";
             ShowStatus();
         }
     }

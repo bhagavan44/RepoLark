@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.StatusBarView">
+  <UserControl.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+    </Style>
+  </UserControl.Styles>
+  <Border Height="28" Padding="14,0" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}"
+          BorderThickness="0,1,0,0" TextElement.Foreground="{DynamicResource Muted}" TextElement.FontSize="12"
+          TextElement.FontFeatures="+tnum">
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <!-- The repository in the active tab -->
+      <StackPanel x:Name="Head" Orientation="Horizontal" Spacing="16" Margin="0,0,16,0" x:DataType="local:RepositoryItem"
+                  IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Branch}" />
+          <TextBlock x:Name="Branch" Text="{Binding Branch}" ToolTip.Tip="{Binding Branch}" MaxWidth="220" />
+        </StackPanel>
+        <TextBlock x:Name="Sync" Text="{Binding SyncState}" />
+      </StackPanel>
+      <!-- Aligned left, so Cancel follows the text it stops. -->
+      <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="10" HorizontalAlignment="Left">
+        <TextBlock x:Name="Message" Text="Checking Git version…" ToolTip.Tip="{Binding #Message.Text}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button Grid.Column="1" x:Name="Cancel" Classes="link" Content="Cancel" IsVisible="False" />
+      </Grid>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" Margin="16,0,0,0">
+        <TextBlock x:Name="OpenCount" IsVisible="False" />
+        <TextBlock x:Name="VersionLabel" />
+        <TextBlock x:Name="Platform" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>
