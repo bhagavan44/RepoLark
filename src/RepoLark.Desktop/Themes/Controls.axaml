@@ -28,6 +28,20 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- File status and diff counts -->
+  <Style Selector="TextBlock.added">
+    <Setter Property="Foreground" Value="{DynamicResource Added}" />
+  </Style>
+  <Style Selector="TextBlock.removed">
+    <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+  </Style>
+  <Style Selector="TextBlock.modified">
+    <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+  </Style>
+  <Style Selector="TextBlock.renamed">
+    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+  </Style>
+
   <!-- Buttons. Secondary is the default. -->
   <Style Selector="Button, ToggleButton, SplitButton">
     <Setter Property="Background" Value="{DynamicResource ButtonBg}" />

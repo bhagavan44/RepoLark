@@ -25,7 +25,7 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public partial bool IsExpanded { get; set; }
 }
 
-internal sealed partial class SidebarViewModel : ObservableObject
+internal sealed partial class RefsViewModel : ObservableObject
 {
     // Expansion the user chose survives refreshes. Keys name a node's place in the tree.
     private readonly Dictionary<string, bool> _expansion = [];

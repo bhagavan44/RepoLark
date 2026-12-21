@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
+             x:Class="RepoLark.Desktop.TrustView">
+  <StackPanel Spacing="14">
+    <TextBlock Text="Trust this repository?" FontSize="24" FontWeight="SemiBold" />
+    <ScrollViewer MaxHeight="88">
+      <TextBlock x:Name="Candidate" TextWrapping="Wrap" Foreground="{DynamicResource AccentFg}" />
+    </ScrollViewer>
+    <TextBlock Text="Git can run commands from the configuration in this repository. Open it only if you trust its contents."
+               TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Classes="primary" Click="Approve" Content="Trust and open" />
+      <Button Click="Dismiss" Content="Cancel" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

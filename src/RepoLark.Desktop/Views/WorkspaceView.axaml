@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
+             x:Class="RepoLark.Desktop.WorkspaceView">
+  <UserControl.Styles>
+    <Style Selector="ListBox.nav ListBoxItem">
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+  <Grid x:Name="Panes">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="260" MinWidth="170" MaxWidth="440" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" MinWidth="360" />
+    </Grid.ColumnDefinitions>
+    <!-- Sidebar: repository, views and refs -->
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Background="{DynamicResource Chrome}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="12,10,6,4" ColumnSpacing="4">
+        <Image Width="20" Height="20" Margin="0,0,6,0" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
+               RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="RepoLark logo" />
+        <TextBlock Grid.Column="1" x:Name="Project" VerticalAlignment="Center" ToolTip.Tip="{Binding #Project.Tag}"
+                   FontWeight="Bold" FontSize="15" TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="2" x:Name="Refresh" Classes="iconButton" Click="Reload"
+                AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh">
+          <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
+        </Button>
+        <Button Grid.Column="3" x:Name="ThemeToggle" Classes="iconButton"
+                AutomationProperties.Name="{DynamicResource ThemeToggleText}" ToolTip.Tip="{DynamicResource ThemeToggleText}">
+          <local:LineIcon Data="{DynamicResource ThemeToggleIcon}" />
+        </Button>
+        <Button Grid.Column="4" x:Name="Settings" Classes="iconButton"
+                AutomationProperties.Name="Settings" ToolTip.Tip="Theme and folder">
+          <local:LineIcon Data="{x:Static local:Icons.Settings}" />
+        </Button>
+      </Grid>
+      <StackPanel Grid.Row="1" Margin="14,0,12,8" Spacing="1">
+        <TextBlock x:Name="Branch" ToolTip.Tip="{Binding #Branch.Text}" Foreground="{DynamicResource AccentFg}"
+                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12" Foreground="{DynamicResource Muted}"
+                   TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+      <ListBox Grid.Row="2" x:Name="Nav" Classes="nav" SelectedIndex="0" SelectionChanged="ChangeView"
+               Background="Transparent" BorderThickness="0,1" BorderBrush="{DynamicResource Border}"
+               AutomationProperties.Name="Repository view">
+        <ListBoxItem x:Name="LocalNav">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <local:LineIcon Foreground="{DynamicResource Muted}" Data="{x:Static local:Icons.Changes}" />
+            <TextBlock Grid.Column="1" Text="Local Changes" VerticalAlignment="Center" />
+            <Border Grid.Column="2" x:Name="LocalBadge" IsVisible="False" CornerRadius="9" Padding="7,1"
+                    Background="{DynamicResource Panel2}" VerticalAlignment="Center">
+              <TextBlock x:Name="LocalCount" FontSize="12" FontWeight="SemiBold" />
+            </Border>
+          </Grid>
+        </ListBoxItem>
+        <ListBoxItem x:Name="CommitsNav">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <local:LineIcon Foreground="{DynamicResource Muted}" Data="{x:Static local:Icons.Commits}" />
+            <TextBlock Text="All Commits" VerticalAlignment="Center" />
+          </StackPanel>
+        </ListBoxItem>
+      </ListBox>
+      <local:BranchesView Grid.Row="3" x:Name="Branches" />
+    </Grid>
+    <GridSplitter Grid.Column="1" Width="5" Background="Transparent" ResizeDirection="Columns"
+                  AutomationProperties.Name="Resize sidebar" />
+    <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" IsHitTestVisible="False"
+            Background="{DynamicResource Border}" />
+    <local:ChangesView Grid.Column="2" x:Name="LocalView" />
+    <local:HistoryView Grid.Column="2" x:Name="HistoryView" IsVisible="False" />
+  </Grid>
+</UserControl>
