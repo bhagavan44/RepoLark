@@ -1,52 +1,98 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:core="using:RepoLark.Core"
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.DiffView">
   <Grid RowDefinitions="Auto,*">
-    <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,8,14,6" ColumnSpacing="10">
-      <Button x:Name="CloseButton" IsVisible="False" Click="Close" />
-      <TextBlock Grid.Column="1" x:Name="DiffPath" TextTrimming="CharacterEllipsis"
-                 VerticalAlignment="Center" FontWeight="SemiBold" />
-      <StackPanel Grid.Column="2" x:Name="HunkNavigation" Orientation="Horizontal" Spacing="6">
-        <TextBlock x:Name="AddedCount" Classes="added" VerticalAlignment="Center"
-                   AutomationProperties.Name="Lines added" ToolTip.Tip="Lines added" />
-        <TextBlock x:Name="RemovedCount" Classes="removed" VerticalAlignment="Center" Margin="0,0,6,0"
-                   AutomationProperties.Name="Lines removed" ToolTip.Tip="Lines removed" />
-        <TextBlock x:Name="HunkPosition" VerticalAlignment="Center" />
-        <Button x:Name="PreviousHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Previous hunk"
-                ToolTip.Tip="Previous hunk">
-          <local:LineIcon Data="{x:Static local:Icons.ChevronUp}" />
-        </Button>
-        <Button x:Name="NextHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Next hunk"
-                ToolTip.Tip="Next hunk">
-          <local:LineIcon Data="{x:Static local:Icons.ChevronDown}" />
-        </Button>
-      </StackPanel>
-    </Grid>
+    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,0">
+      <!-- The tools move under the path in a narrow pane. -->
+      <Grid x:Name="Header" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="CloseButton" Classes="small" Margin="0,0,12,0" IsVisible="False" Click="Close" />
+        <TextBlock Grid.Column="1" x:Name="DiffPath" FontSize="12" FontWeight="Medium" MinHeight="16" Margin="0,16,12,16"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="2" x:Name="Tools" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <StackPanel x:Name="HunkNavigation" Orientation="Horizontal" Spacing="6"
+                      TextElement.FontSize="12" TextElement.FontFeatures="+tnum">
+            <TextBlock x:Name="AddedCount" Classes="added" VerticalAlignment="Center"
+                       AutomationProperties.Name="Lines added" ToolTip.Tip="Lines added" />
+            <TextBlock x:Name="RemovedCount" Classes="removed" VerticalAlignment="Center" Margin="0,0,6,0"
+                       AutomationProperties.Name="Lines removed" ToolTip.Tip="Lines removed" />
+            <TextBlock x:Name="HunkPosition" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            <Button x:Name="PreviousHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Previous hunk"
+                    ToolTip.Tip="Previous hunk">
+              <local:LineIcon Data="{x:Static local:Icons.ChevronUp}" />
+            </Button>
+            <Button x:Name="NextHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Next hunk"
+                    ToolTip.Tip="Next hunk">
+              <local:LineIcon Data="{x:Static local:Icons.ChevronDown}" />
+            </Button>
+          </StackPanel>
+          <StackPanel x:Name="WorkingActions" Orientation="Horizontal" Spacing="8" IsVisible="False">
+            <Button x:Name="StageButton" Classes="small" IsEnabled="False" ToolTip.ShowOnDisabled="True" />
+            <Button x:Name="DiscardButton" Classes="small danger" Content="Discard" IsEnabled="False"
+                    ToolTip.Tip="Discarding is not available yet" ToolTip.ShowOnDisabled="True" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
     <TextBlock Grid.Row="1" x:Name="Notice" IsVisible="False" TextWrapping="Wrap" TextAlignment="Center"
                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}" />
-    <ListBox Grid.Row="1" x:Name="DiffLines" Background="{DynamicResource Panel}"
-             SelectionChanged="SelectionChanged"
+    <ListBox Grid.Row="1" x:Name="DiffLines" Padding="0,8" BorderThickness="0" SelectionChanged="SelectionChanged"
              ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Unified diff">
       <ListBox.Styles>
         <Style Selector="ListBoxItem">
-          <Setter Property="Padding" Value="10,0" />
+          <Setter Property="Padding" Value="0" />
           <Setter Property="MinHeight" Value="0" />
+          <Setter Property="Height" Value="22" />
+          <Style Selector="^:pointerover:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+          </Style>
+          <!-- Change colors cover the selection, so a bar marks the current line as well. -->
+          <Style Selector="^:selected Border.current">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+          </Style>
+        </Style>
+        <Style Selector="Grid.line">
+          <Style Selector="^.added">
+            <Setter Property="Background" Value="{DynamicResource AddedBg}" />
+          </Style>
+          <Style Selector="^.removed">
+            <Setter Property="Background" Value="{DynamicResource DeletedBg}" />
+          </Style>
+          <Style Selector="^.hunk">
+            <Setter Property="Background" Value="{DynamicResource HunkBg}" />
+          </Style>
+          <Style Selector="^ TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+          </Style>
+          <Style Selector="^ TextBlock.number">
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+          </Style>
+          <!-- Faint is too weak on the change colors in dark mode. -->
+          <Style Selector="^.added TextBlock.number, ^.removed TextBlock.number">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+          </Style>
+          <Style Selector="^ TextBlock.note">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+          </Style>
+        </Style>
+        <Style Selector="ListBoxItem:selected TextBlock.number">
+          <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Style>
       </ListBox.Styles>
       <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="core:DiffLine">
-          <Grid ColumnDefinitions="60,60,Auto" TextElement.FontSize="13"
+        <DataTemplate x:DataType="local:DiffRow">
+          <!-- The last column has to be flexible. Otherwise Grid widens the fixed ones by a pixel on short rows. -->
+          <Grid Classes="line" Classes.added="{Binding Line.Added}" Classes.removed="{Binding Line.Removed}"
+                Classes.hunk="{Binding Line.IsHunkHeader}" ColumnDefinitions="44,44,20,*" TextElement.FontSize="12"
                 TextElement.FontFamily="{DynamicResource CodeFont}" TextElement.FontFeatures="-liga, -calt">
-            <TextBlock Text="{Binding OldNumber}" TextAlignment="Right" Foreground="{DynamicResource Faint}"
-                       AutomationProperties.Name="Old line" />
-            <TextBlock Grid.Column="1" Text="{Binding NewNumber}" TextAlignment="Right" Foreground="{DynamicResource Faint}"
-                       AutomationProperties.Name="New line" />
-            <Border Grid.Column="2" Margin="10,0,0,0" Padding="10,0,0,0"
-                    BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Border}">
-              <TextBlock Text="{Binding Text}" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}" />
-            </Border>
+            <Border Classes="current" Width="2" HorizontalAlignment="Left" />
+            <TextBlock Classes="number" Text="{Binding Line.OldNumber}" AutomationProperties.Name="Old line" />
+            <TextBlock Grid.Column="1" Classes="number" Text="{Binding Line.NewNumber}" AutomationProperties.Name="New line" />
+            <TextBlock Grid.Column="2" Text="{Binding Sign}" TextAlignment="Center"
+                       Classes.added="{Binding Line.Added}" Classes.removed="{Binding Line.Removed}" />
+            <TextBlock Grid.Column="3" Text="{Binding Code}" Margin="0,0,24,0" Classes.note="{Binding !IsCode}" />
           </Grid>
         </DataTemplate>
       </ListBox.ItemTemplate>

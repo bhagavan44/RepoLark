@@ -377,8 +377,8 @@ public class WindowTests
             // A file edited after staging has a row in each list. Conflicts and new files are unstaged work.
             Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
             Assert.Equal(2, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
-            Assert.Equal("4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
-            Assert.Equal("2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
+            Assert.Equal("Unstaged · 4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
+            Assert.Equal("Staged · 2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
             var unstaged = window.ActiveView!.Workspace.LocalView.Unstaged.Items.Cast<ChangeEntry>().ToArray();
             Assert.Equal(["M", "M", "U", "!"], unstaged.Select(e => e.Badge));
             Assert.Equal("Conflict: src/Tree.cs", unstaged[3].Description);
@@ -389,21 +389,27 @@ public class WindowTests
             Assert.False(window.ActiveView!.Workspace.LocalView.StageAll.IsEnabled);
             Assert.False(window.ActiveView!.Workspace.LocalView.UnstageAll.IsEnabled);
             Assert.False(window.ActiveView!.Workspace.LocalView.CommitButton.IsEnabled);
+            Assert.Equal("Commit 2 files to feat/small-windows", window.ActiveView!.Workspace.LocalView.Model.CommitText);
             Capture(window, $"{theme}-working");
 
             window.ActiveView!.Workspace.LocalView.PathFilter.Text = "SRC/";
             Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
             Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
-            Assert.Equal("3 of 4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
-            Assert.Equal("1 of 2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
+            Assert.Equal("Unstaged · 3 of 4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
+            Assert.Equal("Staged · 1 of 2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
             Assert.True(window.ActiveView!.Workspace.LocalView.ClearFilters.IsEffectivelyVisible);
+            // The filter hides staged files, but a commit still includes them.
+            Assert.Equal("Commit 2 files to feat/small-windows", window.ActiveView!.Workspace.LocalView.Model.CommitText);
             Capture(window, $"{theme}-filtered");
             window.ActiveView!.Workspace.LocalView.PathFilter.Text = "intro";
             Assert.Equal(0, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
             Assert.Equal(reader.Files[4], Assert.Single(window.ActiveView!.Workspace.LocalView.Staged.Items.Cast<ChangeEntry>()).File);
             Assert.True(window.ActiveView!.Workspace.LocalView.NoUnstaged.IsEffectivelyVisible);
-            Assert.Equal("No files match the filter", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
+            Assert.Equal("No files match the filter.", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
             Assert.False(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.LocalView.PathFilter.Focus();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.Null(window.ActiveView!.Workspace.LocalView.PathFilter.Text);
             window.ActiveView!.Workspace.LocalView.PathFilter.Text = "missing";
             Assert.True(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
             window.Width = window.MinWidth;
@@ -423,7 +429,7 @@ public class WindowTests
 
             window.ActiveView!.Workspace.LocalView.UntrackedToggle.IsChecked = false;
             Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal("3", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
+            Assert.Equal("Unstaged · 3", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
             window.ActiveView!.Workspace.LocalView.UntrackedToggle.IsChecked = true;
             Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
 
@@ -440,9 +446,9 @@ public class WindowTests
             Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
             reader.Files = [];
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-            Assert.Equal("No unstaged changes", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
-            Assert.Equal("No staged changes", window.ActiveView!.Workspace.LocalView.NoStaged.Text);
-            Assert.Equal("Working tree clean", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
+            Assert.Equal("No unstaged changes.", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
+            Assert.Equal("Nothing staged yet.", window.ActiveView!.Workspace.LocalView.NoStaged.Text);
+            Assert.Equal("No local changes. Your working tree matches the last commit.", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
             Assert.False(window.ActiveView!.Workspace.LocalBadge.IsVisible);
         }
         finally
@@ -467,7 +473,7 @@ public class WindowTests
             await window.OpenAsync(repository);
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsVisible);
-            Assert.Equal("Select a file to review its changes", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
+            Assert.Equal("Select a file to review its changes.", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
             Capture(window, $"{theme}-no-selection");
 
             window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
@@ -477,11 +483,15 @@ public class WindowTests
             Assert.Equal("+2", window.ActiveView!.Workspace.LocalView.WorkingDiff.AddedCount.Text);
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.CloseButton.IsVisible);
+            Assert.Equal("Stage", window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.Content);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.IsEnabled);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiscardButton.IsEnabled);
             Capture(window, $"{theme}-working-diff");
 
             window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Assert.True(reader.WorkingStaged);
+            Assert.Equal("Unstage", window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.Content);
             Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
             Assert.Equal(2, reader.WorkingCalls);
 
@@ -516,6 +526,98 @@ public class WindowTests
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines.Bounds.Height > 32);
             Assert.True(window.ActiveView!.Workspace.LocalView.CommitDescription.IsEffectivelyVisible);
             Assert.True(window.ActiveView!.Workspace.LocalView.CommitSubject.IsEffectivelyVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ListsFitTheirFilesUntilTheSplitterMoves()
+    {
+        var reader = new Reader { Files = [new("src/Sidebar.cs", "M.")] };
+        var window = new MainWindow(reader) { Height = 900 };
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var view = window.ActiveView!.Workspace.LocalView;
+            async Task Refresh(params FileChange[] files)
+            {
+                reader.Files = files;
+                await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+                window.UpdateLayout();
+            }
+            FileChange[] Many(int count, string code) => Enumerable.Range(0, count).Select(i => new FileChange($"src/File{i}.cs", code)).ToArray();
+
+            window.UpdateLayout();
+            Assert.Equal("Commit 1 file to feat/small-windows", view.Model.CommitText);
+            Assert.Equal(36, view.Staged.Bounds.Height);
+            await Refresh(Many(3, "M."));
+            Assert.Equal(3 * 36, view.Staged.Bounds.Height);
+            Assert.True(view.Staged.TranslatePoint(default, view)!.Value.Y < view.Unstaged.TranslatePoint(default, view)!.Value.Y);
+
+            // A long list leaves the other one its rows. Two long lists share the space.
+            await Refresh([.. Many(40, "M."), .. Many(2, ".M")]);
+            Assert.Equal(2 * 36, view.Unstaged.Bounds.Height);
+            await Refresh([.. Many(40, "M."), .. Many(40, ".M")]);
+            Assert.InRange(view.Staged.Bounds.Height - view.Unstaged.Bounds.Height, -1, 1);
+            Capture(window, "changes-many");
+
+            view.Lists.RowDefinitions[0].Height = new GridLength(120);
+            await Refresh([]);
+            Assert.Equal(120, view.Lists.RowDefinitions[0].ActualHeight);
+            Assert.Equal("Stage files to commit", view.Model.CommitText);
+            Capture(window, "changes-clean");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task LongDiffLinesScrollAndKeepTheirColors(int mode)
+    {
+        var reader = new Reader
+        {
+            Files = [new("src/Sidebar.cs", ".M")],
+            Patch = $"@@ -1,2 +1,2 @@\n-using Tree;\n+{new string('x', 200)}\n+short\n context\n\\ No newline at end of file\n"
+        };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            await window.OpenAsync(new("Projects/Orchard"));
+            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
+            await WaitForWorkingDiff(window);
+            var diff = window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines;
+            var rows = diff.Items.Cast<DiffRow>().ToArray();
+            Assert.Equal(["", "−", "+", "+", "", ""], rows.Select(row => row.Sign));
+            Assert.Equal("using Tree;", rows[1].Code);
+            Assert.Equal("context", rows[4].Code);
+            Assert.Equal("\\ No newline at end of file", rows[5].Code);
+
+            Grid Line(int index) => diff.ContainerFromIndex(index)!.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("line"));
+            Assert.All(Enumerable.Range(0, rows.Length), index =>
+            {
+                Assert.Equal(22, Line(index).Bounds.Height);
+                Assert.Equal(108, Line(index).Children[^1].TranslatePoint(default, diff.ContainerFromIndex(index)!)!.Value.X);
+            });
+            var scroll = diff.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Extent.Width > scroll.Viewport.Width);
+            scroll.Offset = new Vector(scroll.Extent.Width, 0);
+            window.UpdateLayout();
+            Capture(window, $"{window.ActualThemeVariant.Key}-long-lines");
+            // The colors of short rows reach the far edge as well.
+            using var frame = window.CaptureRenderedFrame();
+            Color Edge(int index) => PixelAt(frame!, diff.TranslatePoint(new Point(diff.Bounds.Width - 20, 8 + 22 * index + 3), window)!.Value);
+            Assert.Equal(Edge(2), Edge(3));
+            Assert.Equal(4, new[] { Edge(0), Edge(1), Edge(3), Edge(4) }.Distinct().Count());
         }
         finally
         {
@@ -876,12 +978,13 @@ public class WindowTests
             window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
             Assert.Null(reader.DiffBaseId);
-            var lines = window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Items.Cast<DiffLine>().ToArray();
+            var lines = window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Items.Cast<DiffRow>().Select(row => row.Line).ToArray();
             Assert.False(lines[1].Removed);
             Assert.False(lines[2].Added);
             Assert.Equal(41, lines[^2].OldNumber);
             Assert.Equal(42, lines[^1].NewNumber);
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkNavigation.IsEffectivelyVisible);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.WorkingActions.IsVisible);
             Assert.Equal("+3", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.AddedCount.Text);
             Assert.Equal("−2", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.RemovedCount.Text);
             Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.PreviousHunk.IsEnabled);
@@ -1281,13 +1384,14 @@ public class WindowTests
 
         public bool WorkingStaged { get; private set; }
         public int WorkingCalls { get; private set; }
+        public string? Patch { get; set; }
 
         public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token)
         {
             WorkingCalls++;
             WorkingStaged = staged;
             if (FailFiles) throw new IOException();
-            return Task.FromResult($"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1,3 @@\n-using Tree;\n+using Orchard;\n+using Orchard.Trees;\n using System;\n");
+            return Task.FromResult(Patch ?? $"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1,3 @@\n-using Tree;\n+using Orchard;\n+using Orchard.Trees;\n using System;\n");
         }
 
         public Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token) =>
