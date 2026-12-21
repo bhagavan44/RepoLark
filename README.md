@@ -4,6 +4,10 @@ RepoLark is a desktop Git client in early development for Windows, macOS and Lin
 Its first goal is to help developers see which repositories need attention and review
 exactly what they are about to commit.
 
+Today you can track several local repositories, review their changes and history,
+and stage and commit files. Fetch, pull, push, checkout, discard, amend, clone and
+folder scanning are not available yet.
+
 ## Inspect a repository
 
 1. On the home tab (the grid icon), select **Add existing repository** and choose a
@@ -16,8 +20,10 @@ exactly what they are about to commit.
    repository at the top. **Remove from RepoLark** in the **⋯** menu forgets a
    repository and its trust, and leaves the folder on disk. Scanning a folder and
    cloning are not available yet.
-3. Review the current branch, upstream and working changes. The upstream counts
-   use local tracking refs and can be stale. A file edited again after staging
+3. Review the current branch, upstream and working changes. **Fetch**, **Pull** and
+   **Push** are disabled for now, and **Pull** and **Push** show how many commits
+   you are behind and ahead. The upstream counts use local tracking refs and can be
+   stale. A file edited again after staging
    appears in both the staged and the unstaged list. Hover over **Changes** for
    the totals, including untracked files and conflicts.
 4. Select **Changes** for the staged and unstaged files. Type part of a path to
@@ -34,7 +40,8 @@ exactly what they are about to commit.
    Conflicted files and nested repositories have to be staged with Git.
 6. Write a summary, and a description if you like, then select the commit button
    or press **Ctrl+Enter** (**Cmd+Enter** on macOS). The commit takes every staged
-   file, including files a filter hides. Git hooks and signing apply. If the commit
+   file, including files a filter hides. You cannot commit while there are
+   conflicts. Git hooks and signing apply. If the commit
    fails, RepoLark shows the message and keeps your draft. If the staged files
    changed outside RepoLark, it shows the new list and waits for you to commit again.
    **Cancel** in the status bar stops a slow hook. Discarding, amending and
@@ -74,7 +81,7 @@ exactly what they are about to commit.
    submodules, with names such as `feat/login` grouped into folders. The current
    branch's folders start open. **Stashes** lists stashes. Both have a filter.
    Checkout is not available yet.
-8. Select **Refresh** after external changes. Canceling or failing a refresh keeps
+8. Select **Refresh** or press **F5** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
@@ -102,7 +109,8 @@ limits the output it reads to 16 MiB per Git command. See the [delivery plan](do
 
 ## Run locally
 
-Install the .NET 10 SDK and Git on your PATH. From the repository root, run
+Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging
+need that version. From the repository root, run
 
 ```sh
 dotnet restore RepoLark.sln
