@@ -112,6 +112,7 @@
                RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="RepoLark logo" />
         <TextBlock x:Name="WorkingHint" HorizontalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource Muted}"
                    TextWrapping="Wrap" />
+        <local:ErrorNote x:Name="Problem" HorizontalAlignment="Center" />
       </StackPanel>
       <local:DiffView x:Name="WorkingDiff" IsVisible="False" />
     </Panel>

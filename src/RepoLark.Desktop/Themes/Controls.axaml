@@ -73,6 +73,15 @@
     </Style>
   </Style>
 
+  <!-- Error shown in the area that failed -->
+  <Style Selector="local|ErrorNote">
+    <Setter Property="Background" Value="{DynamicResource DeletedBg}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Deleted}" />
+    <Setter Property="TextElement.FontSize" Value="12" />
+  </Style>
+
   <!-- Count pill -->
   <Style Selector="Border.pill">
     <Setter Property="Background" Value="{DynamicResource Panel2}" />

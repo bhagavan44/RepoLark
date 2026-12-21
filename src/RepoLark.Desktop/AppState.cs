@@ -30,7 +30,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // Null until the first successful read. A failed read keeps the last status and sets Problem.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty), nameof(ChangesText), nameof(SyncText), nameof(Description),
-        nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(AheadText), nameof(BehindText), nameof(SyncNote))]
+        nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(AheadText), nameof(BehindText), nameof(SyncNote), nameof(SyncState))]
     public partial RepositoryStatus? Status { get; set; }
 
     [ObservableProperty]
@@ -63,6 +63,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
         { Ahead: 0, Behind: 0 } => "Up to date",
         _ => ""
     };
+    // For the status bar: the arrows, or why there are none.
+    public string SyncState => SyncText.Length > 0 ? SyncText : SyncNote;
     public string LastCommitAge => LastCommit == null ? "" : RelativeTime.Format(LastCommit, DateTimeOffset.Now) ?? LastCommitTime!;
     public string? LastCommitTime => LastCommit?.LocalDateTime.ToString("f");
     public string OpenText => IsOpen ? "Go to tab" : "Open in tab";
