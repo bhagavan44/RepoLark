@@ -118,6 +118,13 @@ public partial class MainWindow : Window
             if (added) _shell.Save(); // A tab is saved once its repository is trusted.
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
+        view.Workspace.ListFilesAsTree(_state.FilesAsTree);
+        view.Workspace.FilesAsTreeChanged += tree =>
+        {
+            // One choice for every tab.
+            _state.FilesAsTree = tree;
+            foreach (var other in _views.Values) other.Workspace.ListFilesAsTree(tree);
+        };
         _views.Add(tab, view);
         Views.Children.Add(view);
     }

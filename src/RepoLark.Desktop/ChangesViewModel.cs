@@ -6,6 +6,7 @@ namespace RepoLark.Desktop;
 
 internal sealed partial class ChangesViewModel : ObservableObject
 {
+    private readonly HashSet<string> _closed = [];
     private IReadOnlyList<FileChange> _files = [];
 
     public IReadOnlyList<string> States { get; private init; } = ["All changes", "Staged", "Unstaged", "Untracked", "Conflicts"];
@@ -16,10 +17,11 @@ internal sealed partial class ChangesViewModel : ObservableObject
         ? _files.Count == 1 ? "1 file" : $"{_files.Count} files"
         : $"{VisibleFiles.Count} of {_files.Count} files";
 
-    public static ChangesViewModel ForCommit(IReadOnlyList<FileChange> files)
+    public static ChangesViewModel ForCommit(IReadOnlyList<FileChange> files, bool asTree = false)
     {
         var model = new ChangesViewModel
         {
+            AsTree = asTree,
             States = ["All changes", .. files.Select(file => file.Action).Distinct().Order(StringComparer.Ordinal)]
         };
         model.Update(files, reset: false);
@@ -37,6 +39,13 @@ internal sealed partial class ChangesViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool NoMatches { get; private set; }
+
+    // Shows the files under their folders instead of as a flat list.
+    [ObservableProperty]
+    public partial bool AsTree { get; set; }
+
+    [ObservableProperty]
+    public partial FileRows Rows { get; private set; } = [];
 
     [ObservableProperty]
     public partial bool Filtered { get; private set; }
@@ -60,6 +69,7 @@ internal sealed partial class ChangesViewModel : ObservableObject
 
     partial void OnQueryChanged(string? value) => ApplyFilter();
     partial void OnStateChanged(string value) => ApplyFilter();
+    partial void OnAsTreeChanged(bool value) => ApplyFilter();
 
     private void ApplyFilter()
     {
@@ -71,6 +81,8 @@ internal sealed partial class ChangesViewModel : ObservableObject
             .Select(file => new ChangeEntry(file, Staged: true)).ToArray();
         Filtered = State != States[0] || !string.IsNullOrEmpty(query);
         NoMatches = _files.Count > 0 && VisibleFiles.Count == 0;
+        // A search shows every match, whatever folders were closed.
+        Rows = FileRows.Create(VisibleFiles, AsTree, string.IsNullOrEmpty(query) ? _closed : new HashSet<string>());
         OnPropertyChanged(nameof(FileCount));
         OnPropertyChanged(nameof(HasFiles));
     }

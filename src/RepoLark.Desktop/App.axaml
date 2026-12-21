@@ -18,17 +18,27 @@
   <Application.DataTemplates>
     <!-- A changed file in the working tree or in a commit -->
     <DataTemplate x:DataType="local:ChangeEntry">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" ToolTip.Tip="{Binding Description}"
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="{Binding Indent}" ToolTip.Tip="{Binding Description}"
             AutomationProperties.Name="{Binding Description}">
         <Border Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
                 Classes.modified="{Binding IsModified}" Classes.renamed="{Binding IsRenamed}"
                 ToolTip.Tip="{Binding Kind}">
           <TextBlock Text="{Binding Badge}" />
         </Border>
-        <TextBlock Grid.Column="1" Classes="file" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-          <Run Text="{Binding File.FileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
+        <TextBlock Grid.Column="1" Classes="file" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+          <Run Text="{Binding File.FileName}" Foreground="{DynamicResource Text}" />
           <Run Text="{Binding Folder}" />
         </TextBlock>
+      </Grid>
+    </DataTemplate>
+    <!-- A folder in the tree view of those files -->
+    <DataTemplate x:DataType="local:FolderRow">
+      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" Margin="{Binding Indent}" Background="Transparent"
+            ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Automation}">
+        <local:LineIcon Width="12" Height="12" Data="{Binding Chevron}" Foreground="{DynamicResource Muted}" />
+        <local:LineIcon Grid.Column="1" Width="13" Height="13" Data="{x:Static local:Icons.Folder}" Foreground="{DynamicResource Muted}" />
+        <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="11" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
       </Grid>
     </DataTemplate>
   </Application.DataTemplates>
