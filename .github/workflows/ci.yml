@@ -1,5 +1,8 @@
 name: CI
 
+# The main ruleset requires every build-and-test check, so the workflow always runs: a paths filter
+# on the trigger would leave those checks pending and block the merge. Without code changes the jobs
+# skip their steps and pass.
 on:
   pull_request:
   push:
@@ -9,7 +12,41 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          # A pull request is checked out as its merge commit, whose first parent is the base branch.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        # Anything not listed here counts as code, as does a diff that cannot be computed.
+        run: |
+          if git diff --quiet --no-renames "$BASE" HEAD -- . \
+            ':(exclude)*.md' \
+            ':(exclude)docs' \
+            ':(exclude)design' \
+            ':(exclude).impeccable' \
+            ':(exclude).gitignore' \
+            ':(exclude).github/ISSUE_TEMPLATE' \
+            ':(exclude).github/CODEOWNERS' \
+            ':(exclude).github/dependabot.yml' \
+            ':(exclude).github/workflows/release.yml' \
+            ':(exclude)release-please-config.json' \
+            ':(exclude).release-please-manifest.json'
+          then
+            code=false
+          else
+            code=true
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   build-and-test:
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
@@ -22,19 +59,27 @@ jobs:
             runtime: osx-arm64
           - os: macos-15-intel
             runtime: osx-x64
-    runs-on: ${{ matrix.os }}
+    # With nothing to build, report the check from a Linux runner instead of waiting for each platform.
+    runs-on: ${{ needs.changes.outputs.code == 'true' && matrix.os || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/checkout@v7
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore RepoLark.sln
-      - run: dotnet build RepoLark.sln -c Release --no-restore
-      - run: dotnet test RepoLark.sln -c Release --no-build
-      - shell: pwsh
+      - if: needs.changes.outputs.code == 'true'
+        run: dotnet restore RepoLark.sln
+      - if: needs.changes.outputs.code == 'true'
+        run: dotnet build RepoLark.sln -c Release --no-restore
+      - if: needs.changes.outputs.code == 'true'
+        run: dotnet test RepoLark.sln -c Release --no-build
+      - if: needs.changes.outputs.code == 'true'
+        shell: pwsh
         run: ./build/publish.ps1 -Runtime ${{ matrix.runtime }}
-      - uses: actions/upload-artifact@v7
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: RepoLark-${{ matrix.runtime }}
           path: artifacts/RepoLark-*.*
