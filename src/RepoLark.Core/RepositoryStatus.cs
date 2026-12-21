@@ -2,6 +2,8 @@ namespace RepoLark.Core;
 
 public sealed record FileChange(string Path, string Code, string? OriginalPath = null)
 {
+    // The mode and object Git holds in the index, so that a change to staged content can be told apart.
+    public string? IndexEntry { get; init; }
     public bool Conflict => Code is "DD" or "AU" or "UD" or "UA" or "DU" or "AA" or "UU";
     public bool Staged => !Conflict && Code[0] is not ('.' or '?');
     public bool Unstaged => !Conflict && Code[1] is not ('.' or '?');
@@ -40,6 +42,14 @@ public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyL
     public int? Ahead { get; init; }
     public int? Behind { get; init; }
 
+    // Whether a commit would still take the same content to the same place.
+    public bool SameStagedAs(RepositoryStatus other)
+    {
+        static IEnumerable<(string, char, string?, string?)> Staged(RepositoryStatus status) => status.Files
+            .Where(f => f.Staged).Select(f => (f.Path, f.Code[0], f.OriginalPath, f.IndexEntry)).Order();
+        return Branch == other.Branch && Head == other.Head && Staged(this).SequenceEqual(Staged(other));
+    }
+
     public string Summary => Files.Count == 0 ? "Working tree clean" :
         $"{Files.Count(f => f.Staged)} staged    {Files.Count(f => f.Unstaged)} unstaged    " +
         $"{Files.Count(f => f.Code == "??")} untracked    " +
@@ -62,4 +72,12 @@ public interface IRepositoryReader
         string? baseId = null);
     Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token);
     Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token);
+}
+
+// Changes to a repository the user has trusted. Each call is made once, and hooks run as they would from Git itself.
+public interface IRepositoryWriter
+{
+    Task StageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token);
+    Task UnstageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token);
+    Task CommitAsync(Repository trustedRoot, string message, CancellationToken token);
 }
