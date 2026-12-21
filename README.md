@@ -58,8 +58,9 @@ exactly what they are about to commit.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
-   **Branches** lists local branches with the current one first, then remote
-   branches, tags and submodules. **Stashes** lists stashes. Both have a filter.
+   **Branches** shows one tree of local branches, remote branches, tags and
+   submodules, with names such as `feat/login` grouped into folders. The current
+   branch's folders start open. **Stashes** lists stashes. Both have a filter.
    Checkout is not available yet.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in
