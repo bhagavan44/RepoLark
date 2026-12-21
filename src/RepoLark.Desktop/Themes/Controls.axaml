@@ -42,6 +42,37 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
   </Style>
 
+  <Style Selector="Border.badge">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="BorderThickness" Value="1" />
+    <!-- Status colors are too weak on Selection in light mode. -->
+    <Setter Property="Background" Value="{DynamicResource Panel}" />
+    <Style Selector="^ > TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^.added">
+      <Setter Property="BorderBrush" Value="{DynamicResource Added}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Added}" />
+    </Style>
+    <Style Selector="^.removed">
+      <Setter Property="BorderBrush" Value="{DynamicResource Deleted}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Deleted}" />
+    </Style>
+    <Style Selector="^.modified">
+      <Setter Property="BorderBrush" Value="{DynamicResource Modified}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Modified}" />
+    </Style>
+    <Style Selector="^.renamed">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentFg}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
+    </Style>
+  </Style>
+
   <!-- Count pill -->
   <Style Selector="Border.pill">
     <Setter Property="Background" Value="{DynamicResource Panel2}" />
@@ -128,6 +159,15 @@
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DeletedBg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+    </Style>
   </Style>
 
   <Style Selector="Button.link">

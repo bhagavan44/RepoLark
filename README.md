@@ -15,10 +15,13 @@ exactly what they are about to commit.
 3. Review the current branch, upstream and working changes. The upstream counts
    use local tracking refs and can be stale. A file edited again after staging
    counts in both columns. Conflicts have a separate count.
-4. Filter working changes by status and type part of a path to narrow the list.
-   Search ignores case and matches either name of a renamed file. Counts always
-   cover the whole working tree. Filters survive refresh and history navigation.
-   **Clear** or switching repositories resets both filters.
+4. Select **Changes** for the staged and unstaged files. Type part of a path to
+   narrow both lists. Search ignores case and matches either name of a renamed
+   file. The count beside each heading shows how many files match, such as
+   "3 of 4". **Esc** clears the search. The eye button hides untracked files.
+   Both settings survive refresh and history navigation. Select a file to read its
+   diff. Staging, discarding and committing are not available yet, so those
+   controls are disabled.
 5. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** for the next 200 commits. The graph follows parents across pages.
    History labels local branches, remote-tracking branches and tags at their
