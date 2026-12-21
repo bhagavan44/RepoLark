@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:core="using:RepoLark.Core"
+             xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.DiffView">
   <Grid RowDefinitions="Auto,*">
     <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,8,14,6" ColumnSpacing="10">
@@ -13,10 +14,14 @@
         <TextBlock x:Name="RemovedCount" Classes="removed" VerticalAlignment="Center" Margin="0,0,6,0"
                    AutomationProperties.Name="Lines removed" ToolTip.Tip="Lines removed" />
         <TextBlock x:Name="HunkPosition" VerticalAlignment="Center" />
-        <Button x:Name="PreviousHunk" Click="JumpToHunk" AutomationProperties.Name="Previous hunk"
-                ToolTip.Tip="Previous hunk" Content="↑" />
-        <Button x:Name="NextHunk" Click="JumpToHunk" AutomationProperties.Name="Next hunk"
-                ToolTip.Tip="Next hunk" Content="↓" />
+        <Button x:Name="PreviousHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Previous hunk"
+                ToolTip.Tip="Previous hunk">
+          <local:LineIcon Data="{x:Static local:Icons.ChevronUp}" />
+        </Button>
+        <Button x:Name="NextHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Next hunk"
+                ToolTip.Tip="Next hunk">
+          <local:LineIcon Data="{x:Static local:Icons.ChevronDown}" />
+        </Button>
       </StackPanel>
     </Grid>
     <TextBlock Grid.Row="1" x:Name="Notice" IsVisible="False" TextWrapping="Wrap" TextAlignment="Center"
