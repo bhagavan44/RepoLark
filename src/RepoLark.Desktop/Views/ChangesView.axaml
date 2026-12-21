@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
+             x:Class="RepoLark.Desktop.ChangesView">
+  <UserControl.Styles>
+    <Style Selector="ListBox.changes ListBoxItem">
+      <Setter Property="Padding" Value="12,2" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+  </UserControl.Styles>
+  <Grid x:Name="Panes" Background="{DynamicResource Panel}">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="320" MinWidth="220" MaxWidth="560" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" MinWidth="200" />
+    </Grid.ColumnDefinitions>
+    <Grid x:Name="ChangePanel" x:DataType="local:WorkingChangesViewModel" Background="{DynamicResource Panel}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" MinHeight="64" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" MinHeight="64" />
+      </Grid.RowDefinitions>
+      <Grid ColumnDefinitions="*,Auto,Auto" Margin="8" ColumnSpacing="2">
+        <TextBox x:Name="PathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter files"
+                 AutomationProperties.Name="Filter by path">
+          <TextBox.InnerLeftContent>
+            <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <Button Grid.Column="1" x:Name="ClearFilters" Classes="iconButton" Command="{Binding ClearCommand}"
+                IsVisible="{Binding Filtered}" AutomationProperties.Name="Clear filter" ToolTip.Tip="Clear filter">
+          <local:LineIcon Data="{x:Static local:Icons.Close}" />
+        </Button>
+        <ToggleButton Grid.Column="2" x:Name="UntrackedToggle" Classes="iconButton"
+                      IsChecked="{Binding ShowUntracked, Mode=TwoWay}"
+                      AutomationProperties.Name="Show untracked files" ToolTip.Tip="Show untracked files">
+          <local:LineIcon Data="{x:Static local:Icons.Eye}" />
+        </ToggleButton>
+      </Grid>
+      <Grid Grid.Row="1" RowDefinitions="Auto,*">
+        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}"
+                BorderThickness="0,1" Padding="12,4">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Unstaged" FontWeight="SemiBold" />
+              <TextBlock x:Name="UnstagedCount" Text="{Binding UnstagedCount}" Foreground="{DynamicResource Muted}" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="StageAll" Classes="sectionAction" Content="Stage All" IsEnabled="False"
+                    ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
+          </Grid>
+        </Border>
+        <TextBlock Grid.Row="1" x:Name="NoUnstaged" Text="{Binding UnstagedEmpty}" TextWrapping="Wrap"
+                   IsVisible="{Binding UnstagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Margin="12" Foreground="{DynamicResource Muted}" />
+        <ListBox Grid.Row="1" x:Name="Unstaged" Classes="changes" Background="Transparent" BorderThickness="0"
+                 SelectionChanged="SelectChange" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ItemsSource="{Binding Unstaged}" AutomationProperties.Name="Unstaged changes">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:ChangeEntry">
+              <Grid ColumnDefinitions="18,*" ColumnSpacing="8" ToolTip.Tip="{Binding Description}"
+                    AutomationProperties.Name="{Binding Description}">
+                <TextBlock Text="{Binding Badge}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Classes.added="{Binding IsAdded}"
+                           Classes.removed="{Binding IsRemoved}" Classes.modified="{Binding IsModified}"
+                           Classes.renamed="{Binding IsRenamed}" />
+                <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                  <Run Text="{Binding File.FileName}" FontWeight="SemiBold" />
+                  <Run Text="{Binding File.PathContext, StringFormat=' {0}'}" FontSize="12" />
+                </TextBlock>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+      <GridSplitter Grid.Row="2" Height="5" Background="Transparent" ResizeDirection="Rows"
+                    HorizontalAlignment="Stretch" AutomationProperties.Name="Resize file lists" />
+      <Grid Grid.Row="3" RowDefinitions="Auto,*">
+        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}"
+                BorderThickness="0,1" Padding="12,4">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Staged" FontWeight="SemiBold" />
+              <TextBlock x:Name="StagedCount" Text="{Binding StagedCount}" Foreground="{DynamicResource Muted}" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="UnstageAll" Classes="sectionAction" Content="Unstage All"
+                    IsEnabled="False" ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
+          </Grid>
+        </Border>
+        <TextBlock Grid.Row="1" x:Name="NoStaged" Text="{Binding StagedEmpty}" TextWrapping="Wrap"
+                   IsVisible="{Binding StagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Margin="12" Foreground="{DynamicResource Muted}" />
+        <ListBox Grid.Row="1" x:Name="Staged" Classes="changes" Background="Transparent" BorderThickness="0"
+                 SelectionChanged="SelectChange" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ItemsSource="{Binding Staged}" AutomationProperties.Name="Staged changes">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:ChangeEntry">
+              <Grid ColumnDefinitions="18,*" ColumnSpacing="8" ToolTip.Tip="{Binding Description}"
+                    AutomationProperties.Name="{Binding Description}">
+                <TextBlock Text="{Binding Badge}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Classes.added="{Binding IsAdded}"
+                           Classes.removed="{Binding IsRemoved}" Classes.modified="{Binding IsModified}"
+                           Classes.renamed="{Binding IsRenamed}" />
+                <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                  <Run Text="{Binding File.FileName}" FontWeight="SemiBold" />
+                  <Run Text="{Binding File.PathContext, StringFormat=' {0}'}" FontSize="12" />
+                </TextBlock>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Grid>
+    <GridSplitter Grid.Column="1" Width="5" Background="Transparent" ResizeDirection="Columns"
+                  AutomationProperties.Name="Resize file lists panel" />
+    <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" IsHitTestVisible="False"
+            Background="{DynamicResource Border}" />
+    <Grid Grid.Column="2" RowDefinitions="*,Auto">
+      <Grid>
+        <StackPanel x:Name="WorkingEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14">
+          <Image Width="88" Height="88" Opacity="0.3" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="RepoLark logo" />
+          <TextBlock x:Name="WorkingHint" HorizontalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource Muted}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+        <local:DiffView x:Name="WorkingDiff" IsVisible="False" />
+      </Grid>
+      <Border Grid.Row="1" x:Name="CommitPanel" Background="{DynamicResource Panel}"
+              BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,10">
+        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+          <TextBox x:Name="CommitSubject" PlaceholderText="Commit subject" IsEnabled="False"
+                   AutomationProperties.Name="Commit subject" />
+          <TextBox Grid.Row="1" x:Name="CommitDescription" Classes="description" PlaceholderText="Description"
+                   AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="120" IsEnabled="False"
+                   AutomationProperties.Name="Commit description" />
+          <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <CheckBox x:Name="Amend" Content="Amend" IsEnabled="False" />
+            <TextBlock Grid.Column="1" x:Name="CommitNote" Text="Committing is not available yet."
+                       FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <SplitButton Grid.Column="2" x:Name="CommitButton" Content="Commit and Push" IsEnabled="False"
+                         ToolTip.Tip="Committing is not available yet" ToolTip.ShowOnDisabled="True">
+              <SplitButton.Flyout>
+                <MenuFlyout>
+                  <MenuItem Header="Commit" />
+                  <MenuItem Header="Commit and Push" />
+                </MenuFlyout>
+              </SplitButton.Flyout>
+            </SplitButton>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>
