@@ -107,12 +107,32 @@ public sealed class GitReader(string executable) : IRepositoryReader
         return labels.ToDictionary(pair => pair.Key, pair => string.Join(" · ", pair.Value));
     }
 
-    public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token) =>
+    private static string[] Revisions(Commit commit, string? baseId)
+    {
+        if (!IsId(commit.Id) || !commit.Parents.All(IsId)) throw new InvalidDataException();
+        if (baseId != null && !IsId(baseId)) throw new InvalidDataException();
+        var from = baseId ?? commit.Parents.FirstOrDefault();
+        return from == null ? [commit.Id] : [from, commit.Id];
+    }
+
+    public Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,
+        string? baseId = null) =>
+        Task.Run(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            string[] paths = file.OriginalPath == null ? [file.Path] : [file.OriginalPath, file.Path];
+            var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
+                ["--literal-pathspecs", "diff-tree", "--root", "-r", "--no-commit-id", "-p", "-M",
+                 "--no-color", "--no-ext-diff", "--no-textconv", .. Revisions(commit, baseId), "--", .. paths]);
+            return Encoding.UTF8.GetString(output);
+        }, token);
+
+    public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
+        string? baseId = null) =>
         Task.Run<IReadOnlyList<FileChange>>(async () =>
         {
             var root = ValidateRoot(trustedRoot);
-            if (!IsId(commit.Id) || !commit.Parents.All(IsId)) throw new InvalidDataException();
-            string[] revisions = commit.Parents.Length == 0 ? [commit.Id] : [commit.Parents[0], commit.Id];
+            var revisions = Revisions(commit, baseId);
             var output = await RunAsync(root, token, ["diff-tree", "--root", "-r", "--no-commit-id",
                 "--name-status", "-z", "-M", "--no-ext-diff", "--no-textconv", .. revisions, "--"]);
             var fields = Encoding.UTF8.GetString(output).Split('\0');
@@ -136,7 +156,10 @@ public sealed class GitReader(string executable) : IRepositoryReader
 
     private static bool IsId(string value) => value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
-    private async Task<byte[]> RunAsync(string directory, CancellationToken token, params string[] arguments)
+    private Task<byte[]> RunAsync(string directory, CancellationToken token, params string[] arguments) =>
+        RunLimitedAsync(directory, token, 16 * 1024 * 1024, arguments);
+
+    private async Task<byte[]> RunLimitedAsync(string directory, CancellationToken token, int limit, string[] arguments)
     {
         token.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
@@ -173,12 +196,12 @@ public sealed class GitReader(string executable) : IRepositoryReader
         int size;
         while ((size = await process.StandardOutput.BaseStream.ReadAsync(buffer)) > 0)
         {
-            if (output.Length + size > 16 * 1024 * 1024)
+            if (output.Length + size > limit)
             {
                 Stop();
                 await process.WaitForExitAsync();
                 await errors;
-                throw new InvalidDataException("Git output exceeded 16 MiB.");
+                throw new InvalidDataException($"Git output exceeded {limit / 1024 / 1024} MiB.");
             }
             output.Write(buffer, 0, size);
         }
