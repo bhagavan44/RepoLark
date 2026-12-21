@@ -40,7 +40,14 @@
       </Style>
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,Auto,*" Background="{DynamicResource Panel}">
+  <Panel Background="{DynamicResource Panel}">
+  <!-- Shown until the first read succeeds -->
+  <StackPanel x:Name="Pending" Spacing="10" MaxWidth="480" VerticalAlignment="Center">
+    <TextBlock x:Name="PendingName" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    <TextBlock x:Name="PendingText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
+    <Button x:Name="Retry" Content="Try again" HorizontalAlignment="Center" IsVisible="False" Click="TryAgain" />
+  </StackPanel>
+  <Grid x:Name="Body" IsVisible="False" RowDefinitions="Auto,Auto,*">
     <Border Padding="20,16" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="16">
         <StackPanel Spacing="4" VerticalAlignment="Center">
@@ -79,21 +86,10 @@
             </StackPanel>
           </Button>
         </StackPanel>
-        <!-- Theme and settings move to the tab strip once it exists. -->
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button x:Name="Refresh" Classes="iconButton" Click="Reload"
-                  AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh (F5)">
-            <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
-          </Button>
-          <Button x:Name="ThemeToggle" Classes="iconButton"
-                  AutomationProperties.Name="{DynamicResource ThemeToggleText}" ToolTip.Tip="{DynamicResource ThemeToggleText}">
-            <local:LineIcon Data="{DynamicResource ThemeToggleIcon}" />
-          </Button>
-          <Button x:Name="Settings" Classes="iconButton"
-                  AutomationProperties.Name="Settings" ToolTip.Tip="Theme and folder">
-            <local:LineIcon Data="{x:Static local:Icons.Settings}" />
-          </Button>
-        </StackPanel>
+        <Button Grid.Column="3" x:Name="Refresh" Classes="iconButton" Click="Reload"
+                AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh (F5)">
+          <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
+        </Button>
       </Grid>
     </Border>
     <Border Grid.Row="1" Padding="12,0,20,0" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
@@ -127,4 +123,5 @@
     <local:BranchesView Grid.Row="2" x:Name="Branches" IsVisible="False" />
     <local:StashesView Grid.Row="2" x:Name="Stashes" IsVisible="False" />
   </Grid>
+  </Panel>
 </UserControl>

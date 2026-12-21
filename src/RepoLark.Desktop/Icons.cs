@@ -10,6 +10,10 @@ internal static class Icons
     private static string Circle(double x, double y, double r) =>
         FormattableString.Invariant($" M{x - r},{y}a{r},{r} 0 1,0 {2 * r},0a{r},{r} 0 1,0 {-2 * r},0");
 
+    // A 6.5 unit square with 1.5 unit corners.
+    private static string Tile(double x, double y) => FormattableString.Invariant(
+        $" M{x + 1.5},{y}h3.5a1.5,1.5 0 0,1 1.5,1.5v3.5a1.5,1.5 0 0,1 -1.5,1.5h-3.5a1.5,1.5 0 0,1 -1.5,-1.5v-3.5a1.5,1.5 0 0,1 1.5,-1.5Z");
+
     public static Geometry Branch { get; } = Parse(
         "M6,8V16 M18,10C18,14 14,15 8,16" + Circle(6, 6, 2) + Circle(6, 18, 2) + Circle(18, 8, 2));
     public static Geometry Tag { get; } = Parse(
@@ -33,6 +37,9 @@ internal static class Icons
     public static Geometry Eye { get; } = Parse(
         "M2,12C5,6.5 8.5,5 12,5C15.5,5 19,6.5 22,12C19,17.5 15.5,19 12,19C8.5,19 5,17.5 2,12Z" + Circle(12, 12, 3));
     public static Geometry Close { get; } = Parse("M6,6L18,18 M18,6L6,18");
+    public static Geometry Plus { get; } = Parse("M12,5V19 M5,12H19");
+    public static Geometry Grid { get; } = Parse(
+        Tile(4, 4) + Tile(13.5, 4) + Tile(4, 13.5) + Tile(13.5, 13.5));
     public static Geometry ChevronUp { get; } = Parse("M6,15L12,9L18,15");
     public static Geometry ChevronDown { get; } = Parse("M6,9L12,15L18,9");
 }

@@ -18,8 +18,10 @@ public class AppStateTests
         Assert.Equal(0, store.Saves);
 
         var status = new RepositoryStatus("main", "No upstream", []);
-        state.Remember(new(Folder("Orchard") + Path.DirectorySeparatorChar), status);
-        state.Remember(new(Folder("Meadow")), status);
+        state.Remember(state.Get(Folder("Orchard") + Path.DirectorySeparatorChar), status);
+        var added = state.Get(Folder("Meadow"));
+        Assert.False(state.IsTrusted(added));
+        state.Remember(added, status);
         Assert.Equal(["Orchard", "Meadow"], state.Repositories.Select(r => r.Name));
         Assert.Same(status, state.Repositories[0].Status);
 
@@ -38,16 +40,50 @@ public class AppStateTests
         };
         var state = new AppState(store);
         var reader = new SummaryReader();
-        await state.RefreshAsync(reader, TestContext.Current.CancellationToken);
+        await state.RefreshAsync(state.Repositories, reader, TestContext.Current.CancellationToken);
         Assert.Equal(12, reader.Calls);
         Assert.InRange(reader.MostAtOnce, 1, 4);
         Assert.All(state.Repositories, r => Assert.Equal(("GitHub", 2, null), (r.Remote, r.Status!.Ahead, r.Problem)));
 
         reader.Missing = "r3";
-        await state.RefreshAsync(reader, TestContext.Current.CancellationToken);
+        await state.RefreshAsync(state.Repositories, reader, TestContext.Current.CancellationToken);
         var missing = Assert.Single(state.Repositories, r => r.Problem != null);
         Assert.Equal(("r3", "Folder not found", 2), (missing.Name, missing.Problem, missing.Status!.Ahead));
         Assert.Equal(0, store.Saves);
+    }
+
+    [Fact]
+    public void TabsFocusExistingRepositoriesCloseToTheLeftAndRestore()
+    {
+        var store = new Store();
+        var shell = new ShellViewModel(new(store));
+        var status = new RepositoryStatus("main", "No upstream", []);
+        var tabs = new[] { "Orchard", "Meadow", "Grove" }.Select(name => shell.Open(Folder(name))).ToArray();
+        Assert.Empty(store.State.OpenTabs); // Nothing is trusted yet.
+        foreach (var tab in tabs[..2]) shell.State.Remember(tab.Item, status);
+        shell.Save();
+        Assert.Equal([Folder("Orchard"), Folder("Meadow")], store.State.OpenTabs);
+        Assert.Null(store.State.ActiveTab);
+
+        Assert.Same(tabs[0], shell.Open(Folder("Orchard")));
+        Assert.Equal(4, shell.Tabs.Count);
+        shell.Step(-1);
+        Assert.Same(shell.Home, shell.ActiveTab);
+        shell.Step(-1);
+        Assert.Same(tabs[2], shell.ActiveTab);
+        shell.Close(tabs[2]);
+        Assert.Same(tabs[1], shell.ActiveTab);
+        shell.Close(tabs[0]);
+        Assert.Same(tabs[1], shell.ActiveTab);
+
+        var restored = new ShellViewModel(new(store));
+        restored.Restore();
+        Assert.Equal("Meadow", Assert.IsType<RepositoryTab>(restored.ActiveTab).Item.Name);
+        restored.Forget(((RepositoryTab)restored.ActiveTab).Item);
+        Assert.Same(restored.Home, restored.ActiveTab);
+        Assert.Empty(store.State.OpenTabs);
+        Assert.Equal(["Orchard"], store.State.Repositories.Select(r => Path.GetFileName(r.Path)));
+        Assert.False(restored.State.IsTrusted(restored.State.Get(Folder("Meadow"))));
     }
 
     [Fact]
