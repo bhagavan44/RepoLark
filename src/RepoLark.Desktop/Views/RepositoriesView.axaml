@@ -47,6 +47,7 @@
         <TextBlock Text="Repositories" FontSize="26" FontWeight="Bold" LetterSpacing="-0.52" />
         <TextBlock x:Name="Summary" Text="{Binding Summary}" IsVisible="{Binding HasRepositories}" FontSize="14"
                    FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+        <local:ErrorNote x:Name="Problem" HorizontalAlignment="Left" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
         <Button x:Name="Scan" Classes="header" IsEnabled="False" ToolTip.Tip="Scanning a folder is not available yet">

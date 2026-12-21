@@ -39,6 +39,7 @@ public partial class CommitView : UserControl
     internal void Hide()
     {
         ClearDiff();
+        Problem.Text = null;
         BaseId = null;
         IsVisible = false;
     }

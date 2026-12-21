@@ -45,52 +45,56 @@
   <StackPanel x:Name="Pending" Spacing="10" MaxWidth="480" VerticalAlignment="Center">
     <TextBlock x:Name="PendingName" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
     <TextBlock x:Name="PendingText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
+    <local:ErrorNote x:Name="PendingProblem" HorizontalAlignment="Center" />
     <Button x:Name="Retry" Content="Try again" HorizontalAlignment="Center" IsVisible="False" Click="TryAgain" />
   </StackPanel>
   <Grid x:Name="Body" IsVisible="False" RowDefinitions="Auto,Auto,*">
     <Border Padding="20,16" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="16">
-        <StackPanel Spacing="4" VerticalAlignment="Center">
-          <TextBlock x:Name="Project" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="20" FontWeight="Bold"
-                     TextTrimming="CharacterEllipsis" />
-          <TextBlock x:Name="RepositoryPath" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="12"
-                     Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-        <Button Grid.Column="1" x:Name="BranchPicker" Classes="action" Click="ShowBranches"
-                AutomationProperties.Name="{Binding #Branch.Text, StringFormat='Branch {0}'}"
-                ToolTip.Tip="{Binding #Branch.Text}">
-          <StackPanel>
-            <local:LineIcon Data="{x:Static local:Icons.Branch}" />
-            <TextBlock x:Name="Branch" FontSize="12" MaxWidth="200" TextTrimming="CharacterEllipsis"
-                       VerticalAlignment="Center" />
-            <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="4" VerticalAlignment="Center">
+            <TextBlock x:Name="Project" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="20" FontWeight="Bold"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="RepositoryPath" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="12"
+                       Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
-        </Button>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button x:Name="Fetch" Classes="action" IsEnabled="False" ToolTip.Tip="Fetching is not available yet">
+          <Button Grid.Column="1" x:Name="BranchPicker" Classes="action" Click="ShowBranches"
+                  AutomationProperties.Name="{Binding #Branch.Text, StringFormat='Branch {0}'}"
+                  ToolTip.Tip="{Binding #Branch.Text}">
             <StackPanel>
-              <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
-              <TextBlock Text="Fetch" />
+              <local:LineIcon Data="{x:Static local:Icons.Branch}" />
+              <TextBlock x:Name="Branch" FontSize="12" MaxWidth="200" TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+              <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
             </StackPanel>
           </Button>
-          <Button x:Name="Pull" Classes="action" IsEnabled="False" ToolTip.Tip="Pulling is not available yet">
-            <StackPanel>
-              <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
-              <TextBlock x:Name="PullText" Text="Pull" FontFeatures="+tnum" />
-            </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button x:Name="Fetch" Classes="action" IsEnabled="False" ToolTip.Tip="Fetching is not available yet">
+              <StackPanel>
+                <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
+                <TextBlock Text="Fetch" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="Pull" Classes="action" IsEnabled="False" ToolTip.Tip="Pulling is not available yet">
+              <StackPanel>
+                <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
+                <TextBlock x:Name="PullText" Text="Pull" FontFeatures="+tnum" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="Push" Classes="action" IsEnabled="False" ToolTip.Tip="Pushing is not available yet">
+              <StackPanel>
+                <local:LineIcon Data="{x:Static local:Icons.ArrowUp}" />
+                <TextBlock x:Name="PushText" Text="Push" FontFeatures="+tnum" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <Button Grid.Column="3" x:Name="Refresh" Classes="iconButton" Click="Reload"
+                  AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh (F5)">
+            <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
           </Button>
-          <Button x:Name="Push" Classes="action" IsEnabled="False" ToolTip.Tip="Pushing is not available yet">
-            <StackPanel>
-              <local:LineIcon Data="{x:Static local:Icons.ArrowUp}" />
-              <TextBlock x:Name="PushText" Text="Push" FontFeatures="+tnum" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-        <Button Grid.Column="3" x:Name="Refresh" Classes="iconButton" Click="Reload"
-                AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh (F5)">
-          <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
-        </Button>
-      </Grid>
+        </Grid>
+        <local:ErrorNote x:Name="Problem" />
+      </StackPanel>
     </Border>
     <Border Grid.Row="1" Padding="12,0,20,0" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="Auto,*">
