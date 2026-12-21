@@ -22,12 +22,14 @@ internal sealed class ShellViewModel : ObservableObject
     public ShellViewModel(AppState state)
     {
         State = state;
+        Repositories = new(state);
         Home = new();
         Tabs = [Home];
         _activeTab = Home;
     }
 
     public AppState State { get; }
+    public RepositoryListViewModel Repositories { get; }
     public HomeTab Home { get; }
     public ObservableCollection<ShellTab> Tabs { get; }
 
@@ -36,8 +38,12 @@ internal sealed class ShellViewModel : ObservableObject
         get => _activeTab;
         set
         {
+            var previous = _activeTab;
             // The strip clears its selection for a moment while tabs change.
-            if (value != null && SetProperty(ref _activeTab, value)) Save();
+            if (value == null || !SetProperty(ref _activeTab, value)) return;
+            if (previous is RepositoryTab left) left.Item.IsActive = false;
+            if (value is RepositoryTab entered) entered.Item.IsActive = true;
+            Save();
         }
     }
 

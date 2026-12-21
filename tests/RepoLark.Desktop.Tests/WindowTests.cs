@@ -934,7 +934,7 @@ public class WindowTests
             window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
             window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.Width = 1250;
+            window.Width = 1530;
             window.UpdateLayout();
             Capture(window, $"{window.ActualThemeVariant.Key}-wide");
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.IsEffectivelyVisible);
@@ -945,7 +945,7 @@ public class WindowTests
             window.CaptureRenderedFrame()?.Dispose();
             Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.IsVisible);
             Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex);
-            window.Width = 1300;
+            window.Width = 1580;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
             window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 1;
@@ -1048,6 +1048,111 @@ public class WindowTests
         finally
         {
             next.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SidebarFindsAndOpensRepositories(int mode)
+    {
+        static string Folder(string name) => Path.Combine(Path.GetTempPath(), "RepoLark-tests", name);
+        var store = new Store
+        {
+            State = new()
+            {
+                Theme = (ThemePreference)mode,
+                Repositories = [.. new[] { "Orchard", "Meadow", "a-repository-with-a-very-long-name-that-has-to-be-shortened" }
+                    .Select(name => new SavedRepository(Folder(name), name == "Meadow", default))],
+                OpenTabs = [Folder("Orchard")],
+                ActiveTab = Folder("Orchard")
+            }
+        };
+        var reader = new Reader { Files = [new("src/Sidebar.cs", ".M")] };
+        var window = new MainWindow(reader, store);
+        window.Show();
+        try
+        {
+            var theme = window.ActualThemeVariant.Key;
+            var sidebar = window.Sidebar;
+            var state = window.Shell.State;
+            window.UpdateLayout();
+            Button[] Rows() => sidebar.List.GetVisualDescendants().OfType<Button>().ToArray();
+            string[] Names() => Rows().Select(row => ((RepositoryItem)row.DataContext!).Name).ToArray();
+            string Active() => ((RepositoryItem)Assert.Single(Rows(), row => row.Classes.Contains("active")).DataContext!).Name;
+            Assert.Equal(280, sidebar.Bounds.Width);
+            Assert.Equal(["Meadow", "a-repository-with-a-very-long-name-that-has-to-be-shortened", "Orchard"], Names());
+            Assert.Equal("Orchard", Active());
+            state.Get(Folder("Meadow")).Status = new("main", "", []) { Upstream = "origin/main", Ahead = 0, Behind = 3 };
+            state.Get(Folder("Orchard")).Status = new("feature/sidebar", "", [new("a", ".M"), new("b", "M.")]) { Ahead = 2, Behind = 1 };
+            window.UpdateLayout();
+            Assert.All(Rows(), row => Assert.InRange(row.Bounds.Width, 1, 256));
+            Capture(window, $"{theme}-sidebar");
+
+            // Opens a tab once, then focuses it.
+            Rows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.Shell.Tabs.Count);
+            Assert.Equal("Meadow", window.ActiveView!.Workspace.Project.Text);
+            Assert.Equal("Meadow", Active());
+            Rows()[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Rows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.Shell.Tabs.Count);
+
+            // The filters are one tab stop and so are the rows. The arrow keys move between rows without opening them.
+            Assert.True(sidebar.Search.Focus());
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(sidebar.Filters.IsKeyboardFocusWithin);
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(Rows()[0].IsFocused, window.FocusManager?.GetFocusedElement()?.ToString());
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            Assert.True(Rows()[1].IsFocused, window.FocusManager?.GetFocusedElement()?.ToString());
+            Capture(window, $"{theme}-sidebar-focus");
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.False(sidebar.IsKeyboardFocusWithin);
+            Assert.Equal("Meadow", Active());
+
+            sidebar.Search.Focus();
+            sidebar.Search.Text = "nothing like this";
+            window.UpdateLayout();
+            Assert.Empty(Rows());
+            Assert.Equal("No repositories match \"nothing like this\".", sidebar.Empty.Text);
+            Assert.True(sidebar.Empty.IsEffectivelyVisible);
+            Capture(window, $"{theme}-sidebar-empty");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.UpdateLayout();
+            Assert.Equal("", sidebar.Search.Text);
+            Assert.Equal(3, Rows().Length);
+            Assert.False(sidebar.Empty.IsVisible);
+            sidebar.Filters.SelectedIndex = 1;
+            window.UpdateLayout();
+            Assert.Equal(["Meadow"], Names());
+
+            // The search and filter stay while the home tab is open.
+            sidebar.Manage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.Home.IsVisible);
+            Assert.False(sidebar.IsEffectivelyVisible);
+            Assert.All(state.Repositories, r => Assert.False(r.IsActive));
+            window.OpenFolder(Folder("Orchard"));
+            window.UpdateLayout();
+            Assert.True(sidebar.IsEffectivelyVisible);
+            Assert.Equal(["Meadow"], Names());
+            sidebar.Filters.SelectedIndex = 0;
+
+            // A folder that is not trusted yet is not listed.
+            window.OpenFolder(Folder("Grove"));
+            window.UpdateLayout();
+            Assert.Equal(3, Rows().Length);
+            Assert.All(Rows(), row => Assert.DoesNotContain("active", row.Classes));
+            await window.ActiveView!.TrustAsync();
+            window.UpdateLayout();
+            Assert.Equal("Grove", Active());
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            Capture(window, $"{theme}-sidebar-small");
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

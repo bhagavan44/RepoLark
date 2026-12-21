@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.SidebarView"
+             x:DataType="local:ShellViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.repository">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="8" />
+        </FocusAdornerTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Hover}" />
+      </Style>
+      <Style Selector="^ local|LineIcon.folder">
+        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+      </Style>
+      <Style Selector="^ TextBlock.branch">
+        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+      </Style>
+    </Style>
+    <Style Selector="Button.repository.active">
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter, ^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Selection}" />
+      </Style>
+      <Style Selector="^ local|LineIcon.folder">
+        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      </Style>
+      <!-- Faint is too weak on Selection in dark mode. -->
+      <Style Selector="^ TextBlock.branch">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      </Style>
+    </Style>
+    <Style Selector="local|LineIcon.pin">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+  </UserControl.Styles>
+  <Border Background="{DynamicResource Chrome}" Padding="12,16,12,0">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="4,0">
+        <TextBlock x:Name="Heading" FontSize="12" FontWeight="SemiBold" LetterSpacing="0.48" VerticalAlignment="Center"
+                   Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis">
+          <Run Text="REPOSITORIES" />
+          <Run Text="{Binding State.Repositories.Count, StringFormat='· {0}', Mode=OneWay}" FontWeight="Medium"
+               Foreground="{DynamicResource Faint}" />
+        </TextBlock>
+        <Button Grid.Column="1" x:Name="Manage" Classes="link" Content="Manage" Click="ShowHome"
+                AutomationProperties.Name="Manage repositories" ToolTip.Tip="Show all repositories" />
+      </Grid>
+      <TextBox Grid.Row="1" x:Name="Search" Text="{Binding Repositories.Query, Mode=TwoWay}"
+               PlaceholderText="Search name, path or branch" AutomationProperties.Name="Search repositories">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding Repositories.ClearQueryCommand}" />
+        </TextBox.KeyBindings>
+        <TextBox.InnerLeftContent>
+          <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <ListBox Grid.Row="2" x:Name="Filters" Classes="chips" ItemsSource="{Binding Repositories.Filters}"
+               SelectedItem="{Binding Repositories.Filter, Mode=TwoWay}" AutomationProperties.Name="Filter repositories">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:RepositoryFilter">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="{Binding Label}" />
+              <TextBlock Classes="count" Text="{Binding Count}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Grid.Row="3" x:Name="Empty" Text="{Binding Repositories.EmptyText}" Margin="4,8" LineHeight="20" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Muted}" VerticalAlignment="Top" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Repositories.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <!-- The scroll bar uses the space beside the rows. Tab stops here once and the arrow keys move between rows. -->
+      <ScrollViewer Grid.Row="3" Margin="0,0,-12,0" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="List" ItemsSource="{Binding Repositories.Items}" Margin="0,0,12,12"
+                      KeyboardNavigation.TabNavigation="Once" XYFocus.NavigationModes="Keyboard"
+                      AutomationProperties.Name="Repositories">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:RepositoryItem">
+              <Button Classes="repository" Classes.active="{Binding IsActive}" Click="OpenItem"
+                      ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Description}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                  <local:LineIcon Classes="folder" Data="{x:Static local:Icons.Folder}" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <local:LineIcon Grid.Column="1" Classes="pin" Width="11" Height="11" Data="{x:Static local:Icons.Pin}"
+                                      IsVisible="{Binding IsPinned}" />
+                    </Grid>
+                    <TextBlock Classes="branch" Text="{Binding Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="3">
+                    <TextBlock Classes="modified" Text="{Binding ChangesText}" IsVisible="{Binding IsDirty}" FontSize="11"
+                               FontWeight="SemiBold" FontFeatures="+tnum" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding SyncText}" FontSize="11" FontFeatures="+tnum" HorizontalAlignment="Right"
+                               Foreground="{DynamicResource Muted}"
+                               IsVisible="{Binding SyncText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</UserControl>

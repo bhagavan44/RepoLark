@@ -8,10 +8,22 @@
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
   <Grid RowDefinitions="Auto,*,Auto">
     <local:TabStripView x:Name="TabStrip" />
-    <!-- One view per open tab. Only the active one is visible, so switching tabs reloads nothing. -->
-    <Panel Grid.Row="1" x:Name="Views">
-      <local:RepositoriesView x:Name="Home" />
-    </Panel>
+    <local:RepositoriesView Grid.Row="1" x:Name="Home" />
+    <Grid Grid.Row="1" x:Name="Workspaces" IsVisible="False">
+      <Grid.ColumnDefinitions>
+        <!-- 320 leaves room for the workspace header in the smallest window. -->
+        <ColumnDefinition Width="280" MinWidth="220" MaxWidth="320" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <local:SidebarView x:Name="Sidebar" />
+      <Border Grid.Column="1" Width="1" Background="{DynamicResource Border}" />
+      <!-- One view per open tab. Only the active one is visible, so switching tabs reloads nothing. -->
+      <Panel Grid.Column="2" x:Name="Views" />
+      <!-- Lies over the line between the panes, so it takes no space of its own. -->
+      <GridSplitter Grid.Column="1" Width="5" Margin="-2,0" Background="Transparent" ResizeDirection="Columns"
+                    AutomationProperties.Name="Resize repository list" />
+    </Grid>
     <Border Grid.Row="2" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}"
             BorderThickness="0,1,0,0" Padding="24,8">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
