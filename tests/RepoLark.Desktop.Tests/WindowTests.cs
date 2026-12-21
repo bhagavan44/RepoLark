@@ -1589,11 +1589,16 @@ public class WindowTests
             Assert.Single(store.State.Repositories);
             // A later failure shows under the header, and the next good read takes it away.
             reader.FailStatus = true;
+            reader.Detail = "fatal: bad config line 1 in file .git/config";
             await workspace.LoadAsync(workspace.Repository!);
             Assert.True(workspace.Problem.IsEffectivelyVisible);
+            Assert.StartsWith("Cannot read status", workspace.Problem.Text);
+            Assert.Equal(reader.Detail, workspace.Problem.Detail);
+            Capture(window, "tabs-git-message");
             reader.FailStatus = false;
             await workspace.LoadAsync(workspace.Repository!);
             Assert.False(workspace.Problem.IsVisible);
+            Assert.Null(workspace.Problem.Detail);
         }
         finally
         {
@@ -1669,6 +1674,8 @@ public class WindowTests
     {
         public bool FailFiles { get; set; }
         public bool FailStatus { get; set; }
+        // What Git said, for a failed status read.
+        public string? Detail { get; set; }
 
         public string? BaseId { get; private set; }
         public string? DiffBaseId { get; private set; }
@@ -1781,7 +1788,7 @@ public class WindowTests
         public async Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token)
         {
             Calls++;
-            if (FailStatus) throw new IOException();
+            if (FailStatus) throw Detail == null ? new IOException() : new GitException("Git command failed.", Detail);
             if (Files != null)
                 return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : Head);
             if (Calls == 2) await Task.Delay(Timeout.Infinite, token);

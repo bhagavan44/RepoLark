@@ -23,6 +23,8 @@ public partial class WorkspaceView : UserControl
     {
         InitializeComponent();
         Branches.DataContext = Stashes.DataContext = _refs;
+        // The header note takes its height from the view below, so it shows three to eight lines of Git's message.
+        SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
         LocalView.FileSelected += async entry =>
         {
             if (Repository != null) await LoadAsync(Repository, change: entry);
@@ -224,8 +226,9 @@ public partial class WorkspaceView : UserControl
             };
             // The status bar keeps saying how old the data on screen is. The error goes where the read failed.
             Report(_lastRefresh);
-            if (Repository == null) PendingProblem.Text = error;
-            else (area ?? (readingHistory ? HistoryView.Problem : Problem)).Text = error;
+            var note = Repository == null ? PendingProblem : area ?? (readingHistory ? HistoryView.Problem : Problem);
+            note.Text = error;
+            note.Detail = (ex as GitException)?.Detail;
         }
         finally
         {

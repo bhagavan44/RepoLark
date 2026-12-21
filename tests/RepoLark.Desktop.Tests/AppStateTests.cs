@@ -49,6 +49,16 @@ public class AppStateTests
         await state.RefreshAsync(state.Repositories, reader, TestContext.Current.CancellationToken);
         var missing = Assert.Single(state.Repositories, r => r.Problem != null);
         Assert.Equal(("r3", "Folder not found", 2), (missing.Name, missing.Problem, missing.Status!.Ahead));
+        Assert.Equal("Folder not found", missing.ProblemTip);
+
+        // Git's words take the tooltip while the row keeps the short text.
+        reader.Missing = null;
+        reader.Broken = "r3";
+        await state.RefreshAsync(state.Repositories, reader, TestContext.Current.CancellationToken);
+        Assert.Equal(("Cannot read status", "fatal: bad config"), (missing.Problem, missing.ProblemTip));
+        reader.Broken = null;
+        await state.RefreshAsync(state.Repositories, reader, TestContext.Current.CancellationToken);
+        Assert.Equal((null, null, null), (missing.Problem, missing.ProblemDetail, missing.ProblemTip));
         Assert.Equal(0, store.Saves);
     }
 
@@ -192,6 +202,7 @@ public class AppStateTests
         public int Calls;
         public int MostAtOnce;
         public string? Missing { get; set; }
+        public string? Broken { get; set; }
 
         public async Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token)
         {
@@ -201,6 +212,7 @@ public class AppStateTests
             await Task.Delay(5, token);
             Interlocked.Decrement(ref _active);
             if (trustedRoot.Name == Missing) throw new DirectoryNotFoundException();
+            if (trustedRoot.Name == Broken) throw new GitException("Git command failed.", "fatal: bad config");
             return new(new("main", "origin/main  +2 -0", []) { Upstream = "origin/main", Ahead = 2, Behind = 0 }, "github.com", null);
         }
 

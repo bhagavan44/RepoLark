@@ -262,8 +262,10 @@ Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
   sync, remote, last commit and actions. Pinned repositories come first.
 - **Diff.** 22-unit lines in four columns: old number, new number, sign and code.
   Long lines scroll sideways. A 2-unit bar marks the selected line.
-- **Errors.** An error note sits in the area that failed. The status bar holds
-  progress, Cancel and the time of the last refresh.
+- **Errors.** An error note sits in the area that failed. RepoLark's message comes
+  first and Git's own text follows in `Text`, selectable, scrolling after eight
+  lines (fewer in the header of a short window). The status bar holds progress,
+  Cancel and the time of the last refresh.
 
 ## Keyboard
 
