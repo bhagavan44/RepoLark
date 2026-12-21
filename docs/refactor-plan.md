@@ -225,6 +225,8 @@ stop. Desktop tests are updated in the same step as the view they cover.
 | 12 | Leftovers: remove old styles, keyboard and contrast pass, update `README.md`, `DESIGN.md` and `PRODUCT.md` | Both themes at 100%, 125% and 200% scaling |
 | 13 | Custom title bar, quick jump and app menu | Drag, maximize, snap and resize on each OS |
 
+After step 12, as a separate task: [show Git's message with errors](git-error-messages-plan.md).
+
 **Changes from your suggested order:**
 
 - The title bar is last.
