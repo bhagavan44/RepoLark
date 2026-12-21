@@ -332,6 +332,8 @@ public partial class MainWindow : Window
             _history = history;
             HistorySearch.DataContext = History.DataContext = HistoryHeader.DataContext = history;
             ShowHistory(keepHistory);
+            // The open diff can be out of date after a refresh, so start again from the lists.
+            Unstaged.SelectedIndex = Staged.SelectedIndex = -1;
             _changes.Update(status.Files, reset: _current != repository);
             _sidebar.Update(repository.RootPath, refs);
             _current = repository;

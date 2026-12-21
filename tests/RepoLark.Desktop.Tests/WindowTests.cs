@@ -383,7 +383,7 @@ public class WindowTests
     [InlineData(2)]
     public async Task BrowseRefsInSidebar(int mode)
     {
-        var reader = new Reader();
+        var reader = new Reader { Files = [] };
         var window = new MainWindow(reader);
         window.Show();
         try
