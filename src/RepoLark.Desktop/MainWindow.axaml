@@ -3,7 +3,7 @@
         xmlns:local="using:RepoLark.Desktop"
         x:Class="RepoLark.Desktop.MainWindow"
         Icon="avares://RepoLark.Desktop/Assets/RepoLark.ico"
-        Title="RepoLark" Width="1100" Height="680" MinWidth="640" MinHeight="420"
+        Title="RepoLark" Width="1100" Height="680" MinWidth="960" MinHeight="600"
         FontFamily="{DynamicResource UiFont}" FontSize="13"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
   <Window.Resources>
@@ -42,18 +42,6 @@
     </Style>
     <Style Selector="Border.statusBar">
       <Setter Property="Padding" Value="24,8" />
-    </Style>
-    <Style Selector="Window.compact Border.appHeader">
-      <Setter Property="Padding" Value="16,6" />
-    </Style>
-    <Style Selector="Window.compact Grid.content">
-      <Setter Property="Margin" Value="16,8" />
-    </Style>
-    <Style Selector="Window.compact Border.statusBar">
-      <Setter Property="Padding" Value="16,4" />
-    </Style>
-    <Style Selector="Window.compact TextBox.description">
-      <Setter Property="IsVisible" Value="False" />
     </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto">

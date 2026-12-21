@@ -506,7 +506,7 @@ public class WindowTests
             await WaitForWorkingDiff(window);
             Capture(window, $"{theme}-working-diff-small");
             Assert.True(window.Workspace.LocalView.WorkingDiff.DiffLines.Bounds.Height > 32);
-            Assert.False(window.Workspace.LocalView.CommitDescription.IsEffectivelyVisible);
+            Assert.True(window.Workspace.LocalView.CommitDescription.IsEffectivelyVisible);
             Assert.True(window.Workspace.LocalView.CommitSubject.IsEffectivelyVisible);
         }
         finally
@@ -518,7 +518,7 @@ public class WindowTests
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task BrowseRefsInSidebar(int mode)
+    public async Task BrowseBranchesAndStashes(int mode)
     {
         var reader = new Reader { Files = [] };
         var window = new MainWindow(reader);
@@ -530,61 +530,76 @@ public class WindowTests
             var repository = new Repository("Projects/Orchard");
             await window.Workspace.LoadAsync(repository);
             window.UpdateLayout();
-            var roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Workspace.Branches.Refs.ItemsSource);
-            Assert.Equal(["Branches", "Remotes", "Tags", "Stashes", "Submodules"], roots.Select(r => r.Name));
-            var branches = roots[0].Children;
-            Assert.Equal(["feat", "fix", "main"], branches.Select(b => b.Name));
-            Assert.Equal(["severity-colour", "small-windows"], branches[0].Children.Select(b => b.Name));
-            var current = Assert.Single(branches[0].Children, b => b.IsCurrent);
-            Assert.Equal("small-windows", current.Name);
-            Assert.Equal("feat/small-windows", current.ToolTip);
-            Assert.Equal("small-windows, current branch", current.Automation);
-            Assert.All(branches[0].Children.Concat(branches[1].Children), b => Assert.Equal(RefKind.Branch, b.Kind));
-            var origin = Assert.Single(roots[1].Children);
+            Assert.False(window.Workspace.Branches.IsVisible);
+            window.Workspace.BranchPicker.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, window.Workspace.Nav.SelectedIndex);
+            Assert.True(window.Workspace.Branches.IsEffectivelyVisible);
+            Assert.False(window.Workspace.LocalView.IsVisible);
+            window.UpdateLayout();
+            BranchItem[] Local() => window.Workspace.Branches.LocalBranches.Items.Cast<BranchItem>().ToArray();
+            IReadOnlyList<RefNode> Roots() => Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Workspace.Branches.Refs.ItemsSource);
+            Assert.Equal(["feat/small-windows", "feat/severity-colour", "fix/grid-input-hardening", "main"], Local().Select(b => b.Name));
+            Assert.Equal("feat/small-windows, current branch", Assert.Single(Local(), b => b.IsCurrent).Automation);
+            var checkouts = window.Workspace.Branches.LocalBranches.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible).ToArray();
+            Assert.Equal(3, checkouts.Length);
+            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
+            var roots = Roots();
+            Assert.Equal(["Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
+            var origin = Assert.Single(roots[0].Children);
             Assert.Equal("origin", origin.Name);
             Assert.True(origin.IsExpanded);
+            Assert.Equal(["feat", "fix", "main"], origin.Children.Select(b => b.Name));
             Assert.All(origin.Children.Where(c => c.Kind == RefKind.Folder), f => Assert.False(f.IsExpanded));
             Assert.Equal("origin/feat/small-windows", origin.Children[0].Children[1].ToolTip);
-            Assert.Equal(["v1.2.4", "v1.0.0"], roots[2].Children.Select(t => t.Name));
-            Assert.Equal(["stash@{0}: WIP on main"], roots[3].Children.Select(t => t.Name));
-            Assert.Equal(["libs/core"], roots[4].Children.Select(t => t.Name));
-            Assert.Contains(window.Workspace.Branches.Refs.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.IsEffectivelyVisible && text.Text == "small-windows");
-            Assert.DoesNotContain(window.Workspace.Branches.Refs.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.IsEffectivelyVisible && text.Text == "main" && text.FontWeight == Avalonia.Media.FontWeight.Bold);
-            Capture(window, $"{theme}-sidebar");
+            Assert.Equal(["v1.2.4", "v1.0.0"], roots[1].Children.Select(t => t.Name));
+            Assert.Equal(["libs/core"], roots[2].Children.Select(t => t.Name));
+            Capture(window, $"{theme}-branches");
 
-            // The layout the user chose survives a refresh.
-            roots[2].IsExpanded = false;
+            // The view and the layout the user chose survive a refresh.
+            roots[1].IsExpanded = false;
             origin.Children[0].IsExpanded = true;
-            await window.Workspace.LoadAsync(repository);
-            roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Workspace.Branches.Refs.ItemsSource);
-            Assert.False(roots[2].IsExpanded);
-            Assert.True(roots[1].Children[0].Children[0].IsExpanded);
+            window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+            Assert.NotSame(roots, Roots());
+            Assert.True(window.Workspace.Branches.IsVisible);
+            roots = Roots();
+            Assert.False(roots[1].IsExpanded);
+            Assert.True(roots[0].Children[0].Children[0].IsExpanded);
 
             window.Workspace.Branches.RefFilter.Text = "GRID";
-            roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Workspace.Branches.Refs.ItemsSource);
-            Assert.Equal(["Branches", "Remotes"], roots.Select(r => r.Name));
-            var section = roots[0];
-            Assert.True(section.IsExpanded);
-            var fix = Assert.Single(section.Children);
-            Assert.Equal("fix", fix.Name);
-            Assert.Equal("grid-input-hardening", Assert.Single(fix.Children).Name);
-            Capture(window, $"{theme}-sidebar-filter");
+            Assert.Equal("fix/grid-input-hardening", Assert.Single(Local()).Name);
+            var remotes = Assert.Single(Roots());
+            Assert.True(remotes.IsExpanded);
+            Assert.Equal("grid-input-hardening", Assert.Single(Assert.Single(Assert.Single(remotes.Children).Children).Children).Name);
+            Capture(window, $"{theme}-branches-filter");
             window.Workspace.Branches.RefFilter.Text = "v1.0";
-            Assert.Equal(["Tags"], ((IReadOnlyList<RefNode>)window.Workspace.Branches.Refs.ItemsSource!).Select(r => r.Name));
+            Assert.Equal(["Tags"], Roots().Select(r => r.Name));
+            Assert.Empty(Local());
             window.Workspace.Branches.RefFilter.Text = "nothing like this";
             Assert.True(window.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.Workspace.Branches.RefFilter.Text = "";
-            roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Workspace.Branches.Refs.ItemsSource);
-            Assert.Equal(5, roots.Count);
-            Assert.False(roots[2].IsExpanded);
+            Assert.Equal(3, Roots().Count);
+            Assert.False(Roots()[1].IsExpanded);
             Assert.False(window.Workspace.Branches.NoRefs.IsEffectivelyVisible);
-
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            Capture(window, $"{theme}-sidebar-small");
-            Assert.True(window.Workspace.Branches.Refs.Bounds.Height > 80);
+            Capture(window, $"{theme}-branches-small");
+
+            window.Workspace.Nav.SelectedIndex = 3;
+            window.UpdateLayout();
+            Assert.False(window.Workspace.Branches.IsVisible);
+            var stash = Assert.Single(window.Workspace.Stashes.StashList.Items.Cast<StashItem>());
+            Assert.Equal(("stash@{0}", "WIP on main"), (stash.Name, stash.Message));
+            Capture(window, $"{theme}-stashes");
+            window.Workspace.Stashes.StashFilter.Text = "missing";
+            Assert.Equal("No stashes match the filter.", window.Workspace.Stashes.NoStashes.Text);
+            reader.Stashes = [];
+            await window.Workspace.LoadAsync(new("Projects/Meadow"));
+            Assert.True(window.Workspace.LocalView.IsVisible);
+            window.Workspace.Nav.SelectedIndex = 3;
+            Assert.Equal("No stashes in this repository.", window.Workspace.Stashes.NoStashes.Text);
+            Assert.False(window.Workspace.Stashes.StashFilter.IsVisible);
+            Capture(window, $"{theme}-stashes-empty");
         }
         finally
         {
@@ -843,8 +858,8 @@ public class WindowTests
             window.Workspace.HistoryView.History.SelectedIndex = 0;
             Assert.Null(reader.BaseId);
             Assert.Contains("Root commit", window.Workspace.HistoryView.Details.Comparison.Text);
-            window.Width = 920;
-            window.Height = 600;
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
             reader.FailFiles = true;
             window.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             Assert.Contains("Cannot read diff", window.Message.Text);
@@ -871,8 +886,8 @@ public class WindowTests
             Assert.Equal("Hunk 2 of 2", window.Workspace.HistoryView.Details.CommitDiff.HunkPosition.Text);
             Assert.False(window.Workspace.HistoryView.Details.CommitDiff.NextHunk.IsEnabled);
             Capture(window, $"{theme}-diff");
-            window.Width = 640;
-            window.Height = 420;
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
             window.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex = lines.Length - 1;
@@ -904,6 +919,7 @@ public class WindowTests
         try
         {
             window.ThemePicker.SelectedIndex = mode;
+            window.Width = window.MinWidth;
             await window.Workspace.LoadAsync(new("Projects/Orchard"));
             Toggle(window);
             window.Workspace.HistoryView.History.SelectedIndex = 0;
@@ -916,7 +932,7 @@ public class WindowTests
             Assert.True(window.Workspace.HistoryView.Details.CommitFilePanel.IsEffectivelyVisible);
             Assert.True(window.Workspace.HistoryView.Details.CommitFilePanel.Bounds.Right <= window.Workspace.HistoryView.Details.CommitDiff.Bounds.Left);
             Assert.True(window.Workspace.HistoryView.Details.CommitDiff.Bounds.Width >= 600);
-            window.Width = 1240;
+            window.Width = 970;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
             Assert.False(window.Workspace.HistoryView.Details.CommitFilePanel.IsVisible);
@@ -1040,8 +1056,9 @@ public class WindowTests
             Task.FromResult(new RepositoryRefs(
                 ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"], "feat/small-windows",
                 [new("origin", "feat/severity-colour"), new("origin", "feat/small-windows"), new("origin", "fix/grid-input-hardening"),
-                    new("origin", "main")], ["v1.2.4", "v1.0.0"], ["stash@{0}: WIP on main"], ["libs/core"]));
+                    new("origin", "main")], ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"]));
 
+        public IReadOnlyList<string> Stashes { get; set; } = ["stash@{0}: WIP on main"];
         public bool DelayHistory { get; set; }
         public bool FailHistory { get; set; }
         public int HistoryCalls { get; private set; }

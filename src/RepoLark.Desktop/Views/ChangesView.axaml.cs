@@ -14,8 +14,6 @@ public partial class ChangesView : UserControl
 
     internal event Action<ChangeEntry>? FileSelected;
 
-    internal void SetListWidth(double width) => Panes.ColumnDefinitions[0].Width = new GridLength(width);
-
     internal bool IsSelected(ChangeEntry entry) =>
         ReferenceEquals(Unstaged.SelectedItem, entry) || ReferenceEquals(Staged.SelectedItem, entry);
 
