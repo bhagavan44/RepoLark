@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.RepositoriesView"
+             x:DataType="local:AppState">
+  <!-- Step 10 of docs/refactor-plan.md replaces this list with the searchable table. -->
+  <Grid RowDefinitions="Auto,*" MaxWidth="1360" Margin="32" RowSpacing="20">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+      <TextBlock Text="Repositories" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" x:Name="Add" Classes="primary" IsEnabled="False">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Plus}" />
+          <TextBlock Text="Add existing repository" />
+        </StackPanel>
+      </Button>
+    </Grid>
+    <StackPanel Grid.Row="1" x:Name="Empty" IsVisible="{Binding !Repositories.Count}" Spacing="8" VerticalAlignment="Center">
+      <TextBlock Text="No repositories yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+      <TextBlock Text="Add a folder that contains .git to review its changes and history."
+                 Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding !!Repositories.Count}" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="List" ItemsSource="{Binding Repositories}" AutomationProperties.Name="Repositories">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="local:RepositoryItem">
+            <Border Classes="card" Padding="14,10" Background="{DynamicResource Panel}">
+              <Grid ColumnDefinitions="*,200,Auto,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontSize="11"
+                             Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Subtitle}" ToolTip.Tip="{Binding Subtitle}" FontSize="12"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="small" Content="Open" Click="OpenItem"
+                        AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}" />
+                <Button Grid.Column="3" Classes="small" Content="Remove" Click="ForgetItem"
+                        AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                        ToolTip.Tip="Forget this repository and its trust. The folder stays on disk." />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -10,6 +10,9 @@ public sealed record WorkspaceState
 {
     public ThemePreference Theme { get; init; }
     public IReadOnlyList<SavedRepository> Repositories { get; init; } = [];
+    // Paths of the repositories open in tabs, from left to right. No active path means the home tab.
+    public IReadOnlyList<string> OpenTabs { get; init; } = [];
+    public string? ActiveTab { get; init; }
 }
 
 public interface IWorkspaceStore

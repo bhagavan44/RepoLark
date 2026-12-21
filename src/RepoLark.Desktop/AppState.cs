@@ -18,6 +18,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 
     // Null until the first successful read. A failed read keeps the last status and sets Problem.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty))]
     public partial RepositoryStatus? Status { get; set; }
 
     [ObservableProperty]
@@ -27,7 +28,11 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public partial DateTimeOffset? LastCommit { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
     public partial string? Problem { get; set; }
+
+    public string Subtitle => Status?.Branch ?? Problem ?? "";
+    public bool IsDirty => Status?.Files.Count > 0;
 
     public void Apply(RepositorySummary summary)
     {
@@ -54,10 +59,15 @@ internal sealed class AppState
         var saved = store?.Load() ?? new();
         _theme = saved.Theme;
         Repositories = new(saved.Repositories.Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed }));
+        OpenTabs = saved.OpenTabs;
+        ActiveTab = saved.ActiveTab;
     }
 
     // Every repository here was trusted by the user, so Git may run in it.
     public ObservableCollection<RepositoryItem> Repositories { get; }
+
+    public IReadOnlyList<string> OpenTabs { get; private set; }
+    public string? ActiveTab { get; private set; }
 
     public event Action? SaveFailed;
 
@@ -72,23 +82,46 @@ internal sealed class AppState
         }
     }
 
-    // Call only after the user has trusted the folder and Git could read it.
-    public void Remember(Repository repository, RepositoryStatus status)
+    public bool IsTrusted(RepositoryItem item) => Repositories.Contains(item);
+
+    public static bool SamePath(string a, string b) => string.Equals(a, b, PathComparison);
+
+    // Returns the known repository for a folder, or a new one that is not saved or trusted yet.
+    public RepositoryItem Get(string path)
     {
-        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repository.RootPath));
-        var item = Repositories.FirstOrDefault(r => string.Equals(r.Path, path, PathComparison));
-        if (item == null) Repositories.Add(item = new(path));
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        return Repositories.FirstOrDefault(r => SamePath(r.Path, path)) ?? new(path) { Problem = "Not trusted" };
+    }
+
+    // Call only after the user has trusted the folder and Git could read it.
+    public void Remember(RepositoryItem item, RepositoryStatus status)
+    {
+        if (!IsTrusted(item)) Repositories.Add(item);
         item.Status = status;
         item.Problem = null;
         item.LastUsed = DateTimeOffset.UtcNow;
         Save();
     }
 
+    // The folder stays on disk. Opening it again asks for trust.
+    public void Forget(RepositoryItem item)
+    {
+        if (Repositories.Remove(item)) Save();
+    }
+
+    public void SaveTabs(IReadOnlyList<string> open, string? active)
+    {
+        if (ActiveTab == active && OpenTabs.SequenceEqual(open)) return;
+        OpenTabs = open;
+        ActiveTab = active;
+        Save();
+    }
+
     // Reads local state only. It never contacts a remote.
-    public async Task RefreshAsync(IRepositoryReader reader, CancellationToken token)
+    public async Task RefreshAsync(IEnumerable<RepositoryItem> items, IRepositoryReader reader, CancellationToken token)
     {
         using var slots = new SemaphoreSlim(ParallelReads);
-        await Task.WhenAll(Repositories.ToArray().Select(async item =>
+        await Task.WhenAll(items.ToArray().Select(async item =>
         {
             await slots.WaitAsync(token);
             try
@@ -114,7 +147,9 @@ internal sealed class AppState
             await _store.SaveAsync(new()
             {
                 Theme = _theme,
-                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed)).ToArray()
+                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed)).ToArray(),
+                OpenTabs = OpenTabs,
+                ActiveTab = ActiveTab
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

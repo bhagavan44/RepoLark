@@ -27,7 +27,8 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
             var state = JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllBytes(path), Options) ?? new();
             return state with
             {
-                Repositories = (state.Repositories ?? []).Where(r => r?.Path != null && Path.IsPathFullyQualified(r.Path)).ToArray()
+                Repositories = (state.Repositories ?? []).Where(r => r?.Path != null && Path.IsPathFullyQualified(r.Path)).ToArray(),
+                OpenTabs = (state.OpenTabs ?? []).Where(path => path != null && Path.IsPathFullyQualified(path)).ToArray()
             };
         }
         catch (JsonException)

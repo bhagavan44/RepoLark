@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -12,56 +13,124 @@ namespace RepoLark.Desktop;
 public partial class MainWindow : Window
 {
     private readonly CancellationTokenSource _lifetime = new();
-    private AppState _state = new();
+    private readonly Dictionary<RepositoryTab, RepositoryTabView> _views = [];
+    private readonly AppState _state;
+    private readonly ShellViewModel _shell;
+    private IRepositoryReader? _reader;
+    private string _notice = "Checking Git version…";
 
-    public MainWindow()
+    public MainWindow() : this(null)
+    {
+    }
+
+    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null)
     {
         InitializeComponent();
-        Workspace.StatusChanged += ShowStatus;
-        Workspace.RepositoryOpened += status =>
+        _state = new(store);
+        _shell = new(_state);
+        TabStrip.DataContext = _shell;
+        Home.DataContext = _state;
+        TabStrip.ThemePicker.SelectionChanged += (_, _) => ApplyTheme((ThemePreference)TabStrip.ThemePicker.SelectedIndex);
+        TabStrip.ThemePicker.SelectedIndex = (int)_state.Theme;
+        _state.SaveFailed += () => Message.Text = "Cannot save your settings. Changes apply until you close RepoLark.";
+        _shell.PropertyChanged += (_, e) =>
         {
-            _state.Remember(Workspace.Repository!, status);
-            Welcome.IsVisible = false;
-            Workspace.IsVisible = true;
+            if (e.PropertyName == nameof(ShellViewModel.ActiveTab)) ShowActiveTab();
         };
-        Workspace.ThemeToggle.Click += ToggleTheme;
-        Workspace.Settings.Flyout = (Flyout)Resources["SettingsFlyout"]!;
+        _shell.Tabs.CollectionChanged += (_, _) => CloseViews();
+        Home.Add.Click += Pick;
+        Home.OpenRequested += item => _shell.Open(item.Path);
+        Home.ForgetRequested += _shell.Forget;
+        // Tunnel, so Ctrl+Tab arrives before focus navigation uses it.
+        AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         Opened += DetectGit;
         Closed += (_, _) =>
         {
             _lifetime.Cancel();
-            Workspace.Close();
+            foreach (var view in _views.Values) view.Workspace.Close();
         };
-    }
-
-    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null) : this()
-    {
-        if (store != null)
-        {
-            _state = new(store);
-            _state.SaveFailed += () => Message.Text = "Cannot save your settings. Changes apply until you close RepoLark.";
-            ThemePicker.SelectedIndex = (int)_state.Theme;
-        }
         if (reader != null) UseReader(reader);
     }
 
+    // The view of the active repository tab, or null on the home tab.
+    internal RepositoryTabView? ActiveView => _shell.ActiveTab is RepositoryTab tab ? _views.GetValueOrDefault(tab) : null;
+
+    internal ShellViewModel Shell => _shell;
+
     private void UseReader(IRepositoryReader reader)
     {
-        Workspace.Reader = reader;
-        Message.Text = "Ready";
-        Open.IsEnabled = true;
+        _reader = reader;
+        _notice = "Ready";
+        Home.Add.IsEnabled = true;
+        _shell.Restore();
+        ShowActiveTab();
+        RefreshRepositories(_state.Repositories);
+    }
+
+    private async void RefreshRepositories(IEnumerable<RepositoryItem> items)
+    {
+        if (_reader == null) return;
+        try
+        {
+            await _state.RefreshAsync(items, _reader, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    // Opens the folder in a tab. The tab asks for trust unless the user gave it before.
+    internal void OpenFolder(string path) => _shell.Open(path);
+
+    private async void ShowActiveTab()
+    {
+        if (_shell.ActiveTab is RepositoryTab tab && _reader != null && !_views.ContainsKey(tab)) AddView(tab);
+        var active = ActiveView;
+        Home.IsVisible = active == null;
+        foreach (var view in _views.Values) view.IsVisible = view == active;
+        ShowStatus();
+        if (active != null) await active.ShowAsync();
+    }
+
+    private void AddView(RepositoryTab tab)
+    {
+        var view = new RepositoryTabView(tab.Item, _reader!, _state.IsTrusted(tab.Item));
+        view.Trust.Dismissed += (_, _) => _shell.Close(tab);
+        view.Workspace.StatusChanged += () =>
+        {
+            if (view == ActiveView) ShowStatus();
+        };
+        view.Workspace.RepositoryOpened += status =>
+        {
+            var added = !_state.IsTrusted(tab.Item);
+            _state.Remember(tab.Item, status);
+            if (!added) return;
+            _shell.Save(); // A tab is saved once its repository is trusted.
+            RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
+        };
+        _views.Add(tab, view);
+        Views.Children.Add(view);
+    }
+
+    private void CloseViews()
+    {
+        foreach (var (tab, view) in _views.Where(pair => !_shell.Tabs.Contains(pair.Key)).ToArray())
+        {
+            view.Workspace.Close();
+            Views.Children.Remove(view);
+            _views.Remove(tab);
+        }
     }
 
     private void ShowStatus()
     {
-        Message.Text = Workspace.Message;
-        Cancel.IsVisible = Workspace.IsBusy;
-        Open.IsEnabled = Switch.IsEnabled = !Workspace.IsBusy;
+        var workspace = ActiveView?.Workspace;
+        Message.Text = workspace?.Message ?? _notice;
+        Cancel.IsVisible = workspace?.IsBusy == true;
     }
 
-    private void ThemeChanged(object? sender, SelectionChangedEventArgs e)
+    private void ApplyTheme(ThemePreference theme)
     {
-        var theme = (ThemePreference)((ComboBox)sender!).SelectedIndex;
         RequestedThemeVariant = theme switch
         {
             ThemePreference.Light => ThemeVariant.Light,
@@ -71,12 +140,9 @@ public partial class MainWindow : Window
         _state.Theme = theme;
     }
 
-    private void ToggleTheme(object? sender, RoutedEventArgs e) => ThemePicker.SelectedIndex =
-        (int)(ActualThemeVariant == ThemeVariant.Dark ? ThemePreference.Light : ThemePreference.Dark);
-
     private async void DetectGit(object? sender, EventArgs e)
     {
-        if (Workspace.Reader != null) return;
+        if (_reader != null) return;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
@@ -89,46 +155,39 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
         {
-            Message.Text = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
+            _notice = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
+            ShowStatus();
         }
     }
 
     private async void Pick(object? sender, RoutedEventArgs e)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose the folder containing .git" });
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) OpenFolder(path);
+    }
+
+    private void Stop(object? sender, RoutedEventArgs e) => ActiveView?.Workspace.Cancel();
+
+    private void HandleShortcut(object? sender, KeyEventArgs e)
+    {
+        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        // Tab switching uses Ctrl on macOS as well, where Cmd+Tab belongs to the system.
+        if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
         {
-            ConfirmFolder(path);
+            _shell.Step(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+            TabStrip.FocusActiveTab();
         }
-    }
-
-    internal void ConfirmFolder(string path)
-    {
-        Trust.Folder = path;
-        Welcome.IsVisible = Workspace.IsVisible = false;
-        Trust.IsVisible = true;
-    }
-
-    private void Dismiss(object? sender, EventArgs e)
-    {
-        Trust.IsVisible = false;
-        Welcome.IsVisible = Workspace.Repository is null;
-        Workspace.IsVisible = Workspace.Repository != null;
-    }
-
-    private async void Approve(object? sender, EventArgs e)
-    {
-        Dismiss(sender, e);
-        await Workspace.LoadAsync(new Repository(Trust.Folder!));
-    }
-
-    private void Stop(object? sender, RoutedEventArgs e) => Workspace.Cancel();
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        base.OnKeyDown(e);
-        if (e.Handled || e.Key != Key.F5 || !Workspace.IsVisible) return;
-        Workspace.Reload();
+        else if (e.Key == Key.W && e.KeyModifiers == command)
+        {
+            if (_shell.ActiveTab is RepositoryTab tab) _shell.Close(tab);
+            TabStrip.FocusActiveTab();
+        }
+        else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
+        {
+            if (ActiveView is { } view) view.Workspace.Reload();
+            else RefreshRepositories(_state.Repositories);
+        }
+        else return;
         e.Handled = true;
     }
 }

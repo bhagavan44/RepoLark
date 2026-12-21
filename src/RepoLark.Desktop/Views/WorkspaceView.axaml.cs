@@ -16,6 +16,7 @@ public partial class WorkspaceView : UserControl
     private CancellationTokenSource? _operation;
     private HistoryViewModel? _history;
     private string? _lastRefresh;
+    private Repository? _requested;
     private bool _syncingNav;
 
     public WorkspaceView()
@@ -53,6 +54,7 @@ public partial class WorkspaceView : UserControl
     private void Report(string? message)
     {
         Message = message;
+        PendingText.Text = message;
         StatusChanged?.Invoke();
     }
 
@@ -62,6 +64,8 @@ public partial class WorkspaceView : UserControl
     }
 
     private void Reload(object? sender, RoutedEventArgs e) => Reload();
+
+    private async void TryAgain(object? sender, RoutedEventArgs e) => await LoadAsync(_requested!);
 
     private void ShowBranches(object? sender, RoutedEventArgs e) => Nav.SelectedIndex = (int)View.Branches;
 
@@ -99,6 +103,9 @@ public partial class WorkspaceView : UserControl
         if (_operation != null || Reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
+        _requested = repository;
+        PendingName.Text = repository.Name;
+        Retry.IsVisible = false;
         SetBusy(true);
         var readingHistory = historyOnly;
         var details = HistoryView.Details;
@@ -186,6 +193,8 @@ public partial class WorkspaceView : UserControl
             PullText.Text = status.Behind > 0 ? $"Pull ↓{status.Behind}" : "Pull";
             PushText.Text = status.Ahead > 0 ? $"Push ↑{status.Ahead}" : "Push";
             Push.Classes.Set("primary", status.Ahead > 0);
+            Pending.IsVisible = false;
+            Body.IsVisible = true;
             RepositoryOpened?.Invoke(status);
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);
@@ -212,6 +221,7 @@ public partial class WorkspaceView : UserControl
         finally
         {
             _operation = null;
+            Retry.IsVisible = Repository == null;
             if (file != null && details.CommitDiff.DiffLines.ItemsSource == null) details.ClearDiff();
             if (change != null && !LocalView.WorkingDiff.HasContent)
             {

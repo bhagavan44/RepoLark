@@ -6,79 +6,14 @@
         Title="RepoLark" Width="1100" Height="680" MinWidth="960" MinHeight="600"
         FontFamily="{DynamicResource UiFont}" FontSize="13"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
-  <Window.Resources>
-    <ResourceDictionary>
-      <!-- The toggle shows the mode it switches to. -->
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <StreamGeometry x:Key="ThemeToggleIcon">M21,12.8A9,9 0 1,1 11.2,3A7,7 0 0,0 21,12.8Z</StreamGeometry>
-          <x:String x:Key="ThemeToggleText">Switch to dark mode</x:String>
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <StreamGeometry x:Key="ThemeToggleIcon">M12,2V4 M12,20V22 M4.9,4.9L6.3,6.3 M17.7,17.7L19.1,19.1 M2,12H4 M20,12H22 M4.9,19.1L6.3,17.7 M17.7,6.3L19.1,4.9 M8,12a4,4 0 1,0 8,0a4,4 0 1,0 -8,0</StreamGeometry>
-          <x:String x:Key="ThemeToggleText">Switch to light mode</x:String>
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
-      <Flyout x:Key="SettingsFlyout" Placement="BottomEdgeAlignedRight">
-        <StackPanel Spacing="10" MinWidth="220">
-          <TextBlock Text="Theme" FontWeight="SemiBold" />
-          <ComboBox x:Name="ThemePicker" SelectedIndex="0" HorizontalAlignment="Stretch"
-                    SelectionChanged="ThemeChanged" AutomationProperties.Name="Theme">
-            <ComboBoxItem>System</ComboBoxItem>
-            <ComboBoxItem>Light</ComboBoxItem>
-            <ComboBoxItem>Dark</ComboBoxItem>
-          </ComboBox>
-          <Button x:Name="Switch" Content="Switch folder…" Click="Pick" HorizontalAlignment="Stretch" />
-        </StackPanel>
-      </Flyout>
-    </ResourceDictionary>
-  </Window.Resources>
-  <Window.Styles>
-    <Style Selector="Border.appHeader">
-      <Setter Property="Padding" Value="24,12" />
-    </Style>
-    <Style Selector="Grid.content">
-      <Setter Property="Margin" Value="24,16" />
-    </Style>
-    <Style Selector="Border.statusBar">
-      <Setter Property="Padding" Value="24,8" />
-    </Style>
-  </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto">
-    <Border x:Name="AppHeader" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}"
-            BorderThickness="0,0,0,1" Classes="appHeader" IsVisible="{Binding !#Workspace.IsVisible}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
-        <Image Width="28" Height="28" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
-               RenderOptions.BitmapInterpolationMode="HighQuality"
-               AutomationProperties.Name="RepoLark logo" />
-        <TextBlock Grid.Column="1" Text="RepoLark" FontSize="19" FontWeight="Bold"
-                   Margin="10,0" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Classes="iconButton" Click="ToggleTheme"
-                AutomationProperties.Name="{DynamicResource ThemeToggleText}" ToolTip.Tip="{DynamicResource ThemeToggleText}">
-          <local:LineIcon Data="{DynamicResource ThemeToggleIcon}" />
-        </Button>
-        <Button Grid.Column="3" Classes="iconButton" Flyout="{StaticResource SettingsFlyout}"
-                AutomationProperties.Name="Settings" ToolTip.Tip="Theme and folder">
-          <local:LineIcon Data="{x:Static local:Icons.Settings}" />
-        </Button>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1">
-      <Grid Classes="content">
-        <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-          <Path Stroke="{DynamicResource AccentFg}" StrokeThickness="3" HorizontalAlignment="Center"
-                Data="M2,10 L2,5 Q2,2 5,2 H20 L27,9 H51 Q54,9 54,12 V38 Q54,41 51,41 H5 Q2,41 2,38 Z M2,16 H54" />
-          <TextBlock Text="Open a repository" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
-          <TextBlock Text="Choose the folder containing .git to review changes and history." Foreground="{DynamicResource Muted}" />
-          <Button x:Name="Open" Classes="primary" Content="Choose folder…" Click="Pick"
-                  HorizontalAlignment="Center" Margin="0,10" IsEnabled="False" />
-        </StackPanel>
-        <local:TrustView x:Name="Trust" IsVisible="False" VerticalAlignment="Center" MaxWidth="480"
-                         Approved="Approve" Dismissed="Dismiss" />
-      </Grid>
-      <local:WorkspaceView x:Name="Workspace" IsVisible="False" />
-    </Grid>
-    <Border Grid.Row="2" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Classes="statusBar">
+    <local:TabStripView x:Name="TabStrip" />
+    <!-- One view per open tab. Only the active one is visible, so switching tabs reloads nothing. -->
+    <Panel Grid.Row="1" x:Name="Views">
+      <local:RepositoriesView x:Name="Home" />
+    </Panel>
+    <Border Grid.Row="2" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}"
+            BorderThickness="0,1,0,0" Padding="24,8">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock x:Name="Message" Text="Checking Git version…" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center"
                    MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #Message.Text}" />
