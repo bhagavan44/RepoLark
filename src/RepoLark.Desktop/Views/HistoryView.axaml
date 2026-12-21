@@ -1,78 +1,152 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RepoLark.Desktop"
-             xmlns:core="using:RepoLark.Core"
-             x:Class="RepoLark.Desktop.HistoryView">
-  <Grid RowDefinitions="Auto,Auto,*" Background="{DynamicResource Panel}">
-    <Grid Margin="14,8">
-      <StackPanel x:Name="HistoryHeader" Orientation="Horizontal" Spacing="14" IsVisible="False"
-                  x:DataType="local:HistoryViewModel">
-        <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <Button x:Name="More" Content="Load more" Click="Older" IsVisible="{Binding HasMore}" />
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding #Details.IsVisible}">
-        <Button x:Name="Back" Content="← History" IsVisible="{Binding #Details.IsVisible}" Click="BackToHistory" />
-        <Button x:Name="CompareFrom" Content="Compare from this commit" Click="BeginComparison" />
-      </StackPanel>
-    </Grid>
-    <Grid Grid.Row="1" x:Name="HistorySearch" IsVisible="{Binding #HistoryHeader.IsVisible}"
-          RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8" x:DataType="local:HistoryViewModel">
-      <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
-             PlaceholderText="Search loaded commits" ToolTip.Tip="Search by subject, author, ID or ref"
-               AutomationProperties.Name="Search loaded commits" />
-      <ComboBox Grid.Column="1" x:Name="HistoryKind" ItemsSource="{Binding Kinds}" Width="150"
-                SelectedItem="{Binding Kind, Mode=TwoWay}" AutomationProperties.Name="Commit type" />
-      <Button Grid.Column="2" x:Name="ClearHistoryFilter" Content="Clear" Command="{Binding ClearCommand}"
-              AutomationProperties.Name="Clear history filters" />
-      <Grid x:Name="ComparePrompt" Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto"
-            Margin="0,6,0,0" ColumnSpacing="8" IsVisible="False">
-        <TextBlock x:Name="CompareHint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        <Button Grid.Column="1" x:Name="CancelCompare" Content="Cancel comparison" Click="CancelComparison" />
+             x:Class="RepoLark.Desktop.HistoryView"
+             x:DataType="local:HistoryViewModel">
+  <UserControl.Styles>
+    <!-- The header and every row share these columns. The minimums keep a hash and an age readable. -->
+    <Style Selector="Grid.columns">
+      <Style Selector="^ TextBlock.cell">
+        <Setter Property="Margin" Value="12,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="FontFeatures" Value="+tnum" />
+      </Style>
+      <Style Selector="^.header TextBlock.cell">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+  <Panel Background="{DynamicResource Panel}">
+    <Grid x:Name="Browser" RowDefinitions="Auto,Auto,*" Margin="20,16">
+      <TextBlock Grid.RowSpan="3" x:Name="NoHistory" Text="{Binding Summary}" IsVisible="{Binding IsEmpty}"
+                 Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <Grid x:Name="HistorySearch" ColumnSpacing="8" IsVisible="{Binding !IsEmpty}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="4*" MaxWidth="360" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" MinWidth="130" />
+        </Grid.ColumnDefinitions>
+        <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
+                 PlaceholderText="Search loaded commits" ToolTip.Tip="Search by subject, author, ID or ref"
+                 AutomationProperties.Name="Search loaded commits">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
+          </TextBox.KeyBindings>
+          <TextBox.InnerLeftContent>
+            <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ComboBox Grid.Column="1" x:Name="HistoryKind" ItemsSource="{Binding Kinds}" Width="140"
+                  SelectedItem="{Binding Kind, Mode=TwoWay}" AutomationProperties.Name="Commit type" />
+        <Button Grid.Column="2" x:Name="ClearHistoryFilter" Content="Clear" Command="{Binding ClearCommand}"
+                IsVisible="{Binding !ShowGraph}" AutomationProperties.Name="Clear history filters" />
+        <TextBlock Grid.Column="3" x:Name="HistoryCount" Text="{Binding Summary}" FontSize="12" FontFeatures="+tnum"
+                   Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+      </Grid>
+      <Border Grid.Row="1" x:Name="ComparePrompt" Classes="card current" Margin="0,12,0,0" IsVisible="False">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock x:Name="CompareHint" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="1" x:Name="CancelCompare" Classes="small" Content="Cancel comparison" Click="CancelComparison" />
+        </Grid>
+      </Border>
+      <!-- Aligned to the top, so a short table ends after its last row and Load more follows it. -->
+      <Grid Grid.Row="2" RowDefinitions="*,Auto" VerticalAlignment="Top" Margin="0,12,0,0">
+        <Border x:Name="Table" IsVisible="{Binding HasRows}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                CornerRadius="10" ClipToBounds="True">
+          <Grid RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+              <Grid Classes="columns header" Height="36">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="52*" />
+                  <ColumnDefinition Width="18*" />
+                  <ColumnDefinition Width="14*" MinWidth="90" />
+                  <ColumnDefinition Width="16*" MinWidth="112" />
+                </Grid.ColumnDefinitions>
+                <Border IsVisible="{Binding ShowGraph}" Width="{Binding GraphWidth}" Margin="5,0,-10,0" />
+                <TextBlock Grid.ColumnSpan="2" Classes="cell" Text="Message" />
+                <TextBlock Grid.Column="2" Classes="cell" Text="Author" />
+                <TextBlock Grid.Column="3" Classes="cell" Text="Commit" />
+                <TextBlock Grid.Column="4" Classes="cell" Text="When" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+            <TextBlock Grid.Row="1" x:Name="NoHistoryMatches" Text="{Binding NoMatchesText}" IsVisible="{Binding NoMatches}"
+                       Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" Margin="24,40" />
+            <!-- The last row's line falls outside the table, where the table's own border takes over. -->
+            <ListBox Grid.Row="1" x:Name="History" Margin="0,0,0,-1" BorderThickness="0" SelectionChanged="SelectCommit"
+                     IsVisible="{Binding !NoMatches}" ItemsSource="{Binding VisibleRows}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Commit history">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="0" />
+                  <Setter Property="Height" Value="40" />
+                  <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                  <Setter Property="BorderThickness" Value="0,0,0,1" />
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                  <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:HistoryRow">
+                  <Grid Classes="columns" AutomationProperties.Name="{Binding Automation}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="52*" />
+                      <ColumnDefinition Width="18*" />
+                      <ColumnDefinition Width="14*" MinWidth="90" />
+                      <ColumnDefinition Width="16*" MinWidth="112" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Reaches over the line below the row, so the lanes do not break there. The dots start in line with the header. -->
+                    <local:GraphCell DataContext="{Binding Graph}" Ink="{DynamicResource AccentFg}" Margin="5,0,-10,-1"
+                                     LaneSpacing="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).LaneSpacing}"
+                                     IsVisible="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).ShowGraph}"
+                                     Width="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).GraphWidth}" />
+                    <!-- Aligned left, so the chips follow a short message and a long one gives way to them. -->
+                    <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="12,0" HorizontalAlignment="Left">
+                      <TextBlock Text="{Binding Commit.Subject}" ToolTip.Tip="{Binding Commit.Subject}" FontWeight="Medium"
+                                 Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="local:RefChip">
+                            <Border Classes="ref" MaxWidth="130" ToolTip.Tip="{Binding Description}">
+                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
+                    <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Commit.Author}" ToolTip.Tip="{Binding Commit.Author}" />
+                    <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Commit.ShortId}" ToolTip.Tip="{Binding Commit.Id}"
+                               FontSize="12" />
+                    <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Age}" ToolTip.Tip="{Binding ExactTime}"
+                               HorizontalAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+        <Button Grid.Row="1" x:Name="More" Content="Load more" Click="Older" IsVisible="{Binding HasMore}"
+                HorizontalAlignment="Center" Margin="0,12,0,0" />
       </Grid>
     </Grid>
-    <Grid Grid.Row="2" IsVisible="{Binding #History.IsVisible}">
-      <TextBlock x:Name="NoHistoryMatches" Text="{Binding NoMatchesText}"
-               DataContext="{Binding #HistorySearch.DataContext}" x:DataType="local:HistoryViewModel"
-               IsVisible="{Binding NoMatches}"
-               HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <Grid RowDefinitions="Auto,*" IsVisible="{Binding #Details.IsVisible}">
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="20,12,20,0">
+        <Button x:Name="Back" Classes="small" Content="← History" Click="BackToHistory" />
+        <Button Grid.Column="2" x:Name="CompareFrom" Classes="small" Content="Compare from this commit" Click="BeginComparison" />
+      </Grid>
+      <local:CommitView Grid.Row="1" x:Name="Details" IsVisible="False" />
     </Grid>
-    <ListBox Grid.Row="2" x:Name="History" SelectionChanged="SelectCommit" Background="Transparent" IsVisible="False"
-             BorderThickness="0" ItemsSource="{Binding VisibleRows}" x:DataType="local:HistoryViewModel"
-             AutomationProperties.Name="Commit history">
-      <ListBox.Styles>
-        <Style Selector="ListBoxItem">
-          <Setter Property="Padding" Value="0" />
-          <Setter Property="Margin" Value="0" />
-          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        </Style>
-      </ListBox.Styles>
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="core:GraphRow">
-          <Grid ColumnDefinitions="Auto,*,Auto" Height="48" Margin="14,0">
-            <local:GraphCell Ink="{DynamicResource AccentFg}"
-               IsVisible="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).ShowGraph}"
-               Width="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).GraphWidth}" />
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-              <TextBlock Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding Commit.Subject}" FontWeight="SemiBold" />
-              <DockPanel>
-                <TextBlock Text="{Binding Commit.Author}" ToolTip.Tip="{Binding Commit.Author}"
-                           MaxWidth="160" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" FontSize="12" />
-                <TextBlock Text="{Binding Commit.Labels}" IsVisible="{Binding Commit.HasLabels}"
-                           ToolTip.Tip="{Binding Commit.Labels}" TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource AccentFg}" FontWeight="SemiBold" FontSize="12"
-                           Margin="12,0,0,0" />
-              </DockPanel>
-            </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Commit.ShortId}" ToolTip.Tip="{Binding Commit.Id}"
-                         Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" />
-              <TextBlock Text="{Binding Commit.Date}" Foreground="{DynamicResource Muted}" FontSize="12" />
-            </StackPanel>
-          </Grid>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
-    <local:CommitView Grid.Row="2" x:Name="Details" IsVisible="False" />
-  </Grid>
+  </Panel>
 </UserControl>

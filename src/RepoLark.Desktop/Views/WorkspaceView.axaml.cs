@@ -161,7 +161,7 @@ public partial class WorkspaceView : UserControl
 
             var status = await Reader.ReadAsync(repository, operation.Token);
             var refs = await Reader.RefsAsync(repository, operation.Token);
-            var history = new HistoryViewModel(status.Head);
+            var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
             if (Repository == repository && status.Head != null && _history != null)
             {
                 history.Query = _history.Query;

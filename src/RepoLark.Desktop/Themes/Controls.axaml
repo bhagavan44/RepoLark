@@ -84,6 +84,20 @@
     <Setter Property="TextElement.FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- Branch, tag or HEAD at a commit -->
+  <Style Selector="Border.ref">
+    <Setter Property="Background" Value="{DynamicResource Selection}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
+    <Setter Property="TextElement.FontSize" Value="11" />
+    <Setter Property="TextElement.FontFeatures" Value="+tnum" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Border.ref">
+    <Setter Property="Background" Value="{DynamicResource Panel}" />
+  </Style>
+
   <!-- Outlined row for short lists such as branches -->
   <Style Selector="Border.card">
     <Setter Property="MinHeight" Value="44" />
@@ -359,6 +373,30 @@
     </Style>
     <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+  </Style>
+
+  <!-- Changed files -->
+  <Style Selector="ListBox.changes">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Style Selector="^ ListBoxItem">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="6" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="^ TextBlock.file">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+    <!-- Faint is too weak on Selection in dark mode. -->
+    <Style Selector="^ ListBoxItem:selected TextBlock.file">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
   </Style>
 

@@ -5,11 +5,14 @@ using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
-internal sealed partial class HistoryViewModel(string? head) : ObservableObject
+internal sealed partial class HistoryViewModel(string? head, string? branch = null) : ObservableObject
 {
+    // Leaves room for the message when many branches run side by side.
+    private const int MaxLanesWidth = 8 * GraphCell.Spacing;
     private readonly CommitGraph _graph = new();
+    private int _lanes = 1;
     private IReadOnlyDictionary<string, string>? _labels;
-    public ObservableCollection<GraphRow> Rows { get; } = [];
+    public ObservableCollection<HistoryRow> Rows { get; } = [];
     public IReadOnlyList<string> Kinds { get; } = ["All commits", "Merges", "Non-merges"];
 
     [ObservableProperty]
@@ -19,13 +22,20 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     public partial string? Query { get; set; }
 
     [ObservableProperty]
-    public partial IReadOnlyList<GraphRow> VisibleRows { get; private set; } = [];
+    public partial IReadOnlyList<HistoryRow> VisibleRows { get; private set; } = [];
 
     [ObservableProperty]
     public partial bool ShowGraph { get; private set; } = true;
 
     [ObservableProperty]
     public partial bool NoMatches { get; private set; }
+
+    // False until the first page arrives, and in a repository without commits.
+    [ObservableProperty]
+    public partial bool HasRows { get; private set; }
+
+    // The repository has no commits yet, so there is nothing to search.
+    public bool IsEmpty => head == null;
 
     public string NoMatchesText => HasMore
         ? "No loaded commits match. Load more or clear filters."
@@ -37,6 +47,9 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
         Query = null;
         Kind = Kinds[0];
     }
+
+    [RelayCommand]
+    private void ClearQuery() => Query = null;
 
     partial void OnQueryChanged(string? value) => ApplyFilter();
     partial void OnKindChanged(string value) => ApplyFilter();
@@ -58,6 +71,7 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
             row.Commit.Author.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             row.Commit.Id.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             row.Commit.Labels.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+        HasRows = Rows.Count > 0;
         NoMatches = Rows.Count > 0 && VisibleRows.Count == 0;
         Summary = !ShowGraph ? $"{VisibleRows.Count:N0} of {Rows.Count:N0} loaded"
             : Rows.Count == 1 ? "1 commit" : $"{Rows.Count:N0} commits";
@@ -68,10 +82,14 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
     public partial bool HasMore { get; set; } = head != null;
 
     [ObservableProperty]
-    public partial string Summary { get; set; } = head == null ? "No commits yet" : "Commit history";
+    public partial string Summary { get; set; } = head == null ? "No commits yet." : "";
 
     [ObservableProperty]
-    public partial double GraphWidth { get; set; } = 48;
+    public partial double GraphWidth { get; set; } = GraphCell.Spacing + 12;
+
+    // Lanes move closer together once the graph reaches its widest.
+    [ObservableProperty]
+    public partial double LaneSpacing { get; private set; } = GraphCell.Spacing;
 
     public async Task LoadAsync(IRepositoryReader reader, Repository repository, CancellationToken token)
     {
@@ -83,9 +101,11 @@ internal sealed partial class HistoryViewModel(string? head) : ObservableObject
         {
             var row = _graph.Append(_labels?.TryGetValue(commit.Id, out var labels) == true
                 ? commit with { Labels = labels } : commit);
-            GraphWidth = Math.Max(GraphWidth, (row.Targets.Append(row.Lane).Max() + 1) * GraphCell.Spacing + 12);
-            Rows.Add(row);
+            _lanes = Math.Max(_lanes, row.Targets.Append(row.Lane).Max() + 1);
+            Rows.Add(HistoryRow.Create(row, head, branch));
         }
+        GraphWidth = Math.Min(_lanes * GraphCell.Spacing, MaxLanesWidth) + 12;
+        LaneSpacing = Math.Min(GraphCell.Spacing, (double)MaxLanesWidth / _lanes);
         HasMore = page.HasMore;
         ApplyFilter();
     }

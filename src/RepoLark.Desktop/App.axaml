@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.App"
              RequestedThemeVariant="Default">
   <Application.Resources>
@@ -9,6 +10,23 @@
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
+  <Application.DataTemplates>
+    <!-- A changed file in the working tree or in a commit -->
+    <DataTemplate x:DataType="local:ChangeEntry">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" ToolTip.Tip="{Binding Description}"
+            AutomationProperties.Name="{Binding Description}">
+        <Border Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
+                Classes.modified="{Binding IsModified}" Classes.renamed="{Binding IsRenamed}"
+                ToolTip.Tip="{Binding Kind}">
+          <TextBlock Text="{Binding Badge}" />
+        </Border>
+        <TextBlock Grid.Column="1" Classes="file" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+          <Run Text="{Binding File.FileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
+          <Run Text="{Binding Folder}" />
+        </TextBlock>
+      </Grid>
+    </DataTemplate>
+  </Application.DataTemplates>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="/Themes/Controls.axaml" />

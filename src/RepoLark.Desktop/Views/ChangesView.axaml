@@ -3,28 +3,6 @@
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.ChangesView">
   <UserControl.Styles>
-    <Style Selector="ListBox.changes">
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-      <Style Selector="^ ListBoxItem">
-        <Setter Property="Height" Value="36" />
-        <Setter Property="Padding" Value="8,0" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FocusAdorner">
-          <FocusAdornerTemplate>
-            <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="6" />
-          </FocusAdornerTemplate>
-        </Setter>
-      </Style>
-      <Style Selector="^ TextBlock.file">
-        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
-      </Style>
-      <!-- Faint is too weak on Selection in dark mode. -->
-      <Style Selector="^ ListBoxItem:selected TextBlock.file">
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-      </Style>
-    </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -39,22 +17,6 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
   </UserControl.Styles>
-  <UserControl.DataTemplates>
-    <DataTemplate x:DataType="local:ChangeEntry">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" ToolTip.Tip="{Binding Description}"
-            AutomationProperties.Name="{Binding Description}">
-        <Border Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
-                Classes.modified="{Binding IsModified}" Classes.renamed="{Binding IsRenamed}"
-                ToolTip.Tip="{Binding Kind}">
-          <TextBlock Text="{Binding Badge}" />
-        </Border>
-        <TextBlock Grid.Column="1" Classes="file" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-          <Run Text="{Binding File.FileName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
-          <Run Text="{Binding Folder}" />
-        </TextBlock>
-      </Grid>
-    </DataTemplate>
-  </UserControl.DataTemplates>
   <Grid x:Name="Panes">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="320" MinWidth="320" MaxWidth="560" />
