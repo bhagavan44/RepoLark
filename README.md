@@ -18,7 +18,8 @@ exactly what they are about to commit.
    cloning are not available yet.
 3. Review the current branch, upstream and working changes. The upstream counts
    use local tracking refs and can be stale. A file edited again after staging
-   counts in both columns. Conflicts have a separate count.
+   appears in both the staged and the unstaged list. Hover over **Changes** for
+   the totals, including untracked files and conflicts.
 4. Select **Changes** for the staged and unstaged files. Type part of a path to
    narrow both lists. Search ignores case and matches either name of a renamed
    file. The count beside each heading shows how many files match, such as
@@ -50,26 +51,31 @@ exactly what they are about to commit.
    selection. Refreshing or leaving history also clears the starting commit.
    Select a changed file in either view to read its unified diff. The two columns
    on the left show line numbers before and after the change. Added lines
-   start with `+` and removed lines with `-`. Git reports binary changes without
-   showing file contents. For text changes, the **+** and **−** counts beside
-   the file path total added and removed lines across all hunks. Use **↓** and **↑** to jump
-   between hunks. Select a line to navigate from its hunk.
-   Previews are limited to 2 MiB per file. Select
-   **← Files** to return to the filtered list.
+   start with `+` and removed lines with `−`. Git reports binary changes without
+   showing file contents. For text changes, the **+** and **−** counts above the
+   diff total added and removed lines across all hunks. Use the arrow buttons to
+   jump between hunks. Select a line to navigate from its hunk.
+   Previews are limited to 2 MiB per file. In a wide window a commit's files stay
+   beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
+   **Branches** lists local branches with the current one first, then remote
+   branches, tags and submodules. **Stashes** lists stashes. Both have a filter.
+   Checkout is not available yet.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
 7. Use the sidebar beside an open repository to move to another one. Search by
    name, path or branch, or narrow the list to pinned or changed repositories.
-   **Esc** clears the search. Each row shows changed files and commits ahead (↑)
+   **Esc** clears any search box. Each row shows changed files and commits ahead (↑)
    and behind (↓). Counts are read at launch and when you refresh that repository.
    Select **Manage** for the home tab, where **F5** reads every repository again.
 
-Use **Theme** to follow the system or select light or dark mode. RepoLark remembers
-the theme. The prototype is read-only and limits
-Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
+The sun or moon button switches between light and dark mode. The settings button
+beside it can also follow the system theme again. RepoLark remembers the choice.
+Errors appear next to the area that failed, and the status bar shows progress with
+a **Cancel** button. **Tab** moves between controls and the arrow keys move within
+a list. The prototype is read-only and limits Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally
 
