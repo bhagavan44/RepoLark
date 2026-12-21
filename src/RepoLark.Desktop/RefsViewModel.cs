@@ -7,11 +7,6 @@ namespace RepoLark.Desktop;
 
 internal enum RefKind { Section, Folder, Branch, Remote, Tag, Submodule }
 
-internal sealed record BranchItem(string Name, bool IsCurrent)
-{
-    public string Automation => IsCurrent ? $"{Name}, current branch" : Name;
-}
-
 // Git lists a stash as "stash@{0}: WIP on main".
 internal sealed record StashItem(string Full)
 {
@@ -30,6 +25,9 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public bool IsSection => Kind == RefKind.Section;
     public bool HasIcon => Icon != null;
     public bool IsLeaf => Kind is RefKind.Branch or RefKind.Tag or RefKind.Submodule;
+    public bool IsCurrent { get; init; }
+    public bool CanCheckout { get; init; } // A local branch other than the current one.
+    public string Automation => IsCurrent ? $"{Name}, current branch" : Name;
     public List<RefNode> Children { get; } = [];
 
     [ObservableProperty]
@@ -53,11 +51,7 @@ internal sealed partial class RefsViewModel : ObservableObject
     [ObservableProperty]
     public partial string? StashQuery { get; set; }
 
-    // The current branch comes first.
-    [ObservableProperty]
-    public partial IReadOnlyList<BranchItem> Local { get; private set; } = [];
-
-    // Remotes, tags and submodules.
+    // Local branches, remotes, tags and submodules.
     [ObservableProperty]
     public partial IReadOnlyList<RefNode> Roots { get; private set; } = [];
 
@@ -109,9 +103,8 @@ internal sealed partial class RefsViewModel : ObservableObject
         var query = Query?.Trim();
         var filtering = !string.IsNullOrEmpty(query);
         _remember = !filtering; // A search opens every match without changing the saved layout.
-        Local = _refs.Branches.Where(b => !filtering || b.Contains(query!, StringComparison.OrdinalIgnoreCase))
-            .Select(b => new BranchItem(b, b == _refs.CurrentBranch))
-            .OrderByDescending(b => b.IsCurrent).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        var local = Section("local", "Local", RefKind.Section, null);
+        AddPaths(local, "local", _refs.Branches.Select(b => (b, b)), isLocal: true);
 
         var remotes = Section("remotes", "Remotes", RefKind.Section, null);
         foreach (var group in _refs.RemoteBranches.GroupBy(r => r.Remote))
@@ -128,14 +121,14 @@ internal sealed partial class RefsViewModel : ObservableObject
             submodules.Children.Add(Leaf($"submodules/{path}", path, RefKind.Submodule, Icons.Submodule));
 
         // Leave out sections the repository does not use.
-        var roots = new[] { remotes, tags, submodules }.Where(r => r.Children.Count > 0).ToArray();
+        var roots = new[] { local, remotes, tags, submodules }.Where(r => r.Children.Count > 0).ToArray();
         if (filtering)
         {
             roots = roots.Select(r => Filter(r, query!)).OfType<RefNode>().ToArray();
             foreach (var root in roots) Expand(root);
         }
         Roots = roots;
-        NoMatches = filtering && roots.Length == 0 && Local.Count == 0;
+        NoMatches = filtering && roots.Length == 0;
     }
 
     private static void Expand(RefNode node)
@@ -160,8 +153,7 @@ internal sealed partial class RefsViewModel : ObservableObject
     private RefNode Section(string key, string name, RefKind kind, Geometry? icon) =>
         Track(new RefNode(key, name, kind, icon), expanded: kind == RefKind.Section || kind == RefKind.Remote);
 
-    private RefNode Leaf(string key, string name, RefKind kind, Geometry icon, string? toolTip = null) =>
-        new(key, name, kind, icon, toolTip);
+    private static RefNode Leaf(string key, string name, RefKind kind, Geometry icon) => new(key, name, kind, icon);
 
     private RefNode Track(RefNode node, bool expanded)
     {
@@ -174,9 +166,11 @@ internal sealed partial class RefsViewModel : ObservableObject
         return node;
     }
 
-    // Names such as feat/login become a feat folder holding login.
-    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items)
+    // Names such as feat/login become a feat folder holding login. Folders start closed,
+    // except those leading to the current local branch.
+    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items, bool isLocal = false)
     {
+        var current = isLocal ? _refs.CurrentBranch : null;
         var folders = new Dictionary<string, RefNode>();
         foreach (var (path, full) in items)
         {
@@ -188,12 +182,17 @@ internal sealed partial class RefsViewModel : ObservableObject
                 key += "/" + folder;
                 if (!folders.TryGetValue(key, out var node))
                 {
-                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), expanded: false);
+                    var open = current != null && $"{prefix}/{current}".StartsWith(key + "/", StringComparison.Ordinal);
+                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), open);
                     owner.Children.Add(node);
                 }
                 owner = node;
             }
-            owner.Children.Add(Leaf($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full));
+            owner.Children.Add(new RefNode($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full)
+            {
+                IsCurrent = full == current,
+                CanCheckout = isLocal && full != current
+            });
         }
         // Folders first, then names, so a long list stays easy to scan.
         Sort(parent);

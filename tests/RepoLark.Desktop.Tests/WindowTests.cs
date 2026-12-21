@@ -670,53 +670,62 @@ public class WindowTests
             Assert.True(window.ActiveView!.Workspace.Branches.IsEffectivelyVisible);
             Assert.False(window.ActiveView!.Workspace.LocalView.IsVisible);
             window.UpdateLayout();
-            BranchItem[] Local() => window.ActiveView!.Workspace.Branches.LocalBranches.Items.Cast<BranchItem>().ToArray();
             IReadOnlyList<RefNode> Roots() => Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.ActiveView!.Workspace.Branches.Refs.ItemsSource);
-            Assert.Equal(["feat/small-windows", "feat/severity-colour", "fix/grid-input-hardening", "main"], Local().Select(b => b.Name));
-            Assert.Equal("feat/small-windows, current branch", Assert.Single(Local(), b => b.IsCurrent).Automation);
-            var checkouts = window.ActiveView!.Workspace.Branches.LocalBranches.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.IsEffectivelyVisible).ToArray();
-            Assert.Equal(3, checkouts.Length);
-            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
             var roots = Roots();
-            Assert.Equal(["Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
-            var origin = Assert.Single(roots[0].Children);
+            Assert.Equal(["Local", "Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
+
+            // Local branches group into folders like remote ones, with the current branch's folder open.
+            var local = roots[0].Children;
+            Assert.Equal(["feat", "fix", "main"], local.Select(b => b.Name));
+            Assert.Equal([true, false], local.Take(2).Select(f => f.IsExpanded));
+            Assert.Equal(["severity-colour", "small-windows"], local[0].Children.Select(b => b.Name));
+            var current = local[0].Children[1];
+            Assert.True(current.IsCurrent);
+            Assert.False(current.CanCheckout);
+            Assert.Equal("small-windows, current branch", current.Automation);
+            var checkouts = window.ActiveView!.Workspace.Branches.Refs.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.Classes.Contains("small") && button.IsEffectivelyVisible).ToArray();
+            Assert.Equal(["Checkout feat/severity-colour", "Checkout main"], checkouts.Select(AutomationProperties.GetName));
+            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
+            var origin = Assert.Single(roots[1].Children);
             Assert.Equal("origin", origin.Name);
             Assert.True(origin.IsExpanded);
             Assert.Equal(["feat", "fix", "main"], origin.Children.Select(b => b.Name));
             Assert.All(origin.Children.Where(c => c.Kind == RefKind.Folder), f => Assert.False(f.IsExpanded));
             Assert.Equal("origin/feat/small-windows", origin.Children[0].Children[1].ToolTip);
-            Assert.Equal("Remotes", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
-            Assert.Equal(["v1.2.4", "v1.0.0"], roots[1].Children.Select(t => t.Name));
-            Assert.Equal(["libs/core"], roots[2].Children.Select(t => t.Name));
+            Assert.Equal("Local", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
+            Assert.Equal(["v1.2.4", "v1.0.0"], roots[2].Children.Select(t => t.Name));
+            Assert.Equal(["libs/core"], roots[3].Children.Select(t => t.Name));
             Capture(window, $"{theme}-branches");
 
             // The view and the layout the user chose survive a refresh.
-            roots[1].IsExpanded = false;
+            roots[2].IsExpanded = false;
+            local[0].IsExpanded = false;
             origin.Children[0].IsExpanded = true;
             window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
             Assert.NotSame(roots, Roots());
             Assert.True(window.ActiveView!.Workspace.Branches.IsVisible);
             roots = Roots();
-            Assert.False(roots[1].IsExpanded);
-            Assert.True(roots[0].Children[0].Children[0].IsExpanded);
+            Assert.False(roots[2].IsExpanded);
+            Assert.False(roots[0].Children[0].IsExpanded);
+            Assert.True(roots[1].Children[0].Children[0].IsExpanded);
 
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "GRID";
-            Assert.Equal("fix/grid-input-hardening", Assert.Single(Local()).Name);
-            var remotes = Assert.Single(Roots());
+            Assert.Equal(["Local", "Remotes"], Roots().Select(r => r.Name));
+            Assert.Equal("fix/grid-input-hardening", Assert.Single(Assert.Single(Roots()[0].Children).Children).ToolTip);
+            var remotes = Roots()[1];
             Assert.True(remotes.IsExpanded);
             Assert.Equal("grid-input-hardening", Assert.Single(Assert.Single(Assert.Single(remotes.Children).Children).Children).Name);
             Capture(window, $"{theme}-branches-filter");
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "v1.0";
             Assert.Equal(["Tags"], Roots().Select(r => r.Name));
-            Assert.Empty(Local());
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "nothing like this";
             Assert.True(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.ActiveView!.Workspace.Branches.RefFilter.Focus();
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.Null(window.ActiveView!.Workspace.Branches.RefFilter.Text);
-            Assert.Equal(3, Roots().Count);
-            Assert.False(Roots()[1].IsExpanded);
+            Assert.Equal(4, Roots().Count);
+            Assert.False(Roots()[2].IsExpanded);
             Assert.False(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
