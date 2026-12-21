@@ -35,14 +35,23 @@ public sealed record FileChange(string Path, string Code, string? OriginalPath =
 
 public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyList<FileChange> Files, string? Head = null)
 {
+    // Counts use local tracking refs. They are null without an upstream, or when the upstream branch is gone.
+    public string? Upstream { get; init; }
+    public int? Ahead { get; init; }
+    public int? Behind { get; init; }
+
     public string Summary => Files.Count == 0 ? "Working tree clean" :
         $"{Files.Count(f => f.Staged)} staged    {Files.Count(f => f.Unstaged)} unstaged    " +
         $"{Files.Count(f => f.Code == "??")} untracked    " +
         (Files.Count(f => f.Conflict) switch { 1 => "1 conflict", var count => $"{count} conflicts" });
 }
 
+// What the repository lists show without opening the repository.
+public sealed record RepositorySummary(RepositoryStatus Status, string? RemoteHost, DateTimeOffset? LastCommit);
+
 public interface IRepositoryReader
 {
+    Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token);
     // Untracked files have no diff to read. Staged compares the index with HEAD, otherwise the worktree with the index.
     Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token);
     Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token);

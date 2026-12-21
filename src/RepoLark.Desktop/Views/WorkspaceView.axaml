@@ -69,13 +69,13 @@
           <Button x:Name="Pull" Classes="action" IsEnabled="False" ToolTip.Tip="Pulling is not available yet">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
-              <TextBlock Text="Pull" />
+              <TextBlock x:Name="PullText" Text="Pull" FontFeatures="+tnum" />
             </StackPanel>
           </Button>
           <Button x:Name="Push" Classes="action" IsEnabled="False" ToolTip.Tip="Pushing is not available yet">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.ArrowUp}" />
-              <TextBlock Text="Push" />
+              <TextBlock x:Name="PushText" Text="Push" FontFeatures="+tnum" />
             </StackPanel>
           </Button>
         </StackPanel>

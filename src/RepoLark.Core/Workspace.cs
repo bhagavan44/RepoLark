@@ -2,10 +2,14 @@ namespace RepoLark.Core;
 
 public enum ThemePreference { System, Light, Dark }
 
+// A repository the user trusted.
+public sealed record SavedRepository(string Path, bool Pinned, DateTimeOffset LastUsed);
+
 // What RepoLark remembers between launches.
 public sealed record WorkspaceState
 {
     public ThemePreference Theme { get; init; }
+    public IReadOnlyList<SavedRepository> Repositories { get; init; } = [];
 }
 
 public interface IWorkspaceStore

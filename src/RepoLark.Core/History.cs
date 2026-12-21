@@ -2,6 +2,8 @@ namespace RepoLark.Core;
 
 public sealed record Commit(string Id, string[] Parents, string Author, string Date, string Subject)
 {
+    // Null when Git recorded a date it cannot format.
+    public DateTimeOffset? When { get; init; }
     public string Attribution => $"{Author} · {Date}";
     public string ParentIds => string.Join(Environment.NewLine, Parents);
     public string ShortId => Id[..8];

@@ -13,6 +13,25 @@ public class RepositoryTests
     }
 
     [Theory]
+    [InlineData("https://user:secret@github.com/acme/web.git", "github.com", "GitHub")]
+    [InlineData("git@github.com:acme/web.git", "github.com", "GitHub")]
+    [InlineData("ssh://git@ssh.github.com:443/acme/web.git", "ssh.github.com", "GitHub")]
+    [InlineData("https://gitlab.example.com/acme/web", "gitlab.example.com", "GitLab")]
+    [InlineData("git@ssh.dev.azure.com:v3/acme/web/web", "ssh.dev.azure.com", "Azure DevOps")]
+    [InlineData("https://acme.visualstudio.com/web/_git/web", "acme.visualstudio.com", "Azure DevOps")]
+    [InlineData("https://Code.Example.org/web.git", "code.example.org", "code.example.org")]
+    [InlineData("C:\\repos\\web.git", null, "Local only")]
+    [InlineData("C:/repos/web.git", null, "Local only")]
+    [InlineData("/srv/git/web:old.git", null, "Local only")]
+    [InlineData("../web.git", null, "Local only")]
+    [InlineData("file:///srv/git/web.git", null, "Local only")]
+    public void RemoteKeepsOnlyTheHost(string url, string? host, string description)
+    {
+        Assert.Equal(host, RemoteHost.FromUrl(url));
+        Assert.Equal(description, RemoteHost.Describe(host));
+    }
+
+    [Theory]
     [InlineData("README.md", null, "README.md", "")]
     [InlineData("src/東京/a\\b.cs", null, "a\\b.cs", "src/東京/")]
     [InlineData("build/cache/", null, "cache/", "build/")]
