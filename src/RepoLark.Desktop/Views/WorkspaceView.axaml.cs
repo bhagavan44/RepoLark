@@ -143,12 +143,6 @@ public partial class WorkspaceView : UserControl
             {
                 LocalView.WorkingDiff.Begin(change.File.DisplayPath, change.Staged);
                 LocalView.ShowDiff(true);
-                if (change.File.Untracked)
-                {
-                    LocalView.WorkingDiff.ShowNotice("New file that Git is not tracking yet, so there is no diff to show.");
-                    Report(_lastRefresh);
-                    return;
-                }
                 Report("Reading diff…");
                 var patch = await Reader.WorkingDiffAsync(repository, change.File, change.Staged, operation.Token);
                 var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
