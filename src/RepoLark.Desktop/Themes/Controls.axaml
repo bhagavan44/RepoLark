@@ -42,6 +42,29 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
   </Style>
 
+  <!-- Count pill -->
+  <Style Selector="Border.pill">
+    <Setter Property="Background" Value="{DynamicResource Panel2}" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="TextElement.FontSize" Value="11" />
+    <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Outlined row for short lists such as branches -->
+  <Style Selector="Border.card">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+  </Style>
+  <Style Selector="Border.card.current">
+    <Setter Property="Background" Value="{DynamicResource Selection}" />
+  </Style>
+
   <!-- Buttons. Secondary is the default. -->
   <Style Selector="Button, ToggleButton, SplitButton">
     <Setter Property="Background" Value="{DynamicResource ButtonBg}" />
@@ -100,10 +123,10 @@
     </Style>
   </Style>
 
-  <Style Selector="Button.sectionAction">
+  <Style Selector="Button.small">
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Padding" Value="10,0" />
-    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="MinHeight" Value="28" />
     <Setter Property="FontSize" Value="12" />
   </Style>
 

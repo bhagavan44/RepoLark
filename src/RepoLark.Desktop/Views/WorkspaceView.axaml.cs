@@ -8,27 +8,20 @@ namespace RepoLark.Desktop;
 // Everything for one repository. Owns its reads, so each open repository can load and cancel on its own.
 public partial class WorkspaceView : UserControl
 {
+    // The order of the switcher.
+    private enum View { Changes, History, Branches, Stashes }
+
     private readonly CancellationTokenSource _lifetime = new();
     private readonly RefsViewModel _refs = new();
     private CancellationTokenSource? _operation;
     private HistoryViewModel? _history;
     private string? _lastRefresh;
-    private bool _narrow;
     private bool _syncingNav;
 
     public WorkspaceView()
     {
         InitializeComponent();
-        SizeChanged += (_, e) =>
-        {
-            // Narrow windows give the diff more room by starting the side panes smaller.
-            var narrow = e.NewSize.Width < 900;
-            if (narrow == _narrow) return;
-            _narrow = narrow;
-            Panes.ColumnDefinitions[0].Width = new GridLength(narrow ? 200 : 260);
-            LocalView.SetListWidth(narrow ? 250 : 320);
-        };
-        Branches.DataContext = _refs;
+        Branches.DataContext = Stashes.DataContext = _refs;
         LocalView.FileSelected += async entry =>
         {
             if (Repository != null) await LoadAsync(Repository, change: entry);
@@ -63,31 +56,39 @@ public partial class WorkspaceView : UserControl
         StatusChanged?.Invoke();
     }
 
-    private async void Reload(object? sender, RoutedEventArgs e) => await LoadAsync(Repository!);
-
-    private void ShowHistory(bool visible)
+    internal async void Reload()
     {
-        HistoryView.ShowList(visible);
-        LocalView.IsVisible = !visible;
+        if (Repository != null) await LoadAsync(Repository);
+    }
+
+    private void Reload(object? sender, RoutedEventArgs e) => Reload();
+
+    private void ShowBranches(object? sender, RoutedEventArgs e) => Nav.SelectedIndex = (int)View.Branches;
+
+    private void Show(View view)
+    {
+        HistoryView.ShowList(view == View.History);
+        LocalView.IsVisible = view == View.Changes;
+        Branches.IsVisible = view == View.Branches;
+        Stashes.IsVisible = view == View.Stashes;
         _syncingNav = true;
-        Nav.SelectedIndex = visible ? 1 : 0;
+        Nav.SelectedIndex = (int)view;
         _syncingNav = false;
     }
 
     private async void ChangeView(object? sender, SelectionChangedEventArgs e)
     {
         if (_syncingNav || Repository == null) return; // Also skips the initial selection during startup.
-        var history = Nav.SelectedIndex == 1;
-        if (history == HistoryView.IsVisible) return;
-        ShowHistory(history);
-        if (history && _history is { Rows.Count: 0, HasMore: true })
+        var view = (View)Nav.SelectedIndex;
+        Show(view);
+        if (view == View.History && _history is { Rows.Count: 0, HasMore: true })
             await LoadAsync(Repository, historyOnly: true);
     }
 
     private void SetBusy(bool busy)
     {
         HistoryView.SetBusy(busy);
-        Nav.IsEnabled = Refresh.IsEnabled = !busy;
+        Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         IsBusy = busy;
         StatusChanged?.Invoke();
     }
@@ -168,14 +169,14 @@ public partial class WorkspaceView : UserControl
             operation.Token.ThrowIfCancellationRequested();
             _history = history;
             HistoryView.SetModel(history);
-            ShowHistory(keepHistory);
+            Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
             // The open diff can be out of date after a refresh, so start again from the lists.
             LocalView.ClearSelection();
             LocalView.Model.Update(status.Files, reset: Repository != repository);
             _refs.Update(repository.RootPath, refs);
             Repository = repository;
             Project.Text = repository.Name;
-            Project.Tag = repository.RootPath;
+            RepositoryPath.Text = repository.RootPath;
             Branch.Text = status.Branch;
             Tracking.Text = status.Tracking;
             LocalCount.Text = status.Files.Count.ToString("N0");

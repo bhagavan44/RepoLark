@@ -24,13 +24,14 @@ internal static class Icons
     public static Geometry Search { get; } = Parse("M20,20L16.5,16.5" + Circle(11, 11, 7));
     public static Geometry Settings { get; } = Parse(
         "M4,7H13 M17,7H20 M4,17H7 M11,17H20" + Circle(15, 7, 2) + Circle(9, 17, 2));
-    public static Geometry Refresh { get; } = Parse("M21,12A9,9 0 1,1 18,5.3L21,8 M21,3V8H16");
-    public static Geometry Changes { get; } = Parse(
-        "M14,3H7A2,2 0 0,0 5,5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V8Z M14,3V8H19 M9,13H15 M9,17H15");
-    public static Geometry Commits { get; } = Parse("M3,12H8.5 M15.5,12H21" + Circle(12, 12, 3.5));
+    public static Geometry Fetch { get; } = Parse("M21,12A9,9 0 1,1 18,5.3L21,8 M21,3V8H16");
+    // Two arrows, to tell a local refresh from a fetch.
+    public static Geometry Refresh { get; } = Parse(
+        "M3,12A9,9 0 0,1 18.4,5.6L21,8 M21,3V8H16 M21,12A9,9 0 0,1 5.6,18.4L3,16 M3,21V16H8");
+    public static Geometry ArrowDown { get; } = Parse("M12,5V19 M6,13L12,19L18,13");
+    public static Geometry ArrowUp { get; } = Parse("M12,19V5 M6,11L12,5L18,11");
     public static Geometry Eye { get; } = Parse(
         "M2,12C5,6.5 8.5,5 12,5C15.5,5 19,6.5 22,12C19,17.5 15.5,19 12,19C8.5,19 5,17.5 2,12Z" + Circle(12, 12, 3));
-    public static Geometry Check { get; } = Parse("M5,12.5L10,17.5L19,7");
     public static Geometry Close { get; } = Parse("M6,6L18,18 M18,6L6,18");
     public static Geometry ChevronUp { get; } = Parse("M6,15L12,9L18,15");
     public static Geometry ChevronDown { get; } = Parse("M6,9L12,15L18,9");

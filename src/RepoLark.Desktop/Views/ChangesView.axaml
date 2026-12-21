@@ -49,7 +49,7 @@
               <TextBlock Text="Unstaged" FontWeight="SemiBold" />
               <TextBlock x:Name="UnstagedCount" Text="{Binding UnstagedCount}" Foreground="{DynamicResource Muted}" />
             </StackPanel>
-            <Button Grid.Column="1" x:Name="StageAll" Classes="sectionAction" Content="Stage All" IsEnabled="False"
+            <Button Grid.Column="1" x:Name="StageAll" Classes="small" Content="Stage All" IsEnabled="False"
                     ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
           </Grid>
         </Border>
@@ -86,7 +86,7 @@
               <TextBlock Text="Staged" FontWeight="SemiBold" />
               <TextBlock x:Name="StagedCount" Text="{Binding StagedCount}" Foreground="{DynamicResource Muted}" />
             </StackPanel>
-            <Button Grid.Column="1" x:Name="UnstageAll" Classes="sectionAction" Content="Unstage All"
+            <Button Grid.Column="1" x:Name="UnstageAll" Classes="small" Content="Unstage All"
                     IsEnabled="False" ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
           </Grid>
         </Border>

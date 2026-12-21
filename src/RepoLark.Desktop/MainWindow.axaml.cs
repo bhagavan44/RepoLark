@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
@@ -17,7 +18,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => Classes.Set("compact", e.NewSize.Height < 520);
         Workspace.StatusChanged += ShowStatus;
         Workspace.RepositoryOpened += () =>
         {
@@ -132,4 +132,12 @@ public partial class MainWindow : Window
     }
 
     private void Stop(object? sender, RoutedEventArgs e) => Workspace.Cancel();
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.F5 || !Workspace.IsVisible) return;
+        Workspace.Reload();
+        e.Handled = true;
+    }
 }
