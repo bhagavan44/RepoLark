@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -303,29 +302,12 @@ public sealed class GitReader(string executable) : IRepositoryReader
         if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
             throw new FileNotFoundException("Git executable unavailable.");
 
-        var start = new ProcessStartInfo(executable)
-        {
-            WorkingDirectory = directory,
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true
-        };
-        foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
-            start.Environment.Remove(key);
-        start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        var start = GitProcess.Prepare(executable, directory, arguments);
         start.Environment["GIT_NO_LAZY_FETCH"] = "1";
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
 
         using var process = Process.Start(start) ?? throw new IOException("Cannot start Git.");
         process.StandardInput.Close();
-        void Stop()
-        {
-            try { process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { }
-            catch (Win32Exception) when (process.HasExited) { }
-        }
+        void Stop() => GitProcess.Stop(process);
 
         using var registration = token.Register(Stop);
         var errors = GitMessage.ReadAsync(process.StandardError.BaseStream);
