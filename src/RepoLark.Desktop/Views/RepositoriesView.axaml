@@ -2,51 +2,219 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.RepositoriesView"
-             x:DataType="local:AppState">
-  <!-- Step 10 of docs/refactor-plan.md replaces this list with the searchable table. -->
-  <Grid RowDefinitions="Auto,*" MaxWidth="1360" Margin="32" RowSpacing="20">
+             x:DataType="local:RepositoryListViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.header">
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+      <Style Selector="^ > StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="6" />
+      </Style>
+      <Style Selector="^ local|LineIcon">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+      </Style>
+    </Style>
+    <Style Selector="ListBox.chips ListBoxItem">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="16" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Grid.columns TextBlock.cell">
+      <Setter Property="Margin" Value="10,0" />
+    </Style>
+    <Style Selector="ToggleButton.pin">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+      <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+      <Style Selector="^:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Hover}" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*" MaxWidth="1360" Margin="32" RowSpacing="20">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-      <TextBlock Text="Repositories" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" />
-      <Button Grid.Column="1" x:Name="Add" Classes="primary" IsEnabled="False">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Plus}" />
-          <TextBlock Text="Add existing repository" />
-        </StackPanel>
-      </Button>
+      <StackPanel Spacing="6">
+        <TextBlock Text="Repositories" FontSize="26" FontWeight="Bold" LetterSpacing="-0.52" />
+        <TextBlock x:Name="Summary" Text="{Binding Summary}" IsVisible="{Binding HasRepositories}" FontSize="14"
+                   FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+        <Button x:Name="Scan" Classes="header" IsEnabled="False" ToolTip.Tip="Scanning a folder is not available yet">
+          <StackPanel>
+            <local:LineIcon Data="{x:Static local:Icons.Search}" />
+            <TextBlock Text="Scan a folder" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="Clone" Classes="header" IsEnabled="False" ToolTip.Tip="Cloning is not available yet">
+          <StackPanel>
+            <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
+            <TextBlock Text="Clone" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="Add" Classes="header primary" IsEnabled="False">
+          <StackPanel>
+            <local:LineIcon Data="{x:Static local:Icons.Plus}" />
+            <TextBlock Text="Add existing repository" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
     </Grid>
-    <StackPanel Grid.Row="1" x:Name="Empty" IsVisible="{Binding !Repositories.Count}" Spacing="8" VerticalAlignment="Center">
+    <StackPanel Grid.Row="2" x:Name="Empty" IsVisible="{Binding !HasRepositories}" Spacing="8" VerticalAlignment="Center">
       <TextBlock Text="No repositories yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
       <TextBlock Text="Add a folder that contains .git to review its changes and history."
                  Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
     </StackPanel>
-    <ScrollViewer Grid.Row="1" IsVisible="{Binding !!Repositories.Count}" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="List" ItemsSource="{Binding Repositories}" AutomationProperties.Name="Repositories">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Spacing="6" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="local:RepositoryItem">
-            <Border Classes="card" Padding="14,10" Background="{DynamicResource Panel}">
-              <Grid ColumnDefinitions="*,200,Auto,Auto" ColumnSpacing="12">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontSize="11"
-                             Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <TextBlock Grid.Column="1" Text="{Binding Subtitle}" ToolTip.Tip="{Binding Subtitle}" FontSize="12"
-                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Classes="small" Content="Open" Click="OpenItem"
-                        AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}" />
-                <Button Grid.Column="3" Classes="small" Content="Remove" Click="ForgetItem"
-                        AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
-                        ToolTip.Tip="Forget this repository and its trust. The folder stays on disk." />
-              </Grid>
-            </Border>
+    <Grid Grid.Row="1" IsVisible="{Binding HasRepositories}" ColumnSpacing="10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="4*" MaxWidth="440" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" MinWidth="166" />
+      </Grid.ColumnDefinitions>
+      <TextBox x:Name="Search" Text="{Binding Query, Mode=TwoWay}" MinHeight="38"
+               PlaceholderText="Search by name, path, branch or remote" AutomationProperties.Name="Search repositories">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
+        </TextBox.KeyBindings>
+        <TextBox.InnerLeftContent>
+          <local:LineIcon Width="15" Height="15" Margin="11,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <ListBox Grid.Column="1" x:Name="Filters" Classes="chips" ItemsSource="{Binding Filters}" VerticalAlignment="Center"
+               SelectedItem="{Binding Filter, Mode=TwoWay}" AutomationProperties.Name="Filter repositories">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:RepositoryFilter">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="{Binding Label}" />
+              <TextBlock Classes="count" Text="{Binding Count}" />
+            </StackPanel>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <TextBlock Text="Sort" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+        <ComboBox x:Name="Sort" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort, Mode=TwoWay}" Width="130"
+                  AutomationProperties.Name="Sort repositories" />
+      </StackPanel>
+    </Grid>
+    <!-- Aligned to the top, so a short table ends after its last row. -->
+    <Border Grid.Row="2" x:Name="Table" IsVisible="{Binding HasRepositories}" VerticalAlignment="Top" ClipToBounds="True"
+            Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="12">
+      <Grid RowDefinitions="Auto,*">
+        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0">
+          <!-- Every row repeats these columns. The minimums keep short values readable in the smallest window. -->
+          <Grid Classes="columns header" Height="38" Margin="4,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="27*" />
+              <ColumnDefinition Width="17*" />
+              <ColumnDefinition Width="12*" MinWidth="108" />
+              <ColumnDefinition Width="10*" MinWidth="98" />
+              <ColumnDefinition Width="12*" MinWidth="114" />
+              <ColumnDefinition Width="11*" MinWidth="112" />
+              <ColumnDefinition Width="148" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Classes="cell" Text="Repository" />
+            <TextBlock Grid.Column="1" Classes="cell" Text="Branch" />
+            <TextBlock Grid.Column="2" Classes="cell" Text="Local changes" />
+            <TextBlock Grid.Column="3" Classes="cell" Text="Sync" />
+            <TextBlock Grid.Column="4" Classes="cell" Text="Remote" />
+            <TextBlock Grid.Column="5" Classes="cell" Text="Last commit" />
+          </Grid>
+        </Border>
+        <TextBlock Grid.Row="1" x:Name="NoMatches" Text="{Binding EmptyText}" Margin="32" TextWrapping="Wrap" TextAlignment="Center"
+                   Foreground="{DynamicResource Muted}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <!-- The last row's line falls outside the table, where the table's own border takes over. -->
+        <ScrollViewer Grid.Row="1" Margin="0,0,0,-1" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="List" ItemsSource="{Binding Items}" AutomationProperties.Name="Repositories">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:RepositoryItem">
+                <Border Height="60" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
+                        AutomationProperties.Name="{Binding Description}">
+                  <Grid Classes="columns" Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="27*" />
+                      <ColumnDefinition Width="17*" />
+                      <ColumnDefinition Width="12*" MinWidth="108" />
+                      <ColumnDefinition Width="10*" MinWidth="98" />
+                      <ColumnDefinition Width="12*" MinWidth="114" />
+                      <ColumnDefinition Width="11*" MinWidth="112" />
+                      <ColumnDefinition Width="148" />
+                    </Grid.ColumnDefinitions>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="6,0,10,0">
+                      <ToggleButton Classes="iconButton pin" IsChecked="{Binding IsPinned, Mode=OneWay}" Click="PinItem"
+                                    AutomationProperties.Name="{Binding Name, StringFormat='Pin {0}'}" ToolTip.Tip="Pin to the top">
+                        <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Pin}" IsFilled="{Binding IsPinned}" />
+                      </ToggleButton>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" FontSize="14"
+                                   Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontSize="11"
+                                   Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Grid>
+                    <!-- A failed read keeps the last branch and says what went wrong under it. -->
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Classes="cell" Text="{Binding Branch}" ToolTip.Tip="{Binding Branch}" FontSize="12"
+                                 Foreground="{DynamicResource Text}"
+                                 IsVisible="{Binding Branch, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="cell" Text="{Binding Problem}" ToolTip.Tip="{Binding Problem}" FontSize="11"
+                                 Foreground="{DynamicResource Deleted}"
+                                 IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <Panel Grid.Column="2">
+                      <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsClean}" />
+                      <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsDirty}" FontWeight="Medium"
+                                 Foreground="{DynamicResource Modified}" />
+                    </Panel>
+                    <Panel Grid.Column="3">
+                      <TextBlock Classes="cell" Text="{Binding SyncNote}" FontSize="12" />
+                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,0" VerticalAlignment="Center"
+                                  TextElement.FontSize="12" TextElement.FontFeatures="+tnum">
+                        <TextBlock Text="{Binding AheadText}" Foreground="{DynamicResource AccentFg}" ToolTip.Tip="Commits to push"
+                                   IsVisible="{Binding AheadText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Text="{Binding BehindText}" Foreground="{DynamicResource Deleted}" ToolTip.Tip="Commits to pull"
+                                   IsVisible="{Binding BehindText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </Panel>
+                    <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Remote}" ToolTip.Tip="{Binding Remote}" />
+                    <TextBlock Grid.Column="5" Classes="cell" Text="{Binding LastCommitAge}" ToolTip.Tip="{Binding LastCommitTime}" />
+                    <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" Margin="10,0" HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                      <Button Classes="small open" Content="{Binding OpenText}" FontWeight="SemiBold" Click="OpenItem"
+                              AutomationProperties.Name="{Binding OpenDescription}" />
+                      <Button Classes="iconButton" AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}"
+                              ToolTip.Tip="More actions">
+                        <local:LineIcon Data="{x:Static local:Icons.More}" />
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Remove from RepoLark" Click="ForgetItem"
+                                      ToolTip.Tip="Forget this repository and its trust. The folder stays on disk." />
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
   </Grid>
 </UserControl>

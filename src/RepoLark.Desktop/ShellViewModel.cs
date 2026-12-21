@@ -23,13 +23,21 @@ internal sealed class ShellViewModel : ObservableObject
     {
         State = state;
         Repositories = new(state);
+        AllRepositories = new(state, home: true);
         Home = new();
         Tabs = [Home];
         _activeTab = Home;
+        Tabs.CollectionChanged += (_, e) =>
+        {
+            foreach (var tab in e.OldItems?.OfType<RepositoryTab>() ?? []) tab.Item.IsOpen = false;
+            foreach (var tab in e.NewItems?.OfType<RepositoryTab>() ?? []) tab.Item.IsOpen = true;
+        };
     }
 
     public AppState State { get; }
+    // The sidebar and the home tab search and filter on their own.
     public RepositoryListViewModel Repositories { get; }
+    public RepositoryListViewModel AllRepositories { get; }
     public HomeTab Home { get; }
     public ObservableCollection<ShellTab> Tabs { get; }
 

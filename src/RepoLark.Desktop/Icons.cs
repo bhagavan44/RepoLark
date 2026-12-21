@@ -38,6 +38,7 @@ internal static class Icons
         "M2,12C5,6.5 8.5,5 12,5C15.5,5 19,6.5 22,12C19,17.5 15.5,19 12,19C8.5,19 5,17.5 2,12Z" + Circle(12, 12, 3));
     public static Geometry Close { get; } = Parse("M6,6L18,18 M18,6L6,18");
     public static Geometry Pin { get; } = Parse("M12,17V22 M8,3H16L15,9L18,13H6L9,9Z");
+    public static Geometry More { get; } = Parse(Circle(5, 12, 0.9) + Circle(12, 12, 0.9) + Circle(19, 12, 0.9));
     public static Geometry Plus { get; } = Parse("M12,5V19 M5,12H19");
     public static Geometry Grid { get; } = Parse(
         Tile(4, 4) + Tile(13.5, 4) + Tile(4, 13.5) + Tile(13.5, 13.5));

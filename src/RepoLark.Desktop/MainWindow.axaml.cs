@@ -29,7 +29,7 @@ public partial class MainWindow : Window
         _state = new(store);
         _shell = new(_state);
         TabStrip.DataContext = Sidebar.DataContext = _shell;
-        Home.DataContext = _state;
+        Home.DataContext = _shell.AllRepositories;
         TabStrip.ThemePicker.SelectionChanged += (_, _) => ApplyTheme((ThemePreference)TabStrip.ThemePicker.SelectedIndex);
         TabStrip.ThemePicker.SelectedIndex = (int)_state.Theme;
         _state.SaveFailed += () => Message.Text = "Cannot save your settings. Changes apply until you close RepoLark.";
@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         Home.Add.Click += Pick;
         Home.OpenRequested += item => _shell.Open(item.Path);
         Home.ForgetRequested += _shell.Forget;
+        Home.PinRequested += _state.TogglePin;
         // Tunnel, so Ctrl+Tab arrives before focus navigation uses it.
         AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         Opened += DetectGit;
@@ -91,6 +92,7 @@ public partial class MainWindow : Window
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
         if (active != null) await active.ShowAsync();
+        else foreach (var item in _state.Repositories) item.UpdateAge();
     }
 
     private void AddView(RepositoryTab tab)
@@ -104,10 +106,11 @@ public partial class MainWindow : Window
         view.Workspace.RepositoryOpened += status =>
         {
             var added = !_state.IsTrusted(tab.Item);
+            // Without a status, the read from launch is still on its way.
+            var moved = tab.Item.Status is { } last && last.Head != status.Head;
             _state.Remember(tab.Item, status);
-            if (!added) return;
-            _shell.Save(); // A tab is saved once its repository is trusted.
-            RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
+            if (added) _shell.Save(); // A tab is saved once its repository is trusted.
+            if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
         _views.Add(tab, view);
         Views.Children.Add(view);

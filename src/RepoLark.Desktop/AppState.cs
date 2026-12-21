@@ -11,7 +11,9 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public Repository Repository { get; } = new(path);
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
-    public DateTimeOffset LastUsed { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset LastUsed { get; set; }
 
     [ObservableProperty]
     public partial bool IsPinned { get; set; }
@@ -20,15 +22,22 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     [ObservableProperty]
     public partial bool IsActive { get; set; }
 
+    // True while the repository has a tab, active or not.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OpenText), nameof(OpenDescription))]
+    public partial bool IsOpen { get; set; }
+
     // Null until the first successful read. A failed read keeps the last status and sets Problem.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty), nameof(ChangesText), nameof(SyncText), nameof(Description))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty), nameof(ChangesText), nameof(SyncText), nameof(Description),
+        nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(AheadText), nameof(BehindText), nameof(SyncNote))]
     public partial RepositoryStatus? Status { get; set; }
 
     [ObservableProperty]
     public partial string? Remote { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastCommitAge), nameof(LastCommitTime))]
     public partial DateTimeOffset? LastCommit { get; private set; }
 
     [ObservableProperty]
@@ -38,7 +47,29 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string Subtitle => Status?.Branch ?? Problem ?? "";
     public bool IsDirty => Status?.Files.Count > 0;
     public string ChangesText => IsDirty ? $"{Status!.Files.Count:N0} changed" : "";
-    public string SyncText => JoinFilled(" ", Status?.Ahead > 0 ? $"↑{Status.Ahead}" : "", Status?.Behind > 0 ? $"↓{Status.Behind}" : "");
+    public string AheadText => Status?.Ahead > 0 ? $"↑{Status.Ahead}" : "";
+    public string BehindText => Status?.Behind > 0 ? $"↓{Status.Behind}" : "";
+    public string SyncText => JoinFilled(" ", AheadText, BehindText);
+
+    // The home table has a column for each of these and says so when there is nothing to do.
+    public string Branch => Status?.Branch ?? "";
+    public bool IsClean => Status?.Files.Count == 0;
+    public string FilesText => Status?.Files.Count switch { null => "", 0 => "Clean", 1 => "1 file", var count => $"{count:N0} files" };
+    public string SyncNote => Status switch
+    {
+        null => "",
+        { Upstream: null } => "No upstream",
+        { Ahead: null } => "Upstream gone",
+        { Ahead: 0, Behind: 0 } => "Up to date",
+        _ => ""
+    };
+    public string LastCommitAge => LastCommit == null ? "" : RelativeTime.Format(LastCommit, DateTimeOffset.Now) ?? LastCommitTime!;
+    public string? LastCommitTime => LastCommit?.LocalDateTime.ToString("f");
+    public string OpenText => IsOpen ? "Go to tab" : "Open in tab";
+    public string OpenDescription => $"{OpenText}, {Name}";
+
+    // The age grows while the time it comes from stays the same.
+    public void UpdateAge() => OnPropertyChanged(nameof(LastCommitAge));
 
     // Read aloud for a row, where the arrows would mean little.
     public string Description => JoinFilled(", ", Name, Subtitle, ChangesText,
@@ -51,6 +82,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
         Status = summary.Status;
         Remote = RemoteHost.Describe(summary.RemoteHost);
         LastCommit = summary.LastCommit;
+        UpdateAge();
         Problem = null;
     }
 }
@@ -112,6 +144,12 @@ internal sealed class AppState
         item.Status = status;
         item.Problem = null;
         item.LastUsed = DateTimeOffset.UtcNow;
+        Save();
+    }
+
+    public void TogglePin(RepositoryItem item)
+    {
+        item.IsPinned = !item.IsPinned;
         Save();
     }
 
