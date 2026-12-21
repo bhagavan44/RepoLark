@@ -1187,6 +1187,160 @@ public class WindowTests
         }
     }
 
+    private static T InRow<T>(MainWindow window, string name, Func<T, bool>? matches = null) where T : Control =>
+        window.Home.List.GetVisualDescendants().OfType<T>()
+            .First(c => c.IsEffectivelyVisible && c.DataContext is RepositoryItem item && item.Name == name && matches?.Invoke(c) != false);
+
+    private static void Remove(MainWindow window, string name)
+    {
+        var more = InRow<Button>(window, name, b => b.Flyout != null);
+        more.Flyout!.ShowAt(more);
+        var item = Assert.IsType<MenuItem>(Assert.Single(((MenuFlyout)more.Flyout!).Items));
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        more.Flyout!.Hide();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void HomeTableFindsSortsPinsAndOpensRepositories(int mode)
+    {
+        static string Folder(string name) => Path.Combine(Path.GetTempPath(), "RepoLark-tests", name);
+        var now = DateTimeOffset.UtcNow;
+        string[] names = ["Orchard", "Meadow", "Grove", "Harbor", "a-repository-with-a-very-long-name-that-has-to-be-shortened"];
+        var store = new Store
+        {
+            State = new()
+            {
+                Theme = (ThemePreference)mode,
+                Repositories = [.. names.Select((name, i) => new SavedRepository(Folder(name), name == "Meadow", now.AddDays(-i)))],
+                OpenTabs = [Folder("Orchard")]
+            }
+        };
+        FileChange[] files = [new("a.txt", ".M"), new("b.txt", "??")];
+        RepositoryStatus Status(int changes, int? ahead, int? behind, string? upstream = "origin/main", string branch = "main") =>
+            new(branch, "", files[..changes], "00000000") { Upstream = upstream, Ahead = ahead, Behind = behind };
+        var reader = new Reader
+        {
+            Files = [],
+            Known = new()
+            {
+                ["Orchard"] = new(Status(2, 2, 3, branch: "feature/login-flow"), "github.com", now.AddMinutes(-12.5)),
+                ["Meadow"] = new(Status(0, 0, 0), "gitlab.com", now.AddHours(-2.5)),
+                ["Grove"] = new(Status(1, 0, 12, branch: "dev"), "dev.azure.com", now.AddDays(-400)),
+                [names[4]] = new(Status(0, null, null, null, "feature/a-rather-long-branch-name"), null, null)
+            }
+        };
+        var window = new MainWindow(reader, store);
+        window.Show();
+        try
+        {
+            var home = window.Home;
+            string[] Rows() => home.List.Items.Cast<RepositoryItem>().Select(r => r.Name).ToArray();
+            var theme = window.ActualThemeVariant.Key;
+            window.UpdateLayout();
+            Assert.False(home.Empty.IsVisible);
+            Assert.False(home.Scan.IsEnabled || home.Clone.IsEnabled);
+            Assert.Equal("5 repositories · 2 with local changes · 2 behind their remote", home.Summary.Text);
+            Assert.Equal(["Meadow", "Orchard", "Grove", "Harbor", names[4]], Rows()); // Pinned, then recently used.
+            Capture(window, $"{theme}-home");
+
+            // Header and rows line up, and short values fit without trimming in the smallest window.
+            foreach (var width in new[] { 1440, window.MinWidth })
+            {
+                window.Width = width;
+                window.UpdateLayout();
+                window.CaptureRenderedFrame()?.Dispose();
+                var grids = home.Table.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("columns")).ToArray();
+                Assert.Equal(6, grids.Length);
+                foreach (var grid in grids)
+                {
+                    Assert.Equal(grids[0].TranslatePoint(default, home)!.Value.X, grid.TranslatePoint(default, home)!.Value.X);
+                    Assert.Equal(grids[0].ColumnDefinitions.Select(c => Math.Round(c.ActualWidth)),
+                        grid.ColumnDefinitions.Select(c => Math.Round(c.ActualWidth)));
+                }
+                var texts = home.Table.GetVisualDescendants().OfType<TextBlock>().ToArray();
+                foreach (var text in new[] { "Local changes", "Last commit", "Up to date", "No upstream", "Azure DevOps", "1 year ago", "12 min ago", "Clean", "2 files" })
+                    Assert.False(texts.First(t => t.Text == text && t.IsEffectivelyVisible).TextLayout.TextLines[0].HasCollapsed, $"{text} at {width}");
+                Capture(window, $"{theme}-home-{width}");
+            }
+            foreach (var (text, token) in new[] { ("2 files", "Modified"), ("Clean", "Muted"), ("Folder not found", "Deleted"), ("dev", "Text"), ("↑2", "AccentFg"), ("↓3", "Deleted") })
+            {
+                Assert.True(window.TryFindResource(token, window.ActualThemeVariant, out var brush));
+                Assert.Same(brush, home.Table.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text && t.IsEffectivelyVisible).Foreground);
+            }
+            // The table ends after its last row.
+            Assert.InRange(home.Table.Bounds.Height, 5 * 60 + 38, 5 * 60 + 42);
+            Assert.True(InRow<TextBlock>(window, "Harbor", t => t.Text == "Folder not found").IsEffectivelyVisible);
+
+            // Pinning saves, moves the row and keeps the focus on its button.
+            var pin = InRow<ToggleButton>(window, "Grove");
+            pin.Focus(NavigationMethod.Tab);
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Assert.Equal(["Meadow", "Grove", "Orchard", "Harbor", names[4]], Rows());
+            Assert.True(store.State.Repositories.Single(r => r.Path == Folder("Grove")).Pinned);
+            var moved = Assert.IsType<ToggleButton>(window.FocusManager!.GetFocusedElement());
+            Assert.Equal(("Grove", true), (((RepositoryItem)moved.DataContext!).Name, moved.IsChecked));
+            Capture(window, $"{theme}-home-pinned");
+            moved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(store.State.Repositories.Single(r => r.Path == Folder("Grove")).Pinned);
+
+            home.Sort.SelectedItem = "Most changes";
+            Assert.Equal(["Meadow", "Orchard", "Grove"], Rows()[..3]);
+            home.Filters.SelectedIndex = 3;
+            Assert.Equal(["Orchard", "Grove"], Rows());
+            home.Search.Text = "azure";
+            Assert.Equal(["Grove"], Rows());
+            home.Search.Text = "missing";
+            window.UpdateLayout();
+            Assert.Equal("No repositories match \"missing\".", home.NoMatches.Text);
+            Assert.True(home.NoMatches.IsEffectivelyVisible);
+            Capture(window, $"{theme}-home-none");
+            home.Search.Focus();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            home.Filters.SelectedIndex = 0;
+            window.UpdateLayout();
+            Assert.Equal(5, Rows().Length);
+            Assert.Equal(5, window.Sidebar.List.ItemCount); // The sidebar keeps its own search.
+
+            Assert.Equal("Go to tab", InRow<Button>(window, "Orchard", b => b.Classes.Contains("open")).Content);
+            var open = InRow<Button>(window, "Grove", b => b.Classes.Contains("open"));
+            Assert.Equal("Open in tab", open.Content);
+            open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Grove", ((RepositoryTab)window.Shell.ActiveTab).Item.Name);
+            Assert.Equal("Go to tab", window.Shell.State.Get(Folder("Grove")).OpenText);
+            window.KeyPress(Key.W, RawInputModifiers.Control, PhysicalKey.W, null);
+            Assert.False(window.Shell.State.Get(Folder("Grove")).IsOpen);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ANewHeadUpdatesTheLastCommit()
+    {
+        var reader = new Reader { Files = [] };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            Assert.Single(reader.Summaries);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Single(reader.Summaries); // Nothing was committed, so the last commit is still right.
+            reader.Head = "11111111";
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Equal(2, reader.Summaries.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void Toggle(MainWindow window) => window.ActiveView!.Workspace.Nav.SelectedIndex = window.ActiveView!.Workspace.Nav.SelectedIndex == 0 ? 1 : 0;
 
     [AvaloniaFact]
@@ -1256,8 +1410,7 @@ public class WindowTests
             next.KeyPress(Key.W, RawInputModifiers.Control, PhysicalKey.W, null);
             Assert.True(next.Home.IsVisible);
             next.UpdateLayout();
-            var remove = next.Home.List.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "Remove")).ToArray();
-            remove[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Remove(next, "Meadow");
             Assert.Single(next.Shell.Tabs);
             Assert.Equal("Orchard", Assert.Single(next.Shell.State.Repositories).Name);
             next.OpenFolder("Projects/Meadow");
@@ -1492,10 +1645,15 @@ public class WindowTests
         public Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token)
         {
             Summaries.Add(trustedRoot.Name);
-            return Task.FromResult(new RepositorySummary(new("main", "No upstream", Files ?? []), null, null));
+            if (Known != null)
+                return Known.TryGetValue(trustedRoot.Name, out var known) ? Task.FromResult(known) : throw new DirectoryNotFoundException();
+            return Task.FromResult(new RepositorySummary(new("main", "No upstream", Files ?? [], Head), null, null));
         }
 
         public List<string> Summaries { get; } = [];
+        // Summaries by repository name. Any other repository is reported as missing.
+        public Dictionary<string, RepositorySummary>? Known { get; set; }
+        public string Head { get; set; } = "00000000";
 
         public bool WorkingStaged { get; private set; }
         public int WorkingCalls { get; private set; }
@@ -1575,7 +1733,7 @@ public class WindowTests
             Calls++;
             if (FailStatus) throw new IOException();
             if (Files != null)
-                return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : "00000000");
+                return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : Head);
             if (Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
