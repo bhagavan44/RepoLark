@@ -23,14 +23,16 @@ exactly what they are about to commit.
    diff. Staging, discarding and committing are not available yet, so those
    controls are disabled.
 5. Select **History** to inspect commits reachable from the current HEAD. Select
-   **Load more** for the next 200 commits. The graph follows parents across pages.
-   History labels local branches, remote-tracking branches and tags at their
-   target commits. Hover over a shortened label to see all names. Labels use
+   **Load more** below the table for the next 200 commits. The graph follows parents
+   across pages. Chips mark HEAD, local branches, remote-tracking branches and tags at
+   their target commits. A chip such as **+2** counts the names that do not fit. Hover
+   over it to read them, or over an age for the exact time. Labels use
    local refs from the first page. Select **Refresh** to pick up changes.
    Search loaded commits by subject, author, ID or ref label. Matching ignores
    case. Choose **Merges** for commits with multiple parents or **Non-merges**
    for commits with one or no parents. **Load more** applies both filters to
-   another page. **Clear** resets both filters and restores the full graph.
+   another page. **Esc** clears the search. **Clear** resets both filters and restores
+   the full graph.
    Refresh keeps the filters and reloads the first page.
    Select a commit to see its full ID and changed files. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.

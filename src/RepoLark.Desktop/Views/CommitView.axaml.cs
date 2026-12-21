@@ -17,11 +17,14 @@ public partial class CommitView : UserControl
 
     internal event Action<FileChange>? FileSelected;
 
-    internal void Show(Commit commit, IReadOnlyList<FileChange> files, Commit? from)
+    internal void Show(Commit commit, IReadOnlyList<FileChange> files, Commit? from, IReadOnlyList<RefChip> refs)
     {
         DataContext = commit;
         BaseId = from?.Id;
         CommitFilePanel.DataContext = ChangesViewModel.ForCommit(files);
+        CommitLabels.ItemsSource = refs;
+        CommitLabels.IsVisible = refs.Count > 0;
+        ToolTip.SetTip(Attribution, commit.When?.LocalDateTime.ToString("f") ?? commit.Date);
         var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
         ToolTip.SetTip(Comparison, from == null ? commit.ParentIds : $"From {from.Id}\n{from.Subject}\nTo {commit.Id}");
         Comparison.Text = from != null ? $"{count} · {from.ShortId} → {commit.ShortId}" : commit.Parents.Length switch
@@ -63,6 +66,7 @@ public partial class CommitView : UserControl
         Panes.ColumnDefinitions[0].Width = split ? new GridLength(380) : GridLength.Star;
         Panes.ColumnDefinitions[1].Width = split ? GridLength.Star : new GridLength(0);
         Grid.SetColumn(CommitDiff, split ? 1 : 0);
+        Divider.IsVisible = split;
         CommitFilePanel.IsVisible = split || !CommitDiff.IsVisible;
         CommitDiff.CloseText = split ? "Close diff" : "← Files";
     }
@@ -75,7 +79,7 @@ public partial class CommitView : UserControl
 
     private void SelectFile(object? sender, SelectionChangedEventArgs e)
     {
-        if (CommitFiles.SelectedItem is FileChange file) FileSelected?.Invoke(file);
+        if (CommitFiles.SelectedItem is ChangeEntry entry) FileSelected?.Invoke(entry.File);
         else if (CommitDiff.IsVisible) ClearDiff();
     }
 }
