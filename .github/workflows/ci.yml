@@ -5,6 +5,7 @@ name: CI
 # skip their steps and pass.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -13,6 +14,8 @@ permissions:
 
 jobs:
   changes:
+    # The build matrix needs this job, so drafts skip both jobs without starting runners.
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.diff.outputs.code }}
