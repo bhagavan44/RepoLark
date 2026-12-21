@@ -1,10 +1,20 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
-internal sealed record ParsedDiff(IReadOnlyList<DiffLine> Lines, int[] Hunks, int Added, int Removed)
+// One line as the diff shows it, with the sign in its own column.
+internal sealed record DiffRow(DiffLine Line)
+{
+    // File headers, hunk headers and Git's own notes have no line numbers and no sign.
+    public bool IsCode => Line.OldNumber != null || Line.NewNumber != null;
+    public string Sign => Line.Added ? "+" : Line.Removed ? "−" : "";
+    public string Code => IsCode ? Line.Text[1..] : Line.Text;
+}
+
+internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int Added, int Removed)
 {
     public static ParsedDiff Parse(string patch, CancellationToken token)
     {
@@ -17,7 +27,7 @@ internal sealed record ParsedDiff(IReadOnlyList<DiffLine> Lines, int[] Hunks, in
             else if (line.Added) additions++;
             else if (line.Removed) deletions++;
         }
-        return new(parsed, headers.ToArray(), additions, deletions);
+        return new(parsed.Select(line => new DiffRow(line)).ToArray(), headers.ToArray(), additions, deletions);
     }
 }
 
@@ -29,6 +39,7 @@ public partial class DiffView : UserControl
     {
         InitializeComponent();
         Clear();
+        SizeChanged += (_, _) => ArrangeHeader();
     }
 
     // Shows a button that raises CloseRequested. Leave it unset when the diff has nothing to return to.
@@ -46,9 +57,13 @@ public partial class DiffView : UserControl
 
     internal bool HasContent { get; private set; }
 
-    internal void Begin(string path)
+    // Leave staged unset for a commit, which has nothing to stage or discard.
+    internal void Begin(string path, bool? staged = null)
     {
         Clear();
+        WorkingActions.IsVisible = staged != null;
+        StageButton.Content = staged == true ? "Unstage" : "Stage";
+        ToolTip.SetTip(StageButton, staged == true ? "Unstaging is not available yet" : "Staging is not available yet");
         DiffPath.Text = path;
         ToolTip.SetTip(DiffPath, path);
     }
@@ -86,6 +101,16 @@ public partial class DiffView : UserControl
             DiffPath.Text = null;
             ToolTip.SetTip(DiffPath, null);
         }
+    }
+
+    private void ArrangeHeader()
+    {
+        var narrow = Bounds.Width < 520;
+        Grid.SetRow(Tools, narrow ? 1 : 0);
+        Grid.SetColumn(Tools, narrow ? 0 : 2);
+        Grid.SetColumnSpan(Tools, narrow ? 3 : 1);
+        Tools.Margin = new Thickness(0, 0, 0, narrow ? 10 : 0);
+        DiffPath.Margin = narrow ? new Thickness(0, 10, 0, 8) : new Thickness(0, 16, 12, 16);
     }
 
     // The selected line belongs to the last hunk starting at or before it.

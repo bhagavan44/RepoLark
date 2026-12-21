@@ -24,12 +24,15 @@ internal sealed record ChangeEntry(FileChange File, bool Staged)
         _ => "M"
     };
 
-    public string Description => $"{(IsConflict ? "Conflict" : Action)}: {File.DisplayPath}";
+    public string Kind => IsConflict ? "Conflict" : Action;
+    public string Description => $"{Kind}: {File.DisplayPath}";
+    public string Folder => File.OriginalPath == null ? File.PathContext.TrimEnd('/') : File.PathContext;
 }
 
 internal sealed partial class WorkingChangesViewModel : ObservableObject
 {
     private IReadOnlyList<FileChange> _files = [];
+    private string? _branch;
 
     [ObservableProperty]
     public partial string? Query { get; set; }
@@ -55,12 +58,17 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     [ObservableProperty]
     public partial string StagedEmpty { get; private set; } = "";
 
+    [ObservableProperty]
+    public partial string CommitText { get; private set; } = "";
+
     public bool Filtered => !string.IsNullOrEmpty(Query);
 
-    public void Update(IReadOnlyList<FileChange> files, bool reset)
+    // The branch is null while HEAD is detached and before the first commit.
+    public void Update(IReadOnlyList<FileChange> files, string? branch, bool reset)
     {
         if (reset) Clear();
         _files = files;
+        _branch = branch;
         ApplyFilter();
     }
 
@@ -92,13 +100,16 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
         Staged = allStaged.Where(Matches).Select(f => new ChangeEntry(f, true)).ToArray();
         UnstagedCount = Count(Unstaged.Count, allUnstaged.Length - hidden);
         StagedCount = Count(Staged.Count, allStaged.Length);
-        UnstagedEmpty = Empty(Unstaged.Count, allUnstaged.Length - hidden, "unstaged");
-        StagedEmpty = Empty(Staged.Count, allStaged.Length, "staged");
+        UnstagedEmpty = Empty(Unstaged.Count, allUnstaged.Length - hidden, "No unstaged changes.");
+        StagedEmpty = Empty(Staged.Count, allStaged.Length, "Nothing staged yet.");
+        // A commit takes every staged file, including those the filter hides.
+        CommitText = allStaged.Length == 0 ? "Stage files to commit" :
+            $"Commit {allStaged.Length:N0} {(allStaged.Length == 1 ? "file" : "files")}{(_branch == null ? "" : $" to {_branch}")}";
     }
 
     private static string Count(int shown, int total) => shown == total ? $"{total}" : $"{shown} of {total}";
 
     // Empty text means the list has rows, so the placeholder stays hidden.
-    private static string Empty(int shown, int total, string kind) =>
-        shown > 0 ? "" : total == 0 ? $"No {kind} changes" : "No files match the filter";
+    private static string Empty(int shown, int total, string none) =>
+        shown > 0 ? "" : total == 0 ? none : "No files match the filter.";
 }

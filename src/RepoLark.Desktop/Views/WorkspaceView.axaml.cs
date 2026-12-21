@@ -114,7 +114,7 @@ public partial class WorkspaceView : UserControl
         {
             if (change != null)
             {
-                LocalView.WorkingDiff.Begin(change.File.DisplayPath);
+                LocalView.WorkingDiff.Begin(change.File.DisplayPath, change.Staged);
                 LocalView.ShowDiff(true);
                 if (change.File.Untracked)
                 {
@@ -179,7 +179,7 @@ public partial class WorkspaceView : UserControl
             Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
             // The open diff can be out of date after a refresh, so start again from the lists.
             LocalView.ClearSelection();
-            LocalView.Model.Update(status.Files, reset: Repository != repository);
+            LocalView.Model.Update(status.Files, refs.CurrentBranch, reset: Repository != repository);
             _refs.Update(repository.RootPath, refs);
             Repository = repository;
             Project.Text = repository.Name;
@@ -189,7 +189,8 @@ public partial class WorkspaceView : UserControl
             LocalCount.Text = status.Files.Count.ToString("N0");
             LocalBadge.IsVisible = status.Files.Count > 0;
             ToolTip.SetTip(LocalNav, status.Summary);
-            LocalView.WorkingHint.Text = status.Files.Count == 0 ? status.Summary : "Select a file to review its changes";
+            LocalView.WorkingHint.Text = status.Files.Count == 0
+                ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
             PullText.Text = status.Behind > 0 ? $"Pull ↓{status.Behind}" : "Pull";
             PushText.Text = status.Ahead > 0 ? $"Push ↑{status.Ahead}" : "Push";
             Push.Classes.Set("primary", status.Ahead > 0);
