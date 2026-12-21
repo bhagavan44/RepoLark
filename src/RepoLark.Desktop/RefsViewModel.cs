@@ -4,28 +4,38 @@ using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
-internal enum RefKind { Section, Folder, Branch, Remote, Tag, Stash, Submodule }
+internal enum RefKind { Section, Folder, Branch, Remote, Tag, Submodule }
 
-internal sealed partial class RefNode(string key, string name, RefKind kind, Geometry? icon, bool current = false,
-    string? toolTip = null) : ObservableObject
+internal sealed record BranchItem(string Name, bool IsCurrent)
+{
+    public string Automation => IsCurrent ? $"{Name}, current branch" : Name;
+}
+
+// Git lists a stash as "stash@{0}: WIP on main".
+internal sealed record StashItem(string Full)
+{
+    private readonly int _split = Full.IndexOf(": ", StringComparison.Ordinal);
+    public string Name => _split < 0 ? "" : Full[.._split];
+    public string Message => _split < 0 ? Full : Full[(_split + 2)..];
+}
+
+internal sealed partial class RefNode(string key, string name, RefKind kind, Geometry? icon, string? toolTip = null) : ObservableObject
 {
     public string Key { get; } = key;
     public string Name { get; } = name;
     public RefKind Kind { get; } = kind;
     public Geometry? Icon { get; } = icon;
-    public bool IsCurrent { get; } = current;
     public string ToolTip { get; } = toolTip ?? name;
     public bool IsSection => Kind == RefKind.Section;
-    public bool ShowIcon => Icon != null && !IsCurrent;
-    public bool IsLeaf => Kind is RefKind.Branch or RefKind.Tag or RefKind.Stash or RefKind.Submodule;
+    public bool HasIcon => Icon != null;
+    public bool IsLeaf => Kind is RefKind.Branch or RefKind.Tag or RefKind.Submodule;
     public List<RefNode> Children { get; } = [];
-    public string Automation => IsCurrent ? $"{Name}, current branch" : Name;
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
 }
 
-internal sealed partial class SidebarViewModel : ObservableObject
+internal sealed partial class RefsViewModel : ObservableObject
 {
     // Expansion the user chose survives refreshes. Keys name a node's place in the tree.
     private readonly Dictionary<string, bool> _expansion = [];
@@ -37,7 +47,25 @@ internal sealed partial class SidebarViewModel : ObservableObject
     public partial string? Query { get; set; }
 
     [ObservableProperty]
+    public partial string? StashQuery { get; set; }
+
+    // The current branch comes first.
+    [ObservableProperty]
+    public partial IReadOnlyList<BranchItem> Local { get; private set; } = [];
+
+    // Remotes, tags and submodules.
+    [ObservableProperty]
     public partial IReadOnlyList<RefNode> Roots { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<StashItem> Stashes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasStashes { get; private set; }
+
+    // Empty text means there are stashes to list.
+    [ObservableProperty]
+    public partial string StashesEmpty { get; private set; } = "";
 
     [ObservableProperty]
     public partial bool NoMatches { get; private set; }
@@ -48,48 +76,56 @@ internal sealed partial class SidebarViewModel : ObservableObject
         {
             _repository = repository;
             _expansion.Clear();
-            Query = null;
+            Query = StashQuery = null;
         }
         _refs = refs;
         Rebuild();
+        FilterStashes();
     }
 
     partial void OnQueryChanged(string? value) => Rebuild();
+    partial void OnStashQueryChanged(string? value) => FilterStashes();
+
+    private void FilterStashes()
+    {
+        var query = StashQuery?.Trim() ?? "";
+        HasStashes = _refs.Stashes.Count > 0;
+        Stashes = _refs.Stashes.Where(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)).Select(s => new StashItem(s)).ToArray();
+        StashesEmpty = !HasStashes ? "No stashes in this repository." : Stashes.Count == 0 ? "No stashes match the filter." : "";
+    }
 
     private void Rebuild()
     {
         var query = Query?.Trim();
         var filtering = !string.IsNullOrEmpty(query);
         _remember = !filtering; // A search opens every match without changing the saved layout.
-        var branches = Section("branches", "Branches", RefKind.Section, null);
-        AddPaths(branches, "branches", _refs.Branches.Select(b => (b, b)), RefKind.Branch, Icons.Branch, expandFolders: true,
-            current: _refs.CurrentBranch);
+        Local = _refs.Branches.Where(b => !filtering || b.Contains(query!, StringComparison.OrdinalIgnoreCase))
+            .Select(b => new BranchItem(b, b == _refs.CurrentBranch))
+            .OrderByDescending(b => b.IsCurrent).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToArray();
 
         var remotes = Section("remotes", "Remotes", RefKind.Section, null);
         foreach (var group in _refs.RemoteBranches.GroupBy(r => r.Remote))
         {
             var remote = Section($"remotes/{group.Key}", group.Key, RefKind.Remote, Icons.Remote);
-            AddPaths(remote, $"remotes/{group.Key}", group.Select(r => (r.Name, $"{r.Remote}/{r.Name}")), RefKind.Branch,
-                Icons.Branch, expandFolders: false, current: null);
+            AddPaths(remote, $"remotes/{group.Key}", group.Select(r => (r.Name, $"{r.Remote}/{r.Name}")));
             remotes.Children.Add(remote);
         }
 
         var tags = Section("tags", "Tags", RefKind.Section, null);
         foreach (var tag in _refs.Tags) tags.Children.Add(Leaf($"tags/{tag}", tag, RefKind.Tag, Icons.Tag));
-        var stashes = Section("stashes", "Stashes", RefKind.Section, null);
-        foreach (var stash in _refs.Stashes) stashes.Children.Add(Leaf($"stashes/{stash}", stash, RefKind.Stash, Icons.Stash));
         var submodules = Section("submodules", "Submodules", RefKind.Section, null);
         foreach (var path in _refs.Submodules)
             submodules.Children.Add(Leaf($"submodules/{path}", path, RefKind.Submodule, Icons.Submodule));
 
-        var roots = new[] { branches, remotes, tags, stashes, submodules };
+        // Leave out sections the repository does not use.
+        var roots = new[] { remotes, tags, submodules }.Where(r => r.Children.Count > 0).ToArray();
         if (filtering)
         {
             roots = roots.Select(r => Filter(r, query!)).OfType<RefNode>().ToArray();
             foreach (var root in roots) Expand(root);
         }
         Roots = roots;
-        NoMatches = filtering && roots.Length == 0;
+        NoMatches = filtering && roots.Length == 0 && Local.Count == 0;
     }
 
     private static void Expand(RefNode node)
@@ -106,7 +142,7 @@ internal sealed partial class SidebarViewModel : ObservableObject
         if (matches) return node;
         var children = node.Children.Select(c => Filter(c, query)).OfType<RefNode>().ToList();
         if (children.Count == 0) return null;
-        var copy = new RefNode(node.Key, node.Name, node.Kind, node.Icon, node.IsCurrent, node.ToolTip);
+        var copy = new RefNode(node.Key, node.Name, node.Kind, node.Icon, node.ToolTip);
         copy.Children.AddRange(children);
         return copy;
     }
@@ -114,8 +150,8 @@ internal sealed partial class SidebarViewModel : ObservableObject
     private RefNode Section(string key, string name, RefKind kind, Geometry? icon) =>
         Track(new RefNode(key, name, kind, icon), expanded: kind == RefKind.Section || kind == RefKind.Remote);
 
-    private RefNode Leaf(string key, string name, RefKind kind, Geometry icon, bool current = false, string? toolTip = null) =>
-        new(key, name, kind, icon, current, toolTip);
+    private RefNode Leaf(string key, string name, RefKind kind, Geometry icon, string? toolTip = null) =>
+        new(key, name, kind, icon, toolTip);
 
     private RefNode Track(RefNode node, bool expanded)
     {
@@ -129,8 +165,7 @@ internal sealed partial class SidebarViewModel : ObservableObject
     }
 
     // Names such as feat/login become a feat folder holding login.
-    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items, RefKind kind,
-        Geometry icon, bool expandFolders, string? current)
+    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items)
     {
         var folders = new Dictionary<string, RefNode>();
         foreach (var (path, full) in items)
@@ -143,12 +178,12 @@ internal sealed partial class SidebarViewModel : ObservableObject
                 key += "/" + folder;
                 if (!folders.TryGetValue(key, out var node))
                 {
-                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), expandFolders);
+                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), expanded: false);
                     owner.Children.Add(node);
                 }
                 owner = node;
             }
-            owner.Children.Add(Leaf($"{prefix}/{path}", segments[^1], kind, icon, path == current, full));
+            owner.Children.Add(Leaf($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full));
         }
         // Folders first, then names, so a long list stays easy to scan.
         Sort(parent);

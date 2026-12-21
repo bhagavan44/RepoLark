@@ -24,6 +24,40 @@ public class GitReaderTests
     }
 
     [Fact]
+    public async Task SummaryReportsSyncRemoteHostAndLastCommit()
+    {
+        using var repo = new RepositoryFixture();
+        repo.Run("init", "--initial-branch=main", "--object-format=sha1", "--template=");
+        var token = TestContext.Current.CancellationToken;
+        var root = new Core.Repository(repo.Root);
+        var unborn = await Git.SummaryAsync(root, token);
+        Assert.Equal((null, null, null, null), (unborn.LastCommit, unborn.RemoteHost, unborn.Status.Upstream, unborn.Status.Ahead));
+
+        repo.Run("commit", "--allow-empty", "-m", "Shared");
+        var shared = repo.Run("rev-parse", "HEAD");
+        repo.Run("commit", "--allow-empty", "-m", "Theirs");
+        repo.Run("remote", "add", "origin", "https://example.invalid/web.git");
+        repo.Run("remote", "add", "team/fork", "https://user:secret@gitlab.com/acme/web.git");
+        repo.Run("update-ref", "refs/remotes/team/fork/main", "HEAD");
+        Assert.Equal("example.invalid", (await Git.SummaryAsync(root, token)).RemoteHost);
+        repo.Run("branch", "--set-upstream-to=team/fork/main");
+        repo.Run("reset", "--soft", shared);
+        repo.Run("commit", "--allow-empty", "-m", "Mine 1");
+        repo.Run("commit", "--allow-empty", "-m", "Mine 2");
+        var summary = await Git.SummaryAsync(root, token);
+        Assert.Equal(("team/fork/main", 2, 1), (summary.Status.Upstream, summary.Status.Ahead, summary.Status.Behind));
+        Assert.Equal("gitlab.com", summary.RemoteHost);
+        var time = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal(time, summary.LastCommit);
+        Assert.Equal(time, (await Git.HistoryAsync(root, summary.Status.Head!, 0, token)).Commits[0].When);
+
+        repo.Run("update-ref", "-d", "refs/remotes/team/fork/main");
+        var gone = (await Git.SummaryAsync(root, token)).Status;
+        Assert.Equal(("team/fork/main", null, null), (gone.Upstream, gone.Ahead, gone.Behind));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => Git.SummaryAsync(new(Path.Combine(repo.Root, "missing")), token));
+    }
+
+    [Fact]
     public async Task CommitFilesCompareToFirstParentAndPreservePaths()
     {
         using var repo = new RepositoryFixture();

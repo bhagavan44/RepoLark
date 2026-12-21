@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using RepoLark.Core;
 
@@ -43,8 +44,14 @@ public static class StatusParser
         var branch = head == "(detached)" ? $"Detached at {oid[..Math.Min(8, oid.Length)]}" :
             oid == "(initial)" ? $"{head} · No commits" : head;
         var tracking = upstream is null ? "No upstream" : $"{upstream}  {counts ?? "Unknown"}";
-        return new(branch, tracking, files, oid == "(initial)" ? null : oid);
+        var (ahead, behind) = Counts(counts);
+        return new(branch, tracking, files, oid == "(initial)" ? null : oid) { Upstream = upstream, Ahead = ahead, Behind = behind };
     }
+
+    // Git writes "+2 -1".
+    private static (int? Ahead, int? Behind) Counts(string? text) => text?.Split(' ') is [['+', .. var ahead], ['-', .. var behind]]
+        && int.TryParse(ahead, NumberStyles.None, CultureInfo.InvariantCulture, out var a)
+        && int.TryParse(behind, NumberStyles.None, CultureInfo.InvariantCulture, out var b) ? (a, b) : (null, null);
 
     private static string Next(ref ReadOnlySpan<byte> data)
     {

@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.RepositoryTabView">
+  <Panel Background="{DynamicResource Panel}">
+    <local:TrustView x:Name="Trust" IsVisible="False" VerticalAlignment="Center" MaxWidth="480" Margin="24"
+                     Approved="Approve" />
+    <local:WorkspaceView x:Name="Workspace" />
+  </Panel>
+</UserControl>

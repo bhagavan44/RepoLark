@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Every color in the app comes from here. Values follow docs/ui-spec.md section 2. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Bg" Color="#F4F5F7" />
+      <SolidColorBrush x:Key="Chrome" Color="#ECEEF2" />
+      <SolidColorBrush x:Key="Panel" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Panel2" Color="#F5F6F8" />
+      <SolidColorBrush x:Key="Input" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Border" Color="#D9DDE4" />
+      <SolidColorBrush x:Key="Text" Color="#171A21" />
+      <SolidColorBrush x:Key="Muted" Color="#4D5464" />
+      <SolidColorBrush x:Key="Faint" Color="#5A6272" />
+      <SolidColorBrush x:Key="Accent" Color="#2563EB" />
+      <SolidColorBrush x:Key="AccentFg" Color="#1D4ED8" />
+      <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Selection" Color="#DCE7FD" />
+      <SolidColorBrush x:Key="Added" Color="#1A7F37" />
+      <SolidColorBrush x:Key="Modified" Color="#8A5A00" />
+      <SolidColorBrush x:Key="Deleted" Color="#C9252D" />
+      <SolidColorBrush x:Key="AddedBg" Color="#E6F6EA" />
+      <SolidColorBrush x:Key="DeletedBg" Color="#FDECEC" />
+      <SolidColorBrush x:Key="HunkBg" Color="#EEF3FD" />
+      <SolidColorBrush x:Key="ButtonBg" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ButtonBorder" Color="#CDD2DB" />
+      <!-- The design's #5B95FF ring reaches only 2.9:1 on white, so light mode uses the accent. -->
+      <SolidColorBrush x:Key="FocusRing" Color="#2563EB" />
+      <!-- The design has no hover colors. Hover is a 6% tint of Text, so it works on every surface. -->
+      <SolidColorBrush x:Key="Hover" Color="#0F171A21" />
+      <SolidColorBrush x:Key="ButtonHover" Color="#EDF0F4" />
+      <SolidColorBrush x:Key="AccentHover" Color="#1D4ED8" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Bg" Color="#0E1014" />
+      <SolidColorBrush x:Key="Chrome" Color="#14171D" />
+      <SolidColorBrush x:Key="Panel" Color="#181B22" />
+      <SolidColorBrush x:Key="Panel2" Color="#1F232C" />
+      <SolidColorBrush x:Key="Input" Color="#0E1014" />
+      <SolidColorBrush x:Key="Border" Color="#2A2F3A" />
+      <SolidColorBrush x:Key="Text" Color="#E7E9EE" />
+      <SolidColorBrush x:Key="Muted" Color="#A0A7B6" />
+      <SolidColorBrush x:Key="Faint" Color="#8A92A3" />
+      <SolidColorBrush x:Key="Accent" Color="#2F6FEB" />
+      <SolidColorBrush x:Key="AccentFg" Color="#7AA7FF" />
+      <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Selection" Color="#22304A" />
+      <SolidColorBrush x:Key="Added" Color="#3FB950" />
+      <SolidColorBrush x:Key="Modified" Color="#E3B341" />
+      <SolidColorBrush x:Key="Deleted" Color="#FF7B72" />
+      <!-- 13% alpha, so the row tints whatever sits behind it. -->
+      <SolidColorBrush x:Key="AddedBg" Color="#213FB950" />
+      <SolidColorBrush x:Key="DeletedBg" Color="#21F85149" />
+      <SolidColorBrush x:Key="HunkBg" Color="#1B2333" />
+      <SolidColorBrush x:Key="ButtonBg" Color="#232833" />
+      <SolidColorBrush x:Key="ButtonBorder" Color="#353B48" />
+      <SolidColorBrush x:Key="FocusRing" Color="#5B95FF" />
+      <SolidColorBrush x:Key="Hover" Color="#0FE7E9EE" />
+      <SolidColorBrush x:Key="ButtonHover" Color="#2D3340" />
+      <SolidColorBrush x:Key="AccentHover" Color="#2560D0" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <FontFamily x:Key="UiFont">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
+  <FontFamily x:Key="CodeFont">avares://RepoLark.Desktop/Assets/Fonts#JetBrains Mono</FontFamily>
+  <!-- Fluent reads these two keys for every control. -->
+  <FontFamily x:Key="ContentControlThemeFontFamily">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
+  <x:Double x:Key="ControlContentThemeFontSize">13</x:Double>
+</ResourceDictionary>

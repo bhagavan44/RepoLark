@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.TabStripView"
+             x:DataType="local:ShellViewModel">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <!-- The toggle shows the mode it switches to. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <StreamGeometry x:Key="ThemeToggleIcon">M21,12.8A9,9 0 1,1 11.2,3A7,7 0 0,0 21,12.8Z</StreamGeometry>
+          <x:String x:Key="ThemeToggleText">Switch to dark mode</x:String>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <StreamGeometry x:Key="ThemeToggleIcon">M12,2V4 M12,20V22 M4.9,4.9L6.3,6.3 M17.7,17.7L19.1,19.1 M2,12H4 M20,12H22 M4.9,19.1L6.3,17.7 M17.7,6.3L19.1,4.9 M8,12a4,4 0 1,0 8,0a4,4 0 1,0 -8,0</StreamGeometry>
+          <x:String x:Key="ThemeToggleText">Switch to light mode</x:String>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <!-- The tab border inside draws the state. -->
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter, ^:selected /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+    </Style>
+    <Style Selector="Border.tab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.tab">
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.tab">
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.home">
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
+    </Style>
+    <Style Selector="Border.underline">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.underline">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </UserControl.Styles>
+  <Border Height="45" Padding="8,0" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}"
+          BorderThickness="0,0,0,1">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal">
+          <ListBox x:Name="Strip" ItemsSource="{Binding Tabs}" SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                   AutomationProperties.Name="Open repositories">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.DataTemplates>
+              <DataTemplate DataType="local:HomeTab">
+                <Border Classes="tab home" Width="44" ToolTip.Tip="All repositories" AutomationProperties.Name="All repositories">
+                  <Panel>
+                    <local:LineIcon Data="{x:Static local:Icons.Grid}" HorizontalAlignment="Center" />
+                    <Border Classes="underline" />
+                  </Panel>
+                </Border>
+              </DataTemplate>
+              <DataTemplate DataType="local:RepositoryTab">
+                <Border Classes="tab" Width="210" ToolTip.Tip="{Binding Item.Path}" AutomationProperties.Name="{Binding Item.Name}">
+                  <Panel>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="14,0,6,0">
+                      <StackPanel Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Item.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Item.Subtitle}" FontSize="11" Foreground="{DynamicResource Faint}"
+                                   TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Ellipse Grid.Column="1" Classes="dirty" Width="7" Height="7" Fill="{DynamicResource Modified}"
+                               IsVisible="{Binding Item.IsDirty}" ToolTip.Tip="Uncommitted changes" VerticalAlignment="Center" />
+                      <Button Grid.Column="2" Classes="iconButton" Click="CloseTab"
+                              AutomationProperties.Name="{Binding CloseText}" ToolTip.Tip="{Binding CloseText}">
+                        <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+                      </Button>
+                    </Grid>
+                    <Border Classes="underline" />
+                  </Panel>
+                </Border>
+              </DataTemplate>
+            </ListBox.DataTemplates>
+          </ListBox>
+          <Button x:Name="NewTab" Classes="iconButton" Width="36" Margin="4,0" Click="ShowHome"
+                  AutomationProperties.Name="Open another repository" ToolTip.Tip="Open another repository">
+            <local:LineIcon Data="{x:Static local:Icons.Plus}" />
+          </Button>
+        </StackPanel>
+      </ScrollViewer>
+      <!-- These two move to the title bar in the last step. -->
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button x:Name="ThemeToggle" Classes="iconButton" Click="ToggleTheme"
+                AutomationProperties.Name="{DynamicResource ThemeToggleText}" ToolTip.Tip="{DynamicResource ThemeToggleText}">
+          <local:LineIcon Data="{DynamicResource ThemeToggleIcon}" />
+        </Button>
+        <Button x:Name="Settings" Classes="iconButton" AutomationProperties.Name="Settings" ToolTip.Tip="Settings">
+          <local:LineIcon Data="{x:Static local:Icons.Settings}" />
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Spacing="10" MinWidth="200">
+                <TextBlock Text="Theme" FontWeight="SemiBold" />
+                <ComboBox x:Name="ThemePicker" SelectedIndex="0" HorizontalAlignment="Stretch" AutomationProperties.Name="Theme">
+                  <ComboBoxItem>System</ComboBoxItem>
+                  <ComboBoxItem>Light</ComboBoxItem>
+                  <ComboBoxItem>Dark</ComboBoxItem>
+                </ComboBox>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

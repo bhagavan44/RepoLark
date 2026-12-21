@@ -1,7 +1,11 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -29,17 +33,150 @@ public class WindowTests
         window.Show();
         try
         {
-            for (var i = 0; i < 200 && !window.Open.IsEnabled; i++)
+            for (var i = 0; i < 200 && !window.Home.Add.IsEnabled; i++)
                 await Task.Delay(50, TestContext.Current.CancellationToken);
 
-            Assert.True(window.Open.IsEnabled, window.Message.Text);
+            Assert.True(window.Home.Add.IsEnabled, window.Message.Text);
             Assert.StartsWith("Git ", window.VersionLabel.Text);
-            window.ThemePicker.SelectedIndex = 2;
+            window.TabStrip.ThemePicker.SelectedIndex = 2;
             Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-            window.ThemePicker.SelectedIndex = 1;
+            window.TabStrip.ThemePicker.SelectedIndex = 1;
             Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
-            window.ThemePicker.SelectedIndex = 0;
+            window.TabStrip.ThemePicker.SelectedIndex = 0;
             Assert.Equal(ThemeVariant.Default, window.RequestedThemeVariant);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ThemeIsRestoredAndToggleSavesTheChoice()
+    {
+        var store = new Store { State = new() { Theme = ThemePreference.Dark } };
+        var window = new MainWindow(new Reader(), store);
+        window.Show();
+        try
+        {
+            Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+            Assert.Equal(0, store.Saves);
+            var toggle = window.TabStrip.ThemeToggle;
+            Assert.Equal("Switch to light mode", ToolTip.GetTip(toggle));
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
+            Assert.Equal("Switch to dark mode", ToolTip.GetTip(toggle));
+            Assert.Equal(ThemePreference.Light, store.State.Theme);
+            window.TabStrip.ThemePicker.SelectedIndex = 0;
+            Assert.Equal(ThemePreference.System, store.State.Theme);
+            Assert.Equal(2, store.Saves);
+            store.Fail = true;
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.StartsWith("Cannot save your settings", window.Message.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("UiFont", "Inter", FontWeight.Normal)]
+    [InlineData("UiFont", "Inter", FontWeight.Medium)]
+    [InlineData("UiFont", "Inter", FontWeight.SemiBold)]
+    [InlineData("UiFont", "Inter", FontWeight.Bold)]
+    [InlineData("CodeFont", "JetBrains Mono", FontWeight.Normal)]
+    public void BundledFontsLoad(string key, string family, FontWeight weight)
+    {
+        Assert.True(Application.Current!.TryGetResource(key, null, out var font));
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface((FontFamily)font!, weight: weight), out var glyphs));
+        Assert.StartsWith(family, glyphs.FamilyName);
+        Assert.Equal(weight, glyphs.Weight);
+    }
+
+    // Fluent sets its own colors for each state, so a missing override shows up as a stock color.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ControlsUseTokensInEveryState(int mode)
+    {
+        var normal = new Button { Content = "Fetch" };
+        var primary = new Button { Content = "Commit", Classes = { "primary" } };
+        var disabled = new Button { Content = "Push", IsEnabled = false };
+        var disabledPrimary = new Button { Content = "Stage files to commit", Classes = { "primary" }, IsEnabled = false };
+        var split = new SplitButton { Content = "Commit and Push" };
+        var toggle = new ToggleButton { Content = new LineIcon { Data = Icons.Eye }, Classes = { "iconButton" }, IsChecked = true };
+        var input = new TextBox { PlaceholderText = "Search", Width = 200 };
+        var picker = new ComboBox { ItemsSource = new[] { "Name", "Last commit" }, SelectedIndex = 0, Width = 200 };
+        var check = new CheckBox { Content = "Amend", IsChecked = true };
+        var uncheck = new CheckBox { Content = "Sign off" };
+        var tree = new TreeView { ItemsSource = new[] { new TreeViewItem { Header = "Branches", MinHeight = 26, ItemsSource = new[] { "main" } } } };
+        var list = new ListBox { ItemsSource = new[] { "Selected", "Hovered", "Normal" }, SelectedIndex = 0 };
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
+        panel.Children.AddRange([normal, primary, disabled, disabledPrimary, split, toggle, input, picker, check, uncheck, tree, list]);
+        var window = new Window
+        {
+            Width = 360, Height = 640, Content = panel,
+            RequestedThemeVariant = mode == 1 ? ThemeVariant.Light : ThemeVariant.Dark
+        };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            IBrush Token(string key) => Assert.IsAssignableFrom<IBrush>(window.FindResource(window.ActualThemeVariant, key));
+            static ContentPresenter Face(Visual control) => control.GetVisualDescendants().OfType<ContentPresenter>().First();
+            void Hover(Visual control) => window.MouseMove(control.TranslatePoint(new Point(6, 6), window)!.Value);
+
+            Assert.Equal(Token("ButtonBg"), Face(normal).Background);
+            Assert.Equal(Token("Accent"), Face(primary).Background);
+            Assert.Equal(Token("Panel2"), Face(disabled).Background);
+            Assert.Equal(Token("Faint"), Face(disabled).Foreground);
+            Assert.Equal(Token("Panel2"), Face(disabledPrimary).Background);
+            Assert.Equal(Token("Selection"), Face(toggle).Background);
+            Assert.Equal(Token("AccentFg"), Face(toggle).Foreground);
+            Assert.Equal(Token("Selection"), Face(list.ContainerFromIndex(0)!).Background);
+            static Border Part(Visual control, string name) => control.GetVisualDescendants().OfType<Border>().Single(b => b.Name == name);
+            Assert.Equal(Token("Accent"), Part(check, "NormalRectangle").Background);
+            Assert.Equal(Token("Input"), Part(uncheck, "NormalRectangle").Background);
+            Assert.Equal(26, Part(tree, "PART_LayoutRoot").Bounds.Height);
+            var placeholder = input.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Placeholder");
+            Assert.Equal(1, placeholder.Opacity);
+            Assert.Equal(Token("Faint"), placeholder.Foreground);
+            picker.IsDropDownOpen = true;
+            window.UpdateLayout();
+            var popup = picker.GetVisualDescendants().OfType<Popup>().Single();
+            Assert.Equal(Token("Panel"), Assert.IsType<Border>(popup.Child).Background);
+            picker.IsDropDownOpen = false;
+            Assert.Equal(new CornerRadius(8, 0, 0, 8), Face(split).CornerRadius);
+
+            Hover(normal);
+            Assert.Equal(Token("ButtonHover"), Face(normal).Background);
+            Hover(primary);
+            Assert.Equal(Token("AccentHover"), Face(primary).Background);
+            Assert.Equal(Token("OnAccent"), Face(primary).Foreground);
+            Hover(split);
+            Assert.Equal(Token("ButtonHover"), Face(split).Background);
+            Hover(list.ContainerFromIndex(1)!);
+            Assert.Equal(Token("Hover"), Face(list.ContainerFromIndex(1)!).Background);
+
+            Assert.True(input.Focus(NavigationMethod.Tab));
+            var outline = Part(input, "PART_BorderElement");
+            Assert.Equal(Token("FocusRing"), outline.BorderBrush);
+            Assert.Equal(new Thickness(2), outline.BorderThickness);
+            Assert.True(normal.Focus(NavigationMethod.Tab));
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose(); // The ring takes its size from the first frame it appears in.
+            window.UpdateLayout();
+            var ring = AdornerLayer.GetAdornerLayer(normal)!.GetVisualDescendants().OfType<Border>()
+                .Single(border => border.BorderBrush == Token("FocusRing"));
+            Assert.Equal(normal.Bounds.Width + 6, ring.Bounds.Width);
+            using (var frame = window.CaptureRenderedFrame())
+            {
+                // Two units left of the button is outside it, where only the ring can be.
+                var point = normal.TranslatePoint(new Point(-2, normal.Bounds.Height / 2), window)!.Value;
+                Assert.Equal(((ISolidColorBrush)Token("FocusRing")).Color, PixelAt(frame!, point));
+            }
+            Capture(window, $"{window.ActualThemeVariant.Key}-controls");
         }
         finally
         {
@@ -53,50 +190,58 @@ public class WindowTests
     public async Task TrustStatusAndRefreshInEachTheme(int mode)
     {
         var reader = new Reader();
-        var window = new MainWindow(reader);
+        var store = new Store();
+        var window = new MainWindow(reader, store);
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = mode == 1 ? ThemeVariant.Light : ThemeVariant.Dark;
             Assert.Equal(theme, window.ActualThemeVariant);
-            Assert.Equal(mode == 1 ? "#fff6f8fa" : "#ff15191e",
+            Assert.Equal(mode == 1 ? "#fff4f5f7" : "#ff0e1014",
                 Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color.ToString().ToLowerInvariant());
             Capture(window, $"{theme.Key}-welcome");
             var repository = new Repository("Projects/Orchard");
-            window.ConfirmFolder(repository.RootPath);
-            Assert.True(window.Trust.IsVisible);
+            window.OpenFolder(repository.RootPath);
+            var view = window.ActiveView!;
+            Assert.True(view.Trust.IsEffectivelyVisible);
+            Assert.False(view.Workspace.IsVisible);
+            Assert.Empty(store.State.Repositories);
             Assert.Equal(0, reader.Calls);
             Capture(window, $"{theme.Key}-trust");
-            var approve = window.Trust.GetVisualDescendants().OfType<Button>().First();
+            var approve = view.Trust.GetVisualDescendants().OfType<Button>().First();
             approve.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.True(window.Workspace.IsVisible);
+            Assert.True(window.ActiveView!.Workspace.Body.IsEffectivelyVisible);
+            Assert.False(view.Trust.IsVisible);
             Assert.Equal(1, reader.Calls);
-            Assert.Equal("1 staged    2 unstaged    1 untracked    0 conflicts", ToolTip.GetTip(window.LocalNav));
-            Assert.Equal("3", window.LocalCount.Text);
-            Assert.Equal("feature/sidebar", window.Branch.Text);
-            Assert.Equal("Orchard", window.Project.Text);
+            Assert.Equal("1 staged    2 unstaged    1 untracked    0 conflicts", ToolTip.GetTip(window.ActiveView!.Workspace.LocalNav));
+            Assert.Equal("3", window.ActiveView!.Workspace.LocalCount.Text);
+            Assert.Equal("feature/sidebar", window.ActiveView!.Workspace.Branch.Text);
+            Assert.Equal("Orchard", window.ActiveView!.Workspace.Project.Text);
+            Assert.Equal("Pull", window.ActiveView!.Workspace.PullText.Text);
+            Assert.Equal("Push ↑2", window.ActiveView!.Workspace.PushText.Text);
+            Assert.Equal("Orchard", Assert.Single(store.State.Repositories).Path.Split('/', '\\')[^1]);
             Capture(window, $"{theme.Key}-workspace");
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme.Key}-small");
-            Assert.True(window.Unstaged.Bounds.Height >= 2 * 28, window.Unstaged.Bounds.ToString());
-            Assert.True(window.Staged.Bounds.Height >= 28, window.Staged.Bounds.ToString());
+            Assert.True(window.ActiveView!.Workspace.LocalView.Unstaged.Bounds.Height >= 2 * 28, window.ActiveView!.Workspace.LocalView.Unstaged.Bounds.ToString());
+            Assert.True(window.ActiveView!.Workspace.LocalView.Staged.Bounds.Height >= 28, window.ActiveView!.Workspace.LocalView.Staged.Bounds.ToString());
             var lastRefresh = window.Message.Text;
             Assert.StartsWith("Last refresh ", lastRefresh);
-            var refresh = window.LoadAsync(repository);
+            var refresh = window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
             Assert.True(window.Cancel.IsVisible);
             window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await refresh;
             Assert.StartsWith("Canceled", window.Message.Text);
             Assert.EndsWith(lastRefresh, window.Message.Text);
-            Assert.True(window.Refresh.IsEnabled);
-            await window.LoadAsync(repository);
+            Assert.True(window.ActiveView!.Workspace.Refresh.IsEnabled);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
             Assert.StartsWith("Cannot read status", window.Message.Text);
             Assert.EndsWith(lastRefresh, window.Message.Text);
             Capture(window, $"{theme.Key}-refresh-error");
-            Assert.Equal(3, window.Unstaged.ItemCount);
-            Assert.Equal(1, window.Staged.ItemCount);
+            Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
         }
         finally
         {
@@ -114,41 +259,41 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
-            await window.LoadAsync(new("Projects/Orchard"));
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            await window.OpenAsync(new("Projects/Orchard"));
             Assert.Equal(0, reader.HistoryCalls);
             Toggle(window);
-            Assert.Equal(200, window.History.ItemCount);
-            Assert.True(window.More.IsVisible);
-            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(203, window.History.ItemCount);
-            Assert.False(window.More.IsVisible);
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.More.IsVisible);
+            window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(203, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.More.IsVisible);
             window.UpdateLayout();
-            window.History.ScrollIntoView(202);
+            window.ActiveView!.Workspace.HistoryView.History.ScrollIntoView(202);
             window.UpdateLayout();
             var theme = window.ActualThemeVariant.Key;
             Capture(window, $"{theme}-history");
-            var cells = window.History.GetVisualDescendants().OfType<GraphCell>().ToArray();
+            var cells = window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<GraphCell>().ToArray();
             Assert.InRange(cells.Length, 4, 30);
             var rows = cells.Select(c => c.DataContext).OfType<GraphRow>().ToArray();
             Assert.Equal([0, 1], rows.Single(r => r.Commit.ShortId == "000000c7").Targets);
             var side = rows.Single(r => r.Commit.ShortId == "000000c8");
             Assert.Equal(1, side.Incoming);
             Assert.Equal("Branch feature/sidebar", side.Commit.Labels);
-            Assert.Contains(window.History.GetVisualDescendants().OfType<TextBlock>(),
+            Assert.Contains(window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<TextBlock>(),
                 text => text.IsEffectivelyVisible && text.Text == side.Commit.Labels);
             Assert.Equal([0], side.Continuing);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose(); // Apply the resized viewport before scrolling.
-            var scroll = window.History.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var scroll = window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<ScrollViewer>().First();
             Assert.True(scroll.Viewport.Height >= 2 * 48, scroll.Viewport.ToString());
             scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 2 * cells[0].Bounds.Height);
             window.UpdateLayout();
             Capture(window, $"{theme}-history-small");
             Toggle(window);
-            Assert.True(window.LocalView.IsVisible);
+            Assert.True(window.ActiveView!.Workspace.LocalView.IsVisible);
             Toggle(window);
             Assert.Equal(2, reader.HistoryCalls);
         }
@@ -168,39 +313,39 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
-            await window.LoadAsync(new("Projects/Orchard"));
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
-            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.History.SelectedIndex = 199;
+            window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
             Assert.StartsWith("Cannot read changed files", window.Message.Text);
-            Assert.Equal(-1, window.History.SelectedIndex);
+            Assert.Equal(-1, window.ActiveView!.Workspace.HistoryView.History.SelectedIndex);
             reader.FailFiles = false;
-            window.History.SelectedIndex = 199;
-            Assert.True(window.Details.IsVisible);
-            Assert.Equal("Branch main · Remote origin/main · Tag v1.0", window.CommitLabels.Text);
-            Assert.True(window.CommitLabels.IsVisible);
-            Assert.Contains("first parent 000000c9", window.Comparison.Text);
-            Assert.Equal(3, window.CommitFiles.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.IsVisible);
+            Assert.Equal("Branch main · Remote origin/main · Tag v1.0", window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Text);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.IsVisible);
+            Assert.Contains("first parent 000000c9", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
+            Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.ItemCount);
             window.UpdateLayout();
-            Assert.True(window.Back.IsVisible);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Back.IsVisible);
             var theme = window.ActualThemeVariant.Key;
             Capture(window, $"{theme}-details");
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             window.UpdateLayout();
             Capture(window, $"{theme}-details-small");
-            Assert.True(window.CommitFiles.Bounds.Height > 32);
-            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.True(window.History.IsVisible);
-            Assert.Equal(203, window.History.ItemCount);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Bounds.Height > 32);
+            window.ActiveView!.Workspace.HistoryView.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.ActiveView!.Workspace.HistoryView.History.IsVisible);
+            Assert.Equal(203, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             Assert.Equal(2, reader.HistoryCalls);
-            window.History.SelectedIndex = 202;
-            Assert.False(window.CommitLabels.IsVisible);
-            Assert.Contains("Root commit", window.Comparison.Text);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 202;
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.IsVisible);
+            Assert.Contains("Root commit", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
             Toggle(window);
-            Assert.True(window.LocalView.IsVisible);
-            Assert.False(window.Details.IsVisible);
+            Assert.True(window.ActiveView!.Workspace.LocalView.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.IsVisible);
         }
         finally
         {
@@ -223,82 +368,82 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
-            await window.LoadAsync(repository);
-            Assert.EndsWith("1 conflict", (string)ToolTip.GetTip(window.LocalNav)!);
-            Assert.Equal("5", window.LocalCount.Text);
+            await window.OpenAsync(repository);
+            Assert.EndsWith("1 conflict", (string)ToolTip.GetTip(window.ActiveView!.Workspace.LocalNav)!);
+            Assert.Equal("5", window.ActiveView!.Workspace.LocalCount.Text);
             // A file edited after staging has a row in each list. Conflicts and new files are unstaged work.
-            Assert.Equal(4, window.Unstaged.ItemCount);
-            Assert.Equal(2, window.Staged.ItemCount);
-            Assert.Equal("4", window.UnstagedCount.Text);
-            Assert.Equal("2", window.StagedCount.Text);
-            var unstaged = window.Unstaged.Items.Cast<ChangeEntry>().ToArray();
+            Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(2, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            Assert.Equal("4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
+            Assert.Equal("2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
+            var unstaged = window.ActiveView!.Workspace.LocalView.Unstaged.Items.Cast<ChangeEntry>().ToArray();
             Assert.Equal(["M", "M", "U", "!"], unstaged.Select(e => e.Badge));
             Assert.Equal("Conflict: src/Tree.cs", unstaged[3].Description);
-            var staged = window.Staged.Items.Cast<ChangeEntry>().ToArray();
+            var staged = window.ActiveView!.Workspace.LocalView.Staged.Items.Cast<ChangeEntry>().ToArray();
             Assert.Equal(["M", "R"], staged.Select(e => e.Badge));
             Assert.Equal("Renamed: Old/Intro.md → docs/guide.md", staged[1].Description);
             Assert.True(staged[0].File.Unstaged);
-            Assert.False(window.StageAll.IsEnabled);
-            Assert.False(window.UnstageAll.IsEnabled);
-            Assert.False(window.CommitButton.IsEnabled);
+            Assert.False(window.ActiveView!.Workspace.LocalView.StageAll.IsEnabled);
+            Assert.False(window.ActiveView!.Workspace.LocalView.UnstageAll.IsEnabled);
+            Assert.False(window.ActiveView!.Workspace.LocalView.CommitButton.IsEnabled);
             Capture(window, $"{theme}-working");
 
-            window.PathFilter.Text = "SRC/";
-            Assert.Equal(3, window.Unstaged.ItemCount);
-            Assert.Equal(1, window.Staged.ItemCount);
-            Assert.Equal("3 of 4", window.UnstagedCount.Text);
-            Assert.Equal("1 of 2", window.StagedCount.Text);
-            Assert.True(window.ClearFilters.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "SRC/";
+            Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            Assert.Equal("3 of 4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
+            Assert.Equal("1 of 2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
+            Assert.True(window.ActiveView!.Workspace.LocalView.ClearFilters.IsEffectivelyVisible);
             Capture(window, $"{theme}-filtered");
-            window.PathFilter.Text = "intro";
-            Assert.Equal(0, window.Unstaged.ItemCount);
-            Assert.Equal(reader.Files[4], Assert.Single(window.Staged.Items.Cast<ChangeEntry>()).File);
-            Assert.True(window.NoUnstaged.IsEffectivelyVisible);
-            Assert.Equal("No files match the filter", window.NoUnstaged.Text);
-            Assert.False(window.NoStaged.IsEffectivelyVisible);
-            window.PathFilter.Text = "missing";
-            Assert.True(window.NoStaged.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "intro";
+            Assert.Equal(0, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(reader.Files[4], Assert.Single(window.ActiveView!.Workspace.LocalView.Staged.Items.Cast<ChangeEntry>()).File);
+            Assert.True(window.ActiveView!.Workspace.LocalView.NoUnstaged.IsEffectivelyVisible);
+            Assert.Equal("No files match the filter", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
+            Assert.False(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "missing";
+            Assert.True(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme}-empty");
-            var point = window.ClearFilters.TranslatePoint(new Point(8, 8), window)!.Value;
+            var point = window.ActiveView!.Workspace.LocalView.ClearFilters.TranslatePoint(new Point(8, 8), window)!.Value;
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
-            Assert.Equal(4, window.Unstaged.ItemCount);
-            Assert.Equal(2, window.Staged.ItemCount);
-            Assert.False(window.ClearFilters.IsEffectivelyVisible);
+            Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(2, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            Assert.False(window.ActiveView!.Workspace.LocalView.ClearFilters.IsEffectivelyVisible);
             Capture(window, $"{theme}-working-small");
 
-            var row = window.Unstaged.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>()
+            var row = window.ActiveView!.Workspace.LocalView.Unstaged.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>()
                 .Single(block => block.Inlines?.Count > 0);
             Assert.Equal("Menu.cs", ((Avalonia.Controls.Documents.Run)row.Inlines![0]).Text);
 
-            window.UntrackedToggle.IsChecked = false;
-            Assert.Equal(3, window.Unstaged.ItemCount);
-            Assert.Equal("3", window.UnstagedCount.Text);
-            window.UntrackedToggle.IsChecked = true;
-            Assert.Equal(4, window.Unstaged.ItemCount);
+            window.ActiveView!.Workspace.LocalView.UntrackedToggle.IsChecked = false;
+            Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal("3", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
+            window.ActiveView!.Workspace.LocalView.UntrackedToggle.IsChecked = true;
+            Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
 
             // Filters survive a refresh and reset for another repository.
-            window.PathFilter.Text = "tree";
-            await window.LoadAsync(repository);
-            Assert.Equal(1, window.Unstaged.ItemCount);
-            Assert.Equal(0, window.Staged.ItemCount);
-            Assert.True(window.NoStaged.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "tree";
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(0, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            Assert.True(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
             reader.Files = [new("src/Tree.cs", "M."), new("README.md", "UU")];
-            await window.LoadAsync(new("Projects/Meadow"));
-            Assert.Null(window.PathFilter.Text);
-            Assert.Equal(1, window.Unstaged.ItemCount);
-            Assert.Equal(1, window.Staged.ItemCount);
+            await window.OpenAsync(new("Projects/Meadow"));
+            Assert.Null(window.ActiveView!.Workspace.LocalView.PathFilter.Text);
+            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
             reader.Files = [];
-            await window.LoadAsync(new("Projects/Meadow"));
-            Assert.Equal("No unstaged changes", window.NoUnstaged.Text);
-            Assert.Equal("No staged changes", window.NoStaged.Text);
-            Assert.Equal("Working tree clean", window.WorkingHint.Text);
-            Assert.False(window.LocalBadge.IsVisible);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Equal("No unstaged changes", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
+            Assert.Equal("No staged changes", window.ActiveView!.Workspace.LocalView.NoStaged.Text);
+            Assert.Equal("Working tree clean", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
+            Assert.False(window.ActiveView!.Workspace.LocalBadge.IsVisible);
         }
         finally
         {
@@ -316,61 +461,61 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
-            await window.LoadAsync(repository);
-            Assert.True(window.WorkingEmpty.IsVisible);
-            Assert.False(window.WorkingDiff.IsVisible);
-            Assert.Equal("Select a file to review its changes", window.WorkingHint.Text);
+            await window.OpenAsync(repository);
+            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsVisible);
+            Assert.Equal("Select a file to review its changes", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
             Capture(window, $"{theme}-no-selection");
 
-            window.Unstaged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Assert.False(reader.WorkingStaged);
-            Assert.Equal("src/Sidebar.cs", window.WorkingDiff.DiffPath.Text);
-            Assert.Equal("+2", window.WorkingDiff.AddedCount.Text);
-            Assert.False(window.WorkingEmpty.IsVisible);
-            Assert.False(window.WorkingDiff.CloseButton.IsVisible);
+            Assert.Equal("src/Sidebar.cs", window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffPath.Text);
+            Assert.Equal("+2", window.ActiveView!.Workspace.LocalView.WorkingDiff.AddedCount.Text);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.CloseButton.IsVisible);
             Capture(window, $"{theme}-working-diff");
 
-            window.Staged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Assert.True(reader.WorkingStaged);
-            Assert.Equal(-1, window.Unstaged.SelectedIndex);
+            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
             Assert.Equal(2, reader.WorkingCalls);
 
-            window.Unstaged.SelectedIndex = 1;
+            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 1;
             await WaitForWorkingDiff(window);
-            Assert.Equal("icons/leaf.svg", window.WorkingDiff.DiffPath.Text);
-            Assert.Equal(-1, window.Staged.SelectedIndex);
-            Assert.True(window.WorkingDiff.Notice.IsVisible);
-            Assert.Contains("not tracking", window.WorkingDiff.Notice.Text);
+            Assert.Equal("icons/leaf.svg", window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffPath.Text);
+            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex);
+            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.IsVisible);
+            Assert.Contains("not tracking", window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.Text);
             Assert.Equal(2, reader.WorkingCalls);
             Capture(window, $"{theme}-untracked");
 
             reader.FailFiles = true;
-            window.Unstaged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
             Assert.StartsWith("Cannot read diff", window.Message.Text);
-            Assert.Equal(-1, window.Unstaged.SelectedIndex);
-            Assert.True(window.WorkingEmpty.IsVisible);
+            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
+            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             reader.FailFiles = false;
 
-            window.Unstaged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
-            await window.LoadAsync(repository);
-            Assert.Equal(-1, window.Unstaged.SelectedIndex);
-            Assert.True(window.WorkingEmpty.IsVisible);
-            Assert.False(window.WorkingDiff.IsVisible);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
+            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsVisible);
 
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            window.Staged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Capture(window, $"{theme}-working-diff-small");
-            Assert.True(window.WorkingDiff.DiffLines.Bounds.Height > 32);
-            Assert.False(window.CommitDescription.IsEffectivelyVisible);
-            Assert.True(window.CommitSubject.IsEffectivelyVisible);
+            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines.Bounds.Height > 32);
+            Assert.True(window.ActiveView!.Workspace.LocalView.CommitDescription.IsEffectivelyVisible);
+            Assert.True(window.ActiveView!.Workspace.LocalView.CommitSubject.IsEffectivelyVisible);
         }
         finally
         {
@@ -381,73 +526,88 @@ public class WindowTests
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task BrowseRefsInSidebar(int mode)
+    public async Task BrowseBranchesAndStashes(int mode)
     {
         var reader = new Reader { Files = [] };
         var window = new MainWindow(reader);
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
-            await window.LoadAsync(repository);
+            await window.OpenAsync(repository);
             window.UpdateLayout();
-            var roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Refs.ItemsSource);
-            Assert.Equal(["Branches", "Remotes", "Tags", "Stashes", "Submodules"], roots.Select(r => r.Name));
-            var branches = roots[0].Children;
-            Assert.Equal(["feat", "fix", "main"], branches.Select(b => b.Name));
-            Assert.Equal(["severity-colour", "small-windows"], branches[0].Children.Select(b => b.Name));
-            var current = Assert.Single(branches[0].Children, b => b.IsCurrent);
-            Assert.Equal("small-windows", current.Name);
-            Assert.Equal("feat/small-windows", current.ToolTip);
-            Assert.Equal("small-windows, current branch", current.Automation);
-            Assert.All(branches[0].Children.Concat(branches[1].Children), b => Assert.Equal(RefKind.Branch, b.Kind));
-            var origin = Assert.Single(roots[1].Children);
+            Assert.False(window.ActiveView!.Workspace.Branches.IsVisible);
+            window.ActiveView!.Workspace.BranchPicker.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, window.ActiveView!.Workspace.Nav.SelectedIndex);
+            Assert.True(window.ActiveView!.Workspace.Branches.IsEffectivelyVisible);
+            Assert.False(window.ActiveView!.Workspace.LocalView.IsVisible);
+            window.UpdateLayout();
+            BranchItem[] Local() => window.ActiveView!.Workspace.Branches.LocalBranches.Items.Cast<BranchItem>().ToArray();
+            IReadOnlyList<RefNode> Roots() => Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.ActiveView!.Workspace.Branches.Refs.ItemsSource);
+            Assert.Equal(["feat/small-windows", "feat/severity-colour", "fix/grid-input-hardening", "main"], Local().Select(b => b.Name));
+            Assert.Equal("feat/small-windows, current branch", Assert.Single(Local(), b => b.IsCurrent).Automation);
+            var checkouts = window.ActiveView!.Workspace.Branches.LocalBranches.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible).ToArray();
+            Assert.Equal(3, checkouts.Length);
+            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
+            var roots = Roots();
+            Assert.Equal(["Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
+            var origin = Assert.Single(roots[0].Children);
             Assert.Equal("origin", origin.Name);
             Assert.True(origin.IsExpanded);
+            Assert.Equal(["feat", "fix", "main"], origin.Children.Select(b => b.Name));
             Assert.All(origin.Children.Where(c => c.Kind == RefKind.Folder), f => Assert.False(f.IsExpanded));
             Assert.Equal("origin/feat/small-windows", origin.Children[0].Children[1].ToolTip);
-            Assert.Equal(["v1.2.4", "v1.0.0"], roots[2].Children.Select(t => t.Name));
-            Assert.Equal(["stash@{0}: WIP on main"], roots[3].Children.Select(t => t.Name));
-            Assert.Equal(["libs/core"], roots[4].Children.Select(t => t.Name));
-            Assert.Contains(window.Refs.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.IsEffectivelyVisible && text.Text == "small-windows");
-            Assert.DoesNotContain(window.Refs.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.IsEffectivelyVisible && text.Text == "main" && text.FontWeight == Avalonia.Media.FontWeight.Bold);
-            Capture(window, $"{theme}-sidebar");
+            Assert.Equal(["v1.2.4", "v1.0.0"], roots[1].Children.Select(t => t.Name));
+            Assert.Equal(["libs/core"], roots[2].Children.Select(t => t.Name));
+            Capture(window, $"{theme}-branches");
 
-            // The layout the user chose survives a refresh.
-            roots[2].IsExpanded = false;
+            // The view and the layout the user chose survive a refresh.
+            roots[1].IsExpanded = false;
             origin.Children[0].IsExpanded = true;
-            await window.LoadAsync(repository);
-            roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Refs.ItemsSource);
-            Assert.False(roots[2].IsExpanded);
-            Assert.True(roots[1].Children[0].Children[0].IsExpanded);
+            window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+            Assert.NotSame(roots, Roots());
+            Assert.True(window.ActiveView!.Workspace.Branches.IsVisible);
+            roots = Roots();
+            Assert.False(roots[1].IsExpanded);
+            Assert.True(roots[0].Children[0].Children[0].IsExpanded);
 
-            window.RefFilter.Text = "GRID";
-            roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Refs.ItemsSource);
-            Assert.Equal(["Branches", "Remotes"], roots.Select(r => r.Name));
-            var section = roots[0];
-            Assert.True(section.IsExpanded);
-            var fix = Assert.Single(section.Children);
-            Assert.Equal("fix", fix.Name);
-            Assert.Equal("grid-input-hardening", Assert.Single(fix.Children).Name);
-            Capture(window, $"{theme}-sidebar-filter");
-            window.RefFilter.Text = "v1.0";
-            Assert.Equal(["Tags"], ((IReadOnlyList<RefNode>)window.Refs.ItemsSource!).Select(r => r.Name));
-            window.RefFilter.Text = "nothing like this";
-            Assert.True(window.NoRefs.IsEffectivelyVisible);
-            window.RefFilter.Text = "";
-            roots = Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.Refs.ItemsSource);
-            Assert.Equal(5, roots.Count);
-            Assert.False(roots[2].IsExpanded);
-            Assert.False(window.NoRefs.IsEffectivelyVisible);
-
+            window.ActiveView!.Workspace.Branches.RefFilter.Text = "GRID";
+            Assert.Equal("fix/grid-input-hardening", Assert.Single(Local()).Name);
+            var remotes = Assert.Single(Roots());
+            Assert.True(remotes.IsExpanded);
+            Assert.Equal("grid-input-hardening", Assert.Single(Assert.Single(Assert.Single(remotes.Children).Children).Children).Name);
+            Capture(window, $"{theme}-branches-filter");
+            window.ActiveView!.Workspace.Branches.RefFilter.Text = "v1.0";
+            Assert.Equal(["Tags"], Roots().Select(r => r.Name));
+            Assert.Empty(Local());
+            window.ActiveView!.Workspace.Branches.RefFilter.Text = "nothing like this";
+            Assert.True(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.Branches.RefFilter.Text = "";
+            Assert.Equal(3, Roots().Count);
+            Assert.False(Roots()[1].IsExpanded);
+            Assert.False(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            Capture(window, $"{theme}-sidebar-small");
-            Assert.True(window.Refs.Bounds.Height > 80);
+            Capture(window, $"{theme}-branches-small");
+
+            window.ActiveView!.Workspace.Nav.SelectedIndex = 3;
+            window.UpdateLayout();
+            Assert.False(window.ActiveView!.Workspace.Branches.IsVisible);
+            var stash = Assert.Single(window.ActiveView!.Workspace.Stashes.StashList.Items.Cast<StashItem>());
+            Assert.Equal(("stash@{0}", "WIP on main"), (stash.Name, stash.Message));
+            Capture(window, $"{theme}-stashes");
+            window.ActiveView!.Workspace.Stashes.StashFilter.Text = "missing";
+            Assert.Equal("No stashes match the filter.", window.ActiveView!.Workspace.Stashes.NoStashes.Text);
+            reader.Stashes = [];
+            await window.OpenAsync(new("Projects/Meadow"));
+            Assert.True(window.ActiveView!.Workspace.LocalView.IsVisible);
+            window.ActiveView!.Workspace.Nav.SelectedIndex = 3;
+            Assert.Equal("No stashes in this repository.", window.ActiveView!.Workspace.Stashes.NoStashes.Text);
+            Assert.False(window.ActiveView!.Workspace.Stashes.StashFilter.IsVisible);
+            Capture(window, $"{theme}-stashes-empty");
         }
         finally
         {
@@ -464,23 +624,23 @@ public class WindowTests
         try
         {
             var repository = new Repository("Projects/Orchard");
-            await window.LoadAsync(repository);
+            await window.OpenAsync(repository);
             Toggle(window);
             reader.DelayHistory = true;
-            var loading = window.LoadAsync(repository, historyOnly: true);
-            Assert.False(window.Switch.IsEnabled);
+            var loading = window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!, historyOnly: true);
+            Assert.False(window.ActiveView!.Workspace.Refresh.IsEnabled);
             window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await loading;
             Assert.StartsWith("Canceled", window.Message.Text);
-            Assert.Equal(200, window.History.ItemCount);
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             reader.DelayHistory = false;
             reader.FailHistory = true;
-            await window.LoadAsync(repository, historyOnly: true);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!, historyOnly: true);
             Assert.StartsWith("Cannot read history", window.Message.Text);
-            Assert.Equal(200, window.History.ItemCount);
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             reader.FailHistory = false;
-            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(203, window.History.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(203, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
         }
         finally
         {
@@ -498,51 +658,51 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
-            await window.LoadAsync(repository);
+            await window.OpenAsync(repository);
             Toggle(window);
-            window.HistoryFilter.Text = "CHEN";
-            Assert.Equal(200, window.History.ItemCount);
-            window.HistoryFilter.Text = "000000C7AA";
-            Assert.Single(window.History.Items);
-            window.HistoryFilter.Text = " selected folder ";
-            Assert.Contains("Load more", window.NoHistoryMatches.Text);
-            Assert.Empty(window.History.Items);
-            Assert.True(window.NoHistoryMatches.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "CHEN";
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "000000C7AA";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = " selected folder ";
+            Assert.Contains("Load more", window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.Text);
+            Assert.Empty(window.ActiveView!.Workspace.HistoryView.History.Items);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.IsEffectivelyVisible);
             Assert.Equal(1, reader.HistoryCalls);
-            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Single(window.History.Items);
-            window.HistoryFilter.Text = "missing";
-            Assert.DoesNotContain("Load more", window.NoHistoryMatches.Text);
-            Assert.Contains("Clear filters", window.NoHistoryMatches.Text);
-            window.HistoryFilter.Text = "SIDEBAR";
-            Assert.Equal(2, window.History.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "missing";
+            Assert.DoesNotContain("Load more", window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.Text);
+            Assert.Contains("Clear filters", window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.Text);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "SIDEBAR";
+            Assert.Equal(2, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             Capture(window, $"{theme}-search");
-            Assert.DoesNotContain(window.History.GetVisualDescendants().OfType<GraphCell>(),
+            Assert.DoesNotContain(window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<GraphCell>(),
                 cell => cell.IsEffectivelyVisible);
-            window.History.SelectedIndex = 1;
-            Assert.Equal("Branch feature/sidebar", window.CommitLabels.Text);
-            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(2, window.History.ItemCount);
-            await window.LoadAsync(repository);
-            Assert.Single(window.History.Items);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 1;
+            Assert.Equal("Branch feature/sidebar", window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Text);
+            window.ActiveView!.Workspace.HistoryView.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            window.HistoryFilter.Text = "missing";
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "missing";
             Capture(window, $"{theme}-search-small");
-            var point = window.ClearHistoryFilter.TranslatePoint(new Point(8, 8), window)!.Value;
+            var point = window.ActiveView!.Workspace.HistoryView.ClearHistoryFilter.TranslatePoint(new Point(8, 8), window)!.Value;
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
-            Assert.Equal(200, window.History.ItemCount);
-            Assert.False(window.NoHistoryMatches.IsVisible);
-            window.HistoryFilter.Text = "missing";
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.IsVisible);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "missing";
             Toggle(window);
-            Assert.False(window.NoHistoryMatches.IsEffectivelyVisible);
-            await window.LoadAsync(new("Projects/Meadow"));
+            Assert.False(window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.IsEffectivelyVisible);
+            await window.OpenAsync(new("Projects/Meadow"));
             Toggle(window);
-            Assert.Equal(200, window.History.ItemCount);
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
         }
         finally
         {
@@ -559,40 +719,40 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = window.ActualThemeVariant.Key;
-            await window.LoadAsync(new("Projects/Orchard"));
-            window.PathFilter.Text = "src";
+            await window.OpenAsync(new("Projects/Orchard"));
+            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "src";
             Toggle(window);
-            window.HistoryFilter.Text = "CHEN";
-            window.History.SelectedIndex = 0;
-            Assert.Equal(["All changes", "Added", "Modified", "Renamed"], window.CommitActionFilter.Items.Cast<string>());
-            window.CommitPathFilter.Text = "ICONS/";
-            window.CommitActionFilter.SelectedItem = "Renamed";
-            Assert.Single(window.CommitFiles.Items);
-            window.CommitPathFilter.Text = "IMAGES/";
-            Assert.Single(window.CommitFiles.Items);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "CHEN";
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
+            Assert.Equal(["All changes", "Added", "Modified", "Renamed"], window.ActiveView!.Workspace.HistoryView.Details.CommitActionFilter.Items.Cast<string>());
+            window.ActiveView!.Workspace.HistoryView.Details.CommitPathFilter.Text = "ICONS/";
+            window.ActiveView!.Workspace.HistoryView.Details.CommitActionFilter.SelectedItem = "Renamed";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitPathFilter.Text = "IMAGES/";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
             Capture(window, $"{theme}-commit-filter");
-            window.CommitActionFilter.SelectedItem = "Modified";
-            Assert.Empty(window.CommitFiles.Items);
-            Assert.True(window.NoCommitMatches.IsVisible);
-            Assert.Contains("3 changed files", window.Comparison.Text);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitActionFilter.SelectedItem = "Modified";
+            Assert.Empty(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.NoCommitMatches.IsVisible);
+            Assert.Contains("3 changed files", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme}-commit-empty");
-            var point = window.ClearCommitFilters.TranslatePoint(new Point(8, 8), window)!.Value;
+            var point = window.ActiveView!.Workspace.HistoryView.Details.ClearCommitFilters.TranslatePoint(new Point(8, 8), window)!.Value;
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
-            Assert.Equal(3, window.CommitFiles.ItemCount);
-            window.CommitActionFilter.SelectedItem = "Added";
-            window.CommitPathFilter.Text = "readme";
-            Assert.Single(window.CommitFiles.Items);
-            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal("CHEN", window.HistoryFilter.Text);
-            window.History.SelectedIndex = 1;
-            Assert.Equal(3, window.CommitFiles.ItemCount);
-            Assert.Equal("All changes", window.CommitActionFilter.SelectedItem);
-            Assert.Equal("src", window.PathFilter.Text);
+            Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitActionFilter.SelectedItem = "Added";
+            window.ActiveView!.Workspace.HistoryView.Details.CommitPathFilter.Text = "readme";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
+            window.ActiveView!.Workspace.HistoryView.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("CHEN", window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 1;
+            Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.ItemCount);
+            Assert.Equal("All changes", window.ActiveView!.Workspace.HistoryView.Details.CommitActionFilter.SelectedItem);
+            Assert.Equal("src", window.ActiveView!.Workspace.LocalView.PathFilter.Text);
         }
         finally
         {
@@ -610,40 +770,40 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
-            await window.LoadAsync(repository);
+            await window.OpenAsync(repository);
             Toggle(window);
-            window.HistoryKind.SelectedItem = "Merges";
-            Assert.Single(window.History.Items);
+            window.ActiveView!.Workspace.HistoryView.HistoryKind.SelectedItem = "Merges";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
             Assert.Equal(1, reader.HistoryCalls);
             Capture(window, $"{theme}-merges");
-            Assert.DoesNotContain(window.History.GetVisualDescendants().OfType<GraphCell>(),
+            Assert.DoesNotContain(window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<GraphCell>(),
                 cell => cell.IsEffectivelyVisible);
-            window.History.SelectedIndex = 0;
-            window.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Single(window.History.Items);
-            window.HistoryKind.SelectedItem = "Non-merges";
-            Assert.Equal(199, window.History.ItemCount);
-            window.HistoryFilter.Text = "sidebar";
-            Assert.True(window.NoHistoryMatches.IsEffectivelyVisible);
-            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Single(window.History.Items);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
+            window.ActiveView!.Workspace.HistoryView.HistoryKind.SelectedItem = "Non-merges";
+            Assert.Equal(199, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "sidebar";
+            Assert.True(window.ActiveView!.Workspace.HistoryView.NoHistoryMatches.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme}-non-merges-small");
-            window.HistoryFilter.Text = "";
-            Assert.Equal(202, window.History.ItemCount);
-            await window.LoadAsync(repository);
-            Assert.Equal(199, window.History.ItemCount);
-            window.ClearHistoryFilter.Command!.Execute(null);
-            Assert.Equal(200, window.History.ItemCount);
-            Assert.Equal("All commits", window.HistoryKind.SelectedItem);
-            window.HistoryKind.SelectedItem = "Merges";
-            await window.LoadAsync(new("Projects/Meadow"));
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "";
+            Assert.Equal(202, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.Equal(199, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            window.ActiveView!.Workspace.HistoryView.ClearHistoryFilter.Command!.Execute(null);
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            Assert.Equal("All commits", window.ActiveView!.Workspace.HistoryView.HistoryKind.SelectedItem);
+            window.ActiveView!.Workspace.HistoryView.HistoryKind.SelectedItem = "Merges";
+            await window.OpenAsync(new("Projects/Meadow"));
             Toggle(window);
-            Assert.Equal(200, window.History.ItemCount);
+            Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
         }
         finally
         {
@@ -661,94 +821,94 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
-            await window.LoadAsync(new("Projects/Orchard"));
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
-            window.History.SelectedIndex = 199;
-            var start = Assert.IsType<Core.Commit>(window.Details.DataContext);
-            window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.True(window.ComparePrompt.IsEffectivelyVisible);
-            window.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.HistoryFilter.Text = "Create Orchard";
-            Assert.Single(window.History.Items);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
+            var start = Assert.IsType<Core.Commit>(window.ActiveView!.Workspace.HistoryView.Details.DataContext);
+            window.ActiveView!.Workspace.HistoryView.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.ActiveView!.Workspace.HistoryView.ComparePrompt.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.ActiveView!.Workspace.HistoryView.HistoryFilter.Text = "Create Orchard";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.History.Items);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             window.UpdateLayout();
             var theme = window.ActualThemeVariant.Key;
-            Assert.Contains(start.ShortId, window.CompareHint.Text);
+            Assert.Contains(start.ShortId, window.ActiveView!.Workspace.HistoryView.CompareHint.Text);
             Capture(window, $"{theme}-choose-target");
             reader.FailFiles = true;
-            window.History.SelectedIndex = 0;
-            Assert.True(window.ComparePrompt.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
+            Assert.True(window.ActiveView!.Workspace.HistoryView.ComparePrompt.IsEffectivelyVisible);
             reader.FailFiles = false;
-            window.History.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
             Assert.Equal(start.Id, reader.BaseId);
-            Assert.Contains("000000c7 → 000000ca", window.Comparison.Text);
+            Assert.Contains("000000c7 → 000000ca", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
             window.UpdateLayout();
             Capture(window, $"{theme}-comparison");
-            window.CommitActionFilter.SelectedItem = "Renamed";
-            Assert.Single(window.CommitFiles.Items);
-            window.CommitFiles.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitActionFilter.SelectedItem = "Renamed";
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
             Assert.Equal(start.Id, reader.DiffBaseId);
-            Assert.Equal("icons/leaf.svg → images/leaf.svg", window.CommitDiff.DiffPath.Text);
+            Assert.Equal("icons/leaf.svg → images/leaf.svg", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffPath.Text);
             Capture(window, $"{theme}-diff-small");
-            Assert.True(window.CommitDiff.DiffLines.Bounds.Height > 32);
-            Assert.False(window.CommitDiff.HunkNavigation.IsVisible);
-            Assert.False(window.CommitDiff.AddedCount.IsEffectivelyVisible);
-            Assert.False(window.CommitDiff.RemovedCount.IsEffectivelyVisible);
-            window.CommitDiff.CloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Single(window.CommitFiles.Items);
-            Assert.False(window.CommitDiff.IsVisible);
-            window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.CancelCompare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.False(window.ComparePrompt.IsVisible);
-            window.History.SelectedIndex = 0;
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Bounds.Height > 32);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkNavigation.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.AddedCount.IsEffectivelyVisible);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.RemovedCount.IsEffectivelyVisible);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.CloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsVisible);
+            window.ActiveView!.Workspace.HistoryView.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.ActiveView!.Workspace.HistoryView.CancelCompare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(window.ActiveView!.Workspace.HistoryView.ComparePrompt.IsVisible);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
             Assert.Null(reader.BaseId);
-            Assert.Contains("Root commit", window.Comparison.Text);
-            window.Width = 920;
-            window.Height = 600;
+            Assert.Contains("Root commit", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
             reader.FailFiles = true;
-            window.CommitFiles.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             Assert.Contains("Cannot read diff", window.Message.Text);
-            Assert.Equal(-1, window.CommitFiles.SelectedIndex);
+            Assert.Equal(-1, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex);
             reader.FailFiles = false;
-            window.CommitFiles.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
             Assert.Null(reader.DiffBaseId);
-            var lines = window.CommitDiff.DiffLines.Items.Cast<DiffLine>().ToArray();
+            var lines = window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Items.Cast<DiffLine>().ToArray();
             Assert.False(lines[1].Removed);
             Assert.False(lines[2].Added);
             Assert.Equal(41, lines[^2].OldNumber);
             Assert.Equal(42, lines[^1].NewNumber);
-            Assert.True(window.CommitDiff.HunkNavigation.IsEffectivelyVisible);
-            Assert.Equal("+3", window.CommitDiff.AddedCount.Text);
-            Assert.Equal("−2", window.CommitDiff.RemovedCount.Text);
-            Assert.False(window.CommitDiff.PreviousHunk.IsEnabled);
-            Assert.Equal("2 hunks", window.CommitDiff.HunkPosition.Text);
-            window.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(3, window.CommitDiff.DiffLines.SelectedIndex);
-            Assert.False(window.CommitDiff.PreviousHunk.IsEnabled);
-            window.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(7, window.CommitDiff.DiffLines.SelectedIndex);
-            Assert.Equal("Hunk 2 of 2", window.CommitDiff.HunkPosition.Text);
-            Assert.False(window.CommitDiff.NextHunk.IsEnabled);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkNavigation.IsEffectivelyVisible);
+            Assert.Equal("+3", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.AddedCount.Text);
+            Assert.Equal("−2", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.RemovedCount.Text);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.PreviousHunk.IsEnabled);
+            Assert.Equal("2 hunks", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkPosition.Text);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.PreviousHunk.IsEnabled);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(7, window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex);
+            Assert.Equal("Hunk 2 of 2", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkPosition.Text);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.NextHunk.IsEnabled);
             Capture(window, $"{theme}-diff");
-            window.Width = 640;
-            window.Height = 420;
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
-            window.CommitDiff.DiffLines.SelectedIndex = lines.Length - 1;
-            window.CommitDiff.PreviousHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(3, window.CommitDiff.DiffLines.SelectedIndex);
-            window.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(7, window.CommitDiff.DiffLines.SelectedIndex);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex = lines.Length - 1;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.PreviousHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(7, window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex);
             Capture(window, $"{theme}-numbered-small");
-            window.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Null(window.CommitDiff.DiffLines.ItemsSource);
+            window.ActiveView!.Workspace.HistoryView.CompareFrom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Null(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.ItemsSource);
             reader.Files = [];
-            await window.LoadAsync(new("Projects/Orchard"));
-            Assert.False(window.ComparePrompt.IsVisible);
+            await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.ComparePrompt.IsVisible);
         }
         finally
         {
@@ -766,41 +926,42 @@ public class WindowTests
         window.Show();
         try
         {
-            window.ThemePicker.SelectedIndex = mode;
-            await window.LoadAsync(new("Projects/Orchard"));
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.Width = window.MinWidth;
+            await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
-            window.History.SelectedIndex = 0;
-            window.CommitFiles.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
-            window.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            window.Width = 1250;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.NextHunk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Width = 1530;
             window.UpdateLayout();
             Capture(window, $"{window.ActualThemeVariant.Key}-wide");
-            Assert.True(window.CommitFilePanel.IsEffectivelyVisible);
-            Assert.True(window.CommitFilePanel.Bounds.Right <= window.CommitDiff.Bounds.Left);
-            Assert.True(window.CommitDiff.Bounds.Width >= 600);
-            window.Width = 1240;
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.IsEffectivelyVisible);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.Bounds.Right <= window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.Bounds.Left);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.Bounds.Width >= 600);
+            window.Width = 970;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
-            Assert.False(window.CommitFilePanel.IsVisible);
-            Assert.Equal(3, window.CommitDiff.DiffLines.SelectedIndex);
-            window.Width = 1300;
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.IsVisible);
+            Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.SelectedIndex);
+            window.Width = 1580;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose();
-            window.CommitFiles.SelectedIndex = 1;
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 1;
             await WaitForDiff(window, split: true);
-            Assert.Contains("leaf.svg", window.CommitDiff.DiffPath.Text);
-            Assert.False(window.CommitDiff.HunkNavigation.IsVisible);
-            window.CommitPathFilter.Text = "src";
-            Assert.False(window.CommitDiff.IsVisible);
-            Assert.Single(window.CommitFiles.Items);
-            window.CommitPathFilter.Text = "";
-            window.CommitFiles.SelectedIndex = 0;
+            Assert.Contains("leaf.svg", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffPath.Text);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkNavigation.IsVisible);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitPathFilter.Text = "src";
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsVisible);
+            Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.Items);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitPathFilter.Text = "";
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window, split: true);
             reader.FailFiles = true;
-            window.CommitFiles.SelectedIndex = 1;
-            Assert.False(window.CommitDiff.IsVisible);
-            Assert.Equal(-1, window.CommitFiles.SelectedIndex);
+            window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 1;
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsVisible);
+            Assert.Equal(-1, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex);
         }
         finally
         {
@@ -808,15 +969,252 @@ public class WindowTests
         }
     }
 
-    private static void Toggle(MainWindow window) => window.Nav.SelectedIndex = window.Nav.SelectedIndex == 0 ? 1 : 0;
+    private static void Toggle(MainWindow window) => window.ActiveView!.Workspace.Nav.SelectedIndex = window.ActiveView!.Workspace.Nav.SelectedIndex == 0 ? 1 : 0;
+
+    [AvaloniaFact]
+    public async Task TabsKeepTheirStateAndTrustedOnesReturnAtLaunch()
+    {
+        var store = new Store();
+        var reader = new Reader { Files = [new("src/Sidebar.cs", ".M")] };
+        var window = new MainWindow(reader, store);
+        window.Show();
+        try
+        {
+            window.TabStrip.ThemePicker.SelectedIndex = 1;
+            Assert.True(window.Home.Empty.IsVisible);
+            Capture(window, "tabs-home-empty");
+            await window.OpenAsync(new("Projects/Orchard"));
+            var orchard = window.ActiveView!;
+            orchard.Workspace.Nav.SelectedIndex = 1;
+            reader.Files = [];
+            await window.OpenAsync(new("Projects/Meadow"));
+            Assert.NotSame(orchard, window.ActiveView);
+            Assert.False(orchard.IsVisible);
+            Assert.Equal([true, false], store.State.Repositories.Select((_, i) => ((RepositoryTab)window.Shell.Tabs[i + 1]).Item.IsDirty));
+            Capture(window, "tabs-open");
+
+            // Dismissing the trust prompt closes its tab and saves nothing.
+            window.OpenFolder("Projects/Grove");
+            window.OpenFolder("Projects/Grove/");
+            Assert.Equal(4, window.Shell.Tabs.Count);
+            Assert.Equal("Not trusted", ((RepositoryTab)window.Shell.ActiveTab).Item.Subtitle);
+            window.UpdateLayout();
+            window.ActiveView!.Trust.GetVisualDescendants().OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.Shell.Tabs.Count);
+            Assert.Equal(2, store.State.Repositories.Count);
+
+            var calls = reader.HistoryCalls;
+            window.KeyPress(Key.Tab, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Tab, null);
+            Assert.Same(orchard, window.ActiveView);
+            Assert.Equal(1, orchard.Workspace.Nav.SelectedIndex);
+            Assert.True(orchard.Workspace.HistoryView.IsEffectivelyVisible);
+            Assert.Equal(calls, reader.HistoryCalls);
+            window.KeyPress(Key.Tab, RawInputModifiers.Control, PhysicalKey.Tab, null);
+            window.KeyPress(Key.Tab, RawInputModifiers.Control, PhysicalKey.Tab, null);
+            Assert.True(window.Home.IsVisible);
+            Assert.Null(window.ActiveView);
+            Assert.Equal("Ready", window.Message.Text);
+            Capture(window, "tabs-home");
+            window.KeyPress(Key.W, RawInputModifiers.Control, PhysicalKey.W, null);
+            Assert.Equal(3, window.Shell.Tabs.Count); // The home tab stays.
+            window.OpenFolder("Projects/Orchard");
+            Assert.Same(orchard, window.ActiveView);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        var later = new Reader { Files = [] };
+        var next = new MainWindow(later, store);
+        next.Show();
+        try
+        {
+            Assert.Equal(3, next.Shell.Tabs.Count);
+            Assert.Equal(1, later.Calls); // Only the active tab is read.
+            Assert.Equal(["Orchard", "Meadow"], later.Summaries.Order(StringComparer.Ordinal).Reverse());
+            Assert.True(next.ActiveView!.Workspace.Body.IsEffectivelyVisible);
+            Assert.Equal("Orchard", next.ActiveView.Workspace.Project.Text);
+            next.KeyPress(Key.W, RawInputModifiers.Control, PhysicalKey.W, null);
+            Assert.True(next.Home.IsVisible);
+            next.UpdateLayout();
+            var remove = next.Home.List.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "Remove")).ToArray();
+            remove[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Single(next.Shell.Tabs);
+            Assert.Equal("Orchard", Assert.Single(next.Shell.State.Repositories).Name);
+            next.OpenFolder("Projects/Meadow");
+            Assert.True(next.ActiveView!.Trust.IsVisible);
+        }
+        finally
+        {
+            next.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SidebarFindsAndOpensRepositories(int mode)
+    {
+        static string Folder(string name) => Path.Combine(Path.GetTempPath(), "RepoLark-tests", name);
+        var store = new Store
+        {
+            State = new()
+            {
+                Theme = (ThemePreference)mode,
+                Repositories = [.. new[] { "Orchard", "Meadow", "a-repository-with-a-very-long-name-that-has-to-be-shortened" }
+                    .Select(name => new SavedRepository(Folder(name), name == "Meadow", default))],
+                OpenTabs = [Folder("Orchard")],
+                ActiveTab = Folder("Orchard")
+            }
+        };
+        var reader = new Reader { Files = [new("src/Sidebar.cs", ".M")] };
+        var window = new MainWindow(reader, store);
+        window.Show();
+        try
+        {
+            var theme = window.ActualThemeVariant.Key;
+            var sidebar = window.Sidebar;
+            var state = window.Shell.State;
+            window.UpdateLayout();
+            Button[] Rows() => sidebar.List.GetVisualDescendants().OfType<Button>().ToArray();
+            string[] Names() => Rows().Select(row => ((RepositoryItem)row.DataContext!).Name).ToArray();
+            string Active() => ((RepositoryItem)Assert.Single(Rows(), row => row.Classes.Contains("active")).DataContext!).Name;
+            Assert.Equal(280, sidebar.Bounds.Width);
+            Assert.Equal(["Meadow", "a-repository-with-a-very-long-name-that-has-to-be-shortened", "Orchard"], Names());
+            Assert.Equal("Orchard", Active());
+            state.Get(Folder("Meadow")).Status = new("main", "", []) { Upstream = "origin/main", Ahead = 0, Behind = 3 };
+            state.Get(Folder("Orchard")).Status = new("feature/sidebar", "", [new("a", ".M"), new("b", "M.")]) { Ahead = 2, Behind = 1 };
+            window.UpdateLayout();
+            Assert.All(Rows(), row => Assert.InRange(row.Bounds.Width, 1, 256));
+            Capture(window, $"{theme}-sidebar");
+
+            // Opens a tab once, then focuses it.
+            Rows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.Shell.Tabs.Count);
+            Assert.Equal("Meadow", window.ActiveView!.Workspace.Project.Text);
+            Assert.Equal("Meadow", Active());
+            Rows()[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Rows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(3, window.Shell.Tabs.Count);
+
+            // The filters are one tab stop and so are the rows. The arrow keys move between rows without opening them.
+            Assert.True(sidebar.Search.Focus());
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(sidebar.Filters.IsKeyboardFocusWithin);
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(Rows()[0].IsFocused, window.FocusManager?.GetFocusedElement()?.ToString());
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+            Assert.True(Rows()[1].IsFocused, window.FocusManager?.GetFocusedElement()?.ToString());
+            Capture(window, $"{theme}-sidebar-focus");
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.False(sidebar.IsKeyboardFocusWithin);
+            Assert.Equal("Meadow", Active());
+
+            sidebar.Search.Focus();
+            sidebar.Search.Text = "nothing like this";
+            window.UpdateLayout();
+            Assert.Empty(Rows());
+            Assert.Equal("No repositories match \"nothing like this\".", sidebar.Empty.Text);
+            Assert.True(sidebar.Empty.IsEffectivelyVisible);
+            Capture(window, $"{theme}-sidebar-empty");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.UpdateLayout();
+            Assert.Equal("", sidebar.Search.Text);
+            Assert.Equal(3, Rows().Length);
+            Assert.False(sidebar.Empty.IsVisible);
+            sidebar.Filters.SelectedIndex = 1;
+            window.UpdateLayout();
+            Assert.Equal(["Meadow"], Names());
+
+            // The search and filter stay while the home tab is open.
+            sidebar.Manage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.Home.IsVisible);
+            Assert.False(sidebar.IsEffectivelyVisible);
+            Assert.All(state.Repositories, r => Assert.False(r.IsActive));
+            window.OpenFolder(Folder("Orchard"));
+            window.UpdateLayout();
+            Assert.True(sidebar.IsEffectivelyVisible);
+            Assert.Equal(["Meadow"], Names());
+            sidebar.Filters.SelectedIndex = 0;
+
+            // A folder that is not trusted yet is not listed.
+            window.OpenFolder(Folder("Grove"));
+            window.UpdateLayout();
+            Assert.Equal(3, Rows().Length);
+            Assert.All(Rows(), row => Assert.DoesNotContain("active", row.Classes));
+            await window.ActiveView!.TrustAsync();
+            window.UpdateLayout();
+            Assert.Equal("Grove", Active());
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            Capture(window, $"{theme}-sidebar-small");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task FailedOpenStaysInItsTabAndCanBeRetried()
+    {
+        var reader = new Reader { FailStatus = true, Files = [] };
+        var store = new Store();
+        var window = new MainWindow(reader, store);
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            Assert.False(workspace.Body.IsVisible);
+            Assert.StartsWith("Cannot read status", workspace.PendingText.Text);
+            Assert.True(workspace.Retry.IsEffectivelyVisible);
+            Assert.Equal("", ((RepositoryTab)window.Shell.ActiveTab).Item.Subtitle);
+            Assert.Empty(store.State.Repositories);
+            Capture(window, "tabs-failed");
+            reader.FailStatus = false;
+            workspace.Retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(workspace.Body.IsEffectivelyVisible);
+            Assert.Single(store.State.Repositories);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ManyTabsScrollAndTheActiveOneStaysInView()
+    {
+        var window = new MainWindow(new Reader { Files = [] });
+        window.Show();
+        try
+        {
+            for (var i = 0; i < 9; i++) window.OpenFolder($"Projects/Repo{i}");
+            window.UpdateLayout();
+            var strip = window.TabStrip;
+            Assert.True(strip.Scroller.Extent.Width > strip.Scroller.Viewport.Width);
+            Rect Active() => new(strip.Strip.ContainerFromItem(window.Shell.ActiveTab)!.TranslatePoint(default, strip.Scroller)!.Value, new Size(210, 44));
+            Assert.InRange(Active().Right, 0, strip.Scroller.Bounds.Width + 1);
+            Capture(window, "tabs-many");
+            window.OpenFolder("Projects/Repo0");
+            window.UpdateLayout();
+            Assert.InRange(Active().Left, -1, strip.Scroller.Bounds.Width - 210);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 
     private static async Task WaitForWorkingDiff(MainWindow window)
     {
         for (var i = 0; i < 100 && window.Cancel.IsVisible; i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         window.UpdateLayout();
-        Assert.True(window.WorkingDiff.IsEffectivelyVisible, window.Message.Text);
-        Assert.True(window.WorkingDiff.HasContent);
+        Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsEffectivelyVisible, window.Message.Text);
+        Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.HasContent);
     }
 
     private static async Task WaitForDiff(MainWindow window, bool split = false)
@@ -824,9 +1222,18 @@ public class WindowTests
         for (var i = 0; i < 100 && window.Cancel.IsVisible; i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         window.UpdateLayout();
-        Assert.True(window.CommitDiff.IsEffectivelyVisible, window.Message.Text);
-        Assert.Equal(split, window.CommitFilePanel.IsVisible);
-        Assert.NotEmpty(window.CommitDiff.DiffLines.Items);
+        Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsEffectivelyVisible, window.Message.Text);
+        Assert.Equal(split, window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.IsVisible);
+        Assert.NotEmpty(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Items);
+    }
+
+    private static Color PixelAt(WriteableBitmap bitmap, Point point)
+    {
+        using var buffer = bitmap.Lock();
+        var pixel = new byte[4];
+        Marshal.Copy(buffer.Address + (int)point.Y * buffer.RowBytes + (int)point.X * 4, pixel, 0, 4);
+        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
+            ? Color.FromRgb(pixel[0], pixel[1], pixel[2]) : Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
 
     private static void Capture(Window window, string name)
@@ -840,6 +1247,7 @@ public class WindowTests
     private sealed class Reader : IRepositoryReader
     {
         public bool FailFiles { get; set; }
+        public bool FailStatus { get; set; }
 
         public string? BaseId { get; private set; }
         public string? DiffBaseId { get; private set; }
@@ -863,6 +1271,14 @@ public class WindowTests
                 new("src/Sidebar.cs", "M."), new("images/leaf.svg", "R.", "icons/leaf.svg"), new("README.md", "A.")]);
         }
 
+        public Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token)
+        {
+            Summaries.Add(trustedRoot.Name);
+            return Task.FromResult(new RepositorySummary(new("main", "No upstream", Files ?? []), null, null));
+        }
+
+        public List<string> Summaries { get; } = [];
+
         public bool WorkingStaged { get; private set; }
         public int WorkingCalls { get; private set; }
 
@@ -878,8 +1294,9 @@ public class WindowTests
             Task.FromResult(new RepositoryRefs(
                 ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"], "feat/small-windows",
                 [new("origin", "feat/severity-colour"), new("origin", "feat/small-windows"), new("origin", "fix/grid-input-hardening"),
-                    new("origin", "main")], ["v1.2.4", "v1.0.0"], ["stash@{0}: WIP on main"], ["libs/core"]));
+                    new("origin", "main")], ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"]));
 
+        public IReadOnlyList<string> Stashes { get; set; } = ["stash@{0}: WIP on main"];
         public bool DelayHistory { get; set; }
         public bool FailHistory { get; set; }
         public int HistoryCalls { get; private set; }
@@ -930,11 +1347,23 @@ public class WindowTests
         public async Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token)
         {
             Calls++;
+            if (FailStatus) throw new IOException();
             if (Files != null) return new("main", "No upstream", Files, "00000000");
             if (Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
-                [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")], "00000000");
+                [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")], "00000000")
+                { Upstream = "origin/feature/sidebar", Ahead = 2, Behind = 0 };
         }
+    }
+}
+
+internal static class WindowExtensions
+{
+    // Opens a folder and accepts the trust prompt.
+    public static Task OpenAsync(this MainWindow window, Repository repository)
+    {
+        window.OpenFolder(repository.RootPath);
+        return window.ActiveView!.TrustAsync();
     }
 }

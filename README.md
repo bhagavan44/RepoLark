@@ -6,9 +6,12 @@ exactly what they are about to commit.
 
 ## Inspect a repository
 
-1. Choose a folder containing a working tree's `.git` directory or file.
+1. On the home tab (the grid icon), select **Add existing repository** and choose a
+   folder containing a working tree's `.git` directory or file.
 2. Review the full path. Select **Trust and open** only for a trusted repository.
-   Git configuration can run commands.
+   Git configuration can run commands. RepoLark remembers trusted repositories and
+   opens them without asking again. **Remove** on the home tab forgets a repository
+   and its trust, and leaves the folder on disk.
 3. Review the current branch, upstream and working changes. The upstream counts
    use local tracking refs and can be stale. A file edited again after staging
    counts in both columns. Conflicts have a separate count.
@@ -46,10 +49,17 @@ exactly what they are about to commit.
    **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
-   the previous snapshot and its timestamp. **Switch folder** opens another repository.
+   the previous snapshot and its timestamp. Each repository opens in
+   its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
+   (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
+7. Use the sidebar beside an open repository to move to another one. Search by
+   name, path or branch, or narrow the list to pinned or changed repositories.
+   **Esc** clears the search. Each row shows changed files and commits ahead (↑)
+   and behind (↓). Counts are read at launch and when you refresh that repository.
+   Select **Manage** for the home tab, where **F5** reads every repository again.
 
-Use **Theme** to follow the system or select light or dark mode. Folder selection
-and theme apply to the current session. The prototype is read-only and limits
+Use **Theme** to follow the system or select light or dark mode. RepoLark remembers
+the theme. The prototype is read-only and limits
 Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally

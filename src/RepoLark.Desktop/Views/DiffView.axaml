@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:core="using:RepoLark.Core"
+             xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.DiffView">
   <Grid RowDefinitions="Auto,*">
     <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,8,14,6" ColumnSpacing="10">
@@ -13,15 +14,19 @@
         <TextBlock x:Name="RemovedCount" Classes="removed" VerticalAlignment="Center" Margin="0,0,6,0"
                    AutomationProperties.Name="Lines removed" ToolTip.Tip="Lines removed" />
         <TextBlock x:Name="HunkPosition" VerticalAlignment="Center" />
-        <Button x:Name="PreviousHunk" Click="JumpToHunk" AutomationProperties.Name="Previous hunk"
-                ToolTip.Tip="Previous hunk" Content="↑" />
-        <Button x:Name="NextHunk" Click="JumpToHunk" AutomationProperties.Name="Next hunk"
-                ToolTip.Tip="Next hunk" Content="↓" />
+        <Button x:Name="PreviousHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Previous hunk"
+                ToolTip.Tip="Previous hunk">
+          <local:LineIcon Data="{x:Static local:Icons.ChevronUp}" />
+        </Button>
+        <Button x:Name="NextHunk" Classes="iconButton" Click="JumpToHunk" AutomationProperties.Name="Next hunk"
+                ToolTip.Tip="Next hunk">
+          <local:LineIcon Data="{x:Static local:Icons.ChevronDown}" />
+        </Button>
       </StackPanel>
     </Grid>
     <TextBlock Grid.Row="1" x:Name="Notice" IsVisible="False" TextWrapping="Wrap" TextAlignment="Center"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Opacity="0.8" />
-    <ListBox Grid.Row="1" x:Name="DiffLines" Background="{DynamicResource CanvasBrush}"
+               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}" />
+    <ListBox Grid.Row="1" x:Name="DiffLines" Background="{DynamicResource Panel}"
              SelectionChanged="SelectionChanged"
              ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Unified diff">
       <ListBox.Styles>
@@ -33,13 +38,13 @@
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="core:DiffLine">
           <Grid ColumnDefinitions="60,60,Auto" TextElement.FontSize="13"
-                TextElement.FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace">
-            <TextBlock Text="{Binding OldNumber}" TextAlignment="Right" Opacity="0.72"
+                TextElement.FontFamily="{DynamicResource CodeFont}" TextElement.FontFeatures="-liga, -calt">
+            <TextBlock Text="{Binding OldNumber}" TextAlignment="Right" Foreground="{DynamicResource Faint}"
                        AutomationProperties.Name="Old line" />
-            <TextBlock Grid.Column="1" Text="{Binding NewNumber}" TextAlignment="Right" Opacity="0.72"
+            <TextBlock Grid.Column="1" Text="{Binding NewNumber}" TextAlignment="Right" Foreground="{DynamicResource Faint}"
                        AutomationProperties.Name="New line" />
             <Border Grid.Column="2" Margin="10,0,0,0" Padding="10,0,0,0"
-                    BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Line}">
+                    BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Border}">
               <TextBlock Text="{Binding Text}" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}" />
             </Border>
           </Grid>

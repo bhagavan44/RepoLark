@@ -2,32 +2,45 @@ using Avalonia.Media;
 
 namespace RepoLark.Desktop;
 
-// 16 x 16 outline icons, drawn with a 1.4 stroke so they stay crisp at any scale.
+// Outlines on a 24 x 24 grid. LineIcon scales them and draws the 1.8 stroke.
 internal static class Icons
 {
     private static Geometry Parse(string data) => Geometry.Parse(data);
 
+    private static string Circle(double x, double y, double r) =>
+        FormattableString.Invariant($" M{x - r},{y}a{r},{r} 0 1,0 {2 * r},0a{r},{r} 0 1,0 {-2 * r},0");
+
+    // A 6.5 unit square with 1.5 unit corners.
+    private static string Tile(double x, double y) => FormattableString.Invariant(
+        $" M{x + 1.5},{y}h3.5a1.5,1.5 0 0,1 1.5,1.5v3.5a1.5,1.5 0 0,1 -1.5,1.5h-3.5a1.5,1.5 0 0,1 -1.5,-1.5v-3.5a1.5,1.5 0 0,1 1.5,-1.5Z");
+
     public static Geometry Branch { get; } = Parse(
-        "M4,5V11 M12,7C12,9.5 4,8.5 4,11 M2.5,3.5a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0 " +
-        "M2.5,12.5a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0 M10.5,5.5a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0");
+        "M6,8V16 M18,10C18,14 14,15 8,16" + Circle(6, 6, 2) + Circle(6, 18, 2) + Circle(18, 8, 2));
     public static Geometry Tag { get; } = Parse(
-        "M2.5,2.5H8.5L13.5,7.5L7.5,13.5L2.5,8.5Z M5,5.2a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0");
+        "M12.6,2.6A2,2 0 0,0 11.2,2H4A2,2 0 0,0 2,4V11.2A2,2 0 0,0 2.6,12.6L11.3,21.3A2.4,2.4 0 0,0 14.7,21.3L21.3,14.7" +
+        "A2.4,2.4 0 0,0 21.3,11.3Z" + Circle(7.5, 7.5, 0.6));
     public static Geometry Folder { get; } = Parse(
-        "M1.5,4Q1.5,3 2.5,3H6L7.5,4.5H13.5Q14.5,4.5 14.5,5.5V12Q14.5,13 13.5,13H2.5Q1.5,13 1.5,12Z");
+        "M3,7A2,2 0 0,1 5,5H9L11,7H19A2,2 0 0,1 21,9V17A2,2 0 0,1 19,19H5A2,2 0 0,1 3,17Z");
     public static Geometry Remote { get; } = Parse(
-        "M1.5,8a6.5,6.5 0 1,0 13,0a6.5,6.5 0 1,0 -13,0 M1.5,8H14.5 M8,1.5C5,5 5,11 8,14.5 M8,1.5C11,5 11,11 8,14.5");
-    public static Geometry Stash { get; } = Parse("M2,4H14V13H2Z M2,7H14 M6,9.5H10");
-    public static Geometry Submodule { get; } = Parse("M2,2H10V10H2Z M6,6H14V14H6Z");
-    public static Geometry Search { get; } = Parse("M2,6.5a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0 M10,10L14,14");
-    public static Geometry Gear { get; } = Parse(
-        "M5.5,8a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0 M3.5,8a4.5,4.5 0 1,0 9,0a4.5,4.5 0 1,0 -9,0 " +
-        "M8,1.5V3.5 M8,12.5V14.5 M1.5,8H3.5 M12.5,8H14.5 M3.4,3.4L4.8,4.8 M11.2,11.2L12.6,12.6 " +
-        "M3.4,12.6L4.8,11.2 M11.2,4.8L12.6,3.4");
-    public static Geometry Refresh { get; } = Parse("M13,8a5,5 0 1,1 -1.5,-3.5 M13,2.5V5.5H10");
-    public static Geometry Changes { get; } = Parse(
-        "M3.5,1.5H9.5L12.5,4.5V14.5H3.5Z M9.5,1.5V4.5H12.5 M5.5,8H10.5 M5.5,10.5H10.5");
-    public static Geometry Commits { get; } = Parse("M1.5,8H5.5 M10.5,8H14.5 M5.5,8a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0");
-    public static Geometry Eye { get; } = Parse("M1,8Q8,0.5 15,8Q8,15.5 1,8Z M6,8a2,2 0 1,0 4,0a2,2 0 1,0 -4,0");
-    public static Geometry Check { get; } = Parse("M3,8.5L6.5,12L13,4.5");
-    public static Geometry Close { get; } = Parse("M4,4L12,12 M12,4L4,12");
+        "M3,12H21 M12,3A13,13 0 0,0 12,21A13,13 0 0,0 12,3" + Circle(12, 12, 9));
+    public static Geometry Stash { get; } = Parse("M3,4H21V9H3Z M5,9V18A2,2 0 0,0 7,20H17A2,2 0 0,0 19,18V9 M10,13H14");
+    public static Geometry Submodule { get; } = Parse("M4,4H15V15H4Z M9,9H20V20H9Z");
+    public static Geometry Search { get; } = Parse("M20,20L16.5,16.5" + Circle(11, 11, 7));
+    public static Geometry Settings { get; } = Parse(
+        "M4,7H13 M17,7H20 M4,17H7 M11,17H20" + Circle(15, 7, 2) + Circle(9, 17, 2));
+    public static Geometry Fetch { get; } = Parse("M21,12A9,9 0 1,1 18,5.3L21,8 M21,3V8H16");
+    // Two arrows, to tell a local refresh from a fetch.
+    public static Geometry Refresh { get; } = Parse(
+        "M3,12A9,9 0 0,1 18.4,5.6L21,8 M21,3V8H16 M21,12A9,9 0 0,1 5.6,18.4L3,16 M3,21V16H8");
+    public static Geometry ArrowDown { get; } = Parse("M12,5V19 M6,13L12,19L18,13");
+    public static Geometry ArrowUp { get; } = Parse("M12,19V5 M6,11L12,5L18,11");
+    public static Geometry Eye { get; } = Parse(
+        "M2,12C5,6.5 8.5,5 12,5C15.5,5 19,6.5 22,12C19,17.5 15.5,19 12,19C8.5,19 5,17.5 2,12Z" + Circle(12, 12, 3));
+    public static Geometry Close { get; } = Parse("M6,6L18,18 M18,6L6,18");
+    public static Geometry Pin { get; } = Parse("M12,17V22 M8,3H16L15,9L18,13H6L9,9Z");
+    public static Geometry Plus { get; } = Parse("M12,5V19 M5,12H19");
+    public static Geometry Grid { get; } = Parse(
+        Tile(4, 4) + Tile(13.5, 4) + Tile(4, 13.5) + Tile(13.5, 13.5));
+    public static Geometry ChevronUp { get; } = Parse("M6,15L12,9L18,15");
+    public static Geometry ChevronDown { get; } = Parse("M6,9L12,15L18,9");
 }

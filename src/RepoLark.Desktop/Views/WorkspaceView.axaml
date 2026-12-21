@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.WorkspaceView">
+  <UserControl.Styles>
+    <Style Selector="Button.action">
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+      <Style Selector="^ > StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="6" />
+      </Style>
+      <Style Selector="^ local|LineIcon">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+      </Style>
+    </Style>
+    <!-- View switcher: plain labels with an accent line under the open view -->
+    <Style Selector="ListBox.switcher ListBoxItem">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="BorderThickness" Value="0,2,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Style Selector="^:selected">
+        <Setter Property="BorderThickness" Value="0,0,0,2" />
+        <Setter Property="Padding" Value="10,2,10,0" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      </Style>
+      <!-- Reads disable the switcher for a moment. Keep its colors so it does not flicker. -->
+      <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      </Style>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter, ^:selected /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+  <Panel Background="{DynamicResource Panel}">
+  <!-- Shown until the first read succeeds -->
+  <StackPanel x:Name="Pending" Spacing="10" MaxWidth="480" VerticalAlignment="Center">
+    <TextBlock x:Name="PendingName" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    <TextBlock x:Name="PendingText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
+    <Button x:Name="Retry" Content="Try again" HorizontalAlignment="Center" IsVisible="False" Click="TryAgain" />
+  </StackPanel>
+  <Grid x:Name="Body" IsVisible="False" RowDefinitions="Auto,Auto,*">
+    <Border Padding="20,16" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="4" VerticalAlignment="Center">
+          <TextBlock x:Name="Project" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="20" FontWeight="Bold"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="RepositoryPath" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="12"
+                     Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Button Grid.Column="1" x:Name="BranchPicker" Classes="action" Click="ShowBranches"
+                AutomationProperties.Name="{Binding #Branch.Text, StringFormat='Branch {0}'}"
+                ToolTip.Tip="{Binding #Branch.Text}">
+          <StackPanel>
+            <local:LineIcon Data="{x:Static local:Icons.Branch}" />
+            <TextBlock x:Name="Branch" FontSize="12" MaxWidth="200" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+            <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
+          </StackPanel>
+        </Button>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="Fetch" Classes="action" IsEnabled="False" ToolTip.Tip="Fetching is not available yet">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
+              <TextBlock Text="Fetch" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="Pull" Classes="action" IsEnabled="False" ToolTip.Tip="Pulling is not available yet">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
+              <TextBlock x:Name="PullText" Text="Pull" FontFeatures="+tnum" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="Push" Classes="action" IsEnabled="False" ToolTip.Tip="Pushing is not available yet">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.ArrowUp}" />
+              <TextBlock x:Name="PushText" Text="Push" FontFeatures="+tnum" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <Button Grid.Column="3" x:Name="Refresh" Classes="iconButton" Click="Reload"
+                AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh (F5)">
+          <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
+        </Button>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Padding="12,0,20,0" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*">
+        <ListBox x:Name="Nav" Classes="switcher" SelectedIndex="0" SelectionChanged="ChangeView"
+                 AutomationProperties.Name="Repository views">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBoxItem x:Name="LocalNav">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Changes" VerticalAlignment="Center" />
+              <Border x:Name="LocalBadge" Classes="pill" IsVisible="False">
+                <TextBlock x:Name="LocalCount" />
+              </Border>
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem>History</ListBoxItem>
+          <ListBoxItem>Branches</ListBoxItem>
+          <ListBoxItem>Stashes</ListBoxItem>
+        </ListBox>
+        <TextBlock Grid.Column="1" x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12"
+                   FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <local:ChangesView Grid.Row="2" x:Name="LocalView" />
+    <local:HistoryView Grid.Row="2" x:Name="HistoryView" IsVisible="False" />
+    <local:BranchesView Grid.Row="2" x:Name="Branches" IsVisible="False" />
+    <local:StashesView Grid.Row="2" x:Name="Stashes" IsVisible="False" />
+  </Grid>
+  </Panel>
+</UserControl>
