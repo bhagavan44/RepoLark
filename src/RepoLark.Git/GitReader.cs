@@ -107,6 +107,104 @@ public sealed class GitReader(string executable) : IRepositoryReader
         return labels.ToDictionary(pair => pair.Key, pair => string.Join(" · ", pair.Value));
     }
 
+    public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            if (file.Untracked) return "";
+            string[] paths = staged && file.OriginalPath != null ? [file.OriginalPath, file.Path] : [file.Path];
+            var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
+                ["--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "diff",
+                 .. staged ? new[] { "--cached", "-M" } : [], "-p", "--no-color", "--no-ext-diff", "--no-textconv",
+                 "--", .. paths]);
+            return Encoding.UTF8.GetString(output);
+        }, token);
+
+    public Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            var output = await RunAsync(root, token, "for-each-ref", "--sort=refname",
+                "--format=%(HEAD)%00%(refname)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags");
+            var branches = new List<string>();
+            var remotes = new List<RemoteBranch>();
+            var tags = new List<string>();
+            string? current = null;
+            foreach (var line in Encoding.UTF8.GetString(output).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                token.ThrowIfCancellationRequested();
+                var fields = line.TrimEnd('\r').Split('\0');
+                if (fields.Length != 3) throw new InvalidDataException();
+                if (fields[2].Length != 0) continue; // Skip aliases such as origin/HEAD.
+                var parts = fields[1].Split('/', 4);
+                if (parts is ["refs", "heads", ..]) branches.Add(fields[1]["refs/heads/".Length..]);
+                else if (parts is ["refs", "tags", ..]) tags.Add(fields[1]["refs/tags/".Length..]);
+                else if (parts is ["refs", "remotes", var remote, var name]) remotes.Add(new(remote, name));
+                else throw new InvalidDataException();
+                if (fields[0] == "*" && parts[1] == "heads") current = fields[1]["refs/heads/".Length..];
+            }
+
+            // Newest tags first, so releases are easy to find.
+            tags.Sort((a, b) => NaturalCompare(b, a));
+            return new RepositoryRefs(branches, current, remotes, tags,
+                await ReadStashesAsync(root, token), await ReadSubmodulesAsync(root, token));
+        }, token);
+
+    private async Task<string[]> ReadStashesAsync(string root, CancellationToken token)
+    {
+        var output = await RunAsync(root, token, "-c", "log.showSignature=false", "stash", "list", "-z",
+            "--format=%gd%x00%s");
+        var fields = Encoding.UTF8.GetString(output).Split('\0');
+        if (fields[^1] != "" || (fields.Length - 1) % 2 != 0) throw new InvalidDataException();
+        return Enumerable.Range(0, (fields.Length - 1) / 2)
+            .Select(i => $"{fields[i * 2]}: {fields[i * 2 + 1]}").ToArray();
+    }
+
+    private async Task<string[]> ReadSubmodulesAsync(string root, CancellationToken token)
+    {
+        if (!File.Exists(Path.Combine(root, ".gitmodules"))) return [];
+        try
+        {
+            var output = await RunAsync(root, token, "config", "--file", ".gitmodules", "-z",
+                "--get-regexp", @"^submodule\..*\.path$");
+            return Encoding.UTF8.GetString(output).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                .Select(entry => entry[(entry.IndexOf('\n') + 1)..]).Order(StringComparer.Ordinal).ToArray();
+        }
+        catch (IOException) when (!token.IsCancellationRequested)
+        {
+            return []; // Git exits with 1 when the file has no submodule paths.
+        }
+    }
+
+    // Sort digit runs by value so v1.10.0 follows v1.9.0.
+    private static int NaturalCompare(string a, string b)
+    {
+        int i = 0, j = 0;
+        while (i < a.Length && j < b.Length)
+        {
+            if (char.IsAsciiDigit(a[i]) && char.IsAsciiDigit(b[j]))
+            {
+                int x = i, y = j;
+                while (x < a.Length && char.IsAsciiDigit(a[x])) x++;
+                while (y < b.Length && char.IsAsciiDigit(b[y])) y++;
+                var left = a.AsSpan(i, x - i).TrimStart('0');
+                var right = b.AsSpan(j, y - j).TrimStart('0');
+                var order = left.Length != right.Length ? left.Length.CompareTo(right.Length)
+                    : left.CompareTo(right, StringComparison.Ordinal);
+                if (order != 0) return order;
+                i = x;
+                j = y;
+            }
+            else
+            {
+                if (a[i] != b[j]) return a[i].CompareTo(b[j]);
+                i++;
+                j++;
+            }
+        }
+        return (a.Length - i).CompareTo(b.Length - j);
+    }
+
     private static string[] Revisions(Commit commit, string? baseId)
     {
         if (!IsId(commit.Id) || !commit.Parents.All(IsId)) throw new InvalidDataException();

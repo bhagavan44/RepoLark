@@ -5,21 +5,32 @@ public sealed record FileChange(string Path, string Code, string? OriginalPath =
     public bool Conflict => Code is "DD" or "AU" or "UD" or "UA" or "DU" or "AA" or "UU";
     public bool Staged => !Conflict && Code[0] is not ('.' or '?');
     public bool Unstaged => !Conflict && Code[1] is not ('.' or '?');
-    public string State => Conflict ? "Conflict" : Code == "??" ? "Untracked" :
+    public bool Untracked => Code == "??";
+    public string State => Conflict ? "Conflict" : Untracked ? "Untracked" :
         Staged && Unstaged ? "Staged + edits" : Staged ? "Staged" : "Unstaged";
-    public string Action => Conflict ? "Unmerged" : Code == "??" ? "New" :
-        (Staged ? Code[0] : Code[1]) switch
-        {
-            'M' => "Modified",
-            'T' => "Type changed",
-            'A' => "Added",
-            'D' => "Deleted",
-            'R' => "Renamed",
-            'C' => "Copied",
-            _ => "Changed"
-        };
+    public string Action => Conflict ? "Unmerged" : Untracked ? "New" : Describe(Staged ? Code[0] : Code[1]);
+
+    // A file edited after staging has a different action on each side.
+    public string StagedAction => Staged ? Describe(Code[0]) : Action;
+    public string UnstagedAction => Unstaged ? Describe(Code[1]) : Action;
+
+    private static string Describe(char code) => code switch
+    {
+        'M' => "Modified",
+        'T' => "Type changed",
+        'A' => "Added",
+        'D' => "Deleted",
+        'R' => "Renamed",
+        'C' => "Copied",
+        _ => "Changed"
+    };
 
     public string DisplayPath => OriginalPath is null ? Path : $"{OriginalPath} → {Path}";
+    // Git uses forward slashes on every platform. A backslash can be part of a name.
+    private int NameStart => Path.AsSpan().TrimEnd('/').LastIndexOf('/') + 1;
+    public string FileName => Path[NameStart..];
+    public string PathContext => OriginalPath is null ? Path[..NameStart] :
+        NameStart == 0 ? $"(from {OriginalPath})" : $"{Path[..NameStart]} (from {OriginalPath})";
 }
 
 public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyList<FileChange> Files, string? Head = null)
@@ -32,6 +43,9 @@ public sealed record RepositoryStatus(string Branch, string Tracking, IReadOnlyL
 
 public interface IRepositoryReader
 {
+    // Untracked files have no diff to read. Staged compares the index with HEAD, otherwise the worktree with the index.
+    Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token);
+    Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token);
     Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,
         string? baseId = null);
     Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
