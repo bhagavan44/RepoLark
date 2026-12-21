@@ -26,6 +26,10 @@
       <SolidColorBrush x:Key="ButtonBorder" Color="#CDD2DB" />
       <!-- The design's #5B95FF ring reaches only 2.9:1 on white, so light mode uses the accent. -->
       <SolidColorBrush x:Key="FocusRing" Color="#2563EB" />
+      <!-- The design has no hover colors. Hover is a 6% tint of Text, so it works on every surface. -->
+      <SolidColorBrush x:Key="Hover" Color="#0F171A21" />
+      <SolidColorBrush x:Key="ButtonHover" Color="#EDF0F4" />
+      <SolidColorBrush x:Key="AccentHover" Color="#1D4ED8" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Bg" Color="#0E1014" />
@@ -51,6 +55,9 @@
       <SolidColorBrush x:Key="ButtonBg" Color="#232833" />
       <SolidColorBrush x:Key="ButtonBorder" Color="#353B48" />
       <SolidColorBrush x:Key="FocusRing" Color="#5B95FF" />
+      <SolidColorBrush x:Key="Hover" Color="#0FE7E9EE" />
+      <SolidColorBrush x:Key="ButtonHover" Color="#2D3340" />
+      <SolidColorBrush x:Key="AccentHover" Color="#2560D0" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

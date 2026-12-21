@@ -1,7 +1,11 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -88,6 +92,96 @@ public class WindowTests
         Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface((FontFamily)font!, weight: weight), out var glyphs));
         Assert.StartsWith(family, glyphs.FamilyName);
         Assert.Equal(weight, glyphs.Weight);
+    }
+
+    // Fluent sets its own colors for each state, so a missing override shows up as a stock color.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ControlsUseTokensInEveryState(int mode)
+    {
+        var normal = new Button { Content = "Fetch" };
+        var primary = new Button { Content = "Commit", Classes = { "primary" } };
+        var disabled = new Button { Content = "Push", IsEnabled = false };
+        var disabledPrimary = new Button { Content = "Stage files to commit", Classes = { "primary" }, IsEnabled = false };
+        var split = new SplitButton { Content = "Commit and Push" };
+        var toggle = new ToggleButton { Content = new LineIcon { Data = Icons.Eye }, Classes = { "iconButton" }, IsChecked = true };
+        var input = new TextBox { PlaceholderText = "Search", Width = 200 };
+        var picker = new ComboBox { ItemsSource = new[] { "Name", "Last commit" }, SelectedIndex = 0, Width = 200 };
+        var check = new CheckBox { Content = "Amend", IsChecked = true };
+        var uncheck = new CheckBox { Content = "Sign off" };
+        var tree = new TreeView { ItemsSource = new[] { new TreeViewItem { Header = "Branches", MinHeight = 26, ItemsSource = new[] { "main" } } } };
+        var list = new ListBox { ItemsSource = new[] { "Selected", "Hovered", "Normal" }, SelectedIndex = 0 };
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
+        panel.Children.AddRange([normal, primary, disabled, disabledPrimary, split, toggle, input, picker, check, uncheck, tree, list]);
+        var window = new Window
+        {
+            Width = 360, Height = 640, Content = panel,
+            RequestedThemeVariant = mode == 1 ? ThemeVariant.Light : ThemeVariant.Dark
+        };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            IBrush Token(string key) => Assert.IsAssignableFrom<IBrush>(window.FindResource(window.ActualThemeVariant, key));
+            static ContentPresenter Face(Visual control) => control.GetVisualDescendants().OfType<ContentPresenter>().First();
+            void Hover(Visual control) => window.MouseMove(control.TranslatePoint(new Point(6, 6), window)!.Value);
+
+            Assert.Equal(Token("ButtonBg"), Face(normal).Background);
+            Assert.Equal(Token("Accent"), Face(primary).Background);
+            Assert.Equal(Token("Panel2"), Face(disabled).Background);
+            Assert.Equal(Token("Faint"), Face(disabled).Foreground);
+            Assert.Equal(Token("Panel2"), Face(disabledPrimary).Background);
+            Assert.Equal(Token("Selection"), Face(toggle).Background);
+            Assert.Equal(Token("AccentFg"), Face(toggle).Foreground);
+            Assert.Equal(Token("Selection"), Face(list.ContainerFromIndex(0)!).Background);
+            static Border Part(Visual control, string name) => control.GetVisualDescendants().OfType<Border>().Single(b => b.Name == name);
+            Assert.Equal(Token("Accent"), Part(check, "NormalRectangle").Background);
+            Assert.Equal(Token("Input"), Part(uncheck, "NormalRectangle").Background);
+            Assert.Equal(26, Part(tree, "PART_LayoutRoot").Bounds.Height);
+            var placeholder = input.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Placeholder");
+            Assert.Equal(1, placeholder.Opacity);
+            Assert.Equal(Token("Faint"), placeholder.Foreground);
+            picker.IsDropDownOpen = true;
+            window.UpdateLayout();
+            var popup = picker.GetVisualDescendants().OfType<Popup>().Single();
+            Assert.Equal(Token("Panel"), Assert.IsType<Border>(popup.Child).Background);
+            picker.IsDropDownOpen = false;
+            Assert.Equal(new CornerRadius(8, 0, 0, 8), Face(split).CornerRadius);
+
+            Hover(normal);
+            Assert.Equal(Token("ButtonHover"), Face(normal).Background);
+            Hover(primary);
+            Assert.Equal(Token("AccentHover"), Face(primary).Background);
+            Assert.Equal(Token("OnAccent"), Face(primary).Foreground);
+            Hover(split);
+            Assert.Equal(Token("ButtonHover"), Face(split).Background);
+            Hover(list.ContainerFromIndex(1)!);
+            Assert.Equal(Token("Hover"), Face(list.ContainerFromIndex(1)!).Background);
+
+            Assert.True(input.Focus(NavigationMethod.Tab));
+            var outline = Part(input, "PART_BorderElement");
+            Assert.Equal(Token("FocusRing"), outline.BorderBrush);
+            Assert.Equal(new Thickness(2), outline.BorderThickness);
+            Assert.True(normal.Focus(NavigationMethod.Tab));
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Dispose(); // The ring takes its size from the first frame it appears in.
+            window.UpdateLayout();
+            var ring = AdornerLayer.GetAdornerLayer(normal)!.GetVisualDescendants().OfType<Border>()
+                .Single(border => border.BorderBrush == Token("FocusRing"));
+            Assert.Equal(normal.Bounds.Width + 6, ring.Bounds.Width);
+            using (var frame = window.CaptureRenderedFrame())
+            {
+                // Two units left of the button is outside it, where only the ring can be.
+                var point = normal.TranslatePoint(new Point(-2, normal.Bounds.Height / 2), window)!.Value;
+                Assert.Equal(((ISolidColorBrush)Token("FocusRing")).Color, PixelAt(frame!, point));
+            }
+            Capture(window, $"{window.ActualThemeVariant.Key}-controls");
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTheory]
@@ -870,6 +964,15 @@ public class WindowTests
         Assert.True(window.CommitDiff.IsEffectivelyVisible, window.Message.Text);
         Assert.Equal(split, window.CommitFilePanel.IsVisible);
         Assert.NotEmpty(window.CommitDiff.DiffLines.Items);
+    }
+
+    private static Color PixelAt(WriteableBitmap bitmap, Point point)
+    {
+        using var buffer = bitmap.Lock();
+        var pixel = new byte[4];
+        Marshal.Copy(buffer.Address + (int)point.Y * buffer.RowBytes + (int)point.X * 4, pixel, 0, 4);
+        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
+            ? Color.FromRgb(pixel[0], pixel[1], pixel[2]) : Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
 
     private static void Capture(Window window, string name)
