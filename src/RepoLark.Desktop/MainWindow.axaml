@@ -5,29 +5,19 @@
         x:Class="RepoLark.Desktop.MainWindow"
         Icon="avares://RepoLark.Desktop/Assets/RepoLark.ico"
         Title="RepoLark" Width="1100" Height="680" MinWidth="640" MinHeight="420"
-        Background="{DynamicResource CanvasBrush}">
+        FontFamily="{DynamicResource UiFont}" FontSize="13"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
   <Window.Resources>
     <ResourceDictionary>
+      <!-- The toggle shows the mode it switches to. -->
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="CanvasBrush">#F6F8FA</SolidColorBrush>
-          <SolidColorBrush x:Key="Surface">#FFFFFF</SolidColorBrush>
-          <SolidColorBrush x:Key="Line">#D9E0E6</SolidColorBrush>
-          <SolidColorBrush x:Key="Ink">#006B60</SolidColorBrush>
-          <SolidColorBrush x:Key="Removed">#AB2636</SolidColorBrush>
-          <SolidColorBrush x:Key="Modified">#8A5A00</SolidColorBrush>
-          <SolidColorBrush x:Key="Renamed">#1F5FBF</SolidColorBrush>
-          <SolidColorBrush x:Key="IconBrush">#57606A</SolidColorBrush>
+          <StreamGeometry x:Key="ThemeToggleIcon">M14,8.53A6,6 0 1,1 7.47,2A4.67,4.67 0 0,0 14,8.53Z</StreamGeometry>
+          <x:String x:Key="ThemeToggleText">Switch to dark mode</x:String>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="CanvasBrush">#15191E</SolidColorBrush>
-          <SolidColorBrush x:Key="Surface">#1F252C</SolidColorBrush>
-          <SolidColorBrush x:Key="Line">#37424C</SolidColorBrush>
-          <SolidColorBrush x:Key="Ink">#6BE2C4</SolidColorBrush>
-          <SolidColorBrush x:Key="Removed">#FF9FA7</SolidColorBrush>
-          <SolidColorBrush x:Key="Modified">#F2C265</SolidColorBrush>
-          <SolidColorBrush x:Key="Renamed">#8DB8FF</SolidColorBrush>
-          <SolidColorBrush x:Key="IconBrush">#B6C0CA</SolidColorBrush>
+          <StreamGeometry x:Key="ThemeToggleIcon">M8,1.33V2.67 M8,13.33V14.67 M3.27,3.27L4.2,4.2 M11.8,11.8L12.73,12.73 M1.33,8H2.67 M13.33,8H14.67 M3.27,12.73L4.2,11.8 M11.8,4.2L12.73,3.27 M5.33,8a2.67,2.67 0 1,0 5.34,0a2.67,2.67 0 1,0 -5.34,0</StreamGeometry>
+          <x:String x:Key="ThemeToggleText">Switch to light mode</x:String>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <Flyout x:Key="SettingsFlyout" Placement="BottomEdgeAlignedRight">
@@ -85,16 +75,16 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="TextBlock.added">
-      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="Foreground" Value="{DynamicResource Added}" />
     </Style>
     <Style Selector="TextBlock.removed">
-      <Setter Property="Foreground" Value="{DynamicResource Removed}" />
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
     </Style>
     <Style Selector="TextBlock.modified">
       <Setter Property="Foreground" Value="{DynamicResource Modified}" />
     </Style>
     <Style Selector="TextBlock.renamed">
-      <Setter Property="Foreground" Value="{DynamicResource Renamed}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
     </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -103,7 +93,7 @@
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="Path.icon">
-      <Setter Property="Stroke" Value="{DynamicResource IconBrush}" />
+      <Setter Property="Stroke" Value="{DynamicResource Muted}" />
       <Setter Property="StrokeThickness" Value="1.4" />
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="StrokeJoin" Value="Round" />
@@ -113,7 +103,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Path.icon.accent">
-      <Setter Property="Stroke" Value="{DynamicResource Ink}" />
+      <Setter Property="Stroke" Value="{DynamicResource AccentFg}" />
     </Style>
     <Style Selector="Button.iconButton, ToggleButton.iconButton">
       <Setter Property="Background" Value="Transparent" />
@@ -127,21 +117,25 @@
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#007568" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
       <Setter Property="Padding" Value="16,8" />
     </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto">
-    <Border x:Name="AppHeader" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+    <Border x:Name="AppHeader" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}"
             BorderThickness="0,0,0,1" Classes="appHeader" IsVisible="{Binding !#Workspace.IsVisible}">
-      <Grid ColumnDefinitions="Auto,*,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
         <Image Width="28" Height="28" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
                RenderOptions.BitmapInterpolationMode="HighQuality"
                AutomationProperties.Name="RepoLark logo" />
         <TextBlock Grid.Column="1" Text="RepoLark" FontSize="19" FontWeight="Bold"
                    Margin="10,0" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Classes="iconButton" Flyout="{StaticResource SettingsFlyout}"
+        <Button Grid.Column="2" Classes="iconButton" Click="ToggleTheme"
+                AutomationProperties.Name="{DynamicResource ThemeToggleText}" ToolTip.Tip="{DynamicResource ThemeToggleText}">
+          <Path Classes="icon" Data="{DynamicResource ThemeToggleIcon}" />
+        </Button>
+        <Button Grid.Column="3" Classes="iconButton" Flyout="{StaticResource SettingsFlyout}"
                 AutomationProperties.Name="Settings" ToolTip.Tip="Theme and folder">
           <Path Classes="icon" Data="{x:Static local:Icons.Gear}" />
         </Button>
@@ -150,17 +144,17 @@
     <Grid Grid.Row="1">
       <Grid Classes="content">
         <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-          <Path Stroke="{DynamicResource Ink}" StrokeThickness="3" HorizontalAlignment="Center"
+          <Path Stroke="{DynamicResource AccentFg}" StrokeThickness="3" HorizontalAlignment="Center"
                 Data="M2,10 L2,5 Q2,2 5,2 H20 L27,9 H51 Q54,9 54,12 V38 Q54,41 51,41 H5 Q2,41 2,38 Z M2,16 H54" />
           <TextBlock Text="Open a repository" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
-          <TextBlock Text="Choose the folder containing .git to review changes and history." Opacity="0.8" />
+          <TextBlock Text="Choose the folder containing .git to review changes and history." Foreground="{DynamicResource Muted}" />
           <Button x:Name="Open" Classes="primary" Content="Choose folder…" Click="Pick"
                   HorizontalAlignment="Center" Margin="0,10" IsEnabled="False" />
         </StackPanel>
         <StackPanel x:Name="Trust" IsVisible="False" VerticalAlignment="Center" MaxWidth="480" Spacing="14">
           <TextBlock Text="Trust this repository?" FontSize="24" FontWeight="SemiBold" />
           <ScrollViewer MaxHeight="88">
-            <TextBlock x:Name="Candidate" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+            <TextBlock x:Name="Candidate" TextWrapping="Wrap" Foreground="{DynamicResource AccentFg}" />
           </ScrollViewer>
           <TextBlock Text="Git can run commands from the configuration in this repository. Open it only if you trust its contents."
                      TextWrapping="Wrap" />
@@ -178,8 +172,8 @@
         </Grid.ColumnDefinitions>
         <!-- Sidebar: repository, views and refs -->
         <Grid x:Name="SidebarPanel" RowDefinitions="Auto,Auto,Auto,*" x:DataType="local:SidebarViewModel"
-              Background="{DynamicResource CanvasBrush}">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="12,10,6,4" ColumnSpacing="4">
+              Background="{DynamicResource Chrome}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="12,10,6,4" ColumnSpacing="4">
             <Image Width="20" Height="20" Margin="0,0,6,0" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
                    RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="RepoLark logo" />
             <TextBlock Grid.Column="1" x:Name="Project" VerticalAlignment="Center" ToolTip.Tip="{Binding #Project.Tag}"
@@ -188,26 +182,30 @@
                     AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh">
               <Path Classes="icon" Data="{x:Static local:Icons.Refresh}" />
             </Button>
-            <Button Grid.Column="3" Classes="iconButton" Flyout="{StaticResource SettingsFlyout}"
+            <Button Grid.Column="3" Classes="iconButton" Click="ToggleTheme"
+                    AutomationProperties.Name="{DynamicResource ThemeToggleText}" ToolTip.Tip="{DynamicResource ThemeToggleText}">
+              <Path Classes="icon" Data="{DynamicResource ThemeToggleIcon}" />
+            </Button>
+            <Button Grid.Column="4" Classes="iconButton" Flyout="{StaticResource SettingsFlyout}"
                     AutomationProperties.Name="Settings" ToolTip.Tip="Theme and folder">
               <Path Classes="icon" Data="{x:Static local:Icons.Gear}" />
             </Button>
           </Grid>
           <StackPanel Grid.Row="1" Margin="14,0,12,8" Spacing="1">
-            <TextBlock x:Name="Branch" ToolTip.Tip="{Binding #Branch.Text}" Foreground="{DynamicResource Ink}"
+            <TextBlock x:Name="Branch" ToolTip.Tip="{Binding #Branch.Text}" Foreground="{DynamicResource AccentFg}"
                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12" Opacity="0.8"
+            <TextBlock x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12" Foreground="{DynamicResource Muted}"
                        TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <ListBox Grid.Row="2" x:Name="Nav" Classes="nav" SelectedIndex="0" SelectionChanged="ChangeView"
-                   Background="Transparent" BorderThickness="0,1" BorderBrush="{DynamicResource Line}"
+                   Background="Transparent" BorderThickness="0,1" BorderBrush="{DynamicResource Border}"
                    AutomationProperties.Name="Repository view">
             <ListBoxItem x:Name="LocalNav">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Path Classes="icon" Data="{x:Static local:Icons.Changes}" />
                 <TextBlock Grid.Column="1" Text="Local Changes" VerticalAlignment="Center" />
                 <Border Grid.Column="2" x:Name="LocalBadge" IsVisible="False" CornerRadius="9" Padding="7,1"
-                        Background="{DynamicResource Line}" VerticalAlignment="Center">
+                        Background="{DynamicResource Panel2}" VerticalAlignment="Center">
                   <TextBlock x:Name="LocalCount" FontSize="12" FontWeight="SemiBold" />
                 </Border>
               </Grid>
@@ -228,7 +226,7 @@
               </TextBox.InnerLeftContent>
             </TextBox>
             <TextBlock Grid.Row="1" x:Name="NoRefs" Text="Nothing matches the filter." IsVisible="{Binding NoMatches}"
-                       HorizontalAlignment="Center" Margin="12" Opacity="0.8" />
+                       HorizontalAlignment="Center" Margin="12" Foreground="{DynamicResource Muted}" />
             <TreeView Grid.Row="1" x:Name="Refs" ItemsSource="{Binding Roots}" Background="Transparent"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       AutomationProperties.Name="Branches, remotes, tags, stashes and submodules">
@@ -256,15 +254,15 @@
         <GridSplitter Grid.Column="1" Width="5" Background="Transparent" ResizeDirection="Columns"
                       AutomationProperties.Name="Resize sidebar" />
         <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" IsHitTestVisible="False"
-                Background="{DynamicResource Line}" />
+                Background="{DynamicResource Border}" />
         <!-- Local Changes: file lists, diff and commit editor -->
-        <Grid Grid.Column="2" x:Name="LocalView">
+        <Grid Grid.Column="2" x:Name="LocalView" Background="{DynamicResource Panel}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="320" MinWidth="220" MaxWidth="560" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" MinWidth="200" />
           </Grid.ColumnDefinitions>
-          <Grid x:Name="ChangePanel" x:DataType="local:WorkingChangesViewModel" Background="{DynamicResource Surface}">
+          <Grid x:Name="ChangePanel" x:DataType="local:WorkingChangesViewModel" Background="{DynamicResource Panel}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" MinHeight="64" />
@@ -289,12 +287,12 @@
               </ToggleButton>
             </Grid>
             <Grid Grid.Row="1" RowDefinitions="Auto,*">
-              <Border Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource Line}"
+              <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}"
                       BorderThickness="0,1" Padding="12,4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Text="Unstaged" FontWeight="SemiBold" />
-                    <TextBlock x:Name="UnstagedCount" Text="{Binding UnstagedCount}" Opacity="0.8" />
+                    <TextBlock x:Name="UnstagedCount" Text="{Binding UnstagedCount}" Foreground="{DynamicResource Muted}" />
                   </StackPanel>
                   <Button Grid.Column="1" x:Name="StageAll" Classes="sectionAction" Content="Stage All" IsEnabled="False"
                           ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
@@ -302,7 +300,7 @@
               </Border>
               <TextBlock Grid.Row="1" x:Name="NoUnstaged" Text="{Binding UnstagedEmpty}" TextWrapping="Wrap"
                          IsVisible="{Binding UnstagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Margin="12" Opacity="0.8" />
+                         Margin="12" Foreground="{DynamicResource Muted}" />
               <ListBox Grid.Row="1" x:Name="Unstaged" Classes="changes" Background="Transparent" BorderThickness="0"
                        SelectionChanged="SelectChange" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                        ItemsSource="{Binding Unstaged}" AutomationProperties.Name="Unstaged changes">
@@ -326,12 +324,12 @@
             <GridSplitter Grid.Row="2" Height="5" Background="Transparent" ResizeDirection="Rows"
                           HorizontalAlignment="Stretch" AutomationProperties.Name="Resize file lists" />
             <Grid Grid.Row="3" RowDefinitions="Auto,*">
-              <Border Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource Line}"
+              <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}"
                       BorderThickness="0,1" Padding="12,4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Text="Staged" FontWeight="SemiBold" />
-                    <TextBlock x:Name="StagedCount" Text="{Binding StagedCount}" Opacity="0.8" />
+                    <TextBlock x:Name="StagedCount" Text="{Binding StagedCount}" Foreground="{DynamicResource Muted}" />
                   </StackPanel>
                   <Button Grid.Column="1" x:Name="UnstageAll" Classes="sectionAction" Content="Unstage All"
                           IsEnabled="False" ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
@@ -339,7 +337,7 @@
               </Border>
               <TextBlock Grid.Row="1" x:Name="NoStaged" Text="{Binding StagedEmpty}" TextWrapping="Wrap"
                          IsVisible="{Binding StagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Margin="12" Opacity="0.8" />
+                         Margin="12" Foreground="{DynamicResource Muted}" />
               <ListBox Grid.Row="1" x:Name="Staged" Classes="changes" Background="Transparent" BorderThickness="0"
                        SelectionChanged="SelectChange" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                        ItemsSource="{Binding Staged}" AutomationProperties.Name="Staged changes">
@@ -364,19 +362,19 @@
           <GridSplitter Grid.Column="1" Width="5" Background="Transparent" ResizeDirection="Columns"
                         AutomationProperties.Name="Resize file lists panel" />
           <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" IsHitTestVisible="False"
-                  Background="{DynamicResource Line}" />
+                  Background="{DynamicResource Border}" />
           <Grid Grid.Column="2" RowDefinitions="*,Auto">
             <Grid>
               <StackPanel x:Name="WorkingEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14">
                 <Image Width="88" Height="88" Opacity="0.3" Source="avares://RepoLark.Desktop/Assets/RepoLark.png"
                        RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="RepoLark logo" />
-                <TextBlock x:Name="WorkingHint" HorizontalAlignment="Center" TextAlignment="Center" Opacity="0.8"
+                <TextBlock x:Name="WorkingHint" HorizontalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource Muted}"
                            TextWrapping="Wrap" />
               </StackPanel>
               <local:DiffView x:Name="WorkingDiff" IsVisible="False" />
             </Grid>
-            <Border Grid.Row="1" x:Name="CommitPanel" Background="{DynamicResource Surface}"
-                    BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,10">
+            <Border Grid.Row="1" x:Name="CommitPanel" Background="{DynamicResource Panel}"
+                    BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,10">
               <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
                 <TextBox x:Name="CommitSubject" PlaceholderText="Commit subject" IsEnabled="False"
                          AutomationProperties.Name="Commit subject" />
@@ -386,7 +384,7 @@
                 <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                   <CheckBox x:Name="Amend" Content="Amend" IsEnabled="False" />
                   <TextBlock Grid.Column="1" x:Name="CommitNote" Text="Committing is not available yet."
-                             FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                             FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <SplitButton Grid.Column="2" x:Name="CommitButton" Content="Commit and Push" IsEnabled="False"
                                ToolTip.Tip="Committing is not available yet" ToolTip.ShowOnDisabled="True">
                     <SplitButton.Flyout>
@@ -403,7 +401,7 @@
         </Grid>
         <!-- All Commits: history, commit files and diffs -->
         <Grid Grid.Column="2" x:Name="HistoryView" IsVisible="False" RowDefinitions="Auto,Auto,*"
-              Background="{DynamicResource Surface}">
+              Background="{DynamicResource Panel}">
           <Grid Margin="14,8">
             <StackPanel x:Name="HistoryHeader" Orientation="Horizontal" Spacing="14" IsVisible="False"
                         x:DataType="local:HistoryViewModel">
@@ -449,7 +447,7 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="core:GraphRow">
               <Grid ColumnDefinitions="Auto,*,Auto" Height="48" Margin="14,0">
-                <local:GraphCell Ink="{DynamicResource Ink}"
+                <local:GraphCell Ink="{DynamicResource AccentFg}"
                    IsVisible="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).ShowGraph}"
                    Width="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).GraphWidth}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -457,17 +455,17 @@
                              ToolTip.Tip="{Binding Commit.Subject}" FontWeight="SemiBold" />
                   <DockPanel>
                     <TextBlock Text="{Binding Commit.Author}" ToolTip.Tip="{Binding Commit.Author}"
-                               MaxWidth="160" TextTrimming="CharacterEllipsis" Opacity="0.8" FontSize="12" />
+                               MaxWidth="160" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" FontSize="12" />
                     <TextBlock Text="{Binding Commit.Labels}" IsVisible="{Binding Commit.HasLabels}"
                                ToolTip.Tip="{Binding Commit.Labels}" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12"
+                               Foreground="{DynamicResource AccentFg}" FontWeight="SemiBold" FontSize="12"
                                Margin="12,0,0,0" />
                   </DockPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Commit.ShortId}" ToolTip.Tip="{Binding Commit.Id}"
-                             Foreground="{DynamicResource Ink}" HorizontalAlignment="Right" />
-                  <TextBlock Text="{Binding Commit.Date}" Opacity="0.8" FontSize="12" />
+                             Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" />
+                  <TextBlock Text="{Binding Commit.Date}" Foreground="{DynamicResource Muted}" FontSize="12" />
                 </StackPanel>
               </Grid>
             </DataTemplate>
@@ -477,10 +475,10 @@
           <StackPanel Grid.ColumnSpan="2" Margin="14,0,14,6" Spacing="3">
             <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
                        FontWeight="SemiBold" FontSize="16" />
-            <TextBlock Text="{Binding Attribution}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+            <TextBlock Text="{Binding Attribution}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
             <SelectableTextBlock x:Name="CommitLabels" Text="{Binding Labels}" IsVisible="{Binding HasLabels}"
-                                 Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Labels}" />
-            <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Ink}" FontSize="12" />
+                                 Foreground="{DynamicResource AccentFg}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Labels}" />
+            <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Muted}" FontSize="12" />
             <TextBlock x:Name="Comparison" FontWeight="SemiBold" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <local:DiffView Grid.Row="1" x:Name="CommitDiff" IsVisible="False" CloseText="← Files"
@@ -504,8 +502,8 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="core:FileChange">
                   <Grid ColumnDefinitions="110,*,Auto">
-                    <TextBlock Grid.Column="2" Text="Diff →" Foreground="{DynamicResource Ink}" Margin="8,0,0,0" />
-                    <TextBlock Text="{Binding Action}" Foreground="{DynamicResource Ink}" />
+                    <TextBlock Grid.Column="2" Text="Diff →" Foreground="{DynamicResource AccentFg}" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding Action}" Foreground="{DynamicResource AccentFg}" />
                     <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding DisplayPath}" />
                   </Grid>
@@ -517,12 +515,12 @@
         </Grid>
       </Grid>
     </Grid>
-    <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Classes="statusBar">
+    <Border Grid.Row="2" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Classes="statusBar">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock x:Name="Message" Text="Checking Git version…" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center"
                    MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding #Message.Text}" />
         <Button Grid.Column="1" x:Name="Cancel" Content="Cancel" IsVisible="False" Click="Stop" />
-        <TextBlock x:Name="VersionLabel" Grid.Column="2" Opacity="0.75" VerticalAlignment="Center" />
+        <TextBlock x:Name="VersionLabel" Grid.Column="2" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
       </Grid>
     </Border>
   </Grid>

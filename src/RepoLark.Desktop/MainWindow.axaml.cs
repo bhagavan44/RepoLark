@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private string? _lastRefresh;
     private bool _narrow;
     private bool _syncingNav;
+    private IWorkspaceStore? _store;
+    private WorkspaceState _saved = new();
 
     public MainWindow()
     {
@@ -45,22 +47,43 @@ public partial class MainWindow : Window
         Closed += (_, _) => _lifetime.Cancel();
     }
 
-    internal MainWindow(IRepositoryReader reader) : this()
+    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null) : this()
     {
+        if (store != null)
+        {
+            _saved = store.Load();
+            ThemePicker.SelectedIndex = (int)_saved.Theme;
+            _store = store; // Set last, so restoring the theme does not save it again.
+        }
+        if (reader == null) return;
         _reader = reader;
         Open.IsEnabled = true;
         Message.Text = "Ready";
     }
 
-    private void ThemeChanged(object? sender, SelectionChangedEventArgs e)
+    private async void ThemeChanged(object? sender, SelectionChangedEventArgs e)
     {
-        RequestedThemeVariant = ((ComboBox)sender!).SelectedIndex switch
+        var theme = (ThemePreference)((ComboBox)sender!).SelectedIndex;
+        RequestedThemeVariant = theme switch
         {
-            1 => ThemeVariant.Light,
-            2 => ThemeVariant.Dark,
+            ThemePreference.Light => ThemeVariant.Light,
+            ThemePreference.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
+        if (_store == null || theme == _saved.Theme) return;
+        _saved = _saved with { Theme = theme };
+        try
+        {
+            await _store.SaveAsync(_saved);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Message.Text = "Cannot save the theme. It applies until you close RepoLark.";
+        }
     }
+
+    private void ToggleTheme(object? sender, RoutedEventArgs e) => ThemePicker.SelectedIndex =
+        (int)(ActualThemeVariant == ThemeVariant.Dark ? ThemePreference.Light : ThemePreference.Dark);
 
     private async void DetectGit(object? sender, EventArgs e)
     {
