@@ -2,7 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.App"
+             Name="RepoLark"
              RequestedThemeVariant="Default">
+  <!-- Replaces Avalonia's default "About Avalonia" item in the macOS application menu. -->
+  <NativeMenu.Menu>
+    <NativeMenu />
+  </NativeMenu.Menu>
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>

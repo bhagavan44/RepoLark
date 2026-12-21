@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -39,11 +40,11 @@ public class WindowTests
 
             Assert.True(window.Home.Add.IsEnabled, window.StatusBar.Message.Text);
             Assert.StartsWith("Git ", window.StatusBar.VersionLabel.Text);
-            window.TabStrip.ThemePicker.SelectedIndex = 2;
+            window.ThemeChoice = (ThemePreference)2;
             Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-            window.TabStrip.ThemePicker.SelectedIndex = 1;
+            window.ThemeChoice = (ThemePreference)1;
             Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
-            window.TabStrip.ThemePicker.SelectedIndex = 0;
+            window.ThemeChoice = (ThemePreference)0;
             Assert.Equal(ThemeVariant.Default, window.RequestedThemeVariant);
         }
         finally
@@ -62,13 +63,13 @@ public class WindowTests
         {
             Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
             Assert.Equal(0, store.Saves);
-            var toggle = window.TabStrip.ThemeToggle;
+            var toggle = window.TitleBar.ThemeToggle;
             Assert.Equal("Switch to light mode", ToolTip.GetTip(toggle));
             toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
             Assert.Equal("Switch to dark mode", ToolTip.GetTip(toggle));
             Assert.Equal(ThemePreference.Light, store.State.Theme);
-            window.TabStrip.ThemePicker.SelectedIndex = 0;
+            window.ThemeChoice = (ThemePreference)0;
             Assert.Equal(ThemePreference.System, store.State.Theme);
             Assert.Equal(2, store.Saves);
             store.Fail = true;
@@ -199,7 +200,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = mode == 1 ? ThemeVariant.Light : ThemeVariant.Dark;
             Assert.Equal(theme, window.ActualThemeVariant);
             Assert.Equal(mode == 1 ? "#fff4f5f7" : "#ff0e1014",
@@ -274,7 +275,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             await window.OpenAsync(new("Projects/Orchard"));
             Assert.Equal(0, reader.HistoryCalls);
             Toggle(window);
@@ -328,7 +329,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
             window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -386,7 +387,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
             await window.OpenAsync(repository);
@@ -485,7 +486,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
             await window.OpenAsync(repository);
@@ -612,7 +613,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             await window.OpenAsync(new("Projects/Orchard"));
             window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
@@ -658,7 +659,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
             await window.OpenAsync(repository);
@@ -791,7 +792,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
             await window.OpenAsync(repository);
@@ -852,7 +853,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = window.ActualThemeVariant.Key;
             await window.OpenAsync(new("Projects/Orchard"));
             window.ActiveView!.Workspace.LocalView.PathFilter.Text = "src";
@@ -903,7 +904,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
             await window.OpenAsync(repository);
@@ -954,7 +955,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
             window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
@@ -1063,7 +1064,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             window.Width = window.MinWidth;
             await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
@@ -1115,7 +1116,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            window.ThemeChoice = (ThemePreference)mode;
             await window.OpenAsync(new("Projects/Orchard"));
             Toggle(window);
             var view = window.ActiveView!.Workspace.HistoryView;
@@ -1387,7 +1388,7 @@ public class WindowTests
         window.Show();
         try
         {
-            window.TabStrip.ThemePicker.SelectedIndex = 1;
+            window.ThemeChoice = (ThemePreference)1;
             Assert.True(window.Home.Empty.IsVisible);
             Capture(window, "tabs-home-empty");
             await window.OpenAsync(new("Projects/Orchard"));
@@ -1623,6 +1624,191 @@ public class WindowTests
             window.OpenFolder("Projects/Repo0");
             window.UpdateLayout();
             Assert.InRange(Active().Left, -1, strip.Scroller.Bounds.Width - 210);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TitleBarFollowsEachPlatform(int platform)
+    {
+        var style = (ChromeStyle)platform;
+        var mac = style == ChromeStyle.MacOS;
+        var window = new MainWindow(new Reader()) { Width = 960 };
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Show();
+        try
+        {
+            window.ApplyChrome(style);
+            window.ThemeChoice = ThemePreference.Dark;
+            window.UpdateLayout();
+            var bar = window.TitleBar;
+            Assert.Equal(!mac, bar.Menu.IsVisible);
+            Assert.Equal(!mac, bar.Captions.IsVisible);
+            Assert.Equal(mac, bar.TrafficLights.IsVisible);
+            Assert.Equal(mac ? "⌘K" : "Ctrl K", bar.Shortcut.Text);
+            Assert.Equal(mac ? WindowDecorations.Full : WindowDecorations.BorderOnly, window.WindowDecorations);
+            Assert.Equal(41, bar.Bounds.Height);
+            double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
+            Assert.True(bar.Jump.Bounds.Width >= 300, bar.Jump.Bounds.ToString());
+            Assert.True(Right(mac ? bar.ThemeToggle : bar.CloseWindow) <= 960);
+            Capture(window, $"chrome-{style}");
+            if (mac)
+            {
+                Assert.NotNull(NativeMenu.GetMenu(window));
+                window.WindowState = WindowState.FullScreen;
+                Assert.False(bar.TrafficLights.IsVisible);
+                return;
+            }
+            // The glyphs take the button's text color, so each state can recolor them.
+            Assert.All(new[] { bar.Minimize, bar.Maximize, bar.CloseWindow }, button => Assert.Equal(
+                window.FindResource(window.ActualThemeVariant, "Muted"), button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Stroke));
+            // Each glyph really shows up: some pixel in its button differs from the bar around it.
+            using (var frame = window.CaptureRenderedFrame()!)
+            {
+                Assert.All(new[] { bar.Minimize, bar.Maximize, bar.CloseWindow }, button =>
+                {
+                    var corner = button.TranslatePoint(default, window)!.Value;
+                    var blank = PixelAt(frame, corner + new Point(1, 1));
+                    Assert.Contains(Enumerable.Range(0, (int)(button.Bounds.Width * button.Bounds.Height)), i =>
+                        PixelAt(frame, corner + new Point(i % (int)button.Bounds.Width, i / (int)button.Bounds.Width)) != blank &&
+                        Math.Abs(i % (int)button.Bounds.Width - button.Bounds.Width / 2) < 7 &&
+                        Math.Abs(i / (int)button.Bounds.Width - button.Bounds.Height / 2) < 7);
+                });
+            }
+            if (style == ChromeStyle.Windows)
+            {
+                window.MouseMove(bar.CloseWindow.TranslatePoint(new Point(6, 6), window)!.Value);
+                Assert.Equal(window.FindResource(window.ActualThemeVariant, "CloseHover"),
+                    bar.CloseWindow.GetVisualDescendants().OfType<ContentPresenter>().First().Background);
+                Assert.Equal(window.FindResource(window.ActualThemeVariant, "OnAccent"),
+                    bar.CloseWindow.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Stroke);
+            }
+            // Close reaches the corner on Windows, so a throw of the pointer hits it when maximized.
+            if (style == ChromeStyle.Windows) Assert.Equal(960, Right(bar.CloseWindow));
+            void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(bar.Maximize);
+            Assert.Equal(WindowState.Maximized, window.WindowState);
+            Assert.Equal("Restore", AutomationProperties.GetName(bar.Maximize));
+            Click(bar.Maximize);
+            Assert.Equal(WindowState.Normal, window.WindowState);
+            Click(bar.Minimize);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
+            Click(bar.CloseWindow);
+            Assert.True(closed);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AppMenuFollowsTheWindow()
+    {
+        var reader = new Reader { Files = [] };
+        var window = new MainWindow(reader);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Show();
+        try
+        {
+            var bar = window.TitleBar;
+            void Click(MenuItem item) => item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.True(bar.AddRepository.IsEnabled);
+            Assert.False(bar.CloseTabItem.IsEnabled);
+            Assert.True(bar.SystemTheme.IsChecked);
+            Click(bar.DarkTheme);
+            Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+            Assert.True(bar.DarkTheme.IsChecked);
+            Assert.False(bar.SystemTheme.IsChecked);
+
+            await window.OpenAsync(new Repository("Projects/Orchard"));
+            Assert.True(bar.CloseTabItem.IsEnabled);
+            var calls = reader.Calls;
+            Click(bar.RefreshItem);
+            Assert.Equal(calls + 1, reader.Calls);
+            Click(bar.CloseTabItem);
+            Assert.Same(window.Shell.Home, window.Shell.ActiveTab);
+            Assert.False(bar.CloseTabItem.IsEnabled);
+            Click(bar.Quit);
+            Assert.True(closed);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task QuickJumpFindsRepositoriesBranchesAndCommits(int mode)
+    {
+        var window = new MainWindow(new Reader { Files = [] });
+        window.Show();
+        try
+        {
+            window.ThemeChoice = (ThemePreference)mode;
+            var theme = window.ActualThemeVariant.Key;
+            await window.OpenAsync(new Repository("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            workspace.Nav.SelectedIndex = 1; // Loads the first page of history.
+            var history = Assert.IsType<HistoryViewModel>(workspace.HistoryView.Browser.DataContext);
+            history.Query = "keyboard"; // A jump has to get past a filter.
+            workspace.Nav.SelectedIndex = 0;
+
+            var bar = window.TitleBar;
+            QuickJumpViewModel Open()
+            {
+                window.KeyPress(Key.K, RawInputModifiers.Control, PhysicalKey.K, null);
+                window.UpdateLayout();
+                Assert.True(bar.JumpFlyout.IsOpen);
+                return Assert.IsType<QuickJumpViewModel>(bar.JumpView.DataContext);
+            }
+            void Press(Key key, PhysicalKey physical) => window.KeyPress(key, RawInputModifiers.None, physical, null);
+
+            var jump = Open();
+            Assert.Equal("Orchard", Assert.Single(jump.Results).Title);
+            window.KeyTextInput("small");
+            Assert.Equal(["feat/small-windows", "origin/feat/small-windows"], jump.Results.Select(r => r.Title));
+            window.UpdateLayout();
+            Capture(window, $"{theme}-jump");
+            Press(Key.Down, PhysicalKey.ArrowDown);
+            Assert.Equal("Remote", jump.Selected!.Kind);
+            Press(Key.Enter, PhysicalKey.Enter);
+            Assert.False(bar.JumpFlyout.IsOpen);
+            Assert.True(workspace.Branches.IsVisible);
+            Assert.Equal("origin/feat/small-windows", Assert.IsType<RefsViewModel>(workspace.Branches.DataContext).Query);
+
+            jump = Open();
+            window.KeyTextInput("Merge branch");
+            Assert.Equal("Commit", Assert.Single(jump.Results).Kind);
+            Press(Key.Enter, PhysicalKey.Enter);
+            window.UpdateLayout();
+            Assert.True(workspace.HistoryView.Details.IsVisible);
+            Assert.Equal("Merge branch 'feature/sidebar'", Assert.IsType<Commit>(workspace.HistoryView.Details.DataContext).Subject);
+
+            jump = Open();
+            window.KeyTextInput("zzz");
+            Assert.Empty(jump.Results);
+            Assert.Equal("Nothing matches \"zzz\".", jump.EmptyText);
+            Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(bar.JumpFlyout.IsOpen);
+
+            // From the home tab, a repository opens in its tab again.
+            window.Shell.ActiveTab = window.Shell.Home;
+            jump = Open();
+            window.KeyTextInput("orch");
+            Assert.Equal("Repository", Assert.Single(jump.Results).Kind);
+            Press(Key.Enter, PhysicalKey.Enter);
+            Assert.Same(workspace, window.ActiveView!.Workspace);
         }
         finally
         {

@@ -16,6 +16,30 @@
       <Setter Property="Margin" Value="16,4" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="Grid#Filters">
+      <Setter Property="Margin" Value="16,12,16,4" />
+    </Style>
+    <Style Selector="Border#CommitPanel">
+      <Setter Property="Padding" Value="16,12,16,16" />
+    </Style>
+    <Style Selector="StackPanel#CommitFields">
+      <Setter Property="Spacing" Value="8" />
+    </Style>
+    <!-- A short window gives the space to the file lists. -->
+    <Style Selector="Grid.short">
+      <Style Selector="^ Grid#Filters">
+        <Setter Property="Margin" Value="16,8,16,0" />
+      </Style>
+      <Style Selector="^ Border#CommitPanel">
+        <Setter Property="Padding" Value="16,6" />
+      </Style>
+      <Style Selector="^ StackPanel#CommitFields">
+        <Setter Property="Spacing" Value="4" />
+      </Style>
+      <Style Selector="^ CheckBox#Amend">
+        <Setter Property="MinHeight" Value="24" />
+      </Style>
+    </Style>
   </UserControl.Styles>
   <Grid x:Name="Panes">
     <Grid.ColumnDefinitions>
@@ -24,7 +48,7 @@
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
     <Grid x:Name="ChangePanel" x:DataType="local:WorkingChangesViewModel" RowDefinitions="Auto,*,Auto">
-      <Grid ColumnDefinitions="*,Auto,Auto" Margin="16,12,16,4" ColumnSpacing="4">
+      <Grid x:Name="Filters" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
         <TextBox x:Name="PathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter files"
                  AutomationProperties.Name="Filter by path">
           <TextBox.KeyBindings>
@@ -77,9 +101,8 @@
                    ItemsSource="{Binding Unstaged}" AutomationProperties.Name="Unstaged changes" />
         </Grid>
       </Grid>
-      <Border Grid.Row="2" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
-              Padding="16,12,16,16">
-        <StackPanel Spacing="8">
+      <Border Grid.Row="2" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+        <StackPanel x:Name="CommitFields">
           <TextBox x:Name="CommitSubject" PlaceholderText="Summary (required)" MinHeight="34" IsEnabled="False"
                    AutomationProperties.Name="Commit summary"
                    ToolTip.Tip="Committing is not available yet" ToolTip.ShowOnDisabled="True" />

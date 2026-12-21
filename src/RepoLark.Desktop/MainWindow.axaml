@@ -5,11 +5,15 @@
         Icon="avares://RepoLark.Desktop/Assets/RepoLark.ico"
         Title="RepoLark" Width="1100" Height="680" MinWidth="960" MinHeight="600"
         FontFamily="{DynamicResource UiFont}" FontSize="13"
-        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}">
-  <Grid RowDefinitions="Auto,*,Auto">
-    <local:TabStripView x:Name="TabStrip" />
-    <local:RepositoriesView Grid.Row="1" x:Name="Home" />
-    <Grid Grid.Row="1" x:Name="Workspaces" IsVisible="False">
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="40"
+        Padding="{Binding $self.OffScreenMargin}">
+  <!-- The padding keeps a maximized window on Windows from cutting off its edges. -->
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <local:TitleBarView x:Name="TitleBar" />
+    <local:TabStripView Grid.Row="1" x:Name="TabStrip" />
+    <local:RepositoriesView Grid.Row="2" x:Name="Home" />
+    <Grid Grid.Row="2" x:Name="Workspaces" IsVisible="False">
       <Grid.ColumnDefinitions>
         <!-- 320 leaves room for the workspace header in the smallest window. -->
         <ColumnDefinition Width="280" MinWidth="220" MaxWidth="320" />
@@ -24,6 +28,6 @@
       <GridSplitter Grid.Column="1" Width="5" Margin="-2,0" Background="Transparent" ResizeDirection="Columns"
                     AutomationProperties.Name="Resize repository list" />
     </Grid>
-    <local:StatusBarView Grid.Row="2" x:Name="StatusBar" />
+    <local:StatusBarView Grid.Row="3" x:Name="StatusBar" />
   </Grid>
 </Window>

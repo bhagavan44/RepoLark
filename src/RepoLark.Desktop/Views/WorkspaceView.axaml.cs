@@ -51,6 +51,26 @@ public partial class WorkspaceView : UserControl
 
     internal void Cancel() => _operation?.Cancel();
 
+    // What quick jump can search without reading anything.
+    internal RepositoryRefs? Refs => Repository == null ? null : _refs.All;
+    internal IReadOnlyList<HistoryRow> LoadedCommits => IsBusy || _history == null ? [] : _history.Rows;
+
+    internal void ShowBranch(string name)
+    {
+        _refs.Query = name;
+        Show(View.Branches);
+    }
+
+    // Selecting the row opens the commit, the same as a click in the table.
+    internal void ShowCommit(HistoryRow row)
+    {
+        if (IsBusy || _history == null) return;
+        _history.ClearCommand.Execute(null); // A search or filter could hide the row.
+        Show(View.History);
+        HistoryView.History.ScrollIntoView(row);
+        HistoryView.History.SelectedItem = row;
+    }
+
     internal void Close() => _lifetime.Cancel();
 
     private void Report(string? message)
