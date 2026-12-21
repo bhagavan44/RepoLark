@@ -27,9 +27,19 @@ exactly what they are about to commit.
    Both settings survive refresh and history navigation. The tree button groups
    files by folder, here and in commit details, and RepoLark remembers the choice.
    Select a folder to close or open it, or use the arrow keys. Select a file to
-   read its diff. Staging, discarding and committing are not available yet, so those
-   controls are disabled.
-5. Select **History** to inspect commits reachable from the current HEAD. Select
+   read its diff.
+5. Select **Stage** or **Unstage** above a diff to move that file, or use
+   **Stage all** and **Unstage all**. While a filter or the eye button hides files,
+   these read **Stage shown** and **Unstage shown** and leave the hidden ones alone.
+   Conflicted files and nested repositories have to be staged with Git.
+6. Write a summary, and a description if you like, then select the commit button
+   or press **Ctrl+Enter** (**Cmd+Enter** on macOS). The commit takes every staged
+   file, including files a filter hides. Git hooks and signing apply. If the commit
+   fails, RepoLark shows the message and keeps your draft. If the staged files
+   changed outside RepoLark, it shows the new list and waits for you to commit again.
+   **Cancel** in the status bar stops a slow hook. Discarding, amending and
+   commit and push are not available yet.
+7. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** below the table for the next 200 commits. The graph follows parents
    across pages. Chips mark HEAD, local branches, remote-tracking branches and tags at
    their target commits. A chip such as **+2** counts the names that do not fit. Hover
@@ -64,11 +74,11 @@ exactly what they are about to commit.
    submodules, with names such as `feat/login` grouped into folders. The current
    branch's folders start open. **Stashes** lists stashes. Both have a filter.
    Checkout is not available yet.
-6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
+8. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
-7. Use the sidebar beside an open repository to move to another one. Search by
+9. Use the sidebar beside an open repository to move to another one. Search by
    name, path or branch, or narrow the list to pinned or changed repositories.
    **Esc** clears any search box. Each row shows changed files and commits ahead (↑)
    and behind (↓). Counts are read at launch and when you refresh that repository.
@@ -87,7 +97,8 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. The prototype is read-only and limits Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
+a list. Staging and committing are the only changes it makes to a repository. RepoLark
+limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally
 

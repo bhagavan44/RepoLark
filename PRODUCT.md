@@ -45,7 +45,7 @@ never trigger a fetch or branch switch.
 
 ## Capabilities and Constraints
 
-### Current read-only prototype
+### Current prototype
 
 - List known repositories with branch, local changes, sync state, remote and last
   commit. Search, filter, sort and pin them. Open several in tabs.
@@ -61,8 +61,11 @@ never trigger a fetch or branch switch.
 - Refresh manually after external edits. Failed or canceled refreshes preserve
   the previous snapshot and timestamp. Ahead and behind counts use local
   tracking refs that may be stale.
-- Stage, discard, commit, checkout, fetch, pull, push, clone and folder scanning
-  are shown as unavailable.
+- Stage and unstage whole files and commit them with a summary and description.
+  Recheck the staged files before committing, run Git hooks and keep the draft
+  when a commit fails.
+- Discard, amend, checkout, fetch, pull, push, clone and folder scanning are
+  shown as unavailable.
 
 ### First release goals
 
@@ -82,7 +85,7 @@ branch management. RepoLark has its own interface and shortcuts.
 
 ## Evidence on Hand
 
-- [README](README.md) describes the current inspection workflow and limits.
+- [README](README.md) describes the current workflow and limits.
 - [Delivery plan](docs/RepoLark-Plan.md) defines release scenarios and platform validation.
 - [Desktop views](src/RepoLark.Desktop/Views/) and
   [headless tests](tests/RepoLark.Desktop.Tests/WindowTests.cs) show the current interactions.

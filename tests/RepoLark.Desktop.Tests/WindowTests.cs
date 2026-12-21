@@ -405,9 +405,13 @@ public class WindowTests
             Assert.Equal(["M", "R"], staged.Select(e => e.Badge));
             Assert.Equal("Renamed: Old/Intro.md → docs/guide.md", staged[1].Description);
             Assert.True(staged[0].File.Unstaged);
-            Assert.False(window.ActiveView!.Workspace.LocalView.StageAll.IsEnabled);
-            Assert.False(window.ActiveView!.Workspace.LocalView.UnstageAll.IsEnabled);
+            Assert.True(window.ActiveView!.Workspace.LocalView.StageAll.IsEnabled);
+            Assert.True(window.ActiveView!.Workspace.LocalView.UnstageAll.IsEnabled);
+            // A conflict blocks the commit, whatever else is staged.
+            window.ActiveView!.Workspace.LocalView.CommitSubject.Text = "Tidy the sidebar";
             Assert.False(window.ActiveView!.Workspace.LocalView.CommitButton.IsEnabled);
+            Assert.Equal("Resolve conflicts first", window.ActiveView!.Workspace.LocalView.CommitNote.Text);
+            window.ActiveView!.Workspace.LocalView.CommitSubject.Text = null;
             Assert.Equal("Commit 2 files to feat/small-windows", window.ActiveView!.Workspace.LocalView.Model.CommitText);
             Capture(window, $"{theme}-working");
 
@@ -503,7 +507,7 @@ public class WindowTests
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.CloseButton.IsVisible);
             Assert.Equal("Stage", window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.Content);
-            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.IsEnabled);
+            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.IsEnabled);
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiscardButton.IsEnabled);
             Capture(window, $"{theme}-working-diff");
 
@@ -548,6 +552,165 @@ public class WindowTests
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines.Bounds.Height > 32);
             Assert.True(window.ActiveView!.Workspace.LocalView.CommitDescription.IsEffectivelyVisible);
             Assert.True(window.ActiveView!.Workspace.LocalView.CommitSubject.IsEffectivelyVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task StageUnstageAndCommit(int mode)
+    {
+        var reader = new Reader
+        {
+            Files = [new("src/Sidebar.cs", ".M"), new("src/Tree.cs", "M."), new("icons/leaf.svg", "??"), new("vendor/kit/", "??")]
+        };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            window.ThemeChoice = (ThemePreference)mode;
+            var theme = window.ActualThemeVariant.Key;
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            var view = workspace.LocalView;
+            async Task Click(Button button)
+            {
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitFor(() => !workspace.IsBusy);
+            }
+            string[] Paths(FileListBox list) => list.Items.Cast<ChangeEntry>().Select(e => e.File.Path).ToArray();
+
+            // The open file follows its button to the other list.
+            view.Unstaged.SelectedIndex = 0;
+            await WaitForWorkingDiff(window);
+            Capture(window, $"{theme}-stage-ready");
+            await Click(view.WorkingDiff.StageButton);
+            Assert.Equal("stage src/Sidebar.cs", reader.Writes[^1]);
+            Assert.Equal(["src/Sidebar.cs", "src/Tree.cs"], Paths(view.Staged));
+            Assert.Equal("src/Sidebar.cs", view.Open!.File.Path);
+            Assert.True(view.Open.Staged);
+            Assert.Equal("Unstage", view.WorkingDiff.StageButton.Content);
+            Assert.True(view.WorkingDiff.StageButton.IsEnabled);
+            await Click(view.WorkingDiff.StageButton);
+            Assert.Equal("unstage src/Sidebar.cs", reader.Writes[^1]);
+            Assert.False(view.Open!.Staged);
+
+            // A file too large to preview keeps its pane, so it can still be staged on its own.
+            reader.TooLarge = true;
+            view.Unstaged.SelectedIndex = 1;
+            await WaitFor(() => !workspace.IsBusy);
+            Assert.True(view.WorkingDiff.IsVisible);
+            Assert.Contains("2 MiB", view.WorkingDiff.Notice.Text);
+            Assert.True(view.WorkingDiff.StageButton.IsEnabled);
+            reader.TooLarge = false;
+
+            // Another repository folder cannot be staged from here, and Stage all leaves it alone.
+            view.Unstaged.SelectedIndex = 2;
+            Assert.False(view.WorkingDiff.StageButton.IsEnabled);
+            Assert.Equal("This folder is another repository", ToolTip.GetTip(view.WorkingDiff.StageButton));
+            await Click(view.StageAll);
+            Assert.Equal("stage src/Sidebar.cs icons/leaf.svg", reader.Writes[^1]);
+            Assert.False(view.StageAll.IsEnabled);
+            await Click(view.UnstageAll);
+            Assert.Equal("unstage src/Sidebar.cs src/Tree.cs icons/leaf.svg", reader.Writes[^1]);
+            Assert.False(view.UnstageAll.IsEnabled);
+            Assert.False(view.CommitButton.IsEnabled);
+
+            // A filter narrows what the links move, and they say so.
+            view.PathFilter.Text = "tree";
+            Assert.Equal("Stage shown", view.StageAll.Content);
+            await Click(view.StageAll);
+            Assert.Equal("stage src/Tree.cs", reader.Writes[^1]);
+            view.PathFilter.Text = null;
+            Assert.Equal("Stage all", view.StageAll.Content);
+
+            // A commit needs a summary, then takes the whole draft.
+            Assert.False(view.CommitButton.IsEnabled);
+            Assert.Equal("Add a summary", view.CommitNote.Text);
+            view.CommitSubject.Text = "  Grow the tree ";
+            view.CommitDescription.Text = "Roots first.\r\nThen leaves.\n";
+            Assert.True(view.CommitButton.IsEnabled);
+            Assert.EndsWith("Enter to commit", view.CommitNote.Text);
+            Capture(window, $"{theme}-commit-ready");
+            // The accent stays accent under the pointer.
+            window.UpdateLayout();
+            var primary = view.CommitButton.GetVisualDescendants().OfType<Button>().First();
+            window.MouseMove(primary.TranslatePoint(new Point(primary.Bounds.Width / 2, primary.Bounds.Height / 2), window)!.Value);
+            Capture(window, $"{theme}-commit-hover");
+            Assert.True(window.TryFindResource("AccentHover", window.ActualThemeVariant, out var hover));
+            Assert.Same(hover, primary.GetVisualDescendants().OfType<ContentPresenter>().First().Background);
+
+            // A refused commit keeps the draft and says why.
+            reader.WriteError = new GitException("Git command failed.", "pre-commit hook: tests failed");
+            var writes = reader.Writes.Count;
+            view.CommitDescription.Focus();
+            var command = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta
+                ? RawInputModifiers.Meta : RawInputModifiers.Control;
+            window.KeyPress(Key.Enter, command, PhysicalKey.Enter, null);
+            await WaitFor(() => !workspace.IsBusy);
+            Assert.Equal(writes + 1, reader.Writes.Count);
+            Assert.Equal("commit Grow the tree\n\nRoots first.\nThen leaves.", reader.Writes[^1]);
+            Assert.Equal("Cannot commit. Your message is kept.", view.CommitProblem.Text);
+            Assert.Equal("pre-commit hook: tests failed", view.CommitProblem.Detail);
+            Assert.Equal("  Grow the tree ", view.CommitSubject.Text);
+            Assert.True(view.CommitProblem.IsEffectivelyVisible);
+            Capture(window, $"{theme}-commit-error");
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            Capture(window, $"{theme}-commit-error-small");
+            window.UpdateLayout();
+            var button = view.CommitProblem.TranslatePoint(new Point(0, view.CommitProblem.Bounds.Height), window)!.Value;
+            Assert.True(button.Y <= window.Bounds.Height, $"The message ends at {button.Y}");
+            reader.WriteError = null;
+
+            // A commit can be canceled, and says so.
+            reader.DelayWrite = true;
+            view.CommitButton.GetVisualDescendants().OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.StatusBar.Cancel.IsVisible);
+            Assert.False(view.CommitButton.IsEnabled);
+            Assert.False(view.StageAll.IsEnabled);
+            Assert.True(view.CommitSubject.IsReadOnly);
+            Capture(window, $"{theme}-committing");
+            await Click(window.StatusBar.Cancel);
+            Assert.StartsWith("Commit canceled", window.StatusBar.Message.Text);
+            Assert.Equal("  Grow the tree ", view.CommitSubject.Text);
+            Assert.False(view.CommitProblem.IsVisible);
+            reader.DelayWrite = false;
+
+            // Something else changed the index, so the new list is shown instead of committed.
+            var shown = reader.Files!;
+            reader.Files = [.. shown, new("secrets.env", "A.")];
+            writes = reader.Writes.Count;
+            await Click(view.CommitButton.GetVisualDescendants().OfType<Button>().First());
+            Assert.Equal(writes, reader.Writes.Count);
+            Assert.StartsWith("The staged files changed", view.CommitProblem.Text);
+            Assert.Contains("secrets.env", Paths(view.Staged));
+
+            await Click(view.CommitButton.GetVisualDescendants().OfType<Button>().First());
+            Assert.Equal(writes + 1, reader.Writes.Count);
+            Assert.Null(view.CommitSubject.Text);
+            Assert.Null(view.CommitDescription.Text);
+            Assert.False(view.CommitProblem.IsVisible);
+            Assert.Equal(0, view.Staged.ItemCount);
+            Assert.StartsWith("Committed 1111111.", window.StatusBar.Message.Text);
+            Assert.Equal("Stage files to commit", view.Model.CommitText);
+            Capture(window, $"{theme}-committed");
+
+            // A failed stage says so beside the lists, and the status is read again.
+            reader.WriteError = new GitException("Git command failed.", "Unable to create index.lock: File exists.");
+            var calls = reader.Calls;
+            await Click(view.StageAll);
+            Assert.StartsWith("Cannot stage", view.CommitProblem.Text);
+            Assert.Contains("index.lock", view.CommitProblem.Detail);
+            Assert.Equal(calls + 1, reader.Calls);
+            Assert.True(view.StageAll.IsEnabled);
+            reader.WriteError = null;
+            await workspace.LoadAsync(workspace.Repository!);
+            Assert.False(view.CommitProblem.IsVisible);
         }
         finally
         {
@@ -1956,6 +2119,13 @@ public class WindowTests
     private static string Spoken(ItemsControl list, int index) =>
         ControlAutomationPeer.CreatePeerForElement(list.ContainerFromIndex(index)!).GetName();
 
+    private static async Task WaitFor(Func<bool> done)
+    {
+        for (var i = 0; i < 100 && !done(); i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(done());
+    }
+
     private static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();
@@ -1964,8 +2134,42 @@ public class WindowTests
             bitmap.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 
-    private sealed class Reader : IRepositoryReader
+    private sealed class Reader : IRepositoryReader, IRepositoryWriter
     {
+        // Writes change Files the way Git would, so the next status read shows them.
+        public List<string> Writes { get; } = [];
+        public Exception? WriteError { get; set; }
+        // Holds a write open until the test cancels it.
+        public bool DelayWrite { get; set; }
+
+        private async Task WriteAsync(string name, CancellationToken token)
+        {
+            Writes.Add(name);
+            if (DelayWrite) await Task.Delay(Timeout.Infinite, token);
+            if (WriteError != null) throw WriteError;
+        }
+
+        public async Task StageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token)
+        {
+            await WriteAsync($"stage {string.Join(' ', files.Select(f => f.Path))}", token);
+            Files = Files!.Select(f => files.Any(s => s.Path == f.Path)
+                ? f with { Code = f.Untracked ? "A." : $"{(f.Staged ? f.Code[0] : f.Code[1])}." } : f).ToArray();
+        }
+
+        public async Task UnstageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token)
+        {
+            await WriteAsync($"unstage {string.Join(' ', files.Select(f => f.Path))}", token);
+            Files = Files!.Select(f => files.Any(s => s.Path == f.Path)
+                ? f with { Code = f.Code[0] == 'A' ? "??" : $".{(f.Unstaged ? f.Code[1] : f.Code[0])}" } : f).ToArray();
+        }
+
+        public async Task CommitAsync(Repository trustedRoot, string message, CancellationToken token)
+        {
+            await WriteAsync($"commit {message}", token);
+            Files = Files!.Where(f => f.Unstaged || f.Untracked).Select(f => f with { Code = f.Untracked ? "??" : $".{f.Code[1]}" }).ToArray();
+            Head = "11111111";
+        }
+
         public bool FailFiles { get; set; }
         public bool FailStatus { get; set; }
         // What Git said, for a failed status read.
@@ -2009,12 +2213,14 @@ public class WindowTests
         public bool WorkingStaged { get; private set; }
         public int WorkingCalls { get; private set; }
         public string? Patch { get; set; }
+        public bool TooLarge { get; set; }
 
         public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token)
         {
             WorkingCalls++;
             WorkingStaged = staged;
             if (FailFiles) throw new IOException();
+            if (TooLarge) throw new InvalidDataException();
             return Task.FromResult(Patch ?? $"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1,3 @@\n-using Tree;\n+using Orchard;\n+using Orchard.Trees;\n using System;\n");
         }
 

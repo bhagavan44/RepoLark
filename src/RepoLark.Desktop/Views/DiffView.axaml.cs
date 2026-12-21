@@ -61,6 +61,9 @@ public partial class DiffView : UserControl
 
     public event EventHandler? CloseRequested;
 
+    // Stage or Unstage was pressed for the file on screen.
+    internal event Action? StageRequested;
+
     internal bool HasContent { get; private set; }
 
     // Leave staged unset for a commit, which has nothing to stage or discard.
@@ -69,9 +72,15 @@ public partial class DiffView : UserControl
         Clear();
         WorkingActions.IsVisible = staged != null;
         StageButton.Content = staged == true ? "Unstage" : "Stage";
-        ToolTip.SetTip(StageButton, staged == true ? "Unstaging is not available yet" : "Staging is not available yet");
+        SetStage(false, null);
         DiffPath.Text = path;
         ToolTip.SetTip(DiffPath, path);
+    }
+
+    internal void SetStage(bool enabled, string? tip)
+    {
+        StageButton.IsEnabled = enabled;
+        ToolTip.SetTip(StageButton, tip);
     }
 
     internal void Show(ParsedDiff diff)
@@ -147,6 +156,8 @@ public partial class DiffView : UserControl
         DiffLines.ScrollIntoView(Math.Min(row + 4, DiffLines.ItemCount - 1));
         DiffLines.ScrollIntoView(row);
     }
+
+    private void Stage(object? sender, RoutedEventArgs e) => StageRequested?.Invoke();
 
     private void Close(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }

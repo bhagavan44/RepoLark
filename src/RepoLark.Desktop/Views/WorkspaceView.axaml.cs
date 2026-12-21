@@ -14,9 +14,15 @@ public partial class WorkspaceView : UserControl
     private readonly CancellationTokenSource _lifetime = new();
     private readonly RefsViewModel _refs = new();
     private CancellationTokenSource? _operation;
+    // Completes when the latest read does.
+    private Task _reading = Task.CompletedTask;
     private HistoryViewModel? _history;
     private string? _lastRefresh;
     private Repository? _requested;
+    private IRepositoryWriter? _writer;
+    // What the lists show, which a commit is checked against.
+    private RepositoryStatus? _status;
+    private string? _currentBranch;
     private bool _syncingNav;
 
     public WorkspaceView()
@@ -25,6 +31,8 @@ public partial class WorkspaceView : UserControl
         Branches.DataContext = Stashes.DataContext = _refs;
         // The header note takes its height from the view below, so it shows three to eight lines of Git's message.
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
+        LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
+        LocalView.CommitRequested += async () => await CommitAsync();
         LocalView.FileSelected += async entry =>
         {
             if (Repository != null) await LoadAsync(Repository, change: entry);
@@ -43,6 +51,17 @@ public partial class WorkspaceView : UserControl
     }
 
     internal IRepositoryReader? Reader { get; set; }
+
+    // Without one, the lists are read only.
+    internal IRepositoryWriter? Writer
+    {
+        get => _writer;
+        set
+        {
+            _writer = value;
+            LocalView.Model.CanWrite = value != null;
+        }
+    }
     internal Repository? Repository { get; private set; }
     internal bool IsBusy { get; private set; }
     internal string? Message { get; private set; }
@@ -120,6 +139,7 @@ public partial class WorkspaceView : UserControl
 
     private void SetBusy(bool busy)
     {
+        if (!busy) LocalView.Model.Busy = false;
         HistoryView.SetBusy(busy);
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         IsBusy = busy;
@@ -132,24 +152,31 @@ public partial class WorkspaceView : UserControl
         if (_operation != null || Reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
+        var finished = new TaskCompletionSource();
+        _reading = finished.Task;
         _requested = repository;
         PendingName.Text = repository.Name;
         Retry.IsVisible = false;
         SetBusy(true);
+        // Reading one file or page leaves the write buttons alone, so they do not blink on every click.
+        LocalView.Model.Busy = change == null && file == null && selected == null && !historyOnly;
         var readingHistory = historyOnly;
         var details = HistoryView.Details;
         // Where an error from this read shows. A full reload has no single area, so it clears them all.
         var area = change != null ? LocalView.Problem : file != null ? details.Problem
             : selected != null || historyOnly ? HistoryView.Problem : null;
         if (area != null) area.Text = null;
-        else Problem.Text = PendingProblem.Text = LocalView.Problem.Text = HistoryView.Problem.Text = details.Problem.Text = null;
+        else
+        {
+            Problem.Text = PendingProblem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
+            HistoryView.Problem.Text = details.Problem.Text = null;
+        }
         Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
         try
         {
             if (change != null)
             {
-                LocalView.WorkingDiff.Begin(change.File.DisplayPath, change.Staged);
-                LocalView.ShowDiff(true);
+                LocalView.BeginDiff(change);
                 Report("Reading diff…");
                 var patch = await Reader.WorkingDiffAsync(repository, change.File, change.Staged, operation.Token);
                 var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
@@ -205,26 +232,15 @@ public partial class WorkspaceView : UserControl
             _history = history;
             HistoryView.SetModel(history);
             Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
-            // The open diff can be out of date after a refresh, so start again from the lists.
-            LocalView.ClearSelection();
-            LocalView.Model.Update(status.Files, refs.CurrentBranch, reset: Repository != repository);
             _refs.Update(repository.RootPath, refs);
+            var reset = Repository != repository;
             Repository = repository;
+            _currentBranch = refs.CurrentBranch;
             Project.Text = repository.Name;
             RepositoryPath.Text = repository.RootPath;
-            Branch.Text = status.Branch;
-            Tracking.Text = status.Tracking;
-            LocalCount.Text = status.Files.Count.ToString("N0");
-            LocalBadge.IsVisible = status.Files.Count > 0;
-            ToolTip.SetTip(LocalNav, status.Summary);
-            LocalView.WorkingHint.Text = status.Files.Count == 0
-                ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
-            PullText.Text = status.Behind > 0 ? $"Pull ↓{status.Behind}" : "Pull";
-            PushText.Text = status.Ahead > 0 ? $"Push ↑{status.Ahead}" : "Push";
-            Push.Classes.Set("primary", status.Ahead > 0);
+            ShowFiles(status, reset);
             Pending.IsVisible = false;
             Body.IsVisible = true;
-            RepositoryOpened?.Invoke(status);
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);
         }
@@ -232,7 +248,7 @@ public partial class WorkspaceView : UserControl
         {
             Report(_lastRefresh == null ? "Opening canceled." : $"Canceled. {_lastRefresh}");
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
+        catch (Exception ex) when (IsFailure(ex))
         {
             var error = ex switch
             {
@@ -247,6 +263,12 @@ public partial class WorkspaceView : UserControl
             };
             // The status bar keeps saying how old the data on screen is. The error goes where the read failed.
             Report(_lastRefresh);
+            // A file too large to preview can still be staged, so its diff pane stays.
+            if (change != null && ex is InvalidDataException && LocalView.IsSelected(change))
+            {
+                LocalView.WorkingDiff.ShowNotice(error);
+                return;
+            }
             var note = Repository == null ? PendingProblem : area ?? (readingHistory ? HistoryView.Problem : Problem);
             note.Text = error;
             note.Detail = (ex as GitException)?.Detail;
@@ -263,6 +285,177 @@ public partial class WorkspaceView : UserControl
             }
             if (selected != null && !details.IsVisible) HistoryView.History.SelectedIndex = -1;
             SetBusy(false);
+            finished.SetResult();
         }
+    }
+
+    private static bool IsFailure(Exception ex) =>
+        ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException;
+
+    // Everything that follows from the status. The open diff can be out of date by now, so it closes.
+    private void ShowFiles(RepositoryStatus status, bool reset = false)
+    {
+        _status = status;
+        LocalView.ClearSelection();
+        LocalView.Model.Update(status.Files, _currentBranch, reset, detached: _currentBranch == null && status.Head != null);
+        Branch.Text = status.Branch;
+        Tracking.Text = status.Tracking;
+        LocalCount.Text = status.Files.Count.ToString("N0");
+        LocalBadge.IsVisible = status.Files.Count > 0;
+        ToolTip.SetTip(LocalNav, status.Summary);
+        LocalView.WorkingHint.Text = status.Files.Count == 0
+            ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
+        PullText.Text = status.Behind > 0 ? $"Pull ↓{status.Behind}" : "Pull";
+        PushText.Text = status.Ahead > 0 ? $"Push ↑{status.Ahead}" : "Push";
+        Push.Classes.Set("primary", status.Ahead > 0);
+        RepositoryOpened?.Invoke(status);
+    }
+
+    // Waits for a diff that is still being read, so that a click on Stage or Commit is not lost.
+    private async Task<bool> ReadyToWriteAsync()
+    {
+        if (LocalView.Model.Busy || Writer == null || Repository == null) return false;
+        LocalView.Model.Busy = true;
+        await _reading;
+        if (_operation == null && !_lifetime.IsCancellationRequested) return true;
+        LocalView.Model.Busy = false;
+        return false;
+    }
+
+    // A write is not tied to the tab's lifetime. Closing the tab must not stop Git halfway; only Cancel does.
+    private CancellationTokenSource BeginWrite(string progress)
+    {
+        var operation = new CancellationTokenSource();
+        _operation = operation;
+        SetBusy(true);
+        LocalView.Model.Busy = true;
+        Problem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
+        Report(progress);
+        return operation;
+    }
+
+    private void EndWrite()
+    {
+        _operation = null;
+        SetBusy(false);
+    }
+
+    // Stages or unstages once, then reads the status, since a failed or canceled command can still have changed it.
+    private async Task MoveAsync(IReadOnlyList<FileChange> files, bool unstage)
+    {
+        var open = LocalView.Open;
+        if (files.Count == 0 || !await ReadyToWriteAsync()) return;
+        using var operation = BeginWrite(unstage ? "Unstaging…" : "Staging…");
+        var repository = Repository!;
+        Exception? failure = null;
+        RepositoryStatus? status = null;
+        try
+        {
+            if (unstage) await Writer!.UnstageAsync(repository, files, operation.Token);
+            else await Writer!.StageAsync(repository, files, operation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            failure = ex;
+        }
+
+        try
+        {
+            status = await Reader!.ReadAsync(repository, _lifetime.Token);
+            Report(_lastRefresh);
+        }
+        catch (OperationCanceledException)
+        {
+            Report(_lastRefresh);
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            Report(_lastRefresh);
+            Problem.Text = "Cannot read status. Refresh to try again.";
+            Problem.Detail = (ex as GitException)?.Detail;
+        }
+
+        // Something else moved the repository, so the branches and history are out of date too.
+        var moved = status != null && (status.Head != _status!.Head || status.Branch != _status.Branch);
+        if (status != null && !moved) ShowFiles(status);
+        EndWrite();
+        if (moved) await LoadAsync(repository);
+        if (failure != null)
+            ShowCommitProblem(unstage ? "Cannot unstage. Check the files, then try again."
+                : "Cannot stage. Check the files, then try again.", failure);
+        Reopen(open);
+    }
+
+    private async Task CommitAsync()
+    {
+        if (!LocalView.Model.CanCommit) return;
+        var open = LocalView.Open;
+        var message = LocalView.Model.Message;
+        var shown = _status;
+        if (!await ReadyToWriteAsync()) return;
+        using var operation = BeginWrite("Committing…");
+        var repository = Repository!;
+        Exception? failure = null;
+        var stale = false;
+        var committed = false;
+        string? before = null;
+        try
+        {
+            // Commit only what is on screen. Another program can change the index at any time.
+            var current = await Reader!.ReadAsync(repository, operation.Token);
+            stale = !shown!.SameStagedAs(current);
+            if (!stale)
+            {
+                before = current.Head ?? "";
+                await Writer!.CommitAsync(repository, message, operation.Token);
+                committed = true;
+                LocalView.Model.ClearDraft();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            failure = ex;
+        }
+
+        EndWrite();
+        await LoadAsync(repository);
+        // A commit canceled or failed late can still have been made.
+        var after = _status?.Head;
+        var moved = before != null && after != null && after != before;
+        if (moved && !committed)
+        {
+            committed = true;
+            LocalView.Model.ClearDraft();
+        }
+
+        if (committed)
+        {
+            if (moved) Report($"Committed {after![..7]}. {_lastRefresh}");
+        }
+        else if (stale)
+            LocalView.CommitProblem.Text = "The staged files changed outside RepoLark. Review them, then commit again.";
+        else if (failure != null) ShowCommitProblem("Cannot commit. Your message is kept.", failure);
+        else Report($"Commit canceled. {_lastRefresh}");
+        if (!committed) Reopen(open);
+    }
+
+    private void ShowCommitProblem(string text, Exception failure)
+    {
+        LocalView.CommitProblem.Text = text;
+        LocalView.CommitProblem.Detail = (failure as GitException)?.Detail;
+    }
+
+    // Opens the file that was being read, in the other list if that is where it went.
+    private void Reopen(ChangeEntry? open)
+    {
+        if (open == null) return;
+        var entry = LocalView.Find(open.File, open.Staged) ?? LocalView.Find(open.File, !open.Staged);
+        if (entry != null) LocalView.Select(entry);
     }
 }

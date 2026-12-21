@@ -105,8 +105,8 @@
         <Grid RowDefinitions="28,*">
           <Grid ColumnDefinitions="*,Auto" Margin="8,0">
             <TextBlock x:Name="StagedCount" Classes="section" Text="{Binding StagedCount, StringFormat='Staged · {0}'}" />
-            <Button Grid.Column="1" x:Name="UnstageAll" Classes="link" Content="Unstage all" IsEnabled="False"
-                    ToolTip.Tip="Unstaging is not available yet" ToolTip.ShowOnDisabled="True" />
+            <Button Grid.Column="1" x:Name="UnstageAll" Classes="link" Content="{Binding UnstageAllText}"
+                    IsEnabled="{Binding CanUnstageAll}" Click="UnstageListed" />
           </Grid>
           <TextBlock Grid.Row="1" x:Name="NoStaged" Classes="empty" Text="{Binding StagedEmpty}"
                      IsVisible="{Binding StagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -117,8 +117,8 @@
         <Grid Grid.Row="2" RowDefinitions="28,*">
           <Grid ColumnDefinitions="*,Auto" Margin="8,0">
             <TextBlock x:Name="UnstagedCount" Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged · {0}'}" />
-            <Button Grid.Column="1" x:Name="StageAll" Classes="link" Content="Stage all" IsEnabled="False"
-                    ToolTip.Tip="Staging is not available yet" ToolTip.ShowOnDisabled="True" />
+            <Button Grid.Column="1" x:Name="StageAll" Classes="link" Content="{Binding StageAllText}"
+                    IsEnabled="{Binding CanStageAll}" Click="StageListed" />
           </Grid>
           <TextBlock Grid.Row="1" x:Name="NoUnstaged" Classes="empty" Text="{Binding UnstagedEmpty}"
                      IsVisible="{Binding UnstagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -127,29 +127,29 @@
       </Grid>
       <Border Grid.Row="2" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
         <StackPanel x:Name="CommitFields">
-          <TextBox x:Name="CommitSubject" PlaceholderText="Summary (required)" MinHeight="34" IsEnabled="False"
-                   AutomationProperties.Name="Commit summary"
-                   ToolTip.Tip="Committing is not available yet" ToolTip.ShowOnDisabled="True" />
+          <TextBox x:Name="CommitSubject" PlaceholderText="Summary (required)" MinHeight="34" Text="{Binding Summary, Mode=TwoWay}"
+                   IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}" AutomationProperties.Name="Commit summary" />
           <TextBox x:Name="CommitDescription" PlaceholderText="Description" AcceptsReturn="True" TextWrapping="Wrap"
-                   IsEnabled="False" AutomationProperties.Name="Commit description"
-                   ToolTip.Tip="Committing is not available yet" ToolTip.ShowOnDisabled="True" />
+                   Text="{Binding Description, Mode=TwoWay}" IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}"
+                   AutomationProperties.Name="Commit description" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <CheckBox x:Name="Amend" Content="Amend" IsEnabled="False"
                       ToolTip.Tip="Amending is not available yet" ToolTip.ShowOnDisabled="True" />
-            <TextBlock Grid.Column="1" x:Name="CommitNote" Text="Committing is not available yet" FontSize="10"
+            <TextBlock Grid.Column="1" x:Name="CommitNote" Text="{Binding CommitNote}" FontSize="10"
                        Foreground="{DynamicResource Muted}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />
           </Grid>
-          <SplitButton x:Name="CommitButton" MinHeight="36" HorizontalAlignment="Stretch" FontWeight="SemiBold" IsEnabled="False"
-                       AutomationProperties.Name="{Binding CommitText}"
-                       ToolTip.Tip="Committing is not available yet" ToolTip.ShowOnDisabled="True">
+          <SplitButton x:Name="CommitButton" Classes="primary" MinHeight="36" HorizontalAlignment="Stretch" FontWeight="SemiBold"
+                       IsEnabled="{Binding CanCommit}" Click="CommitClicked" AutomationProperties.Name="{Binding CommitText}">
             <TextBlock Text="{Binding CommitText}" TextTrimming="CharacterEllipsis" />
             <SplitButton.Flyout>
               <MenuFlyout>
-                <MenuItem Header="Commit and push" />
+                <MenuItem Header="Commit and push (not available yet)" IsEnabled="False" />
               </MenuFlyout>
             </SplitButton.Flyout>
           </SplitButton>
+          <!-- Errors from staging and committing, which both start in this column. -->
+          <local:ErrorNote x:Name="CommitProblem" />
         </StackPanel>
       </Border>
     </Grid>
