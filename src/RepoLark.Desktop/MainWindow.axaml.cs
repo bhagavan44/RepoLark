@@ -30,8 +30,8 @@ public partial class MainWindow : Window
         _shell = new(_state);
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;
-        TabStrip.ThemePicker.SelectionChanged += (_, _) => ApplyTheme((ThemePreference)TabStrip.ThemePicker.SelectedIndex);
-        TabStrip.ThemePicker.SelectedIndex = (int)_state.Theme;
+        WireTitleBar();
+        ApplyTheme(_state.Theme);
         _state.SaveFailed += () => StatusBar.Warn("Cannot save your settings. Changes apply until you close RepoLark.");
         _state.Repositories.CollectionChanged += (_, _) => ShowStatus();
         _shell.PropertyChanged += (_, e) =>
@@ -134,10 +134,17 @@ public partial class MainWindow : Window
 
     private void ShowStatus()
     {
+        UpdateMenu();
         var workspace = ActiveView?.Workspace;
         StatusBar.ShowRepository((_shell.ActiveTab as RepositoryTab)?.Item);
         StatusBar.ShowActivity(workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
         StatusBar.ShowOpenCount(_state.Repositories.Count(r => r.IsOpen), _state.Repositories.Count);
+    }
+
+    internal ThemePreference ThemeChoice
+    {
+        get => _state.Theme;
+        set => ApplyTheme(value);
     }
 
     private void ApplyTheme(ThemePreference theme)
@@ -149,6 +156,7 @@ public partial class MainWindow : Window
             _ => ThemeVariant.Default
         };
         _state.Theme = theme;
+        UpdateMenu();
     }
 
     private async void DetectGit(object? sender, EventArgs e)
@@ -182,25 +190,33 @@ public partial class MainWindow : Window
 
     private void Stop(object? sender, RoutedEventArgs e) => ActiveView?.Workspace.Cancel();
 
+    private void Refresh()
+    {
+        if (ActiveView is { } view) view.Workspace.Reload();
+        else RefreshRepositories(_state.Repositories);
+    }
+
+    private void CloseActiveTab()
+    {
+        if (_shell.ActiveTab is RepositoryTab tab) _shell.Close(tab);
+        TabStrip.FocusActiveTab();
+    }
+
+    private static KeyModifiers CommandModifiers =>
+        Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+
     private void HandleShortcut(object? sender, KeyEventArgs e)
     {
-        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+        var command = CommandModifiers;
         // Tab switching uses Ctrl on macOS as well, where Cmd+Tab belongs to the system.
         if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
         {
             _shell.Step(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
             TabStrip.FocusActiveTab();
         }
-        else if (e.Key == Key.W && e.KeyModifiers == command)
-        {
-            if (_shell.ActiveTab is RepositoryTab tab) _shell.Close(tab);
-            TabStrip.FocusActiveTab();
-        }
-        else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
-        {
-            if (ActiveView is { } view) view.Workspace.Reload();
-            else RefreshRepositories(_state.Repositories);
-        }
+        else if (e.Key == Key.W && e.KeyModifiers == command) CloseActiveTab();
+        else if (e.Key == Key.K && e.KeyModifiers == command) TitleBar.OpenJump();
+        else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None) Refresh();
         else return;
         e.Handled = true;
     }

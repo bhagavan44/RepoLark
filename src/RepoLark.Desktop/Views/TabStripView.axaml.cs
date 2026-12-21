@@ -2,8 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Styling;
-using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
@@ -43,7 +41,4 @@ public partial class TabStripView : UserControl
     private void CloseTab(object? sender, RoutedEventArgs e) => Shell.Close((RepositoryTab)((Control)sender!).DataContext!);
 
     private void ShowHome(object? sender, RoutedEventArgs e) => Shell.ActiveTab = Shell.Home;
-
-    private void ToggleTheme(object? sender, RoutedEventArgs e) => ThemePicker.SelectedIndex =
-        (int)(ActualThemeVariant == ThemeVariant.Dark ? ThemePreference.Light : ThemePreference.Dark);
 }

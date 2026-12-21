@@ -71,8 +71,16 @@ exactly what they are about to commit.
    and behind (↓). Counts are read at launch and when you refresh that repository.
    Select **Manage** for the home tab, where **F5** reads every repository again.
 
-The sun or moon button switches between light and dark mode. The settings button
-beside it can also follow the system theme again. RepoLark remembers the choice.
+RepoLark draws its own title bar. Drag it to move the window and double-click it to
+maximize. **Jump to repo, branch or commit** (**Ctrl+K**, **Cmd+K** on macOS) searches
+every known repository and, for the open tab, its branches and the commits already
+loaded in **History**. A repository opens in its tab, a branch opens **Branches**
+filtered to it and a commit opens its details. The arrow keys choose a result and
+**Enter** opens it.
+
+The **Light** or **Dark** button switches themes. The application menu (**☰** on
+Windows and Linux, the menu bar on macOS) adds a repository, refreshes, closes the
+tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
