@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../RepoLark.Core/RepoLark.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RepoLark.IntegrationTests" />
+  </ItemGroup>
 </Project>

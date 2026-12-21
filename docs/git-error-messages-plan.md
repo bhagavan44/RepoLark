@@ -1,7 +1,10 @@
 # Plan: show Git's message with errors
 
-Status: planned, to run after step 12 of [the redesign plan](refactor-plan.md). No code has changed.
-It does not depend on step 13.
+Status: done, after step 12 of [the redesign plan](refactor-plan.md). It does not depend on step 13.
+
+Two additions to the design below: the home tab's "Cannot run Git" note shows Git's text too, and in a
+short window the workspace header shows as few as three lines before scrolling, so that the Changes view
+keeps its commit box.
 
 ## Goal
 
