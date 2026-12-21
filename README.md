@@ -48,8 +48,8 @@ exactly what they are about to commit.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. **Switch folder** opens another repository.
 
-Use **Theme** to follow the system or select light or dark mode. Folder selection
-and theme apply to the current session. The prototype is read-only and limits
+Use **Theme** to follow the system or select light or dark mode. RepoLark remembers
+the theme. Folder selection applies to the current session. The prototype is read-only and limits
 Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally

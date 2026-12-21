@@ -47,6 +47,49 @@ public class WindowTests
         }
     }
 
+    [AvaloniaFact]
+    public void ThemeIsRestoredAndToggleSavesTheChoice()
+    {
+        var store = new Store { State = new() { Theme = ThemePreference.Dark } };
+        var window = new MainWindow(new Reader(), store);
+        window.Show();
+        try
+        {
+            Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+            Assert.Equal(0, store.Saves);
+            var toggle = window.AppHeader.GetVisualDescendants().OfType<Button>().First();
+            Assert.Equal("Switch to light mode", ToolTip.GetTip(toggle));
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
+            Assert.Equal("Switch to dark mode", ToolTip.GetTip(toggle));
+            Assert.Equal(ThemePreference.Light, store.State.Theme);
+            window.ThemePicker.SelectedIndex = 0;
+            Assert.Equal(ThemePreference.System, store.State.Theme);
+            Assert.Equal(2, store.Saves);
+            store.Fail = true;
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.StartsWith("Cannot save the theme", window.Message.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("UiFont", "Inter", FontWeight.Normal)]
+    [InlineData("UiFont", "Inter", FontWeight.Medium)]
+    [InlineData("UiFont", "Inter", FontWeight.SemiBold)]
+    [InlineData("UiFont", "Inter", FontWeight.Bold)]
+    [InlineData("CodeFont", "JetBrains Mono", FontWeight.Normal)]
+    public void BundledFontsLoad(string key, string family, FontWeight weight)
+    {
+        Assert.True(Application.Current!.TryGetResource(key, null, out var font));
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface((FontFamily)font!, weight: weight), out var glyphs));
+        Assert.StartsWith(family, glyphs.FamilyName);
+        Assert.Equal(weight, glyphs.Weight);
+    }
+
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
@@ -60,7 +103,7 @@ public class WindowTests
             window.ThemePicker.SelectedIndex = mode;
             var theme = mode == 1 ? ThemeVariant.Light : ThemeVariant.Dark;
             Assert.Equal(theme, window.ActualThemeVariant);
-            Assert.Equal(mode == 1 ? "#fff6f8fa" : "#ff15191e",
+            Assert.Equal(mode == 1 ? "#fff4f5f7" : "#ff0e1014",
                 Assert.IsAssignableFrom<ISolidColorBrush>(window.Background).Color.ToString().ToLowerInvariant());
             Capture(window, $"{theme.Key}-welcome");
             var repository = new Repository("Projects/Orchard");
@@ -835,6 +878,22 @@ public class WindowTests
         Assert.NotNull(bitmap);
         if (Environment.GetEnvironmentVariable("REPOLARK_SCREENSHOTS") is { } folder)
             bitmap.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
+    }
+
+    private sealed class Store : IWorkspaceStore
+    {
+        public WorkspaceState State { get; set; } = new();
+        public int Saves { get; private set; }
+        public bool Fail { get; set; }
+        public WorkspaceState Load() => State;
+
+        public Task SaveAsync(WorkspaceState state)
+        {
+            if (Fail) return Task.FromException(new IOException());
+            State = state;
+            Saves++;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Reader : IRepositoryReader
