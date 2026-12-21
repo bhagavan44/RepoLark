@@ -21,3 +21,5 @@ TestResults/
 # System files
 .DS_Store
 Thumbs.db
+
+design/
