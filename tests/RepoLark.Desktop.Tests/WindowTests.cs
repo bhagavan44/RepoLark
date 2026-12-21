@@ -575,14 +575,14 @@ public class WindowTests
 
             window.UpdateLayout();
             Assert.Equal("Commit 1 file to feat/small-windows", view.Model.CommitText);
-            Assert.Equal(36, view.Staged.Bounds.Height);
+            Assert.Equal(28, view.Staged.Bounds.Height);
             await Refresh(Many(3, "M."));
-            Assert.Equal(3 * 36, view.Staged.Bounds.Height);
+            Assert.Equal(3 * 28, view.Staged.Bounds.Height);
             Assert.True(view.Staged.TranslatePoint(default, view)!.Value.Y < view.Unstaged.TranslatePoint(default, view)!.Value.Y);
 
             // A long list leaves the other one its rows. Two long lists share the space.
             await Refresh([.. Many(40, "M."), .. Many(2, ".M")]);
-            Assert.Equal(2 * 36, view.Unstaged.Bounds.Height);
+            Assert.Equal(2 * 28, view.Unstaged.Bounds.Height);
             await Refresh([.. Many(40, "M."), .. Many(40, ".M")]);
             Assert.InRange(view.Staged.Bounds.Height - view.Unstaged.Bounds.Height, -1, 1);
             Capture(window, "changes-many");
@@ -592,6 +592,105 @@ public class WindowTests
             Assert.Equal(120, view.Lists.RowDefinitions[0].ActualHeight);
             Assert.Equal("Stage files to commit", view.Model.CommitText);
             Capture(window, "changes-clean");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ChangedFilesCanBeShownAsATree(int mode)
+    {
+        var reader = new Reader
+        {
+            Files = [new("src/app/Views/Sidebar.cs", "M."), new("README.md", ".M"), new("src/app/Views/Tree.cs", ".M"),
+                new("src/app/App.cs", ".M"), new("docs/plan/notes.md", "??")]
+        };
+        var store = new Store();
+        var window = new MainWindow(reader, store) { Height = 900 };
+        window.Show();
+        try
+        {
+            window.ThemeChoice = (ThemePreference)mode;
+            var theme = window.ActualThemeVariant.Key;
+            await window.OpenAsync(new("Projects/Orchard"));
+            var view = window.ActiveView!.Workspace.LocalView;
+            static string[] Rows(ListBox list) => list.Items.Select(row => row is FolderRow folder
+                ? $"{folder.Depth} {folder.Name}/" : $"{((ChangeEntry)row!).Depth} {((ChangeEntry)row).File.FileName}").ToArray();
+            void Click(ListBox list, int index)
+            {
+                window.UpdateLayout();
+                var row = list.ContainerFromIndex(index)!;
+                var point = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+            }
+
+            Assert.Equal(4, view.Unstaged.ItemCount);
+            view.TreeToggle.IsChecked = true;
+            Assert.True(store.State.FilesAsTree);
+            // Folders come first, and a folder holding only a folder shares its line.
+            string[] all = ["0 docs/plan/", "1 notes.md", "0 src/app/", "1 Views/", "2 Tree.cs", "1 App.cs", "0 README.md"];
+            Assert.Equal(all, Rows(view.Unstaged));
+            Assert.Equal(["0 src/app/Views/", "1 Sidebar.cs"], Rows(view.Staged));
+            Assert.Equal("Unstaged · 4", view.UnstagedCount.Text);
+
+            view.Unstaged.SelectedIndex = 4;
+            await WaitForWorkingDiff(window);
+            Capture(window, $"{theme}-changes-tree");
+
+            // Closing a folder leaves the diff open, and opening it brings the selection back.
+            Click(view.Unstaged, 2);
+            Assert.Equal(["0 docs/plan/", "1 notes.md", "0 src/app/", "0 README.md"], Rows(view.Unstaged));
+            Assert.True(view.WorkingDiff.IsVisible);
+            Click(view.Unstaged, 2);
+            Assert.Equal(all, Rows(view.Unstaged));
+            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.Unstaged.SelectedItem).File.FileName);
+            Assert.Equal(1, reader.WorkingCalls);
+
+            // The keyboard does the same.
+            window.UpdateLayout();
+            view.Unstaged.SelectedIndex = 0;
+            view.Unstaged.ContainerFromIndex(0)!.Focus();
+            window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+            Assert.Equal(6, view.Unstaged.ItemCount);
+            window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+            Assert.Equal(all, Rows(view.Unstaged));
+
+            // A search opens closed folders without forgetting them.
+            Click(view.Unstaged, 2);
+            view.PathFilter.Text = "tree";
+            Assert.Equal(["0 src/app/Views/", "1 Tree.cs"], Rows(view.Unstaged));
+            view.PathFilter.Text = "";
+            Assert.Equal(4, view.Unstaged.ItemCount);
+
+            // Back to the flat list, with the open file still selected.
+            view.TreeToggle.IsChecked = false;
+            Assert.False(store.State.FilesAsTree);
+            Assert.Equal(4, view.Unstaged.ItemCount);
+            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.Unstaged.SelectedItem).File.FileName);
+            Assert.True(view.WorkingDiff.IsVisible);
+
+            // Commit details follow the same choice, whichever side changes it.
+            view.TreeToggle.IsChecked = true;
+            Toggle(window);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
+            var details = window.ActiveView!.Workspace.HistoryView.Details;
+            Assert.True(details.CommitTreeToggle.IsChecked);
+            Assert.Equal(["0 images/", "1 leaf.svg", "0 src/", "1 Sidebar.cs", "0 README.md"], Rows(details.CommitFiles));
+            window.UpdateLayout();
+            Capture(window, $"{theme}-commit-files");
+            details.CommitFiles.SelectedIndex = 3;
+            await WaitForDiff(window);
+            Capture(window, $"{theme}-commit-tree");
+            details.CommitTreeToggle.IsChecked = false;
+            Assert.Equal(3, details.CommitFiles.ItemCount);
+            Assert.True(details.CommitDiff.IsVisible);
+            Assert.False(view.TreeToggle.IsChecked);
+            Assert.False(store.State.FilesAsTree);
         }
         finally
         {

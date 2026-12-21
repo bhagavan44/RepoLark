@@ -34,6 +34,8 @@ public partial class WorkspaceView : UserControl
             if (Repository != null) await LoadAsync(Repository, selected: commit);
         };
         HistoryView.MoreRequested += async () => await LoadAsync(Repository!, historyOnly: true);
+        LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
+        HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.FileSelected += async file =>
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
@@ -48,6 +50,11 @@ public partial class WorkspaceView : UserControl
     // Raised when Message or IsBusy changes.
     internal event Action? StatusChanged;
     internal event Action<RepositoryStatus>? RepositoryOpened;
+    // Raised when the user switches a file list between flat and tree.
+    internal event Action<bool>? FilesAsTreeChanged;
+
+    // Applies to the working changes and to commit details alike.
+    internal void ListFilesAsTree(bool tree) => LocalView.Model.AsTree = HistoryView.Details.AsTree = tree;
 
     internal void Cancel() => _operation?.Cancel();
 

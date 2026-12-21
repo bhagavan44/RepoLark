@@ -108,12 +108,14 @@ internal sealed class AppState
 
     private readonly IWorkspaceStore? _store;
     private ThemePreference _theme;
+    private bool _filesAsTree;
 
     public AppState(IWorkspaceStore? store = null)
     {
         _store = store;
         var saved = store?.Load() ?? new();
         _theme = saved.Theme;
+        _filesAsTree = saved.FilesAsTree;
         Repositories = new(saved.Repositories.Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed }));
         OpenTabs = saved.OpenTabs;
         ActiveTab = saved.ActiveTab;
@@ -134,6 +136,18 @@ internal sealed class AppState
         {
             if (_theme == value) return;
             _theme = value;
+            Save();
+        }
+    }
+
+    // Whether lists of changed files group them by folder.
+    public bool FilesAsTree
+    {
+        get => _filesAsTree;
+        set
+        {
+            if (_filesAsTree == value) return;
+            _filesAsTree = value;
             Save();
         }
     }
@@ -210,6 +224,7 @@ internal sealed class AppState
             await _store.SaveAsync(new()
             {
                 Theme = _theme,
+                FilesAsTree = _filesAsTree,
                 Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed)).ToArray(),
                 OpenTabs = OpenTabs,
                 ActiveTab = ActiveTab

@@ -6,11 +6,31 @@ namespace RepoLark.Desktop;
 // One commit, or the comparison of two, with its files and diff.
 public partial class CommitView : UserControl
 {
+    private bool _asTree;
+
     public CommitView()
     {
         InitializeComponent();
         SizeChanged += (_, _) => UpdateReviewLayout();
+        CommitFiles.FileOpened += entry => FileSelected?.Invoke(entry.File);
+        CommitFiles.FileClosed += () =>
+        {
+            if (CommitDiff.IsVisible) ClearDiff();
+        };
     }
+
+    // How the files are listed, for this commit and the ones opened after it.
+    internal bool AsTree
+    {
+        get => _asTree;
+        set
+        {
+            _asTree = value;
+            if (CommitFilePanel.DataContext is ChangesViewModel files) files.AsTree = value;
+        }
+    }
+
+    internal event Action<bool>? TreeChanged;
 
     // The starting commit of a comparison. Null compares with the first parent.
     internal string? BaseId { get; private set; }
@@ -21,7 +41,15 @@ public partial class CommitView : UserControl
     {
         DataContext = commit;
         BaseId = from?.Id;
-        CommitFilePanel.DataContext = ChangesViewModel.ForCommit(files);
+        var model = ChangesViewModel.ForCommit(files, AsTree);
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.Rows)) CommitFiles.Show(model.Rows);
+            else if (e.PropertyName == nameof(model.AsTree)) TreeChanged?.Invoke(_asTree = model.AsTree);
+        };
+        CommitFiles.Forget();
+        CommitFilePanel.DataContext = model;
+        CommitFiles.Show(model.Rows);
         CommitLabels.ItemsSource = refs;
         CommitLabels.IsVisible = refs.Count > 0;
         ToolTip.SetTip(Attribution, commit.When?.LocalDateTime.ToString("f") ?? commit.Date);
@@ -57,7 +85,7 @@ public partial class CommitView : UserControl
         CommitDiff.IsVisible = false;
         UpdateReviewLayout();
         CommitDiff.Clear();
-        CommitFiles.SelectedIndex = -1;
+        CommitFiles.Forget();
     }
 
     private void UpdateReviewLayout()
@@ -76,11 +104,5 @@ public partial class CommitView : UserControl
     {
         ClearDiff();
         CommitFiles.Focus();
-    }
-
-    private void SelectFile(object? sender, SelectionChangedEventArgs e)
-    {
-        if (CommitFiles.SelectedItem is ChangeEntry entry) FileSelected?.Invoke(entry.File);
-        else if (CommitDiff.IsVisible) ClearDiff();
     }
 }
