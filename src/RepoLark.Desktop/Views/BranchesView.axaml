@@ -22,52 +22,33 @@
     <TextBlock Grid.Row="1" x:Name="NoRefs" Text="No branches or tags match the filter." IsVisible="{Binding NoMatches}"
                HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
     <ScrollViewer Grid.Row="1" Padding="20,12,20,16" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="12">
-        <ItemsControl x:Name="LocalBranches" ItemsSource="{Binding Local}" AutomationProperties.Name="Local branches">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Spacing="6" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="local:BranchItem">
-              <Border Classes="card" Classes.current="{Binding IsCurrent}" AutomationProperties.Name="{Binding Automation}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                  <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="Medium"
-                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="Current" IsVisible="{Binding IsCurrent}" FontSize="11"
-                             FontWeight="SemiBold" Foreground="{DynamicResource AccentFg}" VerticalAlignment="Center" />
-                  <Button Grid.Column="1" Classes="small" Content="Checkout" IsVisible="{Binding !IsCurrent}" IsEnabled="False"
-                          AutomationProperties.Name="{Binding Name, StringFormat='Checkout {0}'}"
-                          ToolTip.Tip="Checkout is not available yet" ToolTip.ShowOnDisabled="True" />
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
         <TreeView x:Name="Refs" ItemsSource="{Binding Roots}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  AutomationProperties.Name="Remotes, tags and submodules">
+                  AutomationProperties.Name="Branches, remotes, tags and submodules">
           <TreeView.Styles>
             <Style Selector="TreeViewItem" x:DataType="local:RefNode">
               <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
               <Setter Property="MinHeight" Value="30" />
               <Setter Property="Padding" Value="0" />
               <Setter Property="CornerRadius" Value="6" />
-              <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+              <Setter Property="AutomationProperties.Name" Value="{Binding Automation}" />
             </Style>
           </TreeView.Styles>
           <TreeView.DataTemplates>
             <TreeDataTemplate DataType="local:RefNode" ItemsSource="{Binding Children}">
-              <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding ToolTip}"
-                          AutomationProperties.Name="{Binding Name}">
-                <local:LineIcon Foreground="{DynamicResource Muted}" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+              <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
+                    AutomationProperties.Name="{Binding Automation}">
+                <local:LineIcon Margin="0,0,6,0" Foreground="{DynamicResource Muted}" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Classes.section="{Binding IsSection}" />
-              </StackPanel>
+                <TextBlock Grid.Column="2" Text="Current" IsVisible="{Binding IsCurrent}" Margin="12,0,8,0" FontSize="11"
+                           FontWeight="SemiBold" Foreground="{DynamicResource AccentFg}" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="small" Content="Checkout" IsVisible="{Binding CanCheckout}" IsEnabled="False"
+                        Margin="12,1,8,1" AutomationProperties.Name="{Binding ToolTip, StringFormat='Checkout {0}'}"
+                        ToolTip.Tip="Checkout is not available yet" ToolTip.ShowOnDisabled="True" />
+              </Grid>
             </TreeDataTemplate>
           </TreeView.DataTemplates>
         </TreeView>
-      </StackPanel>
     </ScrollViewer>
   </Grid>
 </UserControl>

@@ -98,7 +98,7 @@ Minimum window size: 960 × 600. Body below ~900 px wide: the sidebar collapses 
     - Commit box: Summary (required), Description (multi-line), button "Commit n files to <branch>" (disabled, text "Stage files to commit", when nothing is staged).
     - Diff: header with path, +n −n, Stage/Unstage and Discard buttons; body with old/new line numbers (44 wide each), sign column, code. Horizontal scroll, no wrapping.
   - **History view:** table with Message (with ref chips like `HEAD`, `origin/dev`, `v2.3.0`), Author, Commit (short hash), When.
-  - **Branches view:** list of local branches, current one marked "Current", others get "Checkout".
+  - **Branches view:** one tree with Local, Remotes, Tags and Submodules sections. Branch names with `/` group into folders, folders first. Folders start closed, except those leading to the current branch. The current local branch is marked "Current", other local branches get "Checkout".
   - **Stashes view:** list; empty state "No stashes in this repository."
   - No tab open: centered "No repository open" with an "All repositories" button.
 
