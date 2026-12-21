@@ -24,11 +24,32 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
     {
         try
         {
-            return JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllBytes(path), Options) ?? new();
+            var state = JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllBytes(path), Options) ?? new();
+            return state with
+            {
+                Repositories = (state.Repositories ?? []).Where(r => r?.Path != null && Path.IsPathFullyQualified(r.Path)).ToArray()
+            };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
+        {
+            KeepDamagedFile();
+            return new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new();
+        }
+    }
+
+    // The next save replaces the file, so leave a copy the user can recover their list from.
+    private void KeepDamagedFile()
+    {
+        try
+        {
+            File.Copy(path, path + ".damaged", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 

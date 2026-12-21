@@ -28,6 +28,20 @@ public sealed class WorkspaceStoreTests : IDisposable
         Assert.Equal(ThemePreference.Dark, store.Load().Theme);
     }
 
+    [Fact]
+    public async Task RepositoriesSurviveAndUnusableEntriesAreDropped()
+    {
+        var kept = new SavedRepository(_root.FullName, true, new(2026, 12, 21, 9, 30, 0, TimeSpan.FromHours(5.5)));
+        await new JsonWorkspaceStore(File).SaveAsync(new() { Repositories = [kept, new("relative/path", false, default)] });
+        Assert.Equal([kept], new JsonWorkspaceStore(File).Load().Repositories);
+        System.IO.File.WriteAllText(File, "{ \"Theme\": \"Dark\", \"Repositories\": [null, { \"Path\": null }] }");
+        var state = new JsonWorkspaceStore(File).Load();
+        Assert.Equal(ThemePreference.Dark, state.Theme);
+        Assert.Empty(state.Repositories);
+        System.IO.File.WriteAllText(File, "{ \"Repositories\": null }");
+        Assert.Empty(new JsonWorkspaceStore(File).Load().Repositories);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{ \"Theme\": ")]
@@ -37,6 +51,10 @@ public sealed class WorkspaceStoreTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(File)!);
         System.IO.File.WriteAllText(File, content);
-        Assert.Equal(new WorkspaceState(), new JsonWorkspaceStore(File).Load());
+        var state = new JsonWorkspaceStore(File).Load();
+        Assert.Equal(ThemePreference.System, state.Theme);
+        Assert.Empty(state.Repositories);
+        // "null" is valid JSON, so there is nothing to recover from it.
+        if (content != "null") Assert.Equal(content, System.IO.File.ReadAllText(File + ".damaged"));
     }
 }

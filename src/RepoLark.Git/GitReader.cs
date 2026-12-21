@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using RepoLark.Core;
 
@@ -41,6 +42,32 @@ public sealed class GitReader(string executable) : IRepositoryReader
             return StatusParser.Parse(output, token);
         }, token);
 
+    public Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            var status = await ReadAsync(trustedRoot, token);
+            var root = trustedRoot.RootPath;
+            var remotes = Encoding.UTF8.GetString(await RunAsync(root, token, "remote", "-v"));
+            var last = status.Head == null ? null : ParseTime(Encoding.ASCII.GetString(await RunAsync(root, token,
+                "--no-pager", "log", "-1", "--no-color", "--no-show-signature", "--no-patch", "--format=%cI", status.Head, "--")).Trim());
+            return new RepositorySummary(status, FindRemoteHost(remotes, status.Upstream), last);
+        }, token);
+
+    // Each line is a name, a tab, a URL and "(fetch)" or "(push)". The upstream's remote wins, then origin, then the first.
+    private static string? FindRemoteHost(string remotes, string? upstream)
+    {
+        var fetch = remotes.Split('\n').Select(line => line.TrimEnd('\r').Split('\t', 2))
+            .Where(parts => parts.Length == 2 && parts[1].Contains(" (fetch)"))
+            .Select(parts => (Name: parts[0], Url: parts[1][..parts[1].LastIndexOf(" (fetch)", StringComparison.Ordinal)])).ToArray();
+        if (fetch.Length == 0) return null;
+        var url = fetch.Where(r => upstream?.StartsWith(r.Name + "/", StringComparison.Ordinal) == true)
+            .OrderByDescending(r => r.Name.Length).Concat(fetch.Where(r => r.Name == "origin")).Append(fetch[0]).First().Url;
+        return RemoteHost.FromUrl(url);
+    }
+
+    private static DateTimeOffset? ParseTime(string value) =>
+        DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+
     private static string ValidateRoot(Repository repository)
     {
         var root = repository.RootPath;
@@ -61,20 +88,20 @@ public sealed class GitReader(string executable) : IRepositoryReader
 
             var output = await RunAsync(root, token, "--no-pager", "log", "--topo-order", "--no-color",
                 "--no-show-signature", "--no-notes", "--no-patch", "--encoding=UTF-8", "-z",
-                "--format=%H%x00%P%x00%an%x00%as%x00%s", $"--skip={skip}",
+                "--format=%H%x00%P%x00%an%x00%as%x00%aI%x00%s", $"--skip={skip}",
                 $"--max-count={HistoryPage.Size + 1}", head, "--");
             var fields = Encoding.UTF8.GetString(output).Split('\0');
-            if (fields[^1] != "" || (fields.Length - 1) % 5 != 0) throw new InvalidDataException();
+            if (fields[^1] != "" || (fields.Length - 1) % 6 != 0) throw new InvalidDataException();
             var commits = new List<Commit>();
-            for (int i = 0; i < fields.Length - 1; i += 5)
+            for (int i = 0; i < fields.Length - 1; i += 6)
             {
                 token.ThrowIfCancellationRequested();
                 if (commits.Count == HistoryPage.Size) break;
                 var parents = fields[i + 1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (!IsId(fields[i]) || !parents.All(IsId)) throw new InvalidDataException();
-                commits.Add(new(fields[i], parents, fields[i + 2], fields[i + 3], fields[i + 4]));
+                commits.Add(new(fields[i], parents, fields[i + 2], fields[i + 3], fields[i + 5]) { When = ParseTime(fields[i + 4]) });
             }
-            return new HistoryPage(commits, fields.Length - 1 > HistoryPage.Size * 5)
+            return new HistoryPage(commits, fields.Length - 1 > HistoryPage.Size * 6)
             {
                 LabelsById = skip == 0 ? await ReadLabelsAsync(root, token) : null
             };

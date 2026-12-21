@@ -72,7 +72,7 @@ public class WindowTests
             Assert.Equal(2, store.Saves);
             store.Fail = true;
             toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.StartsWith("Cannot save the theme", window.Message.Text);
+            Assert.StartsWith("Cannot save your settings", window.Message.Text);
         }
         finally
         {
@@ -190,7 +190,8 @@ public class WindowTests
     public async Task TrustStatusAndRefreshInEachTheme(int mode)
     {
         var reader = new Reader();
-        var window = new MainWindow(reader);
+        var store = new Store();
+        var window = new MainWindow(reader, store);
         window.Show();
         try
         {
@@ -213,6 +214,9 @@ public class WindowTests
             Assert.Equal("3", window.Workspace.LocalCount.Text);
             Assert.Equal("feature/sidebar", window.Workspace.Branch.Text);
             Assert.Equal("Orchard", window.Workspace.Project.Text);
+            Assert.Equal("Pull", window.Workspace.PullText.Text);
+            Assert.Equal("Push ↑2", window.Workspace.PushText.Text);
+            Assert.Equal("Orchard", Assert.Single(store.State.Repositories).Path.Split('/', '\\')[^1]);
             Capture(window, $"{theme.Key}-workspace");
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
@@ -999,22 +1003,6 @@ public class WindowTests
             bitmap.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 
-    private sealed class Store : IWorkspaceStore
-    {
-        public WorkspaceState State { get; set; } = new();
-        public int Saves { get; private set; }
-        public bool Fail { get; set; }
-        public WorkspaceState Load() => State;
-
-        public Task SaveAsync(WorkspaceState state)
-        {
-            if (Fail) return Task.FromException(new IOException());
-            State = state;
-            Saves++;
-            return Task.CompletedTask;
-        }
-    }
-
     private sealed class Reader : IRepositoryReader
     {
         public bool FailFiles { get; set; }
@@ -1040,6 +1028,8 @@ public class WindowTests
             return Task.FromResult<IReadOnlyList<FileChange>>([
                 new("src/Sidebar.cs", "M."), new("images/leaf.svg", "R.", "icons/leaf.svg"), new("README.md", "A.")]);
         }
+
+        public Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token) => throw new NotSupportedException();
 
         public bool WorkingStaged { get; private set; }
         public int WorkingCalls { get; private set; }
@@ -1113,7 +1103,8 @@ public class WindowTests
             if (Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
-                [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")], "00000000");
+                [new("src/Sidebar.cs", "MM"), new("README.md", ".M"), new("icons/leaf.svg", "??")], "00000000")
+                { Upstream = "origin/feature/sidebar", Ahead = 2, Behind = 0 };
         }
     }
 }

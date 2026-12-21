@@ -44,7 +44,7 @@ public partial class WorkspaceView : UserControl
 
     // Raised when Message or IsBusy changes.
     internal event Action? StatusChanged;
-    internal event Action? RepositoryOpened;
+    internal event Action<RepositoryStatus>? RepositoryOpened;
 
     internal void Cancel() => _operation?.Cancel();
 
@@ -183,7 +183,10 @@ public partial class WorkspaceView : UserControl
             LocalBadge.IsVisible = status.Files.Count > 0;
             ToolTip.SetTip(LocalNav, status.Summary);
             LocalView.WorkingHint.Text = status.Files.Count == 0 ? status.Summary : "Select a file to review its changes";
-            RepositoryOpened?.Invoke();
+            PullText.Text = status.Behind > 0 ? $"Pull ↓{status.Behind}" : "Pull";
+            PushText.Text = status.Ahead > 0 ? $"Push ↑{status.Ahead}" : "Push";
+            Push.Classes.Set("primary", status.Ahead > 0);
+            RepositoryOpened?.Invoke(status);
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);
         }

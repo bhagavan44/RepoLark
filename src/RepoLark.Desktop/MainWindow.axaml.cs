@@ -12,15 +12,15 @@ namespace RepoLark.Desktop;
 public partial class MainWindow : Window
 {
     private readonly CancellationTokenSource _lifetime = new();
-    private IWorkspaceStore? _store;
-    private WorkspaceState _saved = new();
+    private AppState _state = new();
 
     public MainWindow()
     {
         InitializeComponent();
         Workspace.StatusChanged += ShowStatus;
-        Workspace.RepositoryOpened += () =>
+        Workspace.RepositoryOpened += status =>
         {
+            _state.Remember(Workspace.Repository!, status);
             Welcome.IsVisible = false;
             Workspace.IsVisible = true;
         };
@@ -38,9 +38,9 @@ public partial class MainWindow : Window
     {
         if (store != null)
         {
-            _saved = store.Load();
-            ThemePicker.SelectedIndex = (int)_saved.Theme;
-            _store = store; // Set last, so restoring the theme does not save it again.
+            _state = new(store);
+            _state.SaveFailed += () => Message.Text = "Cannot save your settings. Changes apply until you close RepoLark.";
+            ThemePicker.SelectedIndex = (int)_state.Theme;
         }
         if (reader != null) UseReader(reader);
     }
@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         Open.IsEnabled = Switch.IsEnabled = !Workspace.IsBusy;
     }
 
-    private async void ThemeChanged(object? sender, SelectionChangedEventArgs e)
+    private void ThemeChanged(object? sender, SelectionChangedEventArgs e)
     {
         var theme = (ThemePreference)((ComboBox)sender!).SelectedIndex;
         RequestedThemeVariant = theme switch
@@ -68,16 +68,7 @@ public partial class MainWindow : Window
             ThemePreference.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        if (_store == null || theme == _saved.Theme) return;
-        _saved = _saved with { Theme = theme };
-        try
-        {
-            await _store.SaveAsync(_saved);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Message.Text = "Cannot save the theme. It applies until you close RepoLark.";
-        }
+        _state.Theme = theme;
     }
 
     private void ToggleTheme(object? sender, RoutedEventArgs e) => ThemePicker.SelectedIndex =
