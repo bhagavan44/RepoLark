@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
 using RepoLark.Core;
 
@@ -82,6 +83,12 @@ internal sealed partial class RefsViewModel : ObservableObject
         Rebuild();
         FilterStashes();
     }
+
+    [RelayCommand]
+    private void ClearQuery() => Query = null;
+
+    [RelayCommand]
+    private void ClearStashQuery() => StashQuery = null;
 
     partial void OnQueryChanged(string? value) => Rebuild();
     partial void OnStashQueryChanged(string? value) => FilterStashes();

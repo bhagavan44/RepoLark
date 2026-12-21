@@ -34,21 +34,26 @@ helpers and hooks. No hosted backend or RepoLark account is required.
 
 ## Operating Context
 
-Today, the developer opens one local working tree, reviews its full path and
+Today, the developer adds local working trees, reviews each full path and
 selects **Trust and open** before Git runs. A working tree can have a `.git`
-file or directory. Folder selection and theme preferences last for the session.
+file or directory. RepoLark remembers trusted repositories, pins, open tabs and
+the theme between launches.
 
-In the planned repository manager, a developer can filter projects by changes
-or conflicts, inspect one project and return to the same filtered list. Opening
-the app must never trigger a fetch or branch switch.
+The developer can filter repositories by changes or by commits behind, inspect
+one in its own tab and return to the same filtered list. Opening the app must
+never trigger a fetch or branch switch.
 
 ## Capabilities and Constraints
 
 ### Current read-only prototype
 
-- Inspect the branch, upstream and working changes. A file edited after staging
-  can count as both staged and unstaged. Conflicts have their own count.
-- Filter changes by status or path. Totals cover the entire working tree.
+- List known repositories with branch, local changes, sync state, remote and last
+  commit. Search, filter, sort and pin them. Open several in tabs.
+- Inspect the branch, upstream and working changes in staged and unstaged lists.
+  A file edited after staging appears in both. Conflicts have their own count.
+- Filter changes by path and hide untracked files. Commit totals cover every
+  staged file.
+- Browse local and remote branches, tags, submodules and stashes.
 - Search loaded history reachable from HEAD, follow graph parents across pages,
   inspect a commit or compare two commit trees. Merge details use the first parent.
 - Read unified diffs and navigate hunks. Binary changes omit contents. Previews
@@ -56,6 +61,8 @@ the app must never trigger a fetch or branch switch.
 - Refresh manually after external edits. Failed or canceled refreshes preserve
   the previous snapshot and timestamp. Ahead and behind counts use local
   tracking refs that may be stale.
+- Stage, discard, commit, checkout, fetch, pull, push, clone and folder scanning
+  are shown as unavailable.
 
 ### First release goals
 
@@ -77,8 +84,9 @@ branch management. RepoLark has its own interface and shortcuts.
 
 - [README](README.md) describes the current inspection workflow and limits.
 - [Delivery plan](docs/RepoLark-Plan.md) defines release scenarios and platform validation.
-- [Desktop window](src/RepoLark.Desktop/MainWindow.axaml) and
+- [Desktop views](src/RepoLark.Desktop/Views/) and
   [headless tests](tests/RepoLark.Desktop.Tests/WindowTests.cs) show the current interactions.
+- [UI spec](docs/ui-spec.md) and [design system](DESIGN.md) define the look.
 - [Repository fixtures](tests/RepoLark.IntegrationTests/RepositoryFixture.cs)
   provide disposable Git data. Use synthetic data in UI screenshots.
 

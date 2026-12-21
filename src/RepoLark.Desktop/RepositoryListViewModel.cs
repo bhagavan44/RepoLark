@@ -14,6 +14,9 @@ internal sealed partial class RepositoryFilter(string label, string empty, Func<
     // Repositories the filter covers, whatever the search says.
     [ObservableProperty]
     public partial int Count { get; set; }
+
+    // Read aloud for the chip.
+    public override string ToString() => $"{Label}, {Count}";
 }
 
 // The known repositories, narrowed by a search and one filter. Pinned ones always come first.

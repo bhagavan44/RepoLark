@@ -12,6 +12,12 @@ internal sealed record DiffRow(DiffLine Line)
     public bool IsCode => Line.OldNumber != null || Line.NewNumber != null;
     public string Sign => Line.Added ? "+" : Line.Removed ? "−" : "";
     public string Code => IsCode ? Line.Text[1..] : Line.Text;
+
+    // Read aloud for the row.
+    public override string ToString() => Line.Added ? $"Added, line {Line.NewNumber}: {Code}"
+        : Line.Removed ? $"Removed, line {Line.OldNumber}: {Code}"
+        : IsCode ? $"Line {Line.NewNumber}: {Code}"
+        : Code;
 }
 
 internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int Added, int Removed)
