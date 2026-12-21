@@ -24,8 +24,10 @@ exactly what they are about to commit.
    narrow both lists. Search ignores case and matches either name of a renamed
    file. The count beside each heading shows how many files match, such as
    "3 of 4". **Esc** clears the search. The eye button hides untracked files.
-   Both settings survive refresh and history navigation. Select a file to read its
-   diff. Staging, discarding and committing are not available yet, so those
+   Both settings survive refresh and history navigation. The tree button groups
+   files by folder, here and in commit details, and RepoLark remembers the choice.
+   Select a folder to close or open it, or use the arrow keys. Select a file to
+   read its diff. Staging, discarding and committing are not available yet, so those
    controls are disabled.
 5. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** below the table for the next 200 commits. The graph follows parents
