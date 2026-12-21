@@ -168,6 +168,7 @@ public partial class MainWindow : Window
         {
             // The home tab is all there is without Git, and adding a repository is what it cannot do.
             Home.Problem.Text = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
+            Home.Problem.Detail = (ex as GitException)?.Detail;
             _notice = "";
             ShowStatus();
         }

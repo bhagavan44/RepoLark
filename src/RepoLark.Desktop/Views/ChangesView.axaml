@@ -44,7 +44,8 @@
           <local:LineIcon Data="{x:Static local:Icons.Eye}" />
         </ToggleButton>
       </Grid>
-      <Grid Grid.Row="1" x:Name="Lists">
+      <!-- Clipped, so a short window cuts the lists off instead of drawing them over the commit box. -->
+      <Grid Grid.Row="1" x:Name="Lists" ClipToBounds="True">
         <Grid.RowDefinitions>
           <!-- Sized to its files in code until the splitter is moved. -->
           <RowDefinition Height="64" MinHeight="64" />

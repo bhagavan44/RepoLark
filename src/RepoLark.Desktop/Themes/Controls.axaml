@@ -81,6 +81,16 @@
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Deleted}" />
     <Setter Property="TextElement.FontSize" Value="12" />
   </Style>
+  <!-- Git's own words under the message, about eight lines before they scroll -->
+  <Style Selector="local|ErrorNote ScrollViewer">
+    <Setter Property="MaxHeight" Value="136" />
+  </Style>
+  <Style Selector="local|ErrorNote SelectableTextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource Selection}" />
+    <Setter Property="LineHeight" Value="17" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
 
   <!-- Count pill -->
   <Style Selector="Border.pill">
