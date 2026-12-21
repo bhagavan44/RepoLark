@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.QuickJumpView"
+             x:DataType="local:QuickJumpViewModel"
+             Width="460">
+  <UserControl.Styles>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+    <Style Selector="local|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+    <!-- Faint is too weak on Selection in dark mode. -->
+    <Style Selector="ListBoxItem:selected TextBlock.detail">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected local|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="8">
+    <TextBox x:Name="Input" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Jump to repo, branch or commit…"
+             AutomationProperties.Name="Jump to repository, branch or commit" />
+    <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="4,4,4,8" />
+    <ListBox x:Name="List" MaxHeight="360" ItemsSource="{Binding Results}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Results">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:JumpResult">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" AutomationProperties.Name="{Binding Automation}">
+            <local:LineIcon Data="{Binding Icon}" />
+            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="detail" Text="{Binding Detail}" FontSize="11" FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <TextBlock Grid.Column="2" Classes="detail" Text="{Binding Kind}" FontSize="11" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </StackPanel>
+</UserControl>

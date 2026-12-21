@@ -52,6 +52,8 @@ colors:
   button-hover-dark: "#2D3340"
   accent-hover: "#1D4ED8"
   accent-hover-dark: "#2560D0"
+  close-hover: "#C42B1C"
+  close-hover-dark: "#C42B1C"
 typography:
   page-title:
     fontSize: "26px"
@@ -169,7 +171,7 @@ light and a dark theme dictionary. In the frontmatter the dark value carries a
 | Token | Use |
 | --- | --- |
 | `Bg` | Window and home page background |
-| `Chrome` | Tab strip, sidebar and status bar |
+| `Chrome` | Title bar, tab strip, sidebar and status bar |
 | `Panel` | Workspace, tables, active tab, pop-ups |
 | `Panel2` | Table headers, count pills, disabled controls |
 | `Input` | Text boxes, drop-downs and check boxes |
@@ -183,6 +185,7 @@ light and a dark theme dictionary. In the frontmatter the dark value carries a
 | `ButtonBg`, `ButtonBorder`, `ButtonHover` | Secondary buttons and control outlines |
 | `Hover` | A 6% tint of `Text` for hovered rows |
 | `FocusRing` | Keyboard focus |
+| `CloseHover` | Windows close button under the pointer, with an `OnAccent` glyph |
 
 Text and background pairs reach 4.5:1 in both themes. `Faint` is too weak on
 `Selection` and on the diff change colors, so those places use `Muted`. Status
@@ -208,8 +211,9 @@ the app. Sizes follow the roles in the frontmatter.
 Measurements are Avalonia device-independent units. The window opens at
 1100 × 680 and cannot shrink below 960 × 600.
 
-From top to bottom: a 44-unit tab strip, the body and a 28-unit status bar. The
-window keeps the native title bar until the custom one is built. The home tab
+From top to bottom: a 40-unit title bar, a 44-unit tab strip, the body and a
+28-unit status bar. The title bar and tab strip each add a one-unit divider. The
+home tab
 fills the body with a page of at most 1360 units and 32 units of padding. A
 repository tab puts a 280-unit sidebar, adjustable from 220 to 320, beside the
 workspace.
@@ -262,6 +266,13 @@ Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
   sync, remote, last commit and actions. Pinned repositories come first.
 - **Diff.** 22-unit lines in four columns: old number, new number, sign and code.
   Long lines scroll sideways. A 2-unit bar marks the selected line.
+- **Title bar.** The app menu, logo and name, then quick jump (at least 300 wide),
+  the theme button and the window controls. Empty space drags the window.
+  Windows has 46 × 40 caption buttons flush to the corner, Linux has 24-unit round
+  ones, and macOS keeps its traffic lights in 78 units on the left with the menu in
+  the system menu bar.
+- **Quick jump.** A 460-unit pop-up under its button: a search box over 44-unit
+  results, each with an icon, title, detail and kind.
 - **Errors.** An error note sits in the area that failed. RepoLark's message comes
   first and Git's own text follows in `Text`, selectable, scrolling after eight
   lines (fewer in the header of a short window). The status bar holds progress,
@@ -272,8 +283,9 @@ Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
 Every focused control shows a 2-unit `FocusRing`, outside buttons and inside
 rows. Tab stops once on a list, chip row or tab strip and the arrow keys move
 within it. Ctrl+Tab and Ctrl+Shift+Tab switch tabs, Ctrl+W (Cmd+W on macOS)
-closes one, F5 refreshes and Esc clears a search. A tab's close button is not a
-Tab stop; use the shortcut.
+closes one, Ctrl+K (Cmd+K on macOS) opens quick jump, F5 refreshes and Esc clears
+a search or closes a pop-up. A tab's close button is not a Tab stop; use the
+shortcut. The window controls are not Tab stops either, as with system ones.
 
 ## Do's and Don'ts
 

@@ -30,6 +30,7 @@
       <SolidColorBrush x:Key="Hover" Color="#0F171A21" />
       <SolidColorBrush x:Key="ButtonHover" Color="#EDF0F4" />
       <SolidColorBrush x:Key="AccentHover" Color="#1D4ED8" />
+      <SolidColorBrush x:Key="CloseHover" Color="#C42B1C" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Bg" Color="#0E1014" />
@@ -58,6 +59,7 @@
       <SolidColorBrush x:Key="Hover" Color="#0FE7E9EE" />
       <SolidColorBrush x:Key="ButtonHover" Color="#2D3340" />
       <SolidColorBrush x:Key="AccentHover" Color="#2560D0" />
+      <SolidColorBrush x:Key="CloseHover" Color="#C42B1C" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

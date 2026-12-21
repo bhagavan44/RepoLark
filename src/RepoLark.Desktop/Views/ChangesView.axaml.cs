@@ -22,6 +22,7 @@ public partial class ChangesView : UserControl
     {
         // Leaves room to read a diff beside the lists, and for the lists above the commit box in a short window.
         Panes.ColumnDefinitions[0].MaxWidth = Math.Clamp(Bounds.Width - 300, 320, 560);
+        ChangePanel.Classes.Set("short", Bounds.Height < 400);
         CommitDescription.Height = Bounds.Height < 440 ? 34 : Bounds.Height < 520 ? 52 : 76;
     }
 

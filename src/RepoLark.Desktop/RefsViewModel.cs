@@ -44,6 +44,9 @@ internal sealed partial class RefsViewModel : ObservableObject
     private string? _repository;
     private bool _remember = true;
 
+    // Every ref, whatever the filter says.
+    public RepositoryRefs All => _refs;
+
     [ObservableProperty]
     public partial string? Query { get; set; }
 
