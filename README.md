@@ -52,6 +52,11 @@ exactly what they are about to commit.
    the previous snapshot and its timestamp. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
+7. Use the sidebar beside an open repository to move to another one. Search by
+   name, path or branch, or narrow the list to pinned or changed repositories.
+   **Esc** clears the search. Each row shows changed files and commits ahead (↑)
+   and behind (↓). Counts are read at launch and when you refresh that repository.
+   Select **Manage** for the home tab, where **F5** reads every repository again.
 
 Use **Theme** to follow the system or select light or dark mode. RepoLark remembers
 the theme. The prototype is read-only and limits

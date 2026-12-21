@@ -87,6 +87,56 @@ public class AppStateTests
     }
 
     [Fact]
+    public void RepositoryListSearchesFiltersAndCounts()
+    {
+        var state = new AppState(new Store
+        {
+            State = new()
+            {
+                Repositories = [new(Folder("orchard"), false, default), new(Folder("Meadow"), false, default), new(Folder("Zinnia"), true, default)]
+            }
+        });
+        var list = new RepositoryListViewModel(state);
+        string[] Names() => list.Items.Select(r => r.Name).ToArray();
+        int[] Counts() => list.Filters.Select(f => f.Count).ToArray();
+        Assert.Equal(["Zinnia", "Meadow", "orchard"], Names()); // Pinned first, then by name in any case.
+        Assert.Equal([3, 1, 0], Counts());
+
+        var rows = list.Items;
+        var orchard = state.Get(Folder("orchard"));
+        orchard.Status = new("feature/Sidebar", "", [new("a.txt", ".M"), new("b.txt", "??")]) { Ahead = 2, Behind = 1 };
+        Assert.Same(rows, list.Items); // The same rows stay in place while statuses arrive.
+        Assert.Equal([3, 1, 1], Counts());
+        Assert.Equal(("2 changed", "↑2 ↓1"), (orchard.ChangesText, orchard.SyncText));
+        Assert.Equal("orchard, feature/Sidebar, 2 changed, 2 ahead, 1 behind", orchard.Description);
+
+        list.Query = " SIDEBAR ";
+        Assert.Equal(["orchard"], Names());
+        list.Query = "repolark-TESTS"; // Part of every path.
+        Assert.Equal(3, Names().Length);
+        list.Query = "meadow";
+        list.Filter = list.Filters[2];
+        Assert.Empty(Names());
+        Assert.Equal("No repositories match \"meadow\".", list.EmptyText);
+        Assert.Equal([3, 1, 1], Counts()); // Counts ignore the search.
+        list.ClearQueryCommand.Execute(null);
+        Assert.Equal(["orchard"], Names());
+        Assert.Equal("", list.EmptyText);
+
+        orchard.Status = new("main", "", []);
+        Assert.Equal("No repositories with changes.", list.EmptyText);
+        state.Get(Folder("Zinnia")).IsPinned = false;
+        list.Filter = list.Filters[1];
+        Assert.Equal("No pinned repositories.", list.EmptyText);
+        list.Filter = list.Filters[0];
+        state.Remember(state.Get(Folder("Grove")), new("main", "", [new("a.txt", ".M")]));
+        Assert.Equal(["Grove", "Meadow", "orchard", "Zinnia"], Names());
+        Assert.Equal([4, 0, 1], Counts());
+        state.Forget(orchard);
+        Assert.Equal([3, 0, 1], Counts());
+    }
+
+    [Fact]
     public void ReportsAFailedSave()
     {
         var state = new AppState(new Store { Fail = true });

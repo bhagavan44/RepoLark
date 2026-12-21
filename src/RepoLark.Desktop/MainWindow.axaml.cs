@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _state = new(store);
         _shell = new(_state);
-        TabStrip.DataContext = _shell;
+        TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _state;
         TabStrip.ThemePicker.SelectionChanged += (_, _) => ApplyTheme((ThemePreference)TabStrip.ThemePicker.SelectedIndex);
         TabStrip.ThemePicker.SelectedIndex = (int)_state.Theme;
@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         if (_shell.ActiveTab is RepositoryTab tab && _reader != null && !_views.ContainsKey(tab)) AddView(tab);
         var active = ActiveView;
         Home.IsVisible = active == null;
+        Workspaces.IsVisible = active != null;
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
         if (active != null) await active.ShowAsync();

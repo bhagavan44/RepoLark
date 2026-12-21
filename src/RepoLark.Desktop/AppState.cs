@@ -16,9 +16,13 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     [ObservableProperty]
     public partial bool IsPinned { get; set; }
 
+    // True while the repository's tab is the active one.
+    [ObservableProperty]
+    public partial bool IsActive { get; set; }
+
     // Null until the first successful read. A failed read keeps the last status and sets Problem.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty), nameof(ChangesText), nameof(SyncText), nameof(Description))]
     public partial RepositoryStatus? Status { get; set; }
 
     [ObservableProperty]
@@ -28,11 +32,19 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public partial DateTimeOffset? LastCommit { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Description))]
     public partial string? Problem { get; set; }
 
     public string Subtitle => Status?.Branch ?? Problem ?? "";
     public bool IsDirty => Status?.Files.Count > 0;
+    public string ChangesText => IsDirty ? $"{Status!.Files.Count:N0} changed" : "";
+    public string SyncText => JoinFilled(" ", Status?.Ahead > 0 ? $"↑{Status.Ahead}" : "", Status?.Behind > 0 ? $"↓{Status.Behind}" : "");
+
+    // Read aloud for a row, where the arrows would mean little.
+    public string Description => JoinFilled(", ", Name, Subtitle, ChangesText,
+        Status?.Ahead > 0 ? $"{Status.Ahead} ahead" : "", Status?.Behind > 0 ? $"{Status.Behind} behind" : "");
+
+    private static string JoinFilled(string separator, params string[] parts) => string.Join(separator, parts.Where(p => p.Length > 0));
 
     public void Apply(RepositorySummary summary)
     {
