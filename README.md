@@ -10,8 +10,12 @@ exactly what they are about to commit.
    folder containing a working tree's `.git` directory or file.
 2. Review the full path. Select **Trust and open** only for a trusted repository.
    Git configuration can run commands. RepoLark remembers trusted repositories and
-   opens them without asking again. **Remove** on the home tab forgets a repository
-   and its trust, and leaves the folder on disk.
+   opens them without asking again. The home tab lists them all with their branch,
+   local changes, sync state, remote and last commit. Search there by name, path,
+   branch or remote, filter with the chips, or change the sort order. The pin keeps a
+   repository at the top. **Remove from RepoLark** in the **⋯** menu forgets a
+   repository and its trust, and leaves the folder on disk. Scanning a folder and
+   cloning are not available yet.
 3. Review the current branch, upstream and working changes. The upstream counts
    use local tracking refs and can be stale. A file edited again after staging
    counts in both columns. Conflicts have a separate count.

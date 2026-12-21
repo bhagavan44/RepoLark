@@ -16,7 +16,16 @@ public sealed class LineIcon : Control
     public static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<LineIcon>();
 
-    static LineIcon() => AffectsRender<LineIcon>(DataProperty, ForegroundProperty);
+    public static readonly StyledProperty<bool> IsFilledProperty =
+        AvaloniaProperty.Register<LineIcon, bool>(nameof(IsFilled));
+
+    static LineIcon() => AffectsRender<LineIcon>(DataProperty, ForegroundProperty, IsFilledProperty);
+
+    public bool IsFilled
+    {
+        get => GetValue(IsFilledProperty);
+        set => SetValue(IsFilledProperty, value);
+    }
 
     public Geometry? Data
     {
@@ -35,6 +44,6 @@ public sealed class LineIcon : Control
         if (Data is not { } data || Foreground is not { } ink) return;
         var scale = Math.Min(Bounds.Width, Bounds.Height) / Grid;
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))
-            context.DrawGeometry(null, new Pen(ink, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), data);
+            context.DrawGeometry(IsFilled ? ink : null, new Pen(ink, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), data);
     }
 }

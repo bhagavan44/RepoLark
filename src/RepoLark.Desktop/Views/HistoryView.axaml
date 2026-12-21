@@ -3,23 +3,8 @@
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.HistoryView"
              x:DataType="local:HistoryViewModel">
-  <UserControl.Styles>
-    <!-- The header and every row share these columns. The minimums keep a hash and an age readable. -->
-    <Style Selector="Grid.columns">
-      <Style Selector="^ TextBlock.cell">
-        <Setter Property="Margin" Value="12,0" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-        <Setter Property="FontFeatures" Value="+tnum" />
-      </Style>
-      <Style Selector="^.header TextBlock.cell">
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-      </Style>
-    </Style>
-  </UserControl.Styles>
   <Panel Background="{DynamicResource Panel}">
+    <!-- The table header and every row share their columns. The minimums keep a hash and an age readable. -->
     <Grid x:Name="Browser" RowDefinitions="Auto,Auto,*" Margin="20,16">
       <TextBlock Grid.RowSpan="3" x:Name="NoHistory" Text="{Binding Summary}" IsVisible="{Binding IsEmpty}"
                  Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -59,7 +44,7 @@
         <Border x:Name="Table" IsVisible="{Binding HasRows}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                 CornerRadius="10" ClipToBounds="True">
           <Grid RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+            <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" CornerRadius="9,9,0,0">
               <Grid Classes="columns header" Height="36">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
