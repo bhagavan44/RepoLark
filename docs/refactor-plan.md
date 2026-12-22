@@ -2,7 +2,7 @@
 
 Status: approved, all of section 4 included. This replaces the v1 plan, whose steps are built. Work is on
 `feature/ui-redesign`, branched from `main`. Screenshots to compare against are rendered from the HTML,
-which answers questions 1 to 3. Questions 4 to 25 are asked again before the step that needs them.
+which answers questions 1 to 3. Questions 4 to 25 are asked again before the step that needs them. Question 7: JSON.
 
 Inputs: [ui-spec.md](ui-spec.md) v2, the HTML files in `design/_runtime/`, [AGENTS.md](../AGENTS.md),
 [CONTRIBUTING.md](../CONTRIBUTING.md), [RepoLark-Plan.md](RepoLark-Plan.md) and the source on `main`

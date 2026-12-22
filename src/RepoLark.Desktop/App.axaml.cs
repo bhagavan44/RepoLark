@@ -13,7 +13,8 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow(store: new JsonWorkspaceStore(JsonWorkspaceStore.DefaultPath));
+            desktop.MainWindow = new MainWindow(store: new JsonWorkspaceStore(JsonWorkspaceStore.DefaultPath),
+                settings: new JsonSettingsStore(JsonSettingsStore.DefaultPath, JsonWorkspaceStore.DefaultPath));
         }
 
         base.OnFrameworkInitializationCompleted();

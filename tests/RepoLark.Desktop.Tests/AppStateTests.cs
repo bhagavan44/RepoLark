@@ -11,9 +11,10 @@ public class AppStateTests
     {
         var store = new Store
         {
-            State = new() { Theme = ThemePreference.Dark, Repositories = [new(Folder("Orchard"), true, DateTimeOffset.UnixEpoch)] }
+            State = new() { Repositories = [new(Folder("Orchard"), true, DateTimeOffset.UnixEpoch)] }
         };
-        var state = new AppState(store);
+        var settings = new SettingsStore { State = new() { Theme = ThemePreference.Dark } };
+        var state = new AppState(store, settings);
         Assert.True(Assert.Single(state.Repositories).IsPinned);
         Assert.Equal(0, store.Saves);
 
@@ -25,7 +26,7 @@ public class AppStateTests
         Assert.Equal(["Orchard", "Meadow"], state.Repositories.Select(r => r.Name));
         Assert.Same(status, state.Repositories[0].Status);
 
-        var restored = new AppState(store);
+        var restored = new AppState(store, settings);
         Assert.Equal(ThemePreference.Dark, restored.Theme);
         Assert.Equal([true, false], restored.Repositories.Select(r => r.IsPinned));
         Assert.All(restored.Repositories, r => Assert.True(r.LastUsed > DateTimeOffset.UnixEpoch));
@@ -188,7 +189,7 @@ public class AppStateTests
     [Fact]
     public void ReportsAFailedSave()
     {
-        var state = new AppState(new Store { Fail = true });
+        var state = new AppState(settings: new SettingsStore { Fail = true });
         var failures = 0;
         state.SaveFailed += () => failures++;
         state.Theme = ThemePreference.Light;
@@ -236,6 +237,22 @@ internal sealed class Store : IWorkspaceStore
     {
         if (Fail) return Task.FromException(new IOException());
         State = state;
+        Saves++;
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class SettingsStore : ISettingsStore
+{
+    public AppSettings State { get; set; } = new();
+    public int Saves { get; private set; }
+    public bool Fail { get; set; }
+    public AppSettings Load() => State;
+
+    public Task SaveAsync(AppSettings settings)
+    {
+        if (Fail) return Task.FromException(new IOException());
+        State = settings;
         Saves++;
         return Task.CompletedTask;
     }
