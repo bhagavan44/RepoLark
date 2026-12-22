@@ -31,6 +31,11 @@
       <SolidColorBrush x:Key="ButtonHover" Color="#EDF0F4" />
       <SolidColorBrush x:Key="AccentHover" Color="#1D4ED8" />
       <SolidColorBrush x:Key="CloseHover" Color="#C42B1C" />
+      <SolidColorBrush x:Key="WarnBg" Color="#FFF6DF" />
+      <SolidColorBrush x:Key="MessageBg" Color="#1F232C" />
+      <SolidColorBrush x:Key="MessageText" Color="#FFFFFF" />
+      <!-- The chosen part of a segmented control, raised from its Chrome track. -->
+      <SolidColorBrush x:Key="SegmentSelected" Color="#FFFFFF" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Bg" Color="#0E1014" />
@@ -60,6 +65,11 @@
       <SolidColorBrush x:Key="ButtonHover" Color="#2D3340" />
       <SolidColorBrush x:Key="AccentHover" Color="#2560D0" />
       <SolidColorBrush x:Key="CloseHover" Color="#C42B1C" />
+      <SolidColorBrush x:Key="WarnBg" Color="#2B2618" />
+      <SolidColorBrush x:Key="MessageBg" Color="#E7E9EE" />
+      <SolidColorBrush x:Key="MessageText" Color="#171A21" />
+      <!-- The chosen part of a segmented control, raised from its Chrome track. -->
+      <SolidColorBrush x:Key="SegmentSelected" Color="#353B48" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
