@@ -19,9 +19,18 @@ public partial class WorkspaceView
         if (Writer == null || Repository is not { } repository) return;
         HideBar();
         CherryPick? picked = null;
-        var done = await ChangeAsync("Cherry-picking…",
-            async token => picked = await Writer.CherryPickAsync(repository, commit, branch, token),
-            $"Cannot cherry-pick to {branch}. Nothing was changed.", "", HistoryView.Problem);
+        var done = await ChangeAsync("Cherry-picking…", async token =>
+            {
+                try
+                {
+                    picked = await Writer.CherryPickAsync(repository, commit, branch, token);
+                }
+                catch (ConflictsException ex)
+                {
+                    _abortBack = ex.From;
+                    throw;
+                }
+            }, $"Cannot cherry-pick to {branch}. Nothing was changed.", "", HistoryView.Problem);
         if (done)
             Offer($"Cherry-picked {commit.ShortId} to {branch}, and switched to it.", "Undo",
                 () => UndoCherryPickAsync(picked!));
@@ -41,14 +50,26 @@ public partial class WorkspaceView
     {
         if (Writer == null || Repository is not { } repository) return;
         HideBar();
-        var done = await ChangeAsync("Reverting…", token => Writer.RevertAsync(repository, commit, token),
-            "Cannot revert. Nothing was changed.", "", HistoryView.Problem);
-        if (!done) return;
+        var conflicted = false;
+        var done = await ChangeAsync("Reverting…", async token =>
+            {
+                try
+                {
+                    await Writer.RevertAsync(repository, commit, token);
+                }
+                catch (ConflictsException)
+                {
+                    conflicted = true;
+                    throw;
+                }
+            }, "Cannot revert. Nothing was changed.", "", HistoryView.Problem);
+        // A revert with conflicts gets its message ready too, for when it is finished.
+        if (!done && !conflicted) return;
         Show(View.Changes);
         var model = LocalView.Model;
         // A message typed since stays.
         if (string.IsNullOrEmpty(model.Summary) && string.IsNullOrEmpty(model.Description))
             (model.Summary, model.Description) = ($"Revert \"{commit.Subject}\"", $"This reverts commit {commit.Id}.");
-        Report("The revert is staged. Review it, then commit.");
+        if (done) Report("The revert is staged. Review it, then commit.");
     }
 }

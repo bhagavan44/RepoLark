@@ -24,7 +24,7 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public async Task SavedValuesAreReadBack()
     {
-        var chosen = new AppSettings { Theme = ThemePreference.Dark, FilesAsTree = true };
+        var chosen = new AppSettings { Theme = ThemePreference.Dark, FilesAsTree = true, WhenDiverged = PullChoice.Rebase };
         Assert.Equal(new AppSettings(), new JsonSettingsStore(Settings).Load());
         await new JsonSettingsStore(Settings).SaveAsync(chosen);
         Assert.Equal(chosen, new JsonSettingsStore(Settings).Load());
@@ -199,6 +199,6 @@ public sealed class SettingsStoreTests : IDisposable
         Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c" }""");
         var copy = Path.Combine(_root.FullName, "export.json");
         await JsonSettingsStore.ExportAsync(copy, new JsonSettingsStore(Settings).Load());
-        Assert.Equal(["Theme", "FilesAsTree", "SidebarCollapsed", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth", "WrapLines", "ShowSpaces", "HideSpacingChanges", "PruneOnFetch", "KeepDiscardedDays", "AskBeforeDiscarding", "CommitTitles", "Hosts"], Saved(copy).Select(pair => pair.Key));
+        Assert.Equal(["Theme", "FilesAsTree", "SidebarCollapsed", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth", "WrapLines", "ShowSpaces", "HideSpacingChanges", "PruneOnFetch", "WhenDiverged", "KeepDiscardedDays", "AskBeforeDiscarding", "CommitTitles", "Hosts"], Saved(copy).Select(pair => pair.Key));
     }
 }

@@ -271,7 +271,22 @@ public class RemoteWorkTests
             return Task.FromResult<int?>(state.Behind);
         }
 
-        public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
+        // Whether each merge or rebase asked for was a rebase, and what it leads to.
+        public List<bool> Integrations { get; } = [];
+        public Func<bool?> Integrate { get; set; } = () => true;
+        public int Pushes { get; private set; }
+
+        public Task<bool?> IntegrateAsync(Repository r, PullState state, bool rebase, CancellationToken token)
+        {
+            Integrations.Add(rebase);
+            return Task.FromResult(Integrate());
+        }
+
+        public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t)
+        {
+            Pushes++;
+            return Task.CompletedTask;
+        }
 
         public Exception? PushError { get; set; }
         public int Published { get; private set; }

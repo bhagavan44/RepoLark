@@ -13,6 +13,7 @@ internal sealed partial class SettingsViewModel
     private AddHostRow _addHost = null!;
     private SwitchRow _prune = null!;
     private ChoiceRow _titles = null!;
+    private ChoiceRow _diverged = null!;
     private GitSettings? _git;
     private string? _gitProblem;
 
@@ -39,6 +40,8 @@ internal sealed partial class SettingsViewModel
         _form = new(AddIdentityAsync);
         _titles = new(_state, "Titles in repositories without a workflow", ["Any text", "Conventional"],
             s => (int)s.CommitTitles, (s, i) => s with { CommitTitles = (CommitTitles)i });
+        _diverged = new(_state, "When you and the remote both have new commits", ["Ask me", "Merge", "Rebase"],
+            s => (int)s.WhenDiverged, (s, i) => s with { WhenDiverged = (PullChoice)i });
         _prune = new("Forget branches that were deleted on the remote", "Your local branches are never removed.", prune =>
         {
             _state.Settings = _state.Settings with { PruneOnFetch = prune };
@@ -130,7 +133,8 @@ internal sealed partial class SettingsViewModel
             })];
         var programGroup = new SettingGroup("Git program", programRows);
         _prune.Show(_state.Settings.PruneOnFetch);
-        var fetchGroup = new SettingGroup("Fetch and pull", [_prune]);
+        _diverged.Refresh();
+        var fetchGroup = new SettingGroup("Fetch and pull", [_diverged, _prune]);
         _titles.Refresh();
         if (_git == null)
             return

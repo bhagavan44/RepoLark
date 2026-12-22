@@ -3,7 +3,7 @@ using RepoLark.Core;
 namespace RepoLark.Git;
 
 // Cherry-pick and revert. Both start from a clean working tree, so that stopping them part way can put
-// everything back.
+// everything back. A conflict is left in place to be resolved.
 public sealed partial class GitWriter
 {
     public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch,
@@ -20,6 +20,11 @@ public sealed partial class GitWriter
             await ApplyAsync(trustedRoot, "cherry-pick", commit, [], token);
             var after = await LineAsync(trustedRoot, CancellationToken.None, "rev-parse", "--verify", "HEAD");
             return new(new(target, before, after!), back);
+        }
+        catch (ConflictsException ex)
+        {
+            // The conflicts are resolved where they are. Aborting can bring the user back.
+            throw new ConflictsException(ex.Message, back);
         }
         catch
         {
@@ -93,14 +98,13 @@ public sealed partial class GitWriter
         {
             var none = CancellationToken.None;
             var conflict = (await OutputAsync(repository, none, "diff", "--name-only", "--diff-filter=U")).Length > 0;
+            if (conflict && ex is GitException)
+                throw new ConflictsException("This conflicts. Resolve the files under Changes, or abort there.");
             var empty = !conflict && !await DirtyAsync(repository, none);
             var started = await LineAsync(repository, none, "rev-parse", "--quiet", "--verify",
                 command == "revert" ? "REVERT_HEAD" : "CHERRY_PICK_HEAD") != null;
             if (conflict || !empty) await RunAsync(repository, [], none, "reset", "--quiet", "--merge");
             if (started) await RunAsync(repository, [], none, command, "--quit");
-            if (conflict)
-                throw new RefusedException("This would conflict, so nothing was changed. "
-                    + "Resolving conflicts in RepoLark is not available yet.");
             if (empty && started) throw new RefusedException("The branch already has this change. Nothing was changed.");
             throw;
         }

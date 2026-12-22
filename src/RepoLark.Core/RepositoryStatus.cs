@@ -77,6 +77,8 @@ public interface IRepositoryReader
         string? baseId = null);
     Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token);
     Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token);
+    // Null when nothing is stopped part way and no file has a conflict.
+    Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token);
 }
 
 // Changes to a repository the user has trusted. Each call is made once, and hooks run as they would from Git itself.
@@ -114,6 +116,16 @@ public interface IRepositoryWriter
         CancellationToken token);
     Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk, bool staged,
         CancellationToken token);
+    // Makes a conflicted file the given side's version and stages it, also when it was resolved before.
+    // Throws EditedException, and changes nothing, when that would lose edits made by hand.
+    Task ResolveAsync(Repository trustedRoot, string path, ConflictSide side, bool replaceEdits, CancellationToken token);
+    // Stages a file the user put right. Refused while it still has conflict markers.
+    Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token);
+    // Takes a resolved file back to conflicted. Edits made by hand are kept.
+    Task ReopenAsync(Repository trustedRoot, string path, CancellationToken token);
+    // Finishes what is stopped once every file is resolved. False when the next commit has conflicts of its own.
+    Task<bool> FinishAsync(Repository trustedRoot, CancellationToken token);
+    Task AbortAsync(Repository trustedRoot, CancellationToken token);
     // Returns the names of copies written beside files that have changed since the discard.
     Task<IReadOnlyList<string>> RestoreAsync(Repository trustedRoot, DiscardRecord record, CancellationToken token);
 }

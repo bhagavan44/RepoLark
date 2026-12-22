@@ -226,6 +226,8 @@ public class AppStateTests
 
     private sealed class SummaryReader : IRepositoryReader
     {
+        public Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token) =>
+            throw new NotSupportedException();
         private int _active;
         public int Calls;
         public int MostAtOnce;

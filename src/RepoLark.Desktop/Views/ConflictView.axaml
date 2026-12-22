@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.ConflictView">
+  <UserControl.Styles>
+    <Style Selector="ListBox#Files ListBoxItem">
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="CornerRadius" Value="7" />
+    </Style>
+    <Style Selector="TextBlock.state">
+      <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="TextBlock.state.done">
+      <Setter Property="Foreground" Value="{DynamicResource Added}" />
+    </Style>
+    <Style Selector="Button.abort">
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*,Auto">
+    <StackPanel Margin="16,14,16,8" Spacing="4">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="Hint" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+    </StackPanel>
+    <ListBox Grid.Row="1" x:Name="Files" Padding="8,0" AutomationProperties.Name="Files with conflicts"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="FileSelected">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:ConflictRow">
+          <StackPanel AutomationProperties.Name="{Binding Automation}" Background="Transparent">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" MinHeight="44" ToolTip.Tip="{Binding Path}">
+              <TextBlock Text="{Binding Path}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
+              <TextBlock Grid.Column="1" Classes="state" Classes.done="{Binding Resolved}" Text="{Binding State}"
+                         VerticalAlignment="Center" />
+            </Grid>
+            <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,0,0,8"
+                       IsVisible="{Binding $parent[ListBoxItem].IsSelected}">
+              <Button Classes="small" Content="Keep mine" IsVisible="{Binding Open}" Click="KeepMine" ToolTip.Tip="{Binding MineTip}" />
+              <Button Classes="small" Content="{Binding Take}" IsVisible="{Binding Open}" Click="TakeTheirs" ToolTip.Tip="{Binding TheirsTip}" />
+              <Button Classes="small" Content="Open in editor" IsVisible="{Binding HasFile}" Click="OpenFile" />
+              <Button Classes="small" Content="Mark resolved" IsVisible="{Binding CanMark}" Click="Mark"
+                      ToolTip.Tip="Stage the file as it is now" />
+              <Button Classes="small" Content="Undo choice" IsVisible="{Binding Resolved}" Click="Reopen" />
+            </WrapPanel>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Border Grid.Row="2" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,12">
+      <StackPanel Spacing="8">
+        <local:ErrorNote x:Name="Problem" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="Finish" Classes="primary" Click="FinishClicked" />
+          <Button x:Name="Abort" Classes="abort" Click="AbortClicked" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

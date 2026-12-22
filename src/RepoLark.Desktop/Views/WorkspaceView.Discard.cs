@@ -26,7 +26,7 @@ public partial class WorkspaceView
         var offset = LocalView.WorkingDiff.Offset;
         var what = hunk == null ? $"changes in {file.DisplayPath}" : $"one hunk in {file.DisplayPath}";
         if (DiscardRules().Ask)
-            Ask($"Discard {what}?", () => CopyAndDiscardAsync(file, hunk, staged, shown, offset, what));
+            Ask($"Discard {what}?", "Discard", () => CopyAndDiscardAsync(file, hunk, staged, shown, offset, what));
         else await CopyAndDiscardAsync(file, hunk, staged, shown, offset, what);
     }
 
@@ -47,7 +47,7 @@ public partial class WorkspaceView
         if (copied) await RunDiscardAsync(copy!, hunk, staged, shown, offset, what);
         // A copy that cannot be made leaves the choice to the user.
         else
-            Ask($"RepoLark could not keep a copy. Discard {what} anyway? This cannot be undone.",
+            Ask($"RepoLark could not keep a copy. Discard {what} anyway? This cannot be undone.", "Discard",
                 () => RunDiscardAsync(DiscardRecord.Without(file), hunk, staged, shown, offset, what));
     }
 
@@ -91,9 +91,9 @@ public partial class WorkspaceView
     private void Tell(string text) => ShowBar(text);
 
     // A question before something that cannot wait to be undone. The safe answer has the focus.
-    private void Ask(string text, Func<Task> discard)
+    private void Ask(string text, string action, Func<Task> run)
     {
-        Offer(text, "Discard", discard);
+        Offer(text, action, run);
         (BarKeep.IsVisible, BarDismiss.IsVisible) = (true, false);
         Dispatcher.UIThread.Post(() => BarKeep.Focus(), DispatcherPriority.Background);
     }

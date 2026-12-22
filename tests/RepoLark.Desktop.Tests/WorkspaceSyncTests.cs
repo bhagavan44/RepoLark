@@ -17,7 +17,11 @@ public class WorkspaceSyncTests
             (SyncStep.For(status, detached).Label, SyncStep.For(status, detached).Kind);
         Assert.Equal(("Pull 3 commits", SyncKind.Pull), Step(Status(behind: 3)));
         Assert.Equal(("Push 1 commit", SyncKind.Push), Step(Status(ahead: 1)));
-        Assert.Equal(("Pull 1, then push 2", SyncKind.None), Step(Status(ahead: 2, behind: 1)));
+        Assert.Equal(("Pull 1, then push 2", SyncKind.Integrate), Step(Status(ahead: 2, behind: 1)));
+        Assert.Equal(("Pull 1, then push 2", SyncKind.None),
+            Step(Status(ahead: 2, behind: 1) with { Files = [new("a", ".M")] }));
+        Assert.Equal(("Pull 1, then push 2", SyncKind.Integrate),
+            Step(Status(ahead: 2, behind: 1) with { Files = [new("a", "??")] }));
         Assert.Equal(("Up to date", SyncKind.None), Step(Status()));
         Assert.Equal(("Publish branch", SyncKind.Publish), Step(Status(upstream: null, ahead: null, behind: null)));
         Assert.Equal(("Publish branch", SyncKind.None), Step(Status(upstream: null, head: null)));

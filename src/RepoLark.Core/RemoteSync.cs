@@ -46,6 +46,10 @@ public interface IRemoteSync
     // having changed nothing, when the repository no longer matches the state. With uncommitted changes
     // allowed, Git still refuses a pull that would touch them. Once started it is not stopped.
     Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, bool allowUncommitted, CancellationToken token);
+    // Brings in the upstream commits of a branch that has diverged, by merging or by rebasing onto them.
+    // Returns false when that stopped on conflicts, and null, having changed nothing, when the repository no
+    // longer matches the state. Refused with uncommitted changes.
+    Task<bool?> IntegrateAsync(Repository trustedRoot, PullState state, bool rebase, CancellationToken token);
     // Pushes the current branch to its upstream. Never forces.
     Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
     // Pushes a branch that follows nothing to origin, or to the only remote, and follows it from then on.

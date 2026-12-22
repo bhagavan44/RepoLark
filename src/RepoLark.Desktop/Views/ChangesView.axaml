@@ -176,6 +176,7 @@
         </StackPanel>
       </Border>
     </Grid>
+    <local:ConflictView x:Name="Conflicts" IsVisible="False" />
     <Border Grid.Column="1" Width="1" Background="{DynamicResource Border}" />
     <Panel Grid.Column="2">
       <StackPanel x:Name="WorkingEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14" Margin="24">

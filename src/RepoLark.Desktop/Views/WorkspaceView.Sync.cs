@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RepoLark.Core;
@@ -20,6 +21,8 @@ public partial class WorkspaceView
     // Null until Git is found.
     internal Func<IRemoteSync?> Sync { get; set; } = () => null;
     internal Func<bool> Prune { get; set; } = () => true;
+    // What to do when both sides have new commits.
+    internal Func<PullChoice> WhenDiverged { get; set; } = () => PullChoice.Ask;
     internal RepositoryItem? Item { get; set; }
 
     // When this repository was last fetched: by RepoLark, or by whatever last wrote FETCH_HEAD.
@@ -39,7 +42,9 @@ public partial class WorkspaceView
     private void ShowSync(RepositoryStatus status)
     {
         var detached = _currentBranch == null && status.Head != null;
-        _step = SyncStep.For(status, detached);
+        _step = LocalView.Conflicts.State is { Operation: not GitOperation.None }
+            ? new("Finish first", SyncKind.None, "Finish or abort what is under way first.")
+            : SyncStep.For(status, detached);
         LocalView.Model.Push = Sync() == null ? default : SyncStep.AfterCommit(status, detached);
         SyncText.Text = _step.Label;
         SyncButton.IsEnabled = _step.Enabled && !IsBusy && Sync() != null;
@@ -75,9 +80,56 @@ public partial class WorkspaceView
                     await sync.PublishAsync(repository, interactive: true, progress, token);
                     return "Published the branch";
                 });
+            case SyncKind.Integrate:
+                if (WhenDiverged() is var choice && choice != PullChoice.Ask) return await IntegrateAsync(choice == PullChoice.Rebase);
+                AskHowToPull();
+                return false;
             default:
                 return false;
         }
+    }
+
+    // The two ways to bring the branches together, for a user who has not picked one in Settings.
+    internal MenuFlyout? PullMenu { get; private set; }
+
+    private void AskHowToPull()
+    {
+        MenuItem Item(string header, bool rebase)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await IntegrateAsync(rebase);
+            return item;
+        }
+
+        PullMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        PullMenu.Items.Add(Item("Merge their commits into mine, then push", rebase: false));
+        PullMenu.Items.Add(Item("Rebase my commits on top of theirs, then push", rebase: true));
+        PullMenu.ShowAt(SyncButton);
+    }
+
+    // Fetches, merges or rebases, and pushes the result. Conflicts stop it before the push.
+    private async Task<bool> IntegrateAsync(bool rebase)
+    {
+        var stopped = false;
+        var pulled = await NetworkAsync("Pulling…", "Cannot pull. Nothing was changed.", async (sync, repository, progress, token) =>
+        {
+            await FetchAsync(sync, repository, progress, token);
+            var state = await sync.ReadPullStateAsync(repository, token);
+            // The fetch can show that only one side has anything new after all.
+            if (state is not { Ahead: > 0, Behind: > 0 }) return "Fetched";
+            switch (await sync.IntegrateAsync(repository, state, rebase, token))
+            {
+                case null:
+                    throw new IOException("The repository changed while pulling.");
+                case false:
+                    stopped = true;
+                    return "Both sides changed the same lines. Resolve the conflicts";
+                default:
+                    return rebase ? "Rebased" : "Merged";
+            }
+        });
+        // The push is a step of its own, so that its failure says it was the push.
+        return pulled && !stopped && _step?.Kind == SyncKind.Push ? await SyncAsync() : pulled;
     }
 
     private async Task FetchAsync(IRemoteSync sync, Repository repository, IProgress<string> progress, CancellationToken token)
@@ -199,7 +251,19 @@ public partial class WorkspaceView
             // Reading again for that would disable the buttons just as the user reaches for one.
             var refs = paths.Any(path => (path.StartsWith(".git/refs/", StringComparison.Ordinal) || path == ".git/packed-refs")
                 && !ReadSince(Path.Combine(repository.RootPath, path)));
-            if (all || refs || status.Head != shown.Head || status.Branch != shown.Branch || status.Upstream != shown.Upstream
+            // Something stopped or finished outside RepoLark changes what has to be shown.
+            var operation = paths.Any(path => path.StartsWith(".git/MERGE_HEAD", StringComparison.Ordinal)
+                || path.StartsWith(".git/rebase-", StringComparison.Ordinal) || path.StartsWith(".git/CHERRY_PICK_HEAD", StringComparison.Ordinal)
+                || path.StartsWith(".git/REVERT_HEAD", StringComparison.Ordinal))
+                && !(await Reader.ConflictsAsync(repository, _lifetime.Token) is var now && Equals(now, LocalView.Conflicts.State));
+            var conflicted = (LocalView.Conflicts.State != null || status.Files.Any(f => f.Conflict))
+                && !Equals(await Reader.ConflictsAsync(repository, _lifetime.Token), LocalView.Conflicts.State);
+            if (_operation != null)
+            {
+                _stale = true;
+                return;
+            }
+            if (all || refs || operation || conflicted || status.Head != shown.Head || status.Branch != shown.Branch || status.Upstream != shown.Upstream
                 || status.Ahead != shown.Ahead || status.Behind != shown.Behind)
             {
                 await LoadAsync(repository);
