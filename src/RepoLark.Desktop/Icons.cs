@@ -16,6 +16,7 @@ internal static class Icons
 
     public static Geometry Branch { get; } = Parse(
         "M6,8V16 M18,10C18,14 14,15 8,16" + Circle(6, 6, 2) + Circle(6, 18, 2) + Circle(18, 8, 2));
+    public static Geometry Commit { get; } = Parse("M3,12H8 M16,12H21" + Circle(12, 12, 4));
     public static Geometry Tag { get; } = Parse(
         "M12.6,2.6A2,2 0 0,0 11.2,2H4A2,2 0 0,0 2,4V11.2A2,2 0 0,0 2.6,12.6L11.3,21.3A2.4,2.4 0 0,0 14.7,21.3L21.3,14.7" +
         "A2.4,2.4 0 0,0 21.3,11.3Z" + Circle(7.5, 7.5, 0.6));
@@ -26,8 +27,6 @@ internal static class Icons
     public static Geometry Stash { get; } = Parse("M3,4H21V9H3Z M5,9V18A2,2 0 0,0 7,20H17A2,2 0 0,0 19,18V9 M10,13H14");
     public static Geometry Submodule { get; } = Parse("M4,4H15V15H4Z M9,9H20V20H9Z");
     public static Geometry Search { get; } = Parse("M20,20L16.5,16.5" + Circle(11, 11, 7));
-    public static Geometry Settings { get; } = Parse(
-        "M4,7H13 M17,7H20 M4,17H7 M11,17H20" + Circle(15, 7, 2) + Circle(9, 17, 2));
     public static Geometry Fetch { get; } = Parse("M21,12A9,9 0 1,1 18,5.3L21,8 M21,3V8H16");
     // Two arrows, to tell a local refresh from a fetch.
     public static Geometry Refresh { get; } = Parse(
