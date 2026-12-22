@@ -26,6 +26,26 @@ public sealed class HostList(IEnumerable<HostSetting>? hosts = null) : IReadOnly
     public override int GetHashCode() => _hosts.Length;
 }
 
+// Which workflow a repository follows. Repository is its folder on this computer.
+public sealed record AssignedWorkflow(string Repository, string Workflow);
+
+// Compared by what it holds, so settings with the same assignments are equal.
+public sealed class WorkflowAssignments(IEnumerable<AssignedWorkflow> assigned)
+    : IReadOnlyList<AssignedWorkflow>, IEquatable<WorkflowAssignments>
+{
+    private readonly AssignedWorkflow[] _assigned = assigned.ToArray();
+
+    public WorkflowAssignments() : this([]) { }
+
+    public int Count => _assigned.Length;
+    public AssignedWorkflow this[int index] => _assigned[index];
+    public IEnumerator<AssignedWorkflow> GetEnumerator() => ((IEnumerable<AssignedWorkflow>)_assigned).GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _assigned.GetEnumerator();
+    public bool Equals(WorkflowAssignments? other) => other != null && _assigned.SequenceEqual(other._assigned);
+    public override bool Equals(object? obj) => Equals(obj as WorkflowAssignments);
+    public override int GetHashCode() => _assigned.Length;
+}
+
 // The user's preferences. Trust, tabs and the repository list are in WorkspaceState.
 public sealed record AppSettings
 {
@@ -58,6 +78,8 @@ public sealed record AppSettings
     // Whether a refused push offers to replace the commits on the remote, asking each time. It lets work on the
     // remote be overwritten, so it is never exported or imported.
     public bool AskToReplaceCommits { get; init; }
+    // Repositories by folder, so never exported or imported.
+    public WorkflowAssignments Workflows { get; init; } = new();
     // Whether a fetch removes remote-tracking branches that were deleted on the remote.
     public bool PruneOnFetch { get; init; } = true;
     // The Git program the user chose. Null means the one found on this computer.

@@ -83,7 +83,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         if (found.Length == 0) throw new InvalidDataException("The file holds no RepoLark settings.");
         foreach (var key in found) known[key] = values[key]?.DeepClone();
         var imported = Parse(known) with { GitPath = current.GitPath, CloneFolder = current.CloneFolder,
-            AskToReplaceCommits = current.AskToReplaceCommits };
+            AskToReplaceCommits = current.AskToReplaceCommits, Workflows = current.Workflows };
         var written = new JsonObject();
         Set(written, imported);
         // A value that did not survive reading is one this version cannot use.
@@ -100,6 +100,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         // Only here: exports and imports never carry a program to run, a folder on this computer, or leave to
         // overwrite work on a remote.
         values[nameof(AppSettings.AskToReplaceCommits)] = settings.AskToReplaceCommits;
+        values[nameof(AppSettings.Workflows)] = new JsonArray(settings.Workflows.Select(assigned => (JsonNode)new JsonObject
+            { ["Repository"] = assigned.Repository, ["Workflow"] = assigned.Workflow }).ToArray());
         values[nameof(AppSettings.GitPath)] = settings.GitPath;
         values[nameof(AppSettings.CloneFolder)] = settings.CloneFolder;
         JsonFile.Replace(file, Encoding.UTF8.GetBytes(values.ToJsonString(Indented)));
@@ -147,6 +149,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             WhenDiverged = Choice(values, nameof(AppSettings.WhenDiverged), defaults.WhenDiverged),
             AskToReplaceCommits = Flag(values, nameof(AppSettings.AskToReplaceCommits), defaults.AskToReplaceCommits),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
+            Workflows = Assignments(values),
             GitPath = FullPath(values, nameof(AppSettings.GitPath)),
             CloneFolder = FullPath(values, nameof(AppSettings.CloneFolder))
         };
@@ -186,6 +189,15 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             .OfType<HostSetting>()
             .Where(host => RemoteHost.FromAddress(host.Address) == host.Address)
             .DistinctBy(host => host.Address));
+
+    // An entry without a full folder path and a workflow is left out. A repository follows one workflow.
+    private static WorkflowAssignments Assignments(JsonObject values) => new(
+        (values[nameof(AppSettings.Workflows)] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(entry => FullPath(entry, "Repository") is { } repository && entry["Workflow"] is JsonValue value
+                && value.TryGetValue(out string? workflow) && workflow.Length > 0
+                    ? new AssignedWorkflow(repository, workflow) : null)
+            .OfType<AssignedWorkflow>()
+            .DistinctBy(assigned => assigned.Repository));
 
     // Names only: Enum.TryParse would also accept numbers.
     private static T Choice<T>(JsonObject values, string key, T fallback) where T : struct, Enum =>
