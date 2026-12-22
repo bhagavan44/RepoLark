@@ -36,10 +36,21 @@ public sealed record PullState(string? Branch, string? Head, string? Remote)
     public int Behind { get; init; }
 }
 
+// A merge of one branch of a remote into another, at the commits the user was shown.
+public sealed record StageMerge(string Remote, string Source, string SourceTip, string Target, string TargetTip);
+
 public interface IRemoteSync
 {
     // Interactive lets a credential window appear. Background and bulk work leaves it off.
     Task<FetchResult> FetchAsync(Repository trustedRoot, bool prune, bool interactive, IProgress<string>? progress,
+        CancellationToken token);
+    // Fetches one remote by name. FetchAsync follows the current branch, which may follow another.
+    Task FetchRemoteAsync(Repository trustedRoot, string remote, bool prune, bool interactive, IProgress<string>? progress,
+        CancellationToken token);
+    // Merges in a working tree of its own, so hooks run and the user's files stay as they are, then pushes without
+    // force. Returns false, having changed nothing, when either branch moved since it was shown. When there are
+    // conflicts, or a hook or the remote refuses, nothing is pushed.
+    Task<bool> MergeStageAsync(Repository trustedRoot, StageMerge merge, bool interactive, IProgress<string>? progress,
         CancellationToken token);
     Task<PullState> ReadPullStateAsync(Repository trustedRoot, CancellationToken token);
     // Moves the branch forward to what the state saw, and returns how many commits arrived. Returns null,

@@ -11,7 +11,24 @@ public partial class RepositoriesView : UserControl
 {
     private CloneViewModel? _clone;
 
-    public RepositoriesView() => InitializeComponent();
+    public RepositoriesView()
+    {
+        InitializeComponent();
+        Pages.SelectionChanged += (_, _) =>
+        {
+            if (Pages.SelectedIndex == 1) PageRequested?.Invoke();
+        };
+    }
+
+    // Asks for the Release flow page.
+    internal event Action? PageRequested;
+
+    // Back from the other page: the switch shows this one again.
+    internal void ShowPage()
+    {
+        Pages.SelectedIndex = 0;
+        Pages.ContainerFromIndex(0)?.Focus();
+    }
 
     // The progress panel and the Clone panel have view models of their own.
     internal void Attach(RemoteWorkViewModel work, CloneViewModel clone)

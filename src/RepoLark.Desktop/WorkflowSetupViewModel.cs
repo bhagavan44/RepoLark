@@ -279,6 +279,12 @@ internal sealed partial class WorkflowSetupViewModel : ObservableObject
     }
 
     // Called each time the screen is shown.
+    // Shows this workflow, as when the board's Edit link asks for it.
+    public void Select(string workflow)
+    {
+        if (Drafts.FirstOrDefault(draft => draft.Id == workflow) is { } found) Selected = found;
+    }
+
     public async Task OpenAsync()
     {
         Sync();

@@ -85,7 +85,7 @@
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
         <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="0" AutomationProperties.Name="Page">
           <ListBoxItem Content="Repositories" />
-          <ListBoxItem Content="Release flow" IsEnabled="False" ToolTip.ShowOnDisabled="True" ToolTip.Tip="Release flow is not available yet" />
+          <ListBoxItem Content="Release flow" />
         </ListBox>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
           <Button x:Name="FetchAll" Classes="header" IsEnabled="False">

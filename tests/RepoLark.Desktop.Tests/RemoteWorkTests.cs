@@ -263,6 +263,25 @@ public class RemoteWorkTests
             return new("origin", false);
         }
 
+        public List<string> RemotesFetched { get; } = [];
+        public List<StageMerge> Merges { get; } = [];
+        public Func<StageMerge, Task<bool>> Merge { get; set; } = _ => Task.FromResult(true);
+
+        public Task FetchRemoteAsync(Repository r, string remote, bool prune, bool interactive, IProgress<string>? progress,
+            CancellationToken token)
+        {
+            RemotesFetched.Add($"{r.Name} {remote}");
+            OnFetch?.Invoke();
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> MergeStageAsync(Repository r, StageMerge merge, bool interactive, IProgress<string>? progress,
+            CancellationToken token)
+        {
+            Merges.Add(merge);
+            return Merge(merge);
+        }
+
         public Task<PullState> ReadPullStateAsync(Repository r, CancellationToken token) =>
             Task.FromResult(new PullState("refs/heads/main", "a", "origin")
                 { HasUpstream = true, UpstreamHead = "b", Behind = 3, Ahead = r.Name == Diverged ? 1 : 0 });

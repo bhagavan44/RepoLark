@@ -57,6 +57,10 @@ public class BulkPullTests
         }
 
         public Task<PullState> ReadPullStateAsync(Repository r, CancellationToken t) => Task.FromResult(Ready);
+        public Task FetchRemoteAsync(Repository r, string remote, bool prune, bool i, IProgress<string>? p, CancellationToken t) =>
+            throw new NotSupportedException();
+        public Task<bool> MergeStageAsync(Repository r, StageMerge merge, bool i, IProgress<string>? p, CancellationToken t) =>
+            throw new NotSupportedException();
 
         public Task<int?> FastForwardAsync(Repository r, PullState state, bool allow, CancellationToken t)
         {

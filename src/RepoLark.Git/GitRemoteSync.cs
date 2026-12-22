@@ -21,6 +21,23 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     {
         var (_, _, remote, _) = await UpstreamAsync(root, token);
         if (remote == null) throw new SyncException(SyncFailure.Other, "No remote to fetch from.");
+        var safe = await FetchFromAsync(root, remote, prune, interactive, progress, token);
+        return new FetchResult(remote, prune && !safe);
+    });
+
+    public Task FetchRemoteAsync(Repository trustedRoot, string remote, bool prune, bool interactive,
+        IProgress<string>? progress, CancellationToken token) => InRepositoryAsync(trustedRoot, token, async root =>
+    {
+        if (!(await LinesAsync(root, token, 0, "remote")).Contains(remote))
+            throw new SyncException(SyncFailure.Other, $"There is no remote called {remote}.");
+        await FetchFromAsync(root, remote, prune, interactive, progress, token);
+        return true;
+    });
+
+    // Says whether pruning was safe to do.
+    private async Task<bool> FetchFromAsync(string root, string remote, bool prune, bool interactive,
+        IProgress<string>? progress, CancellationToken token)
+    {
         // Pruning removes what a refspec writes to. A mirror writes to local branches.
         var safe = (await LinesAsync(root, token, 1, "config", "--get-all", $"remote.{remote}.fetch"))
             .All(refspec => refspec.StartsWith('^') || refspec.Split(':') is [_, var target] && target.StartsWith("refs/remotes/"));
@@ -28,8 +45,62 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             // Tags are never pruned, whatever the config says.
             "-c", "fetch.pruneTags=false", "-c", $"remote.{remote}.pruneTags=false",
             "fetch", "--progress", "--recurse-submodules=no", prune && safe ? "--prune" : "--no-prune", "--", remote);
-        return new FetchResult(remote, prune && !safe);
+        return safe;
+    }
+
+    public Task<bool> MergeStageAsync(Repository trustedRoot, StageMerge merge, bool interactive,
+        IProgress<string>? progress, CancellationToken token) => InRepositoryAsync(trustedRoot, token, async root =>
+    {
+        var (remote, source, sourceTip, target, targetTip) = merge;
+        async Task<string?> TipAsync(string branch) => (await LinesAsync(root, token, 1, "rev-parse", "--verify", "--quiet",
+            $"refs/remotes/{remote}/{branch}^{{commit}}")).FirstOrDefault();
+        if (await TipAsync(source) != sourceTip || await TipAsync(target) != targetTip) return false;
+
+        // A relative core.hooksPath would be looked for in the new working tree, where an untracked folder of hooks
+        // does not exist, and Git would run none without saying so. These are the hooks the user's own copy runs.
+        var hooks = "core.hooksPath=" + Path.GetFullPath(
+            (await LinesAsync(root, token, 0, "rev-parse", "--git-path", "hooks"))[0], root);
+        var folder = Path.Combine(Path.GetTempPath(), $"RepoLark-merge-{Guid.NewGuid():N}");
+        try
+        {
+            await RunAsync(root, token, "-c", hooks, "-c", "submodule.recurse=false", "worktree", "add", "--quiet",
+                "--detach", folder, targetTip);
+            // Always a merge commit, as a review request would make. It names the branches, not the ids.
+            var result = await StartAsync(folder, Prepare(folder,
+                ["-c", hooks, "-c", "merge.autoStash=false", "-c", "submodule.recurse=false", "merge", "--quiet", "--no-ff",
+                 "-m", $"Merge branch '{source}' into {target}", sourceTip]), null, token);
+            if (result.Exit != 0)
+            {
+                var unmerged = (await LinesAsync(folder, token, 0, "diff", "--name-only", "--diff-filter=U"));
+                if (unmerged.Length > 0)
+                    throw new RefusedException($"{source} and {target} conflict in {string.Join(", ", unmerged.Take(5))}"
+                        + $"{(unmerged.Length > 5 ? " and others" : "")}. Nothing was merged or pushed.");
+                throw new GitException("The merge was stopped. Nothing was pushed.",
+                    GitMessage.Sanitize($"{result.Errors}\n{Encoding.UTF8.GetString(result.Output)}".Trim()));
+            }
+            // No force: the remote refuses if the target moved meanwhile. Hooks for a push run here too.
+            await NetworkAsync(folder, interactive, progress, token, push: true,
+                "-c", hooks, "push", "--porcelain", "--progress", "--", remote, $"HEAD:refs/heads/{target}");
+            return true;
+        }
+        finally
+        {
+            await RemoveWorktreeAsync(root, folder);
+        }
     });
+
+    // The folder was made for one merge, so nothing in it is the user's.
+    private async Task RemoveWorktreeAsync(string root, string folder)
+    {
+        Task Remove() => StartAsync(root, Prepare(root, ["worktree", "remove", "--force", folder]), null,
+            CancellationToken.None);
+        if (!Directory.Exists(folder)) return;
+        await Remove();
+        if (!Directory.Exists(folder)) return;
+        // Git gave up on it, as on a file it could not delete. Take the folder away, then its record.
+        Delete(folder);
+        await Remove();
+    }
 
     public Task<PullState> ReadPullStateAsync(Repository trustedRoot, CancellationToken token) =>
         InRepositoryAsync(trustedRoot, token, root => StateAsync(root, token));
