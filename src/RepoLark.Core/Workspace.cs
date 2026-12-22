@@ -1,7 +1,7 @@
 namespace RepoLark.Core;
 
-// A repository the user trusted.
-public sealed record SavedRepository(string Path, bool Pinned, DateTimeOffset LastUsed);
+// A repository the user trusted. FromFolder means a trusted folder is what trusts it.
+public sealed record SavedRepository(string Path, bool Pinned, DateTimeOffset LastUsed, bool FromFolder = false);
 
 // What RepoLark remembers between launches.
 public sealed record WorkspaceState
@@ -10,6 +10,10 @@ public sealed record WorkspaceState
     // Paths of the repositories open in tabs, from left to right. No active path means the home tab.
     public IReadOnlyList<string> OpenTabs { get; init; } = [];
     public string? ActiveTab { get; init; }
+    // Folders the user trusted, with every repository in them now and later.
+    public IReadOnlyList<string> Folders { get; init; } = [];
+    // Repositories in those folders that the user removed or stopped trusting.
+    public IReadOnlyList<string> Excluded { get; init; } = [];
 }
 
 public interface IWorkspaceStore

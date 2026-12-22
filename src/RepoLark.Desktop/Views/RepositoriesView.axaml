@@ -31,16 +31,6 @@
     <Style Selector="Border.ticked">
       <Setter Property="Background" Value="{DynamicResource Selection}" />
     </Style>
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="{DynamicResource Panel}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="20" />
-    </Style>
-    <Style Selector="Border.scrim">
-      <Setter Property="Background" Value="{DynamicResource Scrim}" />
-    </Style>
     <Style Selector="TextBlock.state">
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -85,22 +75,22 @@
               <TextBlock Text="Fetch all" />
             </StackPanel>
           </Button>
-          <Button x:Name="Scan" Classes="header" IsEnabled="False" ToolTip.Tip="Scanning a folder is not available yet">
-            <StackPanel>
-              <local:LineIcon Data="{x:Static local:Icons.Search}" />
-              <TextBlock Text="Scan a folder" />
-            </StackPanel>
-          </Button>
           <Button x:Name="Clone" Classes="header" IsEnabled="False">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
               <TextBlock Text="Clone" />
             </StackPanel>
           </Button>
-          <Button x:Name="Add" Classes="header primary" IsEnabled="False">
+          <Button x:Name="Add" Classes="header" IsEnabled="False">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.Folder}" />
+              <TextBlock Text="Add repository" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="AddFolder" Classes="header primary" IsEnabled="False">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.Plus}" />
-              <TextBlock Text="Add existing repository" />
+              <TextBlock Text="Add folder" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -109,7 +99,7 @@
     </StackPanel>
     <StackPanel Grid.Row="2" x:Name="Empty" IsVisible="{Binding !HasRepositories}" Spacing="8" VerticalAlignment="Center">
       <TextBlock Text="No repositories yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-      <TextBlock Text="Add a folder that contains .git to review its changes and history."
+      <TextBlock Text="Add the folder that holds your projects, or one repository, to review changes and history."
                  Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
     </StackPanel>
     <Grid Grid.Row="1" IsVisible="{Binding HasRepositories}" ColumnDefinitions="*,Auto" ColumnSpacing="12">

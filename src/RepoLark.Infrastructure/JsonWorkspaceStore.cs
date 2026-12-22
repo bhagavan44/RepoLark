@@ -23,7 +23,9 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
             return state with
             {
                 Repositories = (state.Repositories ?? []).Where(r => r?.Path != null && Path.IsPathFullyQualified(r.Path)).ToArray(),
-                OpenTabs = (state.OpenTabs ?? []).Where(path => path != null && Path.IsPathFullyQualified(path)).ToArray()
+                OpenTabs = Qualified(state.OpenTabs),
+                Folders = Qualified(state.Folders),
+                Excluded = Qualified(state.Excluded)
             };
         }
         catch (JsonException)
@@ -36,6 +38,9 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
             return new();
         }
     }
+
+    private static string[] Qualified(IReadOnlyList<string>? paths) =>
+        (paths ?? []).Where(path => path != null && Path.IsPathFullyQualified(path)).ToArray();
 
     public Task SaveAsync(WorkspaceState state)
     {

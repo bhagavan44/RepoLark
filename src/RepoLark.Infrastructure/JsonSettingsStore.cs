@@ -82,7 +82,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         var found = values.Select(pair => pair.Key).Where(known.ContainsKey).ToArray();
         if (found.Length == 0) throw new InvalidDataException("The file holds no RepoLark settings.");
         foreach (var key in found) known[key] = values[key]?.DeepClone();
-        var imported = Parse(known) with { GitPath = current.GitPath };
+        var imported = Parse(known) with { GitPath = current.GitPath, CloneFolder = current.CloneFolder };
         var written = new JsonObject();
         Set(written, imported);
         // A value that did not survive reading is one this version cannot use.
@@ -96,8 +96,9 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     {
         var values = File.Exists(file) ? Read(file) : new();
         Set(values, settings);
-        // Only here: exports and imports never carry a program to run.
+        // Only here: exports and imports never carry a program to run, or a folder on this computer.
         values[nameof(AppSettings.GitPath)] = settings.GitPath;
+        values[nameof(AppSettings.CloneFolder)] = settings.CloneFolder;
         JsonFile.Replace(file, Encoding.UTF8.GetBytes(values.ToJsonString(Indented)));
     }
 
@@ -134,10 +135,13 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             TabWidth = Number(values, nameof(AppSettings.TabWidth), AppSettings.TabWidths, defaults.TabWidth),
             Hosts = Hosts(values),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
-            GitPath = values[nameof(AppSettings.GitPath)] is JsonValue git && git.TryGetValue(out string? path)
-                && Path.IsPathFullyQualified(path) ? path : null
+            GitPath = FullPath(values, nameof(AppSettings.GitPath)),
+            CloneFolder = FullPath(values, nameof(AppSettings.CloneFolder))
         };
     }
+
+    private static string? FullPath(JsonObject values, string name) =>
+        values[name] is JsonValue value && value.TryGetValue(out string? path) && Path.IsPathFullyQualified(path) ? path : null;
 
     private static void Set(JsonObject values, AppSettings settings)
     {

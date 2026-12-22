@@ -182,6 +182,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly AppState _state;
     private readonly ShellViewModel _shell;
     private readonly Dictionary<string, IReadOnlyList<SettingGroup>> _fixed = [];
+    private readonly ChoiceRow _startup;
     private Action? _undo;
 
     public SettingsViewModel(ShellViewModel shell, bool mac)
@@ -189,14 +190,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
         _shell = shell;
         _state = shell.State;
         var command = mac ? "⌘" : "Ctrl ";
-        _fixed["General"] =
-        [
-            new("Startup",
-            [
-                new ChoiceRow(_state, "When RepoLark opens", ["Restore my tabs", "All repositories"],
-                    s => (int)s.Startup, (s, i) => s with { Startup = (StartupView)i })
-            ])
-        ];
+        _startup = new ChoiceRow(_state, "When RepoLark opens", ["Restore my tabs", "All repositories"],
+            s => (int)s.Startup, (s, i) => s with { Startup = (StartupView)i });
         _fixed["Appearance"] =
         [
             new("Interface",
@@ -246,6 +241,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         Sections = new[] { "General", "Appearance", "Git", "Hosts", "Safety", "Shortcuts", "About" }
             .Select(name => new SettingSection(name, () => name switch
             {
+                "General" => GeneralGroups(),
                 "Git" => GitGroups(),
                 "Hosts" => HostGroups(),
                 "Safety" => Trusted(),
@@ -253,6 +249,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
             })).ToArray();
         Section = Sections[0];
         var hosts = _state.Settings.Hosts;
+        var cloneFolder = _state.Settings.CloneFolder;
+        _state.Folders.CollectionChanged += (_, _) => ShowGroups();
         _state.SettingsChanged += () =>
         {
             if (!hosts.Equals(_state.Settings.Hosts))
@@ -260,7 +258,12 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 hosts = _state.Settings.Hosts;
                 ShowGroups();
             }
-            foreach (var row in _fixed.Values.SelectMany(groups => groups).SelectMany(group => group.Rows)) row.Refresh();
+            foreach (var row in _fixed.Values.SelectMany(groups => groups).SelectMany(group => group.Rows).Append(_startup)) row.Refresh();
+            if (cloneFolder != _state.Settings.CloneFolder)
+            {
+                cloneFolder = _state.Settings.CloneFolder;
+                ShowGroups();
+            }
             OnPropertyChanged(nameof(Preview));
         };
         _state.Repositories.CollectionChanged += (_, _) => ShowGroups();
@@ -269,6 +272,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
     // Set by the window, which owns the file pickers. Null when the user cancels.
     public Func<Task<string?>> PickExport { get; set; } = () => Task.FromResult<string?>(null);
     public Func<Task<string?>> PickImport { get; set; } = () => Task.FromResult<string?>(null);
+    public Func<Task<string?>> PickCloneFolder { get; set; } = () => Task.FromResult<string?>(null);
+    // Asks for a folder, then confirms before trusting it.
+    public Func<Task> AddFolder { get; set; } = () => Task.CompletedTask;
 
     public IReadOnlyList<SettingSection> Sections { get; }
     public ObservableCollection<SettingGroup> Groups { get; } = [];
@@ -339,16 +345,45 @@ internal sealed partial class SettingsViewModel : ObservableObject
         Choice(_state, label, sizes.Select(size => $"{size}{unit}").ToArray(),
             s => sizes.ToList().IndexOf(read(s)), (s, i) => write(s, sizes[i]));
 
+    private IReadOnlyList<SettingGroup> GeneralGroups() =>
+    [
+        new("Repositories",
+        [
+            .. _state.Folders.Select(folder => new ActionRow(folder, "Trusted, with everything added to it later.",
+                "Remove", () => RemoveFolder(folder))),
+            new ActionRow("Add folder", null, "Add folder", () => AddFolder()),
+            new ActionRow("Clone new repositories into",
+                _state.Settings.CloneFolder ?? _state.Folders.FirstOrDefault() ?? "Choose each time", "Choose",
+                async () =>
+                {
+                    if (await PickCloneFolder() is { } folder) _state.Settings = _state.Settings with { CloneFolder = folder };
+                })
+        ], "RepoLark lists every repository it finds inside these folders, including new ones."),
+        new("Startup", [_startup])
+    ];
+
+    private Task RemoveFolder(string folder)
+    {
+        var gone = _shell.RemoveFolder(folder);
+        Offer($"Stopped trusting {folder}", () => _state.RestoreFolder(folder, gone));
+        return Task.CompletedTask;
+    }
+
     private IReadOnlyList<SettingGroup> Trusted()
     {
-        SettingRow[] rows = _state.Repositories.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+        SettingRow[] folders =
+        [
+            .. _state.Folders.Select(folder => new ActionRow(folder, "Every repository in this folder, now and later.",
+                "Stop trusting", () => RemoveFolder(folder))),
+            new ActionRow("Trust a folder", null, "Choose a folder", () => AddFolder())
+        ];
+        SettingRow[] rows = _state.Repositories.Where(r => !r.FromFolder).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .Select(SettingRow (item) => new ActionRow(item.Name, item.Path, "Stop trusting", () => StopTrusting(item)))
             .ToArray();
         return
         [
-            new("Trusted repositories",
-                rows.Length > 0 ? rows : [new TextRow("No trusted repositories")],
-                "Git hooks and settings in these places can run programs on your computer.")
+            new("Trusted folders", folders, "Git hooks and settings in these places can run programs on your computer."),
+            new("Trusted repositories", rows.Length > 0 ? rows : [new TextRow("No repositories trusted one by one")])
         ];
     }
 
@@ -367,8 +402,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     private Task RestoreAsync()
     {
-        // Hosts are the user's own list, not a preference.
-        Replace(new() { Hosts = _state.Settings.Hosts }, "Restored all settings");
+        // Hosts and the clone folder are the user's own, not preferences.
+        Replace(new() { Hosts = _state.Settings.Hosts, CloneFolder = _state.Settings.CloneFolder }, "Restored all settings");
         return Task.CompletedTask;
     }
 

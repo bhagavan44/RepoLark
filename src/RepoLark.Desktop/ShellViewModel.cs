@@ -98,8 +98,21 @@ internal sealed class ShellViewModel : ObservableObject
 
     public void Forget(RepositoryItem item)
     {
-        if (Tabs.OfType<RepositoryTab>().FirstOrDefault(t => t.Item == item) is { } tab) Close(tab);
+        CloseTabOf(item);
         State.Forget(item);
+    }
+
+    // Returns what stopped being trusted, for an undo.
+    public IReadOnlyList<RepositoryItem> RemoveFolder(string folder)
+    {
+        var gone = State.RemoveFolder(folder);
+        foreach (var item in gone) CloseTabOf(item);
+        return gone;
+    }
+
+    private void CloseTabOf(RepositoryItem item)
+    {
+        if (Tabs.OfType<RepositoryTab>().FirstOrDefault(t => t.Item == item) is { } tab) Close(tab);
     }
 
     // Brings back the tabs from the last run. Only trusted repositories are ever saved.

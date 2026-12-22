@@ -1553,7 +1553,7 @@ public class WindowTests
             var theme = window.ActualThemeVariant.Key;
             window.UpdateLayout();
             Assert.False(home.Empty.IsVisible);
-            Assert.False(home.Scan.IsEnabled || home.Clone.IsEnabled);
+            Assert.False(home.Clone.IsEnabled);
             // Pinned, then problems, what to pull, and the rest by name.
             Assert.Equal(["Meadow", "Harbor", "Orchard", "Grove", names[4]], Rows());
             home.Sort.SelectedItem = "Recently used";

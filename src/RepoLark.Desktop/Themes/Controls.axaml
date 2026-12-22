@@ -660,6 +660,18 @@
     </Style>
   </Style>
 
+  <!-- A panel over the content, such as Clone, and what dims the content behind it -->
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="20" />
+  </Style>
+  <Style Selector="Border.scrim">
+    <Setter Property="Background" Value="{DynamicResource Scrim}" />
+  </Style>
+
   <!-- Warning box, such as the protected-branch notice -->
   <Style Selector="Border.warning">
     <Setter Property="Background" Value="{DynamicResource WarnBg}" />

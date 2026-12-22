@@ -31,6 +31,8 @@ public partial class MainWindow
             Title = "Export settings", SuggestedFileName = "repolark-settings.json", FileTypeChoices = [SettingsFiles]
         }))?.TryGetLocalPath(),
         PickImport = () => PickFileAsync("Import settings", SettingsFiles),
+        PickCloneFolder = () => PickOneFolderAsync("Choose where Clone puts new repositories"),
+        AddFolder = PickAndAddFolderAsync,
         PickGit = () => PickFileAsync("Choose the Git program", FilePickerFileTypes.All),
         PickFolder = async () => (await StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose a folder" }))
             .FirstOrDefault()?.TryGetLocalPath()
