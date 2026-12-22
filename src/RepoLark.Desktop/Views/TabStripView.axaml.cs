@@ -38,7 +38,7 @@ public partial class TabStripView : UserControl
         e.Handled = true;
     }
 
-    private void CloseTab(object? sender, RoutedEventArgs e) => Shell.Close((RepositoryTab)((Control)sender!).DataContext!);
+    private void CloseTab(object? sender, RoutedEventArgs e) => Shell.Close((ShellTab)((Control)sender!).DataContext!);
 
     private void ShowHome(object? sender, RoutedEventArgs e) => Shell.ActiveTab = Shell.Home;
 }

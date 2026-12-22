@@ -31,7 +31,7 @@ public partial class TitleBarView : UserControl
         var mac = style == ChromeStyle.MacOS;
         // macOS draws its own window buttons and keeps the menu in the system menu bar.
         Menu.IsVisible = Captions.IsVisible = !mac;
-        ThemeToggle.Margin = mac ? new(0, 0, 6, 0) : default; // 18px with the column gap.
+        SettingsButton.Margin = mac ? new(0, 0, 6, 0) : default; // 18px with the column gap.
         Captions.Classes.Set("windows", style == ChromeStyle.Windows);
         Captions.Classes.Set("linux", style == ChromeStyle.Linux);
         Shortcut.Text = mac ? "⌘K" : "Ctrl K";

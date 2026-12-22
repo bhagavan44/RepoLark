@@ -91,6 +91,20 @@
                 </Panel>
               </Border>
             </DataTemplate>
+            <DataTemplate DataType="local:SettingsTab">
+              <Border Classes="tab" Width="170" AutomationProperties.Name="Settings">
+                <Panel>
+                  <Grid ColumnDefinitions="*,Auto" Margin="14,0,6,0">
+                    <TextBlock Text="Settings" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="iconButton" Click="CloseTab" AutomationProperties.Name="Close settings"
+                            ToolTip.Tip="Close settings">
+                      <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+                    </Button>
+                  </Grid>
+                  <Border Classes="underline" />
+                </Panel>
+              </Border>
+            </DataTemplate>
           </ListBox.DataTemplates>
         </ListBox>
         <Button x:Name="NewTab" Classes="iconButton" Click="ShowHome"

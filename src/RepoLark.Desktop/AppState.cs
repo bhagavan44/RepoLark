@@ -130,6 +130,14 @@ internal sealed class AppState
 
     public event Action? SaveFailed;
 
+    public AppSettings Settings
+    {
+        get => _settings;
+        set => Change(value);
+    }
+
+    public event Action? SettingsChanged;
+
     public ThemePreference Theme
     {
         get => _settings.Theme;
@@ -167,6 +175,14 @@ internal sealed class AppState
     public void TogglePin(RepositoryItem item)
     {
         item.IsPinned = !item.IsPinned;
+        Save();
+    }
+
+    // Puts back a repository that was forgotten a moment ago.
+    public void Restore(RepositoryItem item)
+    {
+        if (IsTrusted(item)) return;
+        Repositories.Add(item);
         Save();
     }
 
@@ -211,6 +227,7 @@ internal sealed class AppState
     {
         if (settings == _settings) return;
         _settings = settings;
+        SettingsChanged?.Invoke();
         if (_settingsStore == null) return;
         try
         {

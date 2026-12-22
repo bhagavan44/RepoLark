@@ -6,12 +6,23 @@ using RepoLark.Core;
 namespace RepoLark.Desktop;
 
 // One line as the diff shows it, with the sign in its own column.
-internal sealed record DiffRow(DiffLine Line)
+internal sealed record DiffRow(DiffLine Line, int TabWidth = 4)
 {
     // File headers, hunk headers and Git's own notes have no line numbers and no sign.
     public bool IsCode => Line.OldNumber != null || Line.NewNumber != null;
     public string Sign => Line.Added ? "+" : Line.Removed ? "−" : "";
-    public string Code => IsCode ? Line.Text[1..] : Line.Text;
+    public string Code => Expand(IsCode ? Line.Text[1..] : Line.Text, TabWidth);
+
+    // Spaces up to the next tab stop, which the text control cannot be told about.
+    private static string Expand(string text, int width)
+    {
+        if (!text.Contains('\t')) return text;
+        var expanded = new System.Text.StringBuilder();
+        foreach (var character in text)
+            if (character == '\t') expanded.Append(' ', width - expanded.Length % width);
+            else expanded.Append(character);
+        return expanded.ToString();
+    }
 
     // Read aloud for the row.
     public override string ToString() => Line.Added ? $"Added, line {Line.NewNumber}: {Code}"
@@ -39,7 +50,11 @@ internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int
 
 public partial class DiffView : UserControl
 {
+    public static readonly StyledProperty<int> TabWidthProperty =
+        AvaloniaProperty.Register<DiffView, int>(nameof(TabWidth), 4);
+
     private int[] _hunks = [];
+    private IReadOnlyList<DiffRow> _rows = [];
 
     public DiffView()
     {
@@ -60,6 +75,24 @@ public partial class DiffView : UserControl
     }
 
     public event EventHandler? CloseRequested;
+
+    public int TabWidth
+    {
+        get => GetValue(TabWidthProperty);
+        set => SetValue(TabWidthProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != TabWidthProperty || _rows.Count == 0) return;
+        var selected = DiffLines.SelectedIndex;
+        ListRows();
+        DiffLines.SelectedIndex = selected;
+    }
+
+    private void ListRows() =>
+        DiffLines.ItemsSource = _rows.Select(row => row with { TabWidth = TabWidth }).ToArray();
 
     // Stage or Unstage was pressed for the file on screen.
     internal event Action? StageRequested;
@@ -88,7 +121,8 @@ public partial class DiffView : UserControl
         _hunks = diff.Hunks;
         AddedCount.Text = $"+{diff.Added}";
         RemovedCount.Text = $"−{diff.Removed}";
-        DiffLines.ItemsSource = diff.Lines;
+        _rows = diff.Lines;
+        ListRows();
         Notice.IsVisible = diff.Lines.Count == 0;
         Notice.Text = "No text changes to show.";
         HasContent = true;
@@ -107,6 +141,7 @@ public partial class DiffView : UserControl
     internal void Clear(bool keepPath = false)
     {
         _hunks = [];
+        _rows = [];
         HasContent = false;
         DiffLines.ItemsSource = null;
         Notice.IsVisible = false;

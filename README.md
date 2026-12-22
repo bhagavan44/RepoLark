@@ -105,7 +105,13 @@ Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
 a list. Staging and committing are the only changes it makes to a repository. RepoLark
-limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
+limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
+
+The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what
+RepoLark shows when it starts, theme, interface size, diff text size and tab width, the
+repositories you trust, and the shortcuts. Changes are saved as you make them. Under **About**
+you can export, import or restore your settings. An export holds preferences only, never your
+trusted repositories.
 
 ## Run locally
 

@@ -114,7 +114,7 @@
 
   <Border Height="41" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
           WindowDecorationProperties.ElementRole="TitleBar">
-    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
       <!-- A stack, so what a platform hides leaves no gap. -->
       <StackPanel Orientation="Horizontal" Spacing="12">
       <!-- The traffic lights sit here on macOS. With the spacing after it, 84px stay clear. -->
@@ -133,6 +133,7 @@
               <MenuItem x:Name="LightTheme" Header="Light" ToggleType="Radio" />
               <MenuItem x:Name="DarkTheme" Header="Dark" ToggleType="Radio" />
             </MenuItem>
+            <MenuItem x:Name="SettingsItem" Header="Settings" />
             <Separator />
             <MenuItem x:Name="Quit" Header="Quit" />
           </MenuFlyout>
@@ -168,7 +169,11 @@
           <TextBlock Text="{DynamicResource ThemeToggleLabel}" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
-      <StackPanel Grid.Column="4" x:Name="Captions" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button Grid.Column="4" x:Name="SettingsButton" Classes="iconButton" Width="32" VerticalAlignment="Center"
+              WindowDecorationProperties.ElementRole="User" AutomationProperties.Name="Settings" ToolTip.Tip="Settings">
+        <local:LineIcon Data="{x:Static local:Icons.Sliders}" />
+      </Button>
+      <StackPanel Grid.Column="5" x:Name="Captions" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="Minimize" WindowDecorationProperties.ElementRole="MinimizeButton" AutomationProperties.Name="Minimize">
           <Path Stroke="{Binding $self.(TextElement.Foreground)}" />
         </Button>
