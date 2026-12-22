@@ -45,6 +45,41 @@ public partial class WorkspaceView
         if (done) Tell($"Cherry-pick undone. You are back on {picked.From}.");
     }
 
+    // Puts commits that the first stage lacks on a new branch from it, as asked on the Release flow page. The
+    // tab may have only just opened, so what it is reading comes first.
+    internal async Task PickToNewBranchAsync(IReadOnlyList<string> commits, string name, string start)
+    {
+        await _reading;
+        if (Writer == null || Repository is not { } repository || _status == null) return;
+        HideBar();
+        Show(View.Changes);
+        NewBranch? made = null;
+        var done = await ChangeAsync($"Creating {name}…", async token =>
+            {
+                try
+                {
+                    made = await Writer.CherryPickToNewBranchAsync(repository, commits, name, start, token);
+                }
+                catch (ConflictsException ex)
+                {
+                    _abortBack = ex.From;
+                    throw;
+                }
+            }, $"Cannot create {name}. Nothing was changed.", "");
+        if (!done) return;
+        var said = commits.Count == 1 ? "1 commit" : $"{commits.Count:N0} commits";
+        Offer($"Created {name} with {said}, and switched to it.", "Undo", () => UndoPickAsync(made!));
+    }
+
+    private async Task UndoPickAsync(NewBranch made)
+    {
+        var repository = Repository!;
+        var done = await ChangeAsync("Switching back…",
+            token => Writer!.UndoCreateBranchAsync(repository, made, token),
+            "Cannot switch back. Check the repository, then try again.", "");
+        if (done) Tell($"Back on {made.Switched.From}. {made.Switched.To} was removed.");
+    }
+
     // Stages the revert and takes the user to it, with Git's own message ready to commit.
     private async Task RevertAsync(Commit commit)
     {

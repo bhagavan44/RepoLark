@@ -122,7 +122,10 @@ internal sealed partial class SettingsViewModel
     private IReadOnlyList<SettingGroup> GitGroups()
     {
         var program = GitProgram();
-        var choose = new ActionRow(program is { } found ? $"Git {found.Version}" : "Git was not found", program?.Path,
+        var help = program?.Path;
+        if (program is { } old && !GitVersions.ChecksMissingCommits(old.Version))
+            help += $"\nOlder than Git {GitVersions.TriesCommits}, so Release flow does not check for missing commits.";
+        var choose = new ActionRow(program is { } found ? $"Git {found.Version}" : "Git was not found", help,
             "Choose another", ChooseGitAsync);
         SettingRow[] programRows = _state.Settings.GitPath == null ? [choose]
             : [choose, new ActionRow("Chosen by you", null, "Use the detected one", () =>

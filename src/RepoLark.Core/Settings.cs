@@ -46,6 +46,26 @@ public sealed class WorkflowAssignments(IEnumerable<AssignedWorkflow> assigned)
     public override int GetHashCode() => _assigned.Length;
 }
 
+// A commit the user says the first stage does not need. Repository is its folder on this computer.
+public sealed record NotNeededCommit(string Repository, string Commit);
+
+// Compared by what it holds, as the assignments are.
+public sealed class NotNeededCommits(IEnumerable<NotNeededCommit> commits)
+    : IReadOnlyList<NotNeededCommit>, IEquatable<NotNeededCommits>
+{
+    private readonly NotNeededCommit[] _commits = commits.ToArray();
+
+    public NotNeededCommits() : this([]) { }
+
+    public int Count => _commits.Length;
+    public NotNeededCommit this[int index] => _commits[index];
+    public IEnumerator<NotNeededCommit> GetEnumerator() => ((IEnumerable<NotNeededCommit>)_commits).GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _commits.GetEnumerator();
+    public bool Equals(NotNeededCommits? other) => other != null && _commits.SequenceEqual(other._commits);
+    public override bool Equals(object? obj) => Equals(obj as NotNeededCommits);
+    public override int GetHashCode() => _commits.Length;
+}
+
 // The user's preferences. Trust, tabs and the repository list are in WorkspaceState.
 public sealed record AppSettings
 {
@@ -80,6 +100,8 @@ public sealed record AppSettings
     public bool AskToReplaceCommits { get; init; }
     // Repositories by folder, so never exported or imported.
     public WorkflowAssignments Workflows { get; init; } = new();
+    // Hidden from the missing commits. Repositories by folder, so never exported or imported.
+    public NotNeededCommits NotNeeded { get; init; } = new();
     // Whether a fetch removes remote-tracking branches that were deleted on the remote.
     public bool PruneOnFetch { get; init; } = true;
     // The Git program the user chose. Null means the one found on this computer.

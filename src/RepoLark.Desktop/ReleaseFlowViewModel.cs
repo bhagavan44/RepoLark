@@ -7,7 +7,22 @@ namespace RepoLark.Desktop;
 
 internal sealed record HeadCell(string Text);
 
-internal sealed record NameCell(string Name, string Path);
+// The repository, and whether a later stage has commits that its first one lacks.
+internal sealed partial class NameCell(RepositoryItem item) : ObservableObject
+{
+    public RepositoryItem Item { get; } = item;
+    public string Name => Item.Name;
+    public string Path => Item.Path;
+    // Such as "1 commit not on dev".
+    public string? Flag { get; init; }
+    public string? FlagName { get; init; }
+    // Why missing commits could not be checked.
+    public string? Unchecked { get; init; }
+    public string? UncheckedDetail { get; init; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
 
 // A stage's place in one repository: a count that can be selected, or a few words saying why there is none.
 internal sealed partial class CountCell(RepositoryItem item, int column) : ObservableObject
@@ -53,7 +68,11 @@ internal sealed partial class BoardFilter(string label) : ObservableObject
     public partial int Count { get; set; }
 }
 
-internal sealed record PendingRow(string Subject, string Byline);
+// Id is set on a commit that can be marked as not needed.
+internal sealed record PendingRow(string Subject, string Byline, string? Id = null)
+{
+    public string SkipName => $"Not needed: {Subject}";
+}
 
 // What the side panel says about one count, and what can be done about it.
 internal sealed partial class ReleaseDetails : ObservableObject
@@ -74,11 +93,31 @@ internal sealed partial class ReleaseDetails : ObservableObject
     public Uri? Link { get; init; }
     public StageMerge? Ready { get; init; }
     public string CopyText { get; init; } = "";
-    public bool CanCopy => Commits.Count > 0;
+    public bool CanCopy { get; init; }
+    // The commits listed can be picked onto a new branch from here, which is the first stage's commit.
+    public string? PickOnto { get; init; }
+    public bool CanPick => PickOnto != null;
+    public string PickText => $"Creates it from {To}, switches {Item.Name} to it and applies "
+        + (Commits.Count == 1 ? "the commit" : $"the {Commits.Count:N0} commits") + ". Nothing is pushed.";
+
+    // Set while the name of the new branch is asked for.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAction), nameof(ShowsPick))]
+    public partial bool IsPicking { get; set; }
+
+    [ObservableProperty]
+    public partial string? BranchName { get; set; }
+
+    [ObservableProperty]
+    public partial string? NameProblem { get; set; }
+
+    // The commit just marked as not needed, while that can be undone.
+    [ObservableProperty]
+    public partial string? Skipped { get; set; }
 
     // Set while a direct merge waits for a yes.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(ShowsAction))]
+    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(ShowsAction), nameof(ShowsPick))]
     public partial string? Question { get; set; }
 
     [ObservableProperty]
@@ -92,7 +131,8 @@ internal sealed partial class ReleaseDetails : ObservableObject
 
     public StageMerge? Asked { get; set; }
     public bool IsAsking => Question != null;
-    public bool ShowsAction => Action != null && Question == null;
+    public bool ShowsAction => Action != null && Question == null && !IsPicking;
+    public bool ShowsPick => CanPick && Question == null && !IsPicking;
 }
 
 // The Release flow page: what waits at each stage of each repository's workflow.
@@ -100,8 +140,19 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
 {
     private const int ParallelReads = 4;
 
+    // The selected column of a repository's missing commits, which is not one of its stages.
+    private const int MissingColumn = -1;
+
     // What the last comparison of a repository found, or why there is nothing.
-    private sealed record Reading(Workflow Workflow, ReleaseState? State, string? Error, string? Detail);
+    private sealed record Reading(Workflow Workflow, ReleaseState? State, string? Error, string? Detail)
+    {
+        // Null until checked, and when the Git in use cannot check.
+        public MissingCheck? Missing { get; init; }
+        public string? MissingError { get; init; }
+        public string? MissingDetail { get; init; }
+        // The Git in use is too old to check.
+        public bool CannotCheck { get; init; }
+    }
 
     private readonly Dictionary<string, Reading> _read = [];
     private CancellationTokenSource? _load;
@@ -115,15 +166,18 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.Now;
     // A repository whose branches a merge moved.
     public Action<RepositoryItem> Moved { get; set; } = _ => { };
+    // Opens the repository and puts the commits on a new branch: the ids oldest first, the name and the start.
+    public Func<RepositoryItem, IReadOnlyList<string>, string, string, Task> CherryPick { get; set; }
+        = (_, _, _, _) => Task.CompletedTask;
     // Ends a merge when the window closes.
     public CancellationToken Lifetime { get; set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<ReleaseGroup> Groups { get; private set; } = [];
 
-    public IReadOnlyList<BoardFilter> Filters { get; } = [new("All"), new("Past limit")];
+    public IReadOnlyList<BoardFilter> Filters { get; } = [new("All"), new("Past limit"), new("Missing commits")];
 
-    // 0 is every repository, 1 those past a limit.
+    // 0 is every repository, 1 those past a limit, 2 those with missing commits.
     [ObservableProperty]
     public partial int FilterIndex { get; set; }
 
@@ -173,7 +227,10 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
             await slots.WaitAsync(token);
             try
             {
-                await ReadAsync(reader, pair.Item, pair.Workflow, token);
+                await ReadAsync(reader, pair.Item, pair.Workflow, token, () =>
+                {
+                    if (!token.IsCancellationRequested) Show();
+                });
                 if (!token.IsCancellationRequested) Show();
             }
             finally
@@ -184,19 +241,45 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         if (!token.IsCancellationRequested) Status = Compared();
     }
 
-    private async Task ReadAsync(IReleaseReader reader, RepositoryItem item, Workflow workflow, CancellationToken token)
+    // The counts come first, and counted shows them. Looking for missing commits tries them one at a time.
+    private async Task ReadAsync(IReleaseReader reader, RepositoryItem item, Workflow workflow, CancellationToken token,
+        Action? counted = null)
     {
+        ReleaseState found;
         try
         {
-            var found = await reader.ReleaseStateAsync(item.Repository, workflow, token);
-            _read[item.Path] = new(workflow, found, null, null);
+            found = await reader.ReleaseStateAsync(item.Repository, workflow, token);
         }
         catch (Exception ex) when (IsFailure(ex))
         {
-            _read[item.Path] = new(workflow, null, "Cannot compare this repository.",
-                (ex as GitException)?.Detail is { Length: > 0 } detail ? detail : ex.Message);
+            _read[item.Path] = new(workflow, null, "Cannot compare this repository.", DetailOf(ex));
+            return;
+        }
+        // What was missing last time stays up until this time's answer is in.
+        var reading = new Reading(workflow, found, null, null) { Missing = Of(item, workflow)?.Missing };
+        _read[item.Path] = reading;
+        if (workflow.Stages.Count < 2 || found.Remote == null) return;
+        counted?.Invoke();
+        try
+        {
+            var missing = await reader.MissingCommitsAsync(item.Repository, found, token);
+            _read[item.Path] = reading with { Missing = missing, CannotCheck = missing == null };
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            _read[item.Path] = reading with
+            {
+                Missing = null, MissingError = "Cannot check for missing commits.", MissingDetail = DetailOf(ex)
+            };
         }
     }
+
+    private static string DetailOf(Exception ex) =>
+        (ex as GitException)?.Detail is { Length: > 0 } detail ? detail : ex.Message;
+
+    // The missing commits that the user still wants to see.
+    private MissingCommit[] Gone(RepositoryItem item, Reading? reading) =>
+        reading?.Missing?.Commits.Where(missing => !state.IsNotNeeded(item, missing.Commit.Id)).ToArray() ?? [];
 
     private static bool IsFailure(Exception ex) =>
         ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException or GitException;
@@ -219,7 +302,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     private void Show()
     {
         var followers = Followers().ToArray();
-        var late = 0;
+        var (late, lacking, cannotCheck) = (0, 0, false);
         var groups = new List<ReleaseGroup>();
         foreach (var workflow in state.Workflows)
         {
@@ -230,15 +313,21 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
                 var row = Row(item, workflow, Of(item, workflow));
                 var isLate = row.Cells.OfType<CountCell>().Any(cell => cell.IsLate);
                 if (isLate) late++;
-                if (FilterIndex != 1 || isLate) rows.Add(row);
+                var isLacking = ((NameCell)row.Cells[0]).Flag != null;
+                if (isLacking) lacking++;
+                cannotCheck |= Of(item, workflow)?.CannotCheck == true;
+                if (FilterIndex switch { 1 => isLate, 2 => isLacking, _ => true }) rows.Add(row);
             }
             if (rows.Count > 0) groups.Add(Group(workflow, rows));
         }
         Groups = groups;
 
-        (Filters[0].Count, Filters[1].Count) = (followers.Length, late);
+        (Filters[0].Count, Filters[1].Count, Filters[2].Count) = (followers.Length, late, lacking);
         EmptyText = groups.Count > 0 ? null
-            : followers.Length == 0 ? "No repository follows a workflow yet." : "No repository is past a limit.";
+            : followers.Length == 0 ? "No repository follows a workflow yet."
+            : FilterIndex == 1 ? "No repository is past a limit."
+            : cannotCheck ? "Missing commits are not checked with this Git. Settings > Git says which version is needed."
+            : "No repository is missing commits.";
         var loose = state.Repositories.Where(item => state.WorkflowOf(item) == null).Select(item => item.Name)
             .Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
         LooseTitle = loose.Length == 0 ? null
@@ -267,8 +356,8 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     private ReleaseRow Row(RepositoryItem item, Workflow workflow, Reading? reading)
     {
         var columns = ColumnCount(workflow);
-        var cells = new List<object> { new NameCell(item.Name, item.Path) };
         var found = reading?.State;
+        var cells = new List<object> { Named(item, workflow, reading) };
         if (reading?.Error is { } error) return Wide(new(error, reading.Detail));
         if (found != null && found.Remote == null) return Wide(new("No remote to compare with.", null));
         for (var i = 0; i < columns; i++) cells.Add(Cell(item, workflow, found, i));
@@ -282,6 +371,20 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
 
         // A message in place of the counts.
         ReleaseRow Wide(ErrorCell cell) => new(item, 0, [cells[0], cell]);
+    }
+
+    private NameCell Named(RepositoryItem item, Workflow workflow, Reading? reading)
+    {
+        var gone = Gone(item, reading);
+        var first = reading?.State?.Stages.FirstOrDefault(stage => stage.Branch != null)?.Branch;
+        var flag = gone.Length == 0 || first == null ? null
+            : $"{Plural(gone.Length, "commit", "commits")} not on {first}";
+        return new(item)
+        {
+            Flag = flag, FlagName = flag == null ? null : $"{item.Name}: {flag}",
+            Unchecked = reading?.MissingError, UncheckedDetail = reading?.MissingDetail,
+            IsSelected = _selected == (item.Path, MissingColumn)
+        };
     }
 
     private CountCell Cell(RepositoryItem item, Workflow workflow, ReleaseState? found, int column)
@@ -311,10 +414,23 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
 
     public void Select(CountCell cell)
     {
-        if (!IsIdle || !cell.HasCount) return;
-        _selected = (cell.Item.Path, cell.Column);
-        foreach (var other in Groups.SelectMany(g => g.Rows).SelectMany(r => r.Cells).OfType<CountCell>())
-            other.IsSelected = other.Item == cell.Item && other.Column == cell.Column;
+        if (cell.HasCount) Select(cell.Item, cell.Column);
+    }
+
+    public void SelectMissing(NameCell cell)
+    {
+        if (cell.Flag != null) Select(cell.Item, MissingColumn);
+    }
+
+    private void Select(RepositoryItem item, int column)
+    {
+        if (!IsIdle) return;
+        _selected = (item.Path, column);
+        foreach (var cell in Groups.SelectMany(g => g.Rows).SelectMany(r => r.Cells))
+        {
+            if (cell is CountCell count) count.IsSelected = count.Item == item && count.Column == column;
+            else if (cell is NameCell name) name.IsSelected = name.Item == item && column == MissingColumn;
+        }
         Details = null;
         ShowDetails();
     }
@@ -325,11 +441,17 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         var before = Details;
         Details = _selected is var (path, column)
             && Followers().FirstOrDefault(pair => pair.Item.Path == path) is ({ } item, { } workflow)
-            && Of(item, workflow)?.State is { } found && column < ColumnCount(workflow)
-                ? Describe(item, workflow, found, column, message ?? before?.Message) : null;
+            && Of(item, workflow) is { State: { } found } reading && column < ColumnCount(workflow)
+                ? column == MissingColumn
+                    ? DescribeMissing(item, workflow, reading, message ?? before?.Message)
+                    : Describe(item, workflow, found, column, message ?? before?.Message)
+                : null;
         if (before == null || Details == null || before.Item != Details.Item || before.Column != Details.Column) return;
         if (before.Asked != null && before.Asked == Details.Ready)
             (Details.Asked, Details.Question) = (before.Asked, before.Question);
+        if (before.IsPicking && Details.CanPick)
+            (Details.BranchName, Details.IsPicking, Details.NameProblem) = (before.BranchName, true, before.NameProblem);
+        if (message == null) Details.Skipped = before.Skipped;
         if (message == null) (Details.Problem, Details.ProblemDetail) = (before.Problem, before.ProblemDetail);
     }
 
@@ -401,7 +523,65 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
             Item = item, Column = column, From = from, To = to,
             Title = $"{item.Name}: {Plural(changes.Count, "commit", "commits")} waiting", Count = changes.Count,
             Commits = commits, More = more, Hint = hint, Action = action, Link = link, Ready = ready, Message = message,
-            CopyText = string.Join('\n', more == null ? copy : copy.Append(more))
+            CopyText = string.Join('\n', more == null ? copy : copy.Append(more)), CanCopy = true
+        };
+    }
+
+    // The commits of the earliest stage that has any the first stage lacks, and the ways to bring them back.
+    private ReleaseDetails? DescribeMissing(RepositoryItem item, Workflow workflow, Reading reading, string? message)
+    {
+        var found = reading.State!;
+        var first = found.Stages.FirstOrDefault(stage => stage.Branch != null);
+        if (first is not { Branch: { } to, Tip: { } toTip }) return null;
+        var gone = Gone(item, reading);
+        if (gone.Length == 0)
+            return message == null ? null : new()
+            {
+                Item = item, Column = MissingColumn, Title = $"{item.Name}: nothing missing", To = to,
+                From = found.Stages.Last(stage => stage.Branch != null).Branch!, Message = message
+            };
+
+        var at = gone.Min(missing => missing.Stage);
+        if (found.Stages[at] is not { Branch: { } from, Tip: { } fromTip }) return null;
+        var here = gone.Where(missing => missing.Stage == at).Select(missing => missing.Commit).ToArray();
+        var one = here.Length == 1;
+        var more = new List<string>();
+        if (gone.Length > here.Length)
+        {
+            var rest = gone.Length - here.Length;
+            var stages = gone.Select(missing => missing.Stage).Where(stage => stage != at).Distinct().ToArray();
+            var where = stages is [var only] ? found.Stages[only].Branch : "later stages";
+            more.Add($"{rest:N0} more {(rest == 1 ? "is" : "are")} on {where}.");
+        }
+        if (!reading.Missing!.Complete)
+            more.Add($"Only the newest {MissingCheck.Checked:N0} commits on each stage were checked.");
+
+        var web = found.Web;
+        var type = web == null ? null : HostLinks.TypeOf(web, state.Settings.Hosts);
+        var hint = (one ? "This change was" : "These changes were")
+            + $" made on {from} and never reached {to}, so a later release could undo {(one ? "it" : "them")}. "
+            + $"Merge {from} into {to} to keep {(one ? "it" : "them")}.";
+        string? action = null;
+        Uri? link = null;
+        StageMerge? ready = null;
+        if (workflow.MoveBy == MoveBy.DirectMerge)
+        {
+            action = $"Merge into {to}";
+            ready = new(found.Remote!, from, fromTip, to, toTip);
+        }
+        else if (web != null && type is { } host && (link = HostLinks.ReviewRequest(web, host, from, to)) != null)
+            action = $"Create {HostLinks.RequestName(host)}";
+        if (action == null) hint += " " + WhyNoLink(web, type, false);
+
+        return new()
+        {
+            Item = item, Column = MissingColumn, From = from, To = to,
+            Title = $"{item.Name}: {Plural(here.Length, "commit", "commits")} not on {to}", Count = here.Length,
+            Commits = here.Select(commit => new PendingRow(commit.Subject, $"{commit.Author} · {commit.ShortId}", commit.Id))
+                .ToArray(),
+            More = more.Count == 0 ? null : string.Join(' ', more), Hint = hint, Action = action, Link = link,
+            Ready = ready, Message = message, PickOnto = toTip, CanCopy = action == null,
+            CopyText = string.Join('\n', here.Select(commit => $"- {commit.Subject} ({commit.ShortId})"))
         };
     }
 
@@ -421,10 +601,64 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     }
 
     [RelayCommand]
+    private void NotNeeded(PendingRow row)
+    {
+        if (!IsIdle || Details is not { } details || row.Id is not { } id) return;
+        state.SetNotNeeded(details.Item, id, true);
+        Show();
+        ShowDetails($"Marked {id[..7]} as not needed on {details.To}.");
+        if (Details != null) Details.Skipped = id;
+    }
+
+    [RelayCommand]
+    private void UndoNotNeeded()
+    {
+        if (!IsIdle || Details is not { Skipped: { } id } details) return;
+        state.SetNotNeeded(details.Item, id, false);
+        details.Message = null;
+        details.Skipped = null;
+        Show();
+    }
+
+    [RelayCommand]
+    private void StartPick()
+    {
+        if (!IsIdle || Details is not { CanPick: true } details) return;
+        (details.Message, details.Problem, details.ProblemDetail, details.Skipped) = (null, null, null, null);
+        (details.Asked, details.Question, details.NameProblem) = (null, null, null);
+        // The oldest commit names the branch.
+        details.BranchName = $"cherry-pick/{details.Commits[^1].Id![..7]}";
+        details.IsPicking = true;
+    }
+
+    [RelayCommand]
+    private void CancelPick()
+    {
+        if (Details is { } details) details.IsPicking = false;
+    }
+
+    [RelayCommand]
+    private async Task PickAsync()
+    {
+        if (!IsIdle || Details is not { IsPicking: true, PickOnto: { } start } details || !state.IsTrusted(details.Item)
+            || state.WorkflowOf(details.Item) is not { } workflow) return;
+        var name = details.BranchName?.Trim() ?? "";
+        // A branch of a stage's name would put the commits straight on a stage.
+        details.NameProblem = !WorkflowRules.IsBranchName(name) || BranchPattern.IsPattern(name)
+            ? "Git does not allow a branch with that name."
+            : workflow.Stages.Any(stage => BranchPattern.Matches(stage.Branch, name))
+                ? $"{name} is a stage. Pick a new branch name." : null;
+        if (details.NameProblem != null) return;
+        details.IsPicking = false;
+        await CherryPick(details.Item, details.Commits.Select(commit => commit.Id!).Reverse().ToArray(), name, start);
+    }
+
+    [RelayCommand]
     private async Task ActAsync()
     {
         if (!IsIdle || Details is not { Action: not null } details || !state.IsTrusted(details.Item)) return;
         (details.Message, details.Problem, details.ProblemDetail) = (null, null, null);
+        details.Skipped = null;
         if (details.Link is { } link)
         {
             if (!await OpenLink(link)) details.Problem = "Cannot open the browser.";
@@ -464,9 +698,10 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         Show();
         if (Details is not { Ready: { } now } shown || shown.Item != item || shown.Column != details.Column) return;
         shown.Asked = now;
-        shown.Question = $"Merge {now.Source} into {now.Target} and push? "
-            + (shown.Count == 1 ? "The commit" : $"The {shown.Count:N0} commits")
-            + $" listed above will move, with any merge commits. {now.Source} is kept.";
+        var listed = shown.Count == 1 ? "commit" : $"{shown.Count:N0} commits";
+        shown.Question = $"Merge {now.Source} into {now.Target} and push? " + (shown.Column == MissingColumn
+            ? $"Everything on {now.Source} that {now.Target} lacks will move, including the {listed} listed above. "
+            : $"The {listed} listed above will move, with any merge commits. ") + $"{now.Source} is kept.";
     }
 
     [RelayCommand]

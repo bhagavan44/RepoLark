@@ -22,6 +22,11 @@ public class ReleaseFlowTests
             Reads++;
             return Task.FromResult(Found[repository.Name]());
         }
+
+        // What each repository lacks on its first stage. One that is not here lacks nothing.
+        public Dictionary<string, Func<MissingCheck?>> Lacking { get; } = [];
+        public Task<MissingCheck?> MissingCommitsAsync(Repository repository, ReleaseState state, CancellationToken token) =>
+            Task.FromResult(Lacking.TryGetValue(repository.Name, out var lacking) ? lacking() : MissingCheck.None);
     }
 
     private static string Folder(string name) => Path.Combine(Path.GetTempPath(), "RepoLark-tests", name);
@@ -73,23 +78,21 @@ public class ReleaseFlowTests
 
     private static MainWindow Open(Releases releases, Workflow environments, ThemePreference theme = ThemePreference.Light,
         int width = 1440, int height = 1110, List<Uri>? opened = null, List<string>? copied = null,
-        RemoteWorkTests.Sync? sync = null)
+        RemoteWorkTests.Sync? sync = null, WindowTests.Reader? reader = null, SettingsStore? settings = null)
     {
         string[] names = ["Orchard", "Meadow", "Valley", "Brook", "Docs"];
         var store = new Store
         {
             State = new() { Repositories = [.. names.Select(name => new SavedRepository(Folder(name), false, default))] }
         };
-        var settings = new SettingsStore
+        settings ??= new();
+        settings.State = settings.State with
         {
-            State = new()
-            {
-                Theme = theme,
-                Workflows = new([new(Folder("Orchard"), "w1"), new(Folder("Meadow"), "w1"),
-                    new(Folder("Valley"), "w1"), new(Folder("Brook"), "w2")])
-            }
+            Theme = theme,
+            Workflows = new([new(Folder("Orchard"), "w1"), new(Folder("Meadow"), "w1"),
+                new(Folder("Valley"), "w1"), new(Folder("Brook"), "w2")])
         };
-        var window = new MainWindow(new WindowTests.Reader(), store, settings,
+        var window = new MainWindow(reader ?? new WindowTests.Reader(), store, settings,
             workflows: new WorkflowScreenTests.Workflows { State = [environments, Trunk] })
         {
             Width = width, Height = height, ReleaseReader = releases, RemoteSync = sync ?? new RemoteWorkTests.Sync()
@@ -181,7 +184,7 @@ public class ReleaseFlowTests
             Assert.Equal("3 unreleased, Today | No release yet", Cells(window, "Brook"));
             Assert.Equal("1 repository without a workflow.", window.Releases.LooseTitle);
             Assert.Equal("Docs", window.Releases.LooseNames);
-            Assert.Equal([4, 1], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal([4, 1, 0], window.Releases.Filters.Select(f => f.Count));
 
             var panel = window.ReleaseFlow;
             Assert.True(panel.NoPick.IsVisible);
@@ -217,7 +220,7 @@ public class ReleaseFlowTests
             panel.Filters.SelectedIndex = 1;
             window.UpdateLayout();
             Assert.Equal("Orchard", Assert.Single(Assert.Single(window.Releases.Groups).Rows).Item.Name);
-            Assert.Equal([4, 1], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal([4, 1, 0], window.Releases.Filters.Select(f => f.Count));
             Assert.Equal(1, panel.Filters.SelectedIndex);
             panel.Filters.SelectedIndex = 0;
             window.UpdateLayout();
@@ -234,6 +237,192 @@ public class ReleaseFlowTests
             window.Shell.OpenSettings();
             window.Shell.ShowHome();
             Assert.True(panel.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static readonly string Hotfix = new('1', 40), OnQa = new('2', 40);
+
+    private static MissingCommit Missing(string id, int stage, string subject) =>
+        new(new(id, ["0"], "Robin", "2026-06-01", subject), stage);
+
+    // Orchard has one commit on qa and one on main that dev lacks.
+    private static Releases Lacking(Workflow environments)
+    {
+        var releases = Sample(environments);
+        releases.Lacking["Orchard"] = () => new(
+            [Missing(OnQa, 1, "fix: stop retrying requests that already succeeded"), Missing(Hotfix, 2, "fix: hotfix")], true);
+        return releases;
+    }
+
+    private static Button Flag(MainWindow window, string repository) => All<Button>(window.ReleaseFlow)
+        .Single(button => button.DataContext is NameCell cell && cell.Name == repository);
+
+    private static Button Skip(MainWindow window) => All<Button>(window.ReleaseFlow.Commits)
+        .Single(button => button.DataContext is PendingRow);
+
+    [AvaloniaTheory]
+    [InlineData(ThemePreference.Light)]
+    [InlineData(ThemePreference.Dark)]
+    public async Task MissingCommitsAreFlaggedListedAndCanBeMarkedNotNeeded(ThemePreference theme)
+    {
+        List<Uri> opened = [];
+        var environments = Environments();
+        var settings = new SettingsStore();
+        var window = Open(Lacking(environments), environments, theme, opened: opened, settings: settings);
+        try
+        {
+            await Loaded(window);
+            var panel = window.ReleaseFlow;
+            Assert.Equal([4, 1, 1], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal("2 commits not on dev", ((NameCell)Flag(window, "Orchard").DataContext!).Flag);
+            panel.Filters.SelectedIndex = 2;
+            window.UpdateLayout();
+            Assert.Equal("Orchard", Assert.Single(Assert.Single(window.Releases.Groups).Rows).Item.Name);
+            panel.Filters.SelectedIndex = 0;
+            window.UpdateLayout();
+
+            Click(window, Flag(window, "Orchard"));
+            Assert.Equal("Orchard: 1 commit not on dev", panel.DetailTitle.Text);
+            Assert.Equal(("qa", "dev"), (panel.DetailFrom.Text, panel.DetailTo.Text));
+            Assert.Equal("This change was made on qa and never reached dev, so a later release could undo it. "
+                + "Merge qa into dev to keep it.", panel.Hint.Text);
+            Assert.Equal("Create pull request", panel.Act.Content);
+            Assert.True(panel.Pick.IsVisible);
+            Assert.False(panel.Copy.IsVisible);
+            Assert.Contains("1 more is on main.", All<TextBlock>(panel.Panel).Select(text => text.Text));
+            WindowTests.Capture(window, $"{theme}-release-missing");
+            Click(window, panel.Act);
+            Assert.Equal("https://github.com/acme/orchard/compare/dev...qa?expand=1", Assert.Single(opened).AbsoluteUri);
+
+            // Marked as not needed, it goes, and the next stage's commits take its place.
+            Click(window, Skip(window));
+            Assert.Equal(("main", "dev"), (panel.DetailFrom.Text, panel.DetailTo.Text));
+            Assert.Equal($"Marked {OnQa[..7]} as not needed on dev.", panel.Note.Text);
+            Assert.Equal(new NotNeededCommit(Folder("Orchard"), OnQa), Assert.Single(settings.State.NotNeeded));
+            Assert.Equal("1 commit not on dev", ((NameCell)Flag(window, "Orchard").DataContext!).Flag);
+
+            Click(window, Skip(window));
+            Assert.Equal("Orchard: nothing missing", panel.DetailTitle.Text);
+            Assert.False(panel.Act.IsVisible);
+            Assert.False(panel.Pick.IsVisible);
+            Assert.Equal([4, 1, 0], window.Releases.Filters.Select(f => f.Count));
+
+            Click(window, panel.UndoSkip);
+            Assert.False(panel.UndoSkip.IsVisible);
+            Assert.False(panel.Note.IsVisible);
+            Assert.Equal("Orchard: 1 commit not on dev", panel.DetailTitle.Text);
+            Assert.Equal(new NotNeededCommit(Folder("Orchard"), OnQa), Assert.Single(settings.State.NotNeeded));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task MergingBackAsksFirst()
+    {
+        var environments = Environments(MoveBy.DirectMerge);
+        var sync = new RemoteWorkTests.Sync();
+        var window = Open(Lacking(environments), environments, height: 900, sync: sync);
+        try
+        {
+            await Loaded(window);
+            var panel = window.ReleaseFlow;
+            Click(window, Flag(window, "Orchard"));
+            Assert.Equal("Merge into dev", panel.Act.Content);
+            Click(window, panel.Act);
+            await WindowTests.WaitFor(() => window.Releases.IsIdle && panel.Question.IsVisible);
+            Assert.Equal("Merge qa into dev and push? Everything on qa that dev lacks will move, "
+                + "including the commit listed above. qa is kept.", panel.QuestionText.Text);
+            Assert.False(panel.Pick.IsVisible);
+            Assert.Empty(sync.Merges);
+
+            Click(window, panel.Confirm);
+            await WindowTests.WaitFor(() => window.Releases.IsIdle && panel.Note.Text == "Merged qa into dev and pushed.");
+            Assert.Equal(new StageMerge("origin", "qa", new string('b', 40), "dev", new string('a', 40)),
+                Assert.Single(sync.Merges));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemePreference.Light)]
+    [InlineData(ThemePreference.Dark)]
+    public async Task CherryPickMakesANewBranchInTheRepositorysTab(ThemePreference theme)
+    {
+        var environments = Environments();
+        // With its files given, the fake reads the same clean repository every time.
+        var reader = new WindowTests.Reader { Files = [] };
+        var window = Open(Lacking(environments), environments, theme, height: 900, reader: reader);
+        try
+        {
+            await Loaded(window);
+            var panel = window.ReleaseFlow;
+            Click(window, Flag(window, "Orchard"));
+            Click(window, panel.Pick);
+            Assert.True(panel.PickForm.IsVisible);
+            Assert.False(panel.Act.IsVisible);
+            Assert.False(panel.Pick.IsVisible);
+            Assert.Equal($"cherry-pick/{OnQa[..7]}", panel.BranchName.Text);
+            Assert.Equal("Creates it from dev, switches Orchard to it and applies the commit. Nothing is pushed.",
+                panel.PickText.Text);
+            WindowTests.Capture(window, $"{theme}-release-pick");
+
+            // A stage's name would put the commit straight on the stage.
+            panel.BranchName.Text = "main";
+            Click(window, panel.ConfirmPick);
+            Assert.Equal("main is a stage. Pick a new branch name.", panel.NameProblem.Text);
+            panel.BranchName.Text = "a..b";
+            Click(window, panel.ConfirmPick);
+            Assert.Equal("Git does not allow a branch with that name.", panel.NameProblem.Text);
+            Click(window, panel.CancelPick);
+            Assert.False(panel.PickForm.IsVisible);
+            Assert.Empty(reader.Writes);
+
+            Click(window, panel.Pick);
+            panel.BranchName.Text = "fix/hotfix";
+            Click(window, panel.ConfirmPick);
+            await WindowTests.WaitFor(() => window.ActiveView?.Workspace is { IsBusy: false, BarText.Text: { Length: > 0 } });
+            var workspace = window.ActiveView!.Workspace;
+            Assert.Equal($"pick {OnQa[..8]} onto fix/hotfix from aaaaaaaa", Assert.Single(reader.Writes));
+            Assert.Equal("Created fix/hotfix with 1 commit, and switched to it.", workspace.BarText.Text);
+            workspace.BarAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WindowTests.WaitFor(() => reader.Writes.Count == 2);
+            Assert.Equal("create undone fix/hotfix", reader.Writes[^1]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ACheckThatFailsOrCannotRunIsSaidSo()
+    {
+        var environments = Environments();
+        var releases = Sample(environments);
+        releases.Lacking["Orchard"] = () => throw new GitException("Git command failed.", "fatal: missing blob");
+        releases.Lacking["Meadow"] = () => null;
+        var window = Open(releases, environments);
+        try
+        {
+            await Loaded(window);
+            var texts = All<TextBlock>(window.ReleaseFlow.Groups).Select(text => text.Text).ToArray();
+            Assert.Single(texts, "Cannot check for missing commits.");
+            // The counts are still there.
+            Assert.StartsWith("5 for qa, 2 days |", Cells(window, "Orchard"));
+            window.ReleaseFlow.Filters.SelectedIndex = 2;
+            window.UpdateLayout();
+            Assert.Equal("Missing commits are not checked with this Git. Settings > Git says which version is needed.",
+                window.ReleaseFlow.EmptyMessage.Text);
         }
         finally
         {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using RepoLark.Core;
@@ -8,6 +9,85 @@ public sealed partial class GitReader : IReleaseReader
 {
     // Enough titles to tell what the next version should be, without reading a long history twice over.
     private const int TitlesRead = 10_000;
+
+    // Whether the first stage has a commit's change, by the first stage's commit and the commit. Two ids always
+    // give the same answer.
+    private readonly ConcurrentDictionary<(string First, string Commit), bool> _present = new();
+    private (string Executable, string Version)? _version;
+
+    // Tests raise it, to stand for an older Git.
+    internal Version TriesCommitsSince { get; set; } = GitVersions.TriesCommits;
+
+    public Task<MissingCheck?> MissingCommitsAsync(Repository trustedRoot, ReleaseState state, CancellationToken token) =>
+        Task.Run<MissingCheck?>(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            var version = _version is var (executable, read) && executable == Executable ? read : null;
+            if (version == null) _version = (Executable, version = await VersionAsync(token));
+            if (!GitVersions.ChecksMissingCommits(version, TriesCommitsSince)) return null;
+
+            // The first stage the repository has, and those after it.
+            var stages = state.Stages.Select((stage, index) => (stage.Tip, Index: index))
+                .Where(stage => stage.Tip != null).ToArray();
+            if (stages.Length < 2) return MissingCheck.None;
+            var first = stages[0].Tip!;
+            var tree = Encoding.ASCII.GetString(await RunAsync(root, token, "rev-parse", "--verify", first + "^{tree}")).Trim();
+            var missing = new List<MissingCommit>();
+            var tried = new HashSet<string>(StringComparer.Ordinal);
+            var complete = true;
+            foreach (var (tip, index) in stages.Skip(1))
+            {
+                // With the same content the first stage lacks nothing from this one.
+                if (await SameAsync(root, token, "diff", "--quiet", "--no-renames", "--no-ext-diff", "--no-textconv",
+                        "--ignore-submodules=none", first, tip!, "--")) continue;
+                var lines = Encoding.ASCII.GetString(await RunAsync(root, token, "rev-list", "--topo-order", "--parents",
+                        "--no-merges", $"--max-count={MissingCheck.Checked + 1}", $"{first}..{tip}", "--"))
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                if (lines.Length > MissingCheck.Checked) complete = false;
+                var candidates = new List<(string Id, string? Parent)>();
+                foreach (var line in lines.Take(MissingCheck.Checked))
+                {
+                    var ids = line.TrimEnd('\r').Split(' ');
+                    if (!ids.All(IsId)) throw new InvalidDataException();
+                    // A commit is listed once, under the earliest stage that has it.
+                    if (tried.Add(ids[0])) candidates.Add((ids[0], ids.Length > 1 ? ids[1] : null));
+                }
+                var found = await LackedAsync(root, first, tree, candidates, token);
+                if (found.Count == 0) continue;
+                var commits = await LogAsync(root, token, ["--no-walk=unsorted", .. found]);
+                var order = found.Select((id, i) => (id, i)).ToDictionary(pair => pair.id, pair => pair.i);
+                missing.AddRange(commits.OrderBy(commit => order[commit.Id]).Select(commit => new MissingCommit(commit, index)));
+            }
+            return new(missing, complete);
+        }, token);
+
+    // The candidates whose change the first stage lacks, in their order. Each is tried on it without touching any
+    // files: where the tree comes out unchanged, the change is there. One Git process tries them all.
+    private async Task<List<string>> LackedAsync(string root, string first, string tree,
+        IReadOnlyList<(string Id, string? Parent)> candidates, CancellationToken token)
+    {
+        // A commit without a parent has no change to carry over, so it is reported.
+        var asked = candidates.Where(c => c.Parent != null && !_present.ContainsKey((first, c.Id))).ToArray();
+        if (asked.Length > 0)
+        {
+            var input = Encoding.ASCII.GetBytes(string.Concat(asked.Select(c => $"{c.Parent} -- {first} {c.Id}\n")));
+            var output = await RunLimitedAsync(root, token, 16 * 1024 * 1024,
+                ["merge-tree", "--stdin", "--no-messages", "--name-only"], input: input);
+            // For each: whether it was clean, the tree, the files in conflict and then an empty field.
+            var fields = Encoding.UTF8.GetString(output).Split('\0');
+            var at = 0;
+            string Next() => at < fields.Length ? fields[at++] : throw new InvalidDataException();
+            foreach (var candidate in asked)
+            {
+                var status = Next();
+                var result = Next();
+                if (status is not ("0" or "1") || !IsId(result)) throw new InvalidDataException();
+                while (Next().Length > 0) { }
+                _present[(first, candidate.Id)] = status == "1" && result == tree;
+            }
+        }
+        return candidates.Where(c => c.Parent == null || !_present[(first, c.Id)]).Select(c => c.Id).ToList();
+    }
 
     public Task<ReleaseState> ReleaseStateAsync(Repository trustedRoot, Workflow workflow, CancellationToken token) =>
         Task.Run(async () =>

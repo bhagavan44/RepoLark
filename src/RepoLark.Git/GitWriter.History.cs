@@ -34,6 +34,44 @@ public sealed partial class GitWriter
         }
     }
 
+    public async Task<NewBranch> CherryPickToNewBranchAsync(Repository trustedRoot, IReadOnlyList<string> commits,
+        string name, string start, CancellationToken token)
+    {
+        // Git reads a name that starts with "-" as an option.
+        if (!WorkflowRules.IsBranchName(name) || BranchPattern.IsPattern(name))
+            throw new RefusedException($"Git does not allow a branch named {name}.");
+        if (commits.Count == 0 || !commits.Append(start).All(IsCommitId)) throw new InvalidDataException("Not a commit ID.");
+        var from = await ReadyAsync(trustedRoot, token);
+        var back = from["refs/heads/".Length..];
+        var existing = await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "refs/heads/" + name);
+        if (existing != null && existing != start) throw new RefusedException($"A branch named {name} already exists.");
+        if (name == back) throw new RefusedException($"{name} is the branch you are on.");
+        if (existing != null) await SwitchAsync(trustedRoot, name, token);
+        else
+            await RunAsync(trustedRoot, [], token, "switch", "--quiet", "--no-track", "--no-overwrite-ignore", "-c", name,
+                start);
+        try
+        {
+            await RunAsync(trustedRoot, [], token, ["cherry-pick", .. commits]);
+        }
+        catch (Exception ex) when (ex is GitException or OperationCanceledException)
+        {
+            var none = CancellationToken.None;
+            var conflict = (await OutputAsync(trustedRoot, none, "diff", "--name-only", "--diff-filter=U")).Length > 0;
+            if (conflict && ex is GitException)
+                throw new ConflictsException("This conflicts. Resolve the files under Changes, or abort there.", back);
+            // Nothing is under way when Git refused before it started.
+            if (await LineAsync(trustedRoot, none, "rev-parse", "--quiet", "--verify", "CHERRY_PICK_HEAD") != null)
+                await RunAsync(trustedRoot, [], none, "cherry-pick", "--abort");
+            await SwitchAsync(trustedRoot, back, none);
+            // Git deletes it only if it is still where it started.
+            await RunAsync(trustedRoot, [], none, "update-ref", "-d", "refs/heads/" + name, start);
+            throw;
+        }
+        var tip = await LineAsync(trustedRoot, CancellationToken.None, "rev-parse", "--verify", "HEAD");
+        return new(new(name, back, false), tip);
+    }
+
     // Stages the opposite of the commit and leaves committing it to the user.
     public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token)
     {
@@ -69,8 +107,15 @@ public sealed partial class GitWriter
     // Returns the branch HEAD is on.
     private async Task<string> ReadyToApplyAsync(Repository repository, Commit commit, CancellationToken token)
     {
-        if (commit.Id.Length is not (40 or 64) || !commit.Id.All(char.IsAsciiHexDigit))
-            throw new InvalidDataException("Not a commit ID.");
+        if (!IsCommitId(commit.Id)) throw new InvalidDataException("Not a commit ID.");
+        return await ReadyAsync(repository, token);
+    }
+
+    private static bool IsCommitId(string id) => id.Length is 40 or 64 && id.All(char.IsAsciiHexDigit);
+
+    // Nothing under way, nothing uncommitted and a branch checked out, which is returned.
+    private async Task<string> ReadyAsync(Repository repository, CancellationToken token)
+    {
         var root = Root(repository);
         foreach (var marker in new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply" })
         {
