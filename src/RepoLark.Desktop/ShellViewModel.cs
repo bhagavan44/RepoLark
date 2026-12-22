@@ -18,7 +18,7 @@ internal sealed class RepositoryTab(RepositoryItem item) : ShellTab
     public string CloseText => $"Close {Item.Name}";
 }
 
-internal sealed class ShellViewModel : ObservableObject
+internal sealed partial class ShellViewModel : ObservableObject
 {
     private ShellTab _activeTab;
     private bool _restoring;
@@ -46,6 +46,34 @@ internal sealed class ShellViewModel : ObservableObject
     public SettingsTab Settings { get; } = new();
     public ObservableCollection<ShellTab> Tabs { get; }
 
+    // The Workflows screen takes the home tab's place while it is open.
+    [ObservableProperty]
+    public partial bool ShowsWorkflows { get; private set; }
+
+    private ShellTab? _cameFrom;
+
+    public void OpenWorkflows()
+    {
+        if (ShowsWorkflows && ActiveTab == Home) return;
+        _cameFrom = ActiveTab;
+        ActiveTab = Home;
+        ShowsWorkflows = true;
+    }
+
+    // Back to where it was opened from.
+    public void CloseWorkflows()
+    {
+        ShowsWorkflows = false;
+        if (_cameFrom != null && Tabs.Contains(_cameFrom)) ActiveTab = _cameFrom;
+        _cameFrom = null;
+    }
+
+    public void ShowHome()
+    {
+        ShowsWorkflows = false;
+        ActiveTab = Home;
+    }
+
     public ShellTab ActiveTab
     {
         get => _activeTab;
@@ -54,6 +82,7 @@ internal sealed class ShellViewModel : ObservableObject
             var previous = _activeTab;
             // The strip clears its selection for a moment while tabs change.
             if (value == null || !SetProperty(ref _activeTab, value)) return;
+            if (value != Home) ShowsWorkflows = false;
             if (previous is RepositoryTab left) left.Item.IsActive = false;
             if (value is RepositoryTab entered) entered.Item.IsActive = true;
             Save();

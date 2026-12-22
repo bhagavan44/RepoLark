@@ -87,7 +87,8 @@ public partial class WorkspaceView
         var ahead = status.Ahead ?? 0;
         var remote = _refusal.Remote;
         if (behind > 0) _refusal = _refusal with { Behind = true };
-        var mayReplace = behind > 0 && ahead > 0 && MayReplace() && status.Upstream != _defaultBranch;
+        var mayReplace = behind > 0 && ahead > 0 && MayReplace() && status.Upstream != _defaultBranch
+            && ProtectedBranch(status) == null;
         // A list that is no longer what the remote has, or a question that may no longer be asked, is closed.
         if (_listed is { } open && (open.State.Head != status.Head || open.State.Behind != behind
                 || open.Confirming && !mayReplace))

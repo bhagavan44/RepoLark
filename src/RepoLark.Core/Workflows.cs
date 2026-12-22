@@ -27,6 +27,12 @@ public sealed record Workflow(string Id, string Name, IReadOnlyList<Stage> Stage
         && Release == other.Release;
 
     public override int GetHashCode() => HashCode.Combine(Id, Name);
+
+    // Whether a branch is one of the stages. Stage branches are never cleared out as merged.
+    public bool HasStage(string branch) => Stages.Any(stage => BranchPattern.Matches(stage.Branch, branch));
+
+    // Changes reach such a branch by review request only, so the remote will refuse a push to it.
+    public bool Protects(string branch) => MoveBy == MoveBy.ReviewRequest && HasStage(branch);
 }
 
 // The user's workflows, kept in a file of their own.
@@ -34,7 +40,7 @@ public interface IWorkflowStore
 {
     // Never throws for a missing or damaged file.
     IReadOnlyList<Workflow> Load();
-    // Throws InvalidDataException, and writes nothing, when a workflow cannot be used.
+    // Throws InvalidDataException, and writes nothing, when a new or changed workflow cannot be used.
     Task SaveAsync(IReadOnlyList<Workflow> workflows);
 }
 
@@ -113,12 +119,20 @@ public static partial class WorkflowRules
     }
 
     // The first problem anywhere in a set of workflows, saying which one has it. Null when all can be used.
-    public static string? CheckAll(IReadOnlyList<Workflow> workflows)
+    // Those in asBefore are not checked again, so one that was already wrong does not stop changes to the others.
+    public static string? CheckAll(IReadOnlyList<Workflow> workflows, IReadOnlyList<Workflow>? asBefore = null)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var workflow in workflows)
+        // The ones left as they were come first, so a clash is blamed on the one that changed.
+        foreach (var workflow in workflows.OrderBy(workflow => asBefore?.Contains(workflow) == true ? 0 : 1))
         {
+            if (asBefore?.Contains(workflow) == true)
+            {
+                names.Add(workflow.Name);
+                ids.Add(workflow.Id);
+                continue;
+            }
             if (Check(workflow) is [var problem, ..]) return $"{workflow.Name}: {problem.Message}";
             if (!names.Add(workflow.Name)) return $"Two workflows are called {workflow.Name}.";
             if (!ids.Add(workflow.Id)) return $"{workflow.Name}: another workflow has the same id.";

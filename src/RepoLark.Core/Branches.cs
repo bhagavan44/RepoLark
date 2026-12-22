@@ -31,3 +31,6 @@ public sealed record DeletedBranch(string Name, string Tip, IReadOnlyList<KeyVal
 
 // Where HEAD was before a switch: a branch, or a commit when it was detached.
 public sealed record BranchSwitch(string To, string From, bool Detached);
+
+// A branch made to move changes onto. Tip is the commit it started at, or null when there was none yet.
+public sealed record NewBranch(BranchSwitch Switched, string? Tip);

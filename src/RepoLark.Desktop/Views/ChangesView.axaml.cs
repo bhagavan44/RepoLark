@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -68,6 +71,73 @@ public partial class ChangesView : UserControl
 
     private void CommitAndPushClicked(object? sender, RoutedEventArgs e) => CommitRequested?.Invoke(true);
 
+    private string? _protected;
+
+    internal Func<string> SuggestBranch { get; set; } = () => "";
+
+    internal event Action<string>? NewBranchRequested;
+
+    // The notice for changes on a protected branch. Null takes it away. Current is the branch checked out.
+    internal void ShowProtected(string? branch, string? current)
+    {
+        if (branch != _protected) CloseNewBranch();
+        StayText.Text = $"Stay on {current}";
+        AutomationProperties.SetName(CancelBranch, StayText.Text);
+        _protected = branch;
+        ProtectedNotice.IsVisible = branch != null;
+        ShowProtectedText();
+    }
+
+    private void ShowProtectedText()
+    {
+        if (_protected == null) return;
+        const string why = "You can commit here, but the remote will refuse the push.";
+        // A short window has room for the first sentence only.
+        var brief = ChangePanel.Classes.Contains("short");
+        ProtectedText.Inlines!.Clear();
+        ProtectedText.Inlines.Add(new Run($"{_protected} is protected.") { FontWeight = FontWeight.SemiBold });
+        if (!brief) ProtectedText.Inlines.Add(new Run(" " + why));
+        ToolTip.SetTip(ProtectedText, brief ? why : null);
+    }
+
+    private void MoveClicked(object? sender, RoutedEventArgs e)
+    {
+        MoveChanges.IsVisible = false;
+        NewBranchForm.IsVisible = true;
+        ProtectedNotice.Classes.Set("naming", true);
+        NewBranchName.Text = SuggestBranch();
+        NewBranchName.Focus(NavigationMethod.Tab);
+        NewBranchName.SelectAll();
+    }
+
+    private void CreateClicked(object? sender, RoutedEventArgs e) => CreateNewBranch();
+
+    private void CreateNewBranch()
+    {
+        if (NewBranchName.Text?.Trim() is { Length: > 0 } name) NewBranchRequested?.Invoke(name);
+    }
+
+    private void CancelBranchClicked(object? sender, RoutedEventArgs e)
+    {
+        CloseNewBranch();
+        MoveChanges.Focus(NavigationMethod.Tab);
+    }
+
+    private void NewBranchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None) CreateNewBranch();
+        else if (e.Key == Key.Escape) CancelBranchClicked(sender, e);
+        else return;
+        e.Handled = true;
+    }
+
+    private void CloseNewBranch()
+    {
+        NewBranchForm.IsVisible = false;
+        MoveChanges.IsVisible = true;
+        ProtectedNotice.Classes.Set("naming", false);
+    }
+
     private void UpdateHunkButtons()
     {
         // While conflicts are open, only the panel beside the diff changes anything.
@@ -113,6 +183,7 @@ public partial class ChangesView : UserControl
         ChangePanel.Classes.Set("short", Bounds.Height < 400);
         CommitDescription.Height = Bounds.Height < 440 ? 34 : Bounds.Height < 520 ? 52 : 76;
         CommitProblem.DetailHeight = Bounds.Height < 520 ? 34 : 102;
+        ShowProtectedText();
     }
 
     internal WorkingChangesViewModel Model { get; } = new();

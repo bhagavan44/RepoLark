@@ -39,6 +39,8 @@ public partial class WorkspaceView : UserControl
         Branches.CleanupRequested += async () => await DeleteMergedAsync();
         WireConflicts();
         WireRefusal();
+        LocalView.SuggestBranch = SuggestBranch;
+        LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);

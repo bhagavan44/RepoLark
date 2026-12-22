@@ -19,7 +19,7 @@ public sealed partial class App : Application
             var days = settings.Load().KeepDiscardedDays;
             _ = Task.Run(() => discards.Purge(days));
             desktop.MainWindow = new MainWindow(store: new JsonWorkspaceStore(JsonWorkspaceStore.DefaultPath),
-                settings: settings, discards: discards);
+                settings: settings, discards: discards, workflows: new JsonWorkflowStore(JsonWorkflowStore.DefaultPath));
         }
 
         base.OnFrameworkInitializationCompleted();

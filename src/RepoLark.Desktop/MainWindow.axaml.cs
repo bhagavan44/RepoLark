@@ -32,11 +32,11 @@ public partial class MainWindow : Window
     private readonly IDiscardStore? _discards;
 
     internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null, ISettingsStore? settings = null,
-        IDiscardStore? discards = null)
+        IDiscardStore? discards = null, IWorkflowStore? workflows = null)
     {
         InitializeComponent();
         _discards = discards;
-        _state = new(store, settings);
+        _state = new(store, settings, workflows);
         _shell = new(_state);
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;
@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         WireRemote();
         WireFolders();
         WireSettings();
+        WireWorkflows();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
         {
@@ -67,7 +68,7 @@ public partial class MainWindow : Window
         _state.Repositories.CollectionChanged += (_, _) => ShowStatus();
         _shell.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ShellViewModel.ActiveTab)) ShowActiveTab();
+            if (e.PropertyName is nameof(ShellViewModel.ActiveTab) or nameof(ShellViewModel.ShowsWorkflows)) ShowActiveTab();
         };
         _shell.Tabs.CollectionChanged += (_, _) =>
         {
@@ -130,7 +131,8 @@ public partial class MainWindow : Window
         if (_shell.ActiveTab is RepositoryTab tab && _reader != null && !_views.ContainsKey(tab)) AddView(tab);
         var active = ActiveView;
         Settings.IsVisible = _shell.ActiveTab is SettingsTab;
-        Home.IsVisible = active == null && !Settings.IsVisible;
+        ShowWorkflows(_shell.ShowsWorkflows && _shell.ActiveTab == _shell.Home);
+        Home.IsVisible = active == null && !Settings.IsVisible && !Workflows.IsVisible;
         Workspaces.IsVisible = active != null;
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
@@ -163,10 +165,12 @@ public partial class MainWindow : Window
         view.Workspace.Item = tab.Item;
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
+        view.Workspace.AssignedTo = () => _state.WorkflowOf(tab.Item);
+        view.Workspace.DefaultTitles = () => _state.Settings.CommitTitles;
         view.Workspace.WhenDiverged = () => _state.Settings.WhenDiverged;
         view.Workspace.MayReplace = () => _state.Settings.AskToReplaceCommits;
         view.Workspace.IgnoreSpacing = _state.Settings.HideSpacingChanges;
-        view.Workspace.LocalView.Model.Titles = _state.Settings.CommitTitles;
+        view.Workspace.ApplyWorkflow();
         view.Workspace.Discards = _discards;
         view.Workspace.DiscardRules = () => (_state.Settings.AskBeforeDiscarding, _state.Settings.KeepDiscardedDays);
         view.Workspace.WrapChanged += wrap => _state.Settings = _state.Settings with { WrapLines = wrap };
@@ -197,6 +201,7 @@ public partial class MainWindow : Window
         var workspace = ActiveView?.Workspace;
         StatusBar.ShowRepository((_shell.ActiveTab as RepositoryTab)?.Item);
         StatusBar.ShowActivity(_shell.ActiveTab is SettingsTab ? "Changes are saved as you make them"
+            : Workflows.IsVisible ? _setup.Status
             : workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
         StatusBar.ShowOpenCount(_state.Repositories.Count(r => r.IsOpen), _state.Repositories.Count);
     }
@@ -230,8 +235,7 @@ public partial class MainWindow : Window
         foreach (var view in _views.Values)
         {
             view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;
-            view.Workspace.LocalView.Model.Titles = settings.CommitTitles;
-            view.Workspace.ShowRefusal();
+            view.Workspace.ApplyWorkflow();
         }
         ShowSidebar(settings.SidebarCollapsed);
         UpdateMenu();
@@ -275,6 +279,7 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         if (ActiveView is { } view) view.Workspace.Reload();
+        else if (Workflows.IsVisible) OpenWorkflowScreen();
         else
         {
             RefreshRepositories(_state.Repositories);

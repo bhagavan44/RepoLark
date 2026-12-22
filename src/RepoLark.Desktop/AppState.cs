@@ -171,12 +171,15 @@ internal sealed class AppState
 
     private readonly IWorkspaceStore? _store;
     private readonly ISettingsStore? _settingsStore;
+    private readonly IWorkflowStore? _workflowStore;
     private AppSettings _settings;
 
-    public AppState(IWorkspaceStore? store = null, ISettingsStore? settings = null)
+    public AppState(IWorkspaceStore? store = null, ISettingsStore? settings = null, IWorkflowStore? workflows = null)
     {
         _store = store;
         _settingsStore = settings;
+        _workflowStore = workflows;
+        Workflows = workflows?.Load() ?? [];
         // Settings first: reading them moves them out of the workspace file before anything saves it.
         _settings = settings?.Load() ?? new();
         var saved = store?.Load() ?? new();
@@ -210,6 +213,41 @@ internal sealed class AppState
     }
 
     public event Action? SettingsChanged;
+
+    public IReadOnlyList<Workflow> Workflows { get; private set; }
+
+    public event Action? WorkflowsChanged;
+
+    // The workflow a repository follows, or null.
+    public Workflow? WorkflowOf(RepositoryItem item) => Workflows.FirstOrDefault(workflow =>
+        workflow.Id == _settings.Workflows.FirstOrDefault(a => SamePath(a.Repository, item.Path))?.Workflow);
+
+    // A repository follows one workflow or none.
+    public void Assign(RepositoryItem item, string? workflow)
+    {
+        var others = _settings.Workflows.Where(a => !SamePath(a.Repository, item.Path));
+        Settings = _settings with
+        {
+            Workflows = new(workflow == null ? others : others.Append(new(item.Path, workflow)))
+        };
+    }
+
+    // The caller keeps out what cannot be used: the store refuses to write it.
+    public async void SetWorkflows(IReadOnlyList<Workflow> workflows)
+    {
+        if (Workflows.SequenceEqual(workflows)) return;
+        Workflows = workflows.ToArray();
+        WorkflowsChanged?.Invoke();
+        if (_workflowStore == null) return;
+        try
+        {
+            await _workflowStore.SaveAsync(Workflows);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            SaveFailed?.Invoke();
+        }
+    }
 
     public ThemePreference Theme
     {

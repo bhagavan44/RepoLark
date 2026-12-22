@@ -176,8 +176,22 @@
                             Foreground="{DynamicResource Faint}" />
           </TextBox.InnerLeftContent>
         </TextBox>
-        <ListBox x:Name="SectionList" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section, Mode=TwoWay}"
-                 SelectionMode="Single" AutomationProperties.Name="Settings sections" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <ListBox x:Name="SectionList" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section, Mode=TwoWay}"
+                     SelectionMode="Single" AutomationProperties.Name="Settings sections" />
+            <!-- Workflows have a screen of their own. -->
+            <Border Height="1" Margin="12,10" Background="{DynamicResource Border}" />
+            <Button x:Name="WorkflowsLink" Classes="iconButton" Width="NaN" MinHeight="38" Padding="12,0" CornerRadius="7" FontSize="14"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Workflows"
+                    Command="{Binding OpenWorkflowsCommand}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Workflows" VerticalAlignment="Center" />
+                <local:LineIcon Grid.Column="1" Width="14" Height="14" Data="{x:Static local:Icons.ArrowRight}" />
+              </Grid>
+            </Button>
+          </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Border>
     <Panel Grid.Column="1">

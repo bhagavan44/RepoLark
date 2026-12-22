@@ -108,6 +108,10 @@ public interface IRepositoryWriter
     // Checks out a local branch, keeping uncommitted changes.
     Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token);
     Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token);
+    // Makes a branch at HEAD and switches to it. Uncommitted and staged changes come along.
+    Task<NewBranch> CreateBranchAsync(Repository trustedRoot, string name, CancellationToken token);
+    // Switches back and deletes the new branch, if nothing was committed on it.
+    Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token);
     Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
         IReadOnlyList<LocalBranch> branches, CancellationToken token);
     Task<IReadOnlyList<string>> RestoreBranchesAsync(Repository trustedRoot, IReadOnlyList<DeletedBranch> branches,

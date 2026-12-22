@@ -153,6 +153,63 @@ public class GitBranchTests
         if (detached) Assert.Equal(from, local.Run("rev-parse", "HEAD"));
     }
 
+    [Fact]
+    public async Task ANewBranchTakesTheChangesAndUndoRemovesIt()
+    {
+        using var remote = new RepositoryFixture();
+        using var local = new RepositoryFixture();
+        var root = Prepare(remote, local);
+        File.WriteAllText(Path.Combine(local.Root, "unpushed.txt"), "staged\n");
+        local.Run("add", "--", "unpushed.txt");
+        File.WriteAllText(Path.Combine(local.Root, "unpushed.txt"), "edited\n");
+        File.WriteAllText(Path.Combine(local.Root, "notes.txt"), "mine\n");
+        var status = local.Run("status", "--porcelain");
+        var head = local.Run("rev-parse", "HEAD");
+
+        var created = await Writer.CreateBranchAsync(root, "feature/moved", Token);
+        Assert.Equal(new NewBranch(new("feature/moved", "main", false), head), created);
+        Assert.Equal("feature/moved", local.Run("branch", "--show-current"));
+        Assert.Equal(status, local.Run("status", "--porcelain"));
+        Assert.Equal(head, local.Run("rev-parse", "HEAD"));
+        // It follows nothing, so the first push publishes it.
+        local.RunExpecting(1, "config", "branch.feature/moved.remote");
+
+        await Writer.UndoCreateBranchAsync(root, created, Token);
+        Assert.Equal("main", local.Run("branch", "--show-current"));
+        Assert.Equal("done main open", Branches(local));
+        Assert.Equal(status, local.Run("status", "--porcelain"));
+    }
+
+    [Theory]
+    [InlineData("open")]
+    [InlineData("two words")]
+    [InlineData("-f")]
+    [InlineData("release/*")]
+    public async Task ANewBranchNeedsAFreeNameThatGitAllows(string name)
+    {
+        using var remote = new RepositoryFixture();
+        using var local = new RepositoryFixture();
+        var root = Prepare(remote, local);
+
+        await Assert.ThrowsAsync<RefusedException>(() => Writer.CreateBranchAsync(root, name, Token));
+        Assert.Equal("main", local.Run("branch", "--show-current"));
+        Assert.Equal("done main open", Branches(local));
+    }
+
+    [Fact]
+    public async Task ANewBranchWithACommitOnItIsNotUndone()
+    {
+        using var remote = new RepositoryFixture();
+        using var local = new RepositoryFixture();
+        var root = Prepare(remote, local);
+        var created = await Writer.CreateBranchAsync(root, "moved", Token);
+        Commit(local, "later.txt", "later\n");
+
+        await Assert.ThrowsAsync<RefusedException>(() => Writer.UndoCreateBranchAsync(root, created, Token));
+        Assert.Equal("moved", local.Run("branch", "--show-current"));
+        Assert.Equal("done main moved open", Branches(local));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
