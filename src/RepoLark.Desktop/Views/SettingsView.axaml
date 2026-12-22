@@ -78,9 +78,75 @@
                 AutomationProperties.Name="{Binding ButtonName}" />
       </Grid>
     </DataTemplate>
-    <DataTemplate DataType="local:TextRow">
+    <DataTemplate DataType="local:SwitchRow">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="{Binding Label}" />
+          <TextBlock Classes="help" Text="{Binding Help}" />
+        </StackPanel>
+        <ToggleButton Grid.Column="1" Classes="switch" IsChecked="{Binding On, Mode=TwoWay}" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding Label}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="local:InputRow">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Width="260" Text="{Binding Value, Mode=TwoWay}" LostFocus="Commit"
+                 AutomationProperties.Name="{Binding Label}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding CommitCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="local:IdentityFormRow">
+      <StackPanel Spacing="10">
+        <Button HorizontalAlignment="Left" Command="{Binding ChooseCommand}" IsVisible="{Binding !IsOpen}"
+                AutomationProperties.Name="Add identity">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <local:LineIcon Width="13" Height="13" Data="{x:Static local:Icons.Plus}" />
+            <TextBlock Text="Add identity" />
+          </StackPanel>
+        </Button>
+        <StackPanel Spacing="10" IsVisible="{Binding IsOpen}">
+          <TextBlock Classes="label" Text="{Binding Folder}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <TextBox Width="220" PlaceholderText="Name" Text="{Binding Name, Mode=TwoWay}" AutomationProperties.Name="Name for this folder" />
+            <TextBox Width="260" PlaceholderText="Email" Text="{Binding Email, Mode=TwoWay}" AutomationProperties.Name="Email for this folder" />
+            <Button Classes="primary" MinHeight="32" Content="Add" Command="{Binding AddCommand}" />
+            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="local:HostRow">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="{Binding Label}" />
+          <TextBlock Classes="help" Text="{Binding Help}" />
+        </StackPanel>
+        <ComboBox Grid.Column="1" Width="160" PlaceholderText="Choose type" ItemsSource="{Binding Options}"
+                  SelectedIndex="{Binding Selected, Mode=TwoWay}" AutomationProperties.Name="{Binding TypeName}" />
+        <Button Grid.Column="2" Content="Remove" Command="{Binding Remove}" IsVisible="{Binding CanRemove}"
+                AutomationProperties.Name="{Binding RemoveName}" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="local:AddHostRow">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <TextBox Width="260" PlaceholderText="git.example.com" Text="{Binding Address, Mode=TwoWay}" AutomationProperties.Name="Host address">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button Content="Add host" Command="{Binding AddCommand}" />
+      </WrapPanel>
+    </DataTemplate>
+    <DataTemplate DataType="local:TextRow">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="{Binding Label}" />
+          <TextBlock Classes="help" Text="{Binding Help}" IsVisible="{Binding Help, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
         <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>

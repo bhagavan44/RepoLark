@@ -16,13 +16,33 @@ public static class RemoteHost
         return host.Length > 1 ? host.ToLowerInvariant() : null;
     }
 
-    public static string Describe(string? host) => host switch
+    // The kind of the public hosts, known by name.
+    public static HostType? Recognize(string host) => host switch
     {
-        null => "Local only",
-        _ when host.StartsWith("github.", StringComparison.Ordinal) || host.EndsWith(".github.com", StringComparison.Ordinal) => "GitHub",
-        _ when host.StartsWith("gitlab.", StringComparison.Ordinal) || host.EndsWith(".gitlab.com", StringComparison.Ordinal) => "GitLab",
-        "dev.azure.com" or "ssh.dev.azure.com" => "Azure DevOps",
-        _ when host.EndsWith(".visualstudio.com", StringComparison.Ordinal) => "Azure DevOps",
-        _ => host
+        _ when host.StartsWith("github.", StringComparison.Ordinal) || host.EndsWith(".github.com", StringComparison.Ordinal) => HostType.GitHub,
+        _ when host.StartsWith("gitlab.", StringComparison.Ordinal) || host.EndsWith(".gitlab.com", StringComparison.Ordinal) => HostType.GitLab,
+        "dev.azure.com" or "ssh.dev.azure.com" => HostType.AzureDevOps,
+        _ when host.EndsWith(".visualstudio.com", StringComparison.Ordinal) => HostType.AzureDevOps,
+        "bitbucket.org" => HostType.Bitbucket,
+        _ => null
     };
+
+    public static string Name(HostType type) => type == HostType.AzureDevOps ? "Azure DevOps" : type.ToString();
+
+    // The user's type for a host wins over the name. A host of no known kind is named by its address.
+    public static string Describe(string? host, IReadOnlyList<HostSetting>? own = null)
+    {
+        if (host == null) return "Local only";
+        var chosen = own?.FirstOrDefault(entry => entry.Address == host)?.Type;
+        var type = chosen is null or HostType.Other ? Recognize(host) : chosen;
+        return type is { } known ? Name(known) : host;
+    }
+
+    // The host of an address as typed: a name, or any remote URL. Null when it is neither.
+    public static string? FromAddress(string address)
+    {
+        address = address.Trim();
+        if (address.Contains("://") || address.Contains('@')) return FromUrl(address);
+        return Uri.CheckHostName(address) is UriHostNameType.Unknown ? null : address.ToLowerInvariant();
+    }
 }

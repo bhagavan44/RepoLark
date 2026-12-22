@@ -57,6 +57,100 @@ internal sealed partial class ChoiceRow(AppState state, string label, IReadOnlyL
     }
 }
 
+// An on/off switch whose value lives outside the settings file.
+internal sealed partial class SwitchRow(string label, string? help, Func<bool, Task> write) : SettingRow(label, help)
+{
+    private bool _on;
+
+    public bool On
+    {
+        get => _on;
+        set
+        {
+            if (SetProperty(ref _on, value)) _ = write(value);
+        }
+    }
+
+    // Shows what was read without writing it back.
+    public void Show(bool on) => SetProperty(ref _on, on, nameof(On));
+}
+
+// A line of text that is saved when the user leaves it or presses Enter.
+internal sealed partial class InputRow(string label, Func<Task> save) : SettingRow(label)
+{
+    [ObservableProperty]
+    public partial string Value { get; set; } = "";
+
+    // What is saved now, so leaving an untouched box writes nothing.
+    public string Saved { get; private set; } = "";
+
+    public void Show(string value) => Value = Saved = value;
+
+    [RelayCommand]
+    private Task Commit() => Value.Trim() == Saved ? Task.CompletedTask : save();
+}
+
+// The form for a new folder identity. It appears once a folder is chosen.
+internal sealed partial class IdentityFormRow(Func<IdentityFormRow, Task> add) : SettingRow("Add identity")
+{
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpen))]
+    public partial string? Folder { get; set; }
+
+    public bool IsOpen => Folder != null;
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Email { get; set; } = "";
+
+    public Func<Task<string?>> Pick { get; set; } = () => Task.FromResult<string?>(null);
+
+    [RelayCommand]
+    private async Task Choose() => Folder = await Pick() ?? Folder;
+
+    [RelayCommand]
+    private Task Add() => add(this);
+
+    [RelayCommand]
+    private void Cancel() => (Folder, Name, Email) = (null, "", "");
+}
+
+// A host: its type, how many repositories use it, and Remove when the user added it.
+internal sealed class HostRow(string address, int repositories, HostType? type, Action<HostType?> choose, Action? remove)
+    : SettingRow(address, repositories == 1 ? "1 repository" : $"{repositories:N0} repositories")
+{
+    private static readonly HostType[] Types = Enum.GetValues<HostType>();
+
+    public IReadOnlyList<string> Options { get; } = Types.Select(RemoteHost.Name).ToArray();
+    public string TypeName => $"Type of {Label}";
+    public string RemoveName => $"Remove {Label}";
+    public bool CanRemove => remove != null;
+    public IRelayCommand Remove { get; } = new RelayCommand(() => remove?.Invoke());
+
+    public int Selected
+    {
+        get => type is { } chosen ? Array.IndexOf(Types, chosen) : -1;
+        set
+        {
+            if (value >= 0 && value != Selected) choose(Types[value]);
+        }
+    }
+}
+
+internal sealed partial class AddHostRow(Func<string, bool> add) : SettingRow("Add host")
+{
+    [ObservableProperty]
+    public partial string Address { get; set; } = "";
+
+    [RelayCommand]
+    private void Add()
+    {
+        if (add(Address)) Address = "";
+    }
+}
+
 // A line with something to do: a trusted repository, or an action on the settings.
 internal sealed class ActionRow(string label, string? help, string button, Func<Task> run) : SettingRow(label, help)
 {
@@ -137,16 +231,30 @@ internal sealed partial class SettingsViewModel : ObservableObject
             new("RepoLark", [new TextRow($"Version {version}")]),
             new("Your settings",
             [
-                new ActionRow("Export settings", "Leaves out trusted repositories.", "Export", ExportAsync),
+                new ActionRow("Export settings", "Leaves out trusted repositories, identities and the Git program.", "Export", ExportAsync),
                 new ActionRow("Import settings", "Never adds trust.", "Import", ImportAsync),
-                new ActionRow("Restore all settings", "Keeps your trusted repositories.", "Restore", RestoreAsync)
+                new ActionRow("Restore all settings", "Keeps your hosts, Git identities and trusted repositories.", "Restore", RestoreAsync)
             ])
         ];
-        Sections = new[] { "General", "Appearance", "Safety", "Shortcuts", "About" }
-            .Select(name => new SettingSection(name, () => name == "Safety" ? Trusted() : _fixed[name])).ToArray();
+        CreateGitRows();
+        _addHost = new(AddHost);
+        Sections = new[] { "General", "Appearance", "Git", "Hosts", "Safety", "Shortcuts", "About" }
+            .Select(name => new SettingSection(name, () => name switch
+            {
+                "Git" => GitGroups(),
+                "Hosts" => HostGroups(),
+                "Safety" => Trusted(),
+                _ => _fixed[name]
+            })).ToArray();
         Section = Sections[0];
+        var hosts = _state.Settings.Hosts;
         _state.SettingsChanged += () =>
         {
+            if (!hosts.Equals(_state.Settings.Hosts))
+            {
+                hosts = _state.Settings.Hosts;
+                ShowGroups();
+            }
             foreach (var row in _fixed.Values.SelectMany(groups => groups).SelectMany(group => group.Rows)) row.Refresh();
             OnPropertyChanged(nameof(Preview));
         };
@@ -191,9 +299,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
         if (value == null) return;
         Query = "";
         ShowGroups();
+        if (value.Name == "Git") _ = LoadGitAsync();
     }
 
-    partial void OnQueryChanged(string? value) => ShowGroups();
+    partial void OnQueryChanged(string? value)
+    {
+        ShowGroups();
+        // A search covers the Git settings too, so they have to be read.
+        if (!string.IsNullOrWhiteSpace(value) && _git == null) _ = LoadGitAsync();
+    }
 
     private void ShowGroups()
     {
@@ -248,7 +362,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     private Task RestoreAsync()
     {
-        Replace(new(), "Restored all settings");
+        // Hosts are the user's own list, not a preference.
+        Replace(new() { Hosts = _state.Settings.Hosts }, "Restored all settings");
         return Task.CompletedTask;
     }
 

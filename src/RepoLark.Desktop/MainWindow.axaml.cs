@@ -34,7 +34,14 @@ public partial class MainWindow : Window
         Home.DataContext = _shell.AllRepositories;
         WireTitleBar();
         WireSettings();
-        _state.SettingsChanged += ApplySettings;
+        var program = _state.Settings.GitPath;
+        _state.SettingsChanged += () =>
+        {
+            ApplySettings();
+            var before = program;
+            program = _state.Settings.GitPath;
+            FollowGitSetting(before);
+        };
         ApplySettings();
         _state.SaveFailed += () => StatusBar.Warn("Cannot save your settings. Changes apply until you close RepoLark.");
         _state.Repositories.CollectionChanged += (_, _) => ShowStatus();
@@ -186,23 +193,12 @@ public partial class MainWindow : Window
     private async void DetectGit(object? sender, EventArgs e)
     {
         if (_reader != null) return;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            var path = await Task.Run(GitReader.Discover, timeout.Token);
-            if (path == null) throw new FileNotFoundException();
-            var git = new GitReader(path);
-            StatusBar.VersionLabel.Text = $"Git {await git.VersionAsync(timeout.Token)}";
-            UseGit(git, new GitWriter(path));
+            await StartGitAsync();
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or OperationCanceledException)
+        catch (OperationCanceledException)
         {
-            // The home tab is all there is without Git, and adding a repository is what it cannot do.
-            Home.Problem.Text = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
-            Home.Problem.Detail = (ex as GitException)?.Detail;
-            _notice = "";
-            ShowStatus();
         }
     }
 
