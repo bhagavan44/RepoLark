@@ -1,0 +1,101 @@
+using System.Text;
+using RepoLark.Core;
+
+namespace RepoLark.Git;
+
+public sealed partial class GitWriter
+{
+    // Uncommitted changes come along. Git refuses, changing nothing, when the switch would write over them.
+    public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token)
+    {
+        var current = await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD");
+        var from = current ?? await LineAsync(trustedRoot, token, "rev-parse", "--verify", "HEAD")
+            ?? throw new RefusedException("There is no commit to come back to.");
+        await SwitchAsync(trustedRoot, branch, token);
+        return new(branch, from, current == null);
+    }
+
+    public async Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token)
+    {
+        if (await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD") != switched.To)
+            throw new RefusedException("Another branch has been checked out since, so nothing was changed.");
+        if (switched.Detached)
+            await RunAsync(trustedRoot, [], token, "switch", "--quiet", "--detach", "--no-overwrite-ignore", switched.From);
+        else await SwitchAsync(trustedRoot, switched.From, token);
+    }
+
+    // Deletes the local branches that are still as they were listed, still wholly on the base and not checked
+    // out. Returns those it deleted.
+    public async Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
+        IReadOnlyList<LocalBranch> branches, CancellationToken token)
+    {
+        if (!baseRef.StartsWith("refs/remotes/", StringComparison.Ordinal))
+            throw new InvalidDataException("The base must be a remote branch.");
+        var deleted = new List<DeletedBranch>();
+        foreach (var branch in branches)
+        {
+            token.ThrowIfCancellationRequested();
+            var name = "refs/heads/" + branch.Name;
+            if (await LineAsync(trustedRoot, token, "for-each-ref", "--format=%(objectname)%(worktreepath)", name)
+                    != branch.Tip
+                || !await ContainsAsync(trustedRoot, baseRef, branch.Tip, token))
+                continue;
+            var config = await BranchConfigAsync(trustedRoot, branch.Name, token);
+            // Git deletes the ref only if it still points at that commit.
+            await RunAsync(trustedRoot, [], token, "update-ref", "-d", name, branch.Tip);
+            deleted.Add(new(branch.Name, branch.Tip, config));
+            if (config.Count > 0)
+                await RunAsync(trustedRoot, [], CancellationToken.None, "config", "--local", "--remove-section",
+                    "branch." + branch.Name);
+        }
+        return deleted;
+    }
+
+    // Returns the branches it could not bring back because one of the same name exists again.
+    public async Task<IReadOnlyList<string>> RestoreBranchesAsync(Repository trustedRoot,
+        IReadOnlyList<DeletedBranch> branches, CancellationToken token)
+    {
+        var taken = new List<string>();
+        foreach (var branch in branches)
+        {
+            var name = "refs/heads/" + branch.Name;
+            if (await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", name) != null)
+            {
+                taken.Add(branch.Name);
+                continue;
+            }
+            // The empty old value means the ref must not exist.
+            await RunAsync(trustedRoot, [], token, "update-ref", name, branch.Tip, "");
+            foreach (var (key, value) in branch.Config)
+                await RunAsync(trustedRoot, [], CancellationToken.None, "config", "--local", "--add", key, value);
+        }
+        return taken;
+    }
+
+    private async Task<bool> ContainsAsync(Repository repository, string reference, string commit, CancellationToken token)
+    {
+        try
+        {
+            await RunAsync(repository, [], token, "merge-base", "--is-ancestor", commit, reference);
+            return true;
+        }
+        catch (GitException)
+        {
+            return false;
+        }
+    }
+
+    // The branch's own settings in the repository, such as what it follows.
+    private async Task<List<KeyValuePair<string, string>>> BranchConfigAsync(Repository repository, string branch,
+        CancellationToken token)
+    {
+        var output = await OutputAsync(repository, token, "config", "--local", "-z", "--list");
+        var prefix = $"branch.{branch}.";
+        return Encoding.UTF8.GetString(output).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Select(entry => entry.Split('\n', 2))
+            // A dot after the prefix would make it the setting of a branch whose name only starts the same.
+            .Where(entry => entry.Length == 2 && entry[0].StartsWith(prefix, StringComparison.Ordinal)
+                && !entry[0][prefix.Length..].Contains('.'))
+            .Select(entry => KeyValuePair.Create(entry[0], entry[1])).ToList();
+    }
+}

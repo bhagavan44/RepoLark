@@ -7,7 +7,7 @@ exactly what they are about to commit.
 Today you can track several local repositories, clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
 files. You can fetch, fast-forward pull, push and publish a branch from its tab.
-Merging, rebasing, checkout, discard and amend are not available yet.
+Merging, rebasing and amend are not available yet.
 
 ## Inspect a repository
 
@@ -122,10 +122,15 @@ Merging, rebasing, checkout, discard and amend are not available yet.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
-   **Branches** shows one tree of local branches, remote branches, tags and
-   submodules, with names such as `feat/login` grouped into folders. The current
-   branch's folders start open. **Stashes** lists stashes. Both have a filter.
-   Checkout is not available yet.
+   **Branches** lists local branches. The current one shows how it compares with
+   the branch it follows, and the others how they compare with the remote's
+   default branch. **Switch** checks one out and takes uncommitted changes along;
+   Git refuses, changing nothing, when that would write over a file. When local
+   branches are already merged into the default branch, **Delete merged branches**
+   removes them from this computer only. Both offer **Undo**. When the remote does
+   not record a default branch, nothing is offered for deletion. Remote branches,
+   tags and submodules follow in a tree. **Stashes** lists stashes. Both views
+   have a filter.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in
@@ -150,7 +155,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick or revert. RepoLark
+a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, or switch or delete branches. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

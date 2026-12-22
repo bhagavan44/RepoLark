@@ -116,8 +116,17 @@ public partial class WorkspaceView
     private async void BarActed(object? sender, RoutedEventArgs e)
     {
         var action = _barAction;
-        // A discard or an undo that has to wait for a running command keeps its button.
-        if (action == null || _operation != null) return;
+        // A command that changes things keeps the button for later.
+        if (action == null || _writing) return;
+        _barAction = null; // One press is enough.
+        // A read, such as the one that follows an outside change, is waited for.
+        await _reading;
+        if (!Bar.IsVisible) return; // Dismissed, or another repository was opened, while it read.
+        if (_operation != null)
+        {
+            _barAction = action;
+            return;
+        }
         HideBar();
         await action();
     }

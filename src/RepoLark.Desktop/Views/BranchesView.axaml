@@ -22,8 +22,53 @@
     <TextBlock Grid.Row="1" x:Name="NoRefs" Text="No branches or tags match the filter." IsVisible="{Binding NoMatches}"
                HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
     <ScrollViewer Grid.Row="1" Padding="20,12,20,16" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <local:ErrorNote x:Name="Problem" />
+        <Border x:Name="Cleanup" IsVisible="{Binding MergedText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                CornerRadius="9" Padding="14,10,10,10" Margin="0,0,0,10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock x:Name="MergedText" Text="{Binding MergedText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock x:Name="MergedNames" Text="{Binding MergedNames}" ToolTip.Tip="{Binding MergedNames}"
+                         Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="DeleteMerged" Content="Delete merged branches" VerticalAlignment="Center"
+                    IsEnabled="{Binding CanAct}" Click="CleanupClicked" />
+          </Grid>
+        </Border>
+        <ItemsControl x:Name="Locals" ItemsSource="{Binding Locals}" AutomationProperties.Name="Local branches">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:BranchRow">
+              <Border MinHeight="50" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,0"
+                      AutomationProperties.Name="{Binding Automation}">
+                <Grid ColumnDefinitions="*,Auto,96" ColumnSpacing="14">
+                  <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding ToolTip}" FontSize="14" FontWeight="Medium"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Comparison}" MaxWidth="320" FontFeatures="+tnum"
+                             ToolTip.Tip="{Binding Comparison}" Foreground="{DynamicResource Muted}"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="Current" IsVisible="{Binding IsCurrent}" FontWeight="SemiBold"
+                             Foreground="{DynamicResource AccentFg}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <!-- The tooltip stays readable when the button is off, to say where the branch is checked out. -->
+                  <Button Grid.Column="2" Classes="small" Content="Switch" IsVisible="{Binding ShowSwitch}"
+                          Click="SwitchClicked" HorizontalAlignment="Right" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding SwitchName}" ToolTip.Tip="{Binding ToolTip}"
+                          ToolTip.ShowOnDisabled="True">
+                    <Button.IsEnabled>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CanSwitch" />
+                        <Binding Path="$parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct" />
+                      </MultiBinding>
+                    </Button.IsEnabled>
+                  </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TreeView x:Name="Refs" ItemsSource="{Binding Roots}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  AutomationProperties.Name="Branches, remotes, tags and submodules">
+                  AutomationProperties.Name="Remotes, tags and submodules" Margin="0,12,0,0">
           <TreeView.Styles>
             <Style Selector="TreeViewItem" x:DataType="local:RefNode">
               <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -35,20 +80,16 @@
           </TreeView.Styles>
           <TreeView.DataTemplates>
             <TreeDataTemplate DataType="local:RefNode" ItemsSource="{Binding Children}">
-              <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
+              <Grid ColumnDefinitions="Auto,*" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
                     AutomationProperties.Name="{Binding Automation}">
                 <local:LineIcon Margin="0,0,6,0" Foreground="{DynamicResource Muted}" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Classes.section="{Binding IsSection}" />
-                <TextBlock Grid.Column="2" Text="Current" IsVisible="{Binding IsCurrent}" Margin="12,0,8,0" FontSize="11"
-                           FontWeight="SemiBold" Foreground="{DynamicResource AccentFg}" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Classes="small" Content="Checkout" IsVisible="{Binding CanCheckout}" IsEnabled="False"
-                        Margin="12,1,8,1" AutomationProperties.Name="{Binding ToolTip, StringFormat='Checkout {0}'}"
-                        ToolTip.Tip="Checkout is not available yet" ToolTip.ShowOnDisabled="True" />
               </Grid>
             </TreeDataTemplate>
           </TreeView.DataTemplates>
         </TreeView>
+      </StackPanel>
     </ScrollViewer>
   </Grid>
 </UserControl>
