@@ -41,8 +41,18 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public partial DateTimeOffset? LastCommit { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Description))]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Description), nameof(ProblemTip))]
     public partial string? Problem { get; set; }
+
+    // What Git said about the problem, when a Git command caused it.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProblemTip))]
+    public partial string? ProblemDetail { get; set; }
+
+    // The home row has no room for Git's text, so it sits in the tooltip.
+    public string? ProblemTip => string.IsNullOrEmpty(ProblemDetail) ? Problem : ProblemDetail;
+
+    partial void OnProblemChanged(string? value) => ProblemDetail = null;
 
     public string Subtitle => Status?.Branch ?? Problem ?? "";
     public bool IsDirty => Status?.Files.Count > 0;
@@ -183,6 +193,7 @@ internal sealed class AppState
             catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
             {
                 item.Problem = ex is DirectoryNotFoundException ? "Folder not found" : "Cannot read status";
+                item.ProblemDetail = (ex as GitException)?.Detail;
             }
             finally
             {

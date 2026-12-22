@@ -315,7 +315,7 @@ public sealed class GitReader(string executable) : IRepositoryReader
         }
 
         using var registration = token.Register(Stop);
-        var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
+        var errors = GitMessage.ReadAsync(process.StandardError.BaseStream);
         using var output = new MemoryStream();
         var buffer = new byte[65536];
         int size;
@@ -332,7 +332,7 @@ public sealed class GitReader(string executable) : IRepositoryReader
         }
         await Task.WhenAll(errors, process.WaitForExitAsync());
         token.ThrowIfCancellationRequested();
-        if (process.ExitCode != 0) throw new IOException("Git command failed.");
+        if (process.ExitCode != 0) throw new GitException("Git command failed.", await errors);
         return output.ToArray();
     }
 }

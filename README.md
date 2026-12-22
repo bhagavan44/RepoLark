@@ -73,8 +73,9 @@ exactly what they are about to commit.
 
 The sun or moon button switches between light and dark mode. The settings button
 beside it can also follow the system theme again. RepoLark remembers the choice.
-Errors appear next to the area that failed, and the status bar shows progress with
-a **Cancel** button. **Tab** moves between controls and the arrow keys move within
+Errors appear next to the area that failed, with Git's own message when a Git
+command caused them. RepoLark removes credentials from that message and never runs
+a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
 a list. The prototype is read-only and limits Git output to 16 MiB per command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 ## Run locally

@@ -173,7 +173,7 @@
                       <TextBlock Classes="cell" Text="{Binding Branch}" ToolTip.Tip="{Binding Branch}" FontSize="12"
                                  Foreground="{DynamicResource Text}"
                                  IsVisible="{Binding Branch, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <TextBlock Classes="cell" Text="{Binding Problem}" ToolTip.Tip="{Binding Problem}" FontSize="11"
+                      <TextBlock Classes="cell" Text="{Binding Problem}" ToolTip.Tip="{Binding ProblemTip}" FontSize="11"
                                  Foreground="{DynamicResource Deleted}"
                                  IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
