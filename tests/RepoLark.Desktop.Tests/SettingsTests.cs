@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -90,7 +91,7 @@ public class SettingsTests
         try
         {
             var model = Open(window, "Appearance");
-            var rows = model.Groups.SelectMany(group => group.Rows).Cast<ChoiceRow>().ToDictionary(row => row.Label);
+            var rows = model.Groups.SelectMany(group => group.Rows).OfType<ChoiceRow>().ToDictionary(row => row.Label);
             // Theme differs from its default in this test, and nothing else does.
             Assert.Equal(["Theme"], rows.Values.Where(row => row.IsChanged).Select(row => row.Label));
             Capture(window, $"{window.ActualThemeVariant.Key}-settings-appearance");
@@ -106,6 +107,20 @@ public class SettingsTests
             Assert.Equal(1.25, Assert.IsType<ScaleTransform>(window.Scaled.LayoutTransform).ScaleX);
             Assert.Equal(41, window.TitleBar.Bounds.Height);
             Capture(window, $"{window.ActualThemeVariant.Key}-settings-large");
+
+            // How diffs are drawn.
+            foreach (var name in new[] { "Wrap long lines", "Show spaces and tabs", "Hide changes that only affect spacing" })
+            {
+                var toggle = Named<ToggleButton>(window.Settings, name);
+                toggle.IsChecked = !toggle.IsChecked;
+            }
+            Assert.Equal((false, true, true),
+                (settings.State.WrapLines, settings.State.ShowSpaces, settings.State.HideSpacingChanges));
+            Assert.Equal((false, true), ((bool)window.Resources["CodeWrap"]!, (bool)window.Resources["CodeShowSpaces"]!));
+            Assert.Equal("→       return·session.Refresh();", model.Preview[^2].Code);
+            window.UpdateLayout();
+            Click(Named<Button>(window.Settings, "Reset Wrap long lines"));
+            Assert.True(settings.State.WrapLines);
 
             Named<ListBox>(window.Settings, "Theme").SelectedIndex = 0;
             Assert.Equal(ThemeVariant.Default, window.RequestedThemeVariant);

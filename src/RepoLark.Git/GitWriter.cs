@@ -20,11 +20,31 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
     public Task UnstageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token) =>
         PathsAsync(trustedRoot, files, 0, token, "reset", "--quiet");
 
+    public Task StageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token) =>
+        // A file Git does not know yet is one hunk, and only "add" applies the file's line ending rules to it.
+        file.Untracked || file.Code == ".A" ? StageAsync(trustedRoot, [file], token)
+            : HunkAsync(trustedRoot, file, hunk, staged: false, token);
+
+    public Task UnstageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token) =>
+        HunkAsync(trustedRoot, file, hunk, staged: true, token);
+
+    // Reads the diff again, so that only a hunk the file still has is applied, then changes the index alone.
+    private async Task HunkAsync(Repository repository, FileChange file, DiffHunk hunk, bool staged,
+        CancellationToken token)
+    {
+        Check([file.Path, file.OriginalPath ?? file.Path]);
+        var diff = await new GitReader(Executable).DiffBytesAsync(Root(repository), file, staged, ignoreSpacing: false, token);
+        var patch = PatchBuilder.Read(diff).Build(hunk, reverse: staged) ?? throw new StaleDiffException();
+        // The user's apply settings could rewrite spacing on the way into the index.
+        await RunAsync(repository, patch, token, ["-c", "apply.ignoreWhitespace=no", "apply", "--cached",
+            "--whitespace=nowarn", .. staged ? new[] { "--reverse" } : [], "-"]);
+    }
+
     // The message goes in on standard input, so none of it is read as an option.
     public Task CommitAsync(Repository trustedRoot, string message, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        return RunAsync(trustedRoot, message, token, "commit", "--quiet", "--file=-");
+        return RunAsync(trustedRoot, Encoding.UTF8.GetBytes(message), token, "commit", "--quiet", "--file=-");
     }
 
     // Paths go in on standard input, which has no length limit, and are never read as patterns.
@@ -35,20 +55,31 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
         if (files.Count == 0) return Task.CompletedTask;
         var paths = files.SelectMany(file => file.OriginalPath != null && file.Code[side] == 'R'
             ? new[] { file.OriginalPath, file.Path } : [file.Path]).ToArray();
-        // A name that is not valid UTF-8 cannot be passed back to Git as it was.
-        if (paths.Any(path => path.Length == 0 || path.Contains('\uFFFD') || path.Contains('\0')))
-            throw new InvalidDataException("A file name cannot be passed to Git.");
-        return RunAsync(repository, string.Join('\0', paths) + '\0', token,
+        Check(paths);
+        return RunAsync(repository, Encoding.UTF8.GetBytes(string.Join('\0', paths) + '\0'), token,
             ["--literal-pathspecs", .. command, "--pathspec-from-file=-", "--pathspec-file-nul"]);
     }
 
-    private Task RunAsync(Repository repository, string input, CancellationToken token, params string[] arguments) =>
+    // A name that is not valid UTF-8 cannot be passed back to Git as it was.
+    private static void Check(IEnumerable<string> paths)
+    {
+        if (paths.Any(path => path.Length == 0 || path.Contains('\uFFFD') || path.Contains('\0')))
+            throw new InvalidDataException("A file name cannot be passed to Git.");
+    }
+
+    private static string Root(Repository repository)
+    {
+        var root = repository.RootPath;
+        if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
+            throw new DirectoryNotFoundException("Select a Git working tree root.");
+        return root;
+    }
+
+    private Task RunAsync(Repository repository, byte[] input, CancellationToken token, params string[] arguments) =>
         Task.Run(async () =>
         {
             token.ThrowIfCancellationRequested();
-            var root = repository.RootPath;
-            if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
-                throw new DirectoryNotFoundException("Select a Git working tree root.");
+            var root = Root(repository);
             if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
                 throw new FileNotFoundException("Git Executable unavailable.");
 
@@ -60,7 +91,7 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
             var output = GitMessage.ReadAsync(process.StandardOutput.BaseStream);
             try
             {
-                await process.StandardInput.BaseStream.WriteAsync(Encoding.UTF8.GetBytes(input));
+                await process.StandardInput.BaseStream.WriteAsync(input);
                 process.StandardInput.Close();
             }
             catch (IOException)

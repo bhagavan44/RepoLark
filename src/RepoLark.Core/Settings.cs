@@ -40,6 +40,10 @@ public sealed record AppSettings
     public int InterfaceSize { get; init; } = 100;
     public int CodeTextSize { get; init; } = 12;
     public int TabWidth { get; init; } = 4;
+    // How diffs are drawn.
+    public bool WrapLines { get; init; } = true;
+    public bool ShowSpaces { get; init; }
+    public bool HideSpacingChanges { get; init; }
     public HostList Hosts { get; init; } = new();
     // Whether a fetch removes remote-tracking branches that were deleted on the remote.
     public bool PruneOnFetch { get; init; } = true;

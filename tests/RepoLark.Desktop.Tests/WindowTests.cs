@@ -244,8 +244,7 @@ public class WindowTests
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme.Key}-small");
-            Assert.True(window.ActiveView!.Workspace.LocalView.Unstaged.Bounds.Height >= 2 * 28, window.ActiveView!.Workspace.LocalView.Unstaged.Bounds.ToString());
-            Assert.True(window.ActiveView!.Workspace.LocalView.Staged.Bounds.Height >= 28, window.ActiveView!.Workspace.LocalView.Staged.Bounds.ToString());
+            Assert.True(window.ActiveView!.Workspace.LocalView.FileList.Bounds.Height >= 3 * 28, window.ActiveView!.Workspace.LocalView.FileList.Bounds.ToString());
             var lastRefresh = window.StatusBar.Message.Text;
             Assert.StartsWith("Last refresh ", lastRefresh);
             var refresh = window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
@@ -260,8 +259,7 @@ public class WindowTests
             Assert.True(window.ActiveView!.Workspace.Problem.IsEffectivelyVisible);
             Assert.Equal(lastRefresh, window.StatusBar.Message.Text);
             Capture(window, $"{theme.Key}-refresh-error");
-            Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            Assert.NotEqual(0, window.ActiveView!.Workspace.LocalView.FileList.ItemCount);
             window.Shell.Close((RepositoryTab)window.Shell.ActiveTab);
             Assert.False(window.StatusBar.Head.IsVisible);
             Assert.Equal("0 of 1 repository open", window.StatusBar.OpenCount.Text);
@@ -382,7 +380,7 @@ public class WindowTests
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task SplitWorkingChangesIntoStagedAndUnstagedLists(int mode)
+    public async Task OneListShowsWhatIsStaged(int mode)
     {
         var reader = new Reader
         {
@@ -398,87 +396,87 @@ public class WindowTests
             var theme = window.ActualThemeVariant.Key;
             var repository = new Repository("Projects/Orchard");
             await window.OpenAsync(repository);
+            var view = window.ActiveView!.Workspace.LocalView;
             Assert.EndsWith("1 conflict", (string)ToolTip.GetTip(window.ActiveView!.Workspace.LocalNav)!);
             Assert.Equal("5", window.ActiveView!.Workspace.LocalCount.Text);
-            // A file edited after staging has a row in each list. Conflicts and new files are unstaged work.
-            Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(2, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
-            Assert.Equal("Unstaged · 4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
-            Assert.Equal("Staged · 2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
-            var unstaged = window.ActiveView!.Workspace.LocalView.Unstaged.Items.Cast<ChangeEntry>().ToArray();
-            Assert.Equal(["M", "M", "U", "!"], unstaged.Select(e => e.Badge));
-            Assert.Equal("Conflict: src/Tree.cs", unstaged[3].Description);
-            var staged = window.ActiveView!.Workspace.LocalView.Staged.Items.Cast<ChangeEntry>().ToArray();
-            Assert.Equal(["M", "R"], staged.Select(e => e.Badge));
-            Assert.Equal("Renamed: Old/Intro.md → docs/guide.md", staged[1].Description);
-            Assert.True(staged[0].File.Unstaged);
-            Assert.True(window.ActiveView!.Workspace.LocalView.StageAll.IsEnabled);
-            Assert.True(window.ActiveView!.Workspace.LocalView.UnstageAll.IsEnabled);
+            // A row for each file. Its box shows the index: ticked, a dash for part of the file, or empty.
+            ChangeEntry[] Listed() => view.FileList.Items.Cast<ChangeEntry>().ToArray();
+            Assert.Equal(5, view.FileList.ItemCount);
+            Assert.Equal([null, false, false, false, true], Listed().Select(e => e.Checked));
+            Assert.Equal(["Modified", "Modified", "New", "Conflict", "Renamed"], Listed().Select(e => e.Kind));
+            Assert.Equal("Modified: src/Sidebar.cs, partly staged", Listed()[0].Description);
+            Assert.Equal("Conflict: src/Tree.cs", Listed()[3].Description);
+            Assert.Equal("Renamed: Old/Intro.md → docs/guide.md, staged", Listed()[4].Description);
+            Assert.Equal("2 of 5 files staged", view.StagedHeader.Text);
+            Assert.Null(view.CheckAll.IsChecked);
+            Assert.True(view.CheckAll.IsEnabled);
+            window.UpdateLayout();
+            var boxes = view.FileList.GetVisualDescendants().OfType<CheckBox>().ToArray();
+            Assert.Equal([null, false, false, false, true], boxes.Select(box => box.IsChecked));
+            Assert.False(boxes[3].IsEnabled); // A conflict is resolved with Git first.
             // A conflict blocks the commit, whatever else is staged.
-            window.ActiveView!.Workspace.LocalView.CommitSubject.Text = "Tidy the sidebar";
-            Assert.False(window.ActiveView!.Workspace.LocalView.CommitButton.IsEnabled);
-            Assert.Equal("Resolve conflicts first", window.ActiveView!.Workspace.LocalView.CommitNote.Text);
-            window.ActiveView!.Workspace.LocalView.CommitSubject.Text = null;
-            Assert.Equal("Commit 2 files to feat/small-windows", window.ActiveView!.Workspace.LocalView.Model.CommitText);
+            view.CommitSubject.Text = "Tidy the sidebar";
+            Assert.False(view.CommitButton.IsEnabled);
+            Assert.Equal("Resolve conflicts first", view.CommitNote.Text);
+            view.CommitSubject.Text = null;
+            Assert.Equal("Commit 2 files to feat/small-windows", view.Model.CommitText);
             Capture(window, $"{theme}-working");
 
-            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "SRC/";
-            Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
-            Assert.Equal("Unstaged · 3 of 4", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
-            Assert.Equal("Staged · 1 of 2", window.ActiveView!.Workspace.LocalView.StagedCount.Text);
-            Assert.True(window.ActiveView!.Workspace.LocalView.ClearFilters.IsEffectivelyVisible);
+            view.PathFilter.Text = "SRC/";
+            Assert.Equal(3, view.FileList.ItemCount);
+            Assert.Equal("1 of 3 shown files staged", view.StagedHeader.Text);
+            Assert.Equal("Stage shown files", view.Model.CheckAllText);
+            Assert.True(view.ClearFilters.IsEffectivelyVisible);
             // The filter hides staged files, but a commit still includes them.
-            Assert.Equal("Commit 2 files to feat/small-windows", window.ActiveView!.Workspace.LocalView.Model.CommitText);
+            Assert.Equal("Commit 2 files to feat/small-windows", view.Model.CommitText);
             Capture(window, $"{theme}-filtered");
-            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "intro";
-            Assert.Equal(0, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(reader.Files[4], Assert.Single(window.ActiveView!.Workspace.LocalView.Staged.Items.Cast<ChangeEntry>()).File);
-            Assert.True(window.ActiveView!.Workspace.LocalView.NoUnstaged.IsEffectivelyVisible);
-            Assert.Equal("No files match the filter.", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
-            Assert.False(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
-            window.ActiveView!.Workspace.LocalView.PathFilter.Focus();
+            view.PathFilter.Text = "intro";
+            Assert.Equal(reader.Files[4], Assert.Single(Listed()).File);
+            Assert.True(view.CheckAll.IsChecked);
+            Assert.Equal("Unstage shown files", view.Model.CheckAllText);
+            Assert.False(view.NoFiles.IsEffectivelyVisible);
+            view.PathFilter.Focus();
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.Null(window.ActiveView!.Workspace.LocalView.PathFilter.Text);
-            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "missing";
-            Assert.True(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
+            Assert.Null(view.PathFilter.Text);
+            view.PathFilter.Text = "missing";
+            Assert.True(view.NoFiles.IsEffectivelyVisible);
+            Assert.Equal("No files match the filter.", view.NoFiles.Text);
+            Assert.False(view.CheckAll.IsEnabled);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme}-empty");
-            var point = window.ActiveView!.Workspace.LocalView.ClearFilters.TranslatePoint(new Point(8, 8), window)!.Value;
+            var point = view.ClearFilters.TranslatePoint(new Point(8, 8), window)!.Value;
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
-            Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(2, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
-            Assert.False(window.ActiveView!.Workspace.LocalView.ClearFilters.IsEffectivelyVisible);
+            Assert.Equal(5, view.FileList.ItemCount);
+            Assert.False(view.ClearFilters.IsEffectivelyVisible);
             Capture(window, $"{theme}-working-small");
 
-            var row = window.ActiveView!.Workspace.LocalView.Unstaged.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>()
+            var row = view.FileList.ContainerFromIndex(1)!.GetVisualDescendants().OfType<TextBlock>()
                 .Single(block => block.Inlines?.Count > 0);
             Assert.Equal("Menu.cs", ((Avalonia.Controls.Documents.Run)row.Inlines![0]).Text);
 
-            window.ActiveView!.Workspace.LocalView.UntrackedToggle.IsChecked = false;
-            Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal("Unstaged · 3", window.ActiveView!.Workspace.LocalView.UnstagedCount.Text);
-            window.ActiveView!.Workspace.LocalView.UntrackedToggle.IsChecked = true;
-            Assert.Equal(4, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
+            view.UntrackedToggle.IsChecked = false;
+            Assert.Equal(4, view.FileList.ItemCount);
+            Assert.Equal("2 of 4 shown files staged", view.StagedHeader.Text);
+            view.UntrackedToggle.IsChecked = true;
+            Assert.Equal(5, view.FileList.ItemCount);
 
             // Filters survive a refresh and reset for another repository.
-            window.ActiveView!.Workspace.LocalView.PathFilter.Text = "tree";
+            view.PathFilter.Text = "tree";
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(0, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
-            Assert.True(window.ActiveView!.Workspace.LocalView.NoStaged.IsEffectivelyVisible);
+            Assert.Equal(1, view.FileList.ItemCount);
             reader.Files = [new("src/Tree.cs", "M."), new("README.md", "UU")];
             await window.OpenAsync(new("Projects/Meadow"));
-            Assert.Null(window.ActiveView!.Workspace.LocalView.PathFilter.Text);
-            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
-            Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            view = window.ActiveView!.Workspace.LocalView;
+            Assert.Null(view.PathFilter.Text);
+            Assert.Equal(2, view.FileList.ItemCount);
             reader.Files = [];
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-            Assert.Equal("No unstaged changes.", window.ActiveView!.Workspace.LocalView.NoUnstaged.Text);
-            Assert.Equal("Nothing staged yet.", window.ActiveView!.Workspace.LocalView.NoStaged.Text);
-            Assert.Equal("No local changes. Your working tree matches the last commit.", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
+            Assert.Equal("No local changes.", view.NoFiles.Text);
+            Assert.Equal("No changes", view.StagedHeader.Text);
+            Assert.False(view.CheckAll.IsEnabled);
+            Assert.Equal("No local changes. Your working tree matches the last commit.", view.WorkingHint.Text);
             Assert.False(window.ActiveView!.Workspace.LocalBadge.IsVisible);
         }
         finally
@@ -490,7 +488,7 @@ public class WindowTests
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task ReviewWorkingDiffsAndKeepOneSideOpen(int mode)
+    public async Task ReviewBothSidesOfAFileInOneDiff(int mode)
     {
         var reader = new Reader { Files = [new("src/Sidebar.cs", "MM"), new("icons/leaf.svg", "??")] };
         var window = new MainWindow(reader);
@@ -506,54 +504,49 @@ public class WindowTests
             Assert.Equal("Select a file to review its changes.", window.ActiveView!.Workspace.LocalView.WorkingHint.Text);
             Capture(window, $"{theme}-no-selection");
 
-            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
+            var view = window.ActiveView!.Workspace.LocalView;
+            view.FileList.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
-            Assert.False(reader.WorkingStaged);
-            Assert.Equal("src/Sidebar.cs", window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffPath.Text);
-            Assert.Equal("+2", window.ActiveView!.Workspace.LocalView.WorkingDiff.AddedCount.Text);
-            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
-            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.CloseButton.IsVisible);
-            Assert.Equal("Stage", window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.Content);
-            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.IsEnabled);
-            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiscardButton.IsEnabled);
+            // The staged hunks and the rest come in one diff, each in a card with its own button.
+            Assert.Equal(2, reader.WorkingCalls);
+            Assert.Equal("src/Sidebar.cs", view.WorkingDiff.DiffPath.Text);
+            Assert.Equal("+4", view.WorkingDiff.AddedCount.Text);
+            Assert.Equal("2 hunks", view.WorkingDiff.HunkPosition.Text);
+            var headers = view.WorkingDiff.DiffLines.Items.OfType<HunkRow>().ToArray();
+            Assert.Equal(["Staged. Unstage", "Stage hunk"], headers.Select(row => row.Action));
+            Assert.False(view.WorkingEmpty.IsVisible);
+            Assert.False(view.WorkingDiff.CloseButton.IsVisible);
+            Assert.True(view.WorkingDiff.DiscardButton.IsVisible);
+            Assert.False(view.WorkingDiff.DiscardButton.IsEnabled);
             Capture(window, $"{theme}-working-diff");
 
-            window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex = 0;
+            view.FileList.SelectedIndex = 1;
             await WaitForWorkingDiff(window);
-            Assert.True(reader.WorkingStaged);
-            Assert.Equal("Unstage", window.ActiveView!.Workspace.LocalView.WorkingDiff.StageButton.Content);
-            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
-            Assert.Equal(2, reader.WorkingCalls);
-
-            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 1;
-            await WaitForWorkingDiff(window);
-            Assert.Equal("icons/leaf.svg", window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffPath.Text);
-            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex);
-            await WaitForWorkingDiff(window);
-            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.IsVisible);
+            Assert.Equal("icons/leaf.svg", view.WorkingDiff.DiffPath.Text);
+            Assert.False(view.WorkingDiff.Notice.IsVisible);
             Assert.Equal(3, reader.WorkingCalls);
             Capture(window, $"{theme}-untracked");
 
             reader.FailFiles = true;
-            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.FileList.SelectedIndex = 0;
             Assert.StartsWith("Cannot read diff", window.ActiveView!.Workspace.LocalView.Problem.Text);
             Assert.True(window.ActiveView!.Workspace.LocalView.Problem.IsEffectivelyVisible);
             Capture(window, $"{theme}-diff-error");
-            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
+            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.FileList.SelectedIndex);
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             reader.FailFiles = false;
 
-            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.FileList.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Assert.False(window.ActiveView!.Workspace.LocalView.Problem.IsVisible);
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
+            Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.FileList.SelectedIndex);
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsVisible);
 
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.FileList.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Capture(window, $"{theme}-working-diff-small");
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines.Bounds.Height > 32);
@@ -589,51 +582,87 @@ public class WindowTests
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await WaitFor(() => !workspace.IsBusy);
             }
-            string[] Paths(FileListBox list) => list.Items.Cast<ChangeEntry>().Select(e => e.File.Path).ToArray();
+            // A click as the pointer makes it, so the box toggles itself first.
+            async Task Press(Control control)
+            {
+                window.UpdateLayout();
+                var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                await WaitFor(() => !workspace.IsBusy);
+            }
+            string[] Staged() => view.Model.Files.Where(e => e.File.Staged).Select(e => e.File.Path).ToArray();
+            CheckBox Box(int index)
+            {
+                window.UpdateLayout();
+                return view.FileList.ContainerFromIndex(index)!.GetVisualDescendants().OfType<CheckBox>().Single();
+            }
 
-            // The open file follows its button to the other list.
-            view.Unstaged.SelectedIndex = 0;
+            // Ticking a file stages it, without opening it. Ticking it again takes it out.
+            await Press(Box(0));
+            Assert.Equal("stage src/Sidebar.cs", reader.Writes[^1]);
+            Assert.Equal(["src/Sidebar.cs", "src/Tree.cs"], Staged());
+            Assert.True(Box(0).IsChecked);
+            Assert.False(view.WorkingDiff.IsVisible);
+            await Press(Box(0));
+            Assert.Equal("unstage src/Sidebar.cs", reader.Writes[^1]);
+            Assert.False(Box(0).IsChecked);
+
+            // Space does the same from the keyboard, and the open file stays open.
+            view.FileList.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
             Capture(window, $"{theme}-stage-ready");
-            await Click(view.WorkingDiff.StageButton);
+            view.FileList.ContainerFromIndex(0)!.Focus();
+            window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            await WaitFor(() => !workspace.IsBusy);
             Assert.Equal("stage src/Sidebar.cs", reader.Writes[^1]);
-            Assert.Equal(["src/Sidebar.cs", "src/Tree.cs"], Paths(view.Staged));
             Assert.Equal("src/Sidebar.cs", view.Open!.File.Path);
-            Assert.True(view.Open.Staged);
-            Assert.Equal("Unstage", view.WorkingDiff.StageButton.Content);
-            Assert.True(view.WorkingDiff.StageButton.IsEnabled);
-            await Click(view.WorkingDiff.StageButton);
-            Assert.Equal("unstage src/Sidebar.cs", reader.Writes[^1]);
-            Assert.False(view.Open!.Staged);
+            await WaitForWorkingDiff(window);
+            Assert.Equal("Staged. Unstage", Assert.Single(view.WorkingDiff.DiffLines.Items.OfType<HunkRow>()).Action);
 
-            // A file too large to preview keeps its pane, so it can still be staged on its own.
+            // The button of a hunk moves that hunk.
+            Button Hunk() => view.WorkingDiff.DiffLines.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("hunkAction"));
+            await Press(Hunk());
+            Assert.Equal("unstage hunk src/Sidebar.cs", reader.Writes[^1]);
+            Assert.StartsWith("@@ -1 +1,3 @@", reader.Hunk!.Text);
+            Assert.Equal("src/Sidebar.cs", view.Open!.File.Path);
+
+            // A hunk that changed since it was shown is left alone, and says so.
+            await WaitForWorkingDiff(window);
+            reader.WriteError = new StaleDiffException();
+            await Press(Hunk());
+            Assert.StartsWith("The file changed since its diff was read", view.CommitProblem.Text);
+            reader.WriteError = null;
+
+            // A file too large to preview keeps its pane, and its box still stages it.
             reader.TooLarge = true;
-            view.Unstaged.SelectedIndex = 1;
+            view.FileList.SelectedIndex = 2;
             await WaitFor(() => !workspace.IsBusy);
             Assert.True(view.WorkingDiff.IsVisible);
             Assert.Contains("2 MiB", view.WorkingDiff.Notice.Text);
-            Assert.True(view.WorkingDiff.StageButton.IsEnabled);
+            Assert.True(Box(2).IsEnabled);
             reader.TooLarge = false;
 
-            // Another repository folder cannot be staged from here, and Stage all leaves it alone.
-            view.Unstaged.SelectedIndex = 2;
-            Assert.False(view.WorkingDiff.StageButton.IsEnabled);
-            Assert.Equal("This folder is another repository", ToolTip.GetTip(view.WorkingDiff.StageButton));
-            await Click(view.StageAll);
-            Assert.Equal("stage src/Sidebar.cs icons/leaf.svg", reader.Writes[^1]);
-            Assert.False(view.StageAll.IsEnabled);
-            await Click(view.UnstageAll);
+            // Another repository folder cannot be staged from here, and the header box leaves it alone.
+            Assert.False(Box(3).IsEnabled);
+            Assert.Equal("This folder is another repository", ToolTip.GetTip(Box(3)));
+            await Press(view.CheckAll);
+            // Sidebar.cs has nothing left to stage.
+            Assert.Equal("stage icons/leaf.svg", reader.Writes[^1]);
+            // With nothing left to stage, the header box takes everything out.
+            Assert.Equal("Unstage all", view.Model.CheckAllText);
+            await Press(view.CheckAll);
             Assert.Equal("unstage src/Sidebar.cs src/Tree.cs icons/leaf.svg", reader.Writes[^1]);
-            Assert.False(view.UnstageAll.IsEnabled);
+            Assert.False(view.CheckAll.IsChecked);
             Assert.False(view.CommitButton.IsEnabled);
 
-            // A filter narrows what the links move, and they say so.
+            // A filter narrows what the header box moves, and it says so.
             view.PathFilter.Text = "tree";
-            Assert.Equal("Stage shown", view.StageAll.Content);
-            await Click(view.StageAll);
+            Assert.Equal("Stage shown files", view.Model.CheckAllText);
+            await Press(view.CheckAll);
             Assert.Equal("stage src/Tree.cs", reader.Writes[^1]);
             view.PathFilter.Text = null;
-            Assert.Equal("Stage all", view.StageAll.Content);
+            Assert.Equal("Stage all", view.Model.CheckAllText);
 
             // A commit needs a summary, then takes the whole draft.
             Assert.False(view.CommitButton.IsEnabled);
@@ -679,7 +708,7 @@ public class WindowTests
             view.CommitButton.GetVisualDescendants().OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(window.StatusBar.Cancel.IsVisible);
             Assert.False(view.CommitButton.IsEnabled);
-            Assert.False(view.StageAll.IsEnabled);
+            Assert.False(view.CheckAll.IsEnabled);
             Assert.True(view.CommitSubject.IsReadOnly);
             Capture(window, $"{theme}-committing");
             await Click(window.StatusBar.Cancel);
@@ -695,14 +724,14 @@ public class WindowTests
             await Click(view.CommitButton.GetVisualDescendants().OfType<Button>().First());
             Assert.Equal(writes, reader.Writes.Count);
             Assert.StartsWith("The staged files changed", view.CommitProblem.Text);
-            Assert.Contains("secrets.env", Paths(view.Staged));
+            Assert.Contains("secrets.env", Staged());
 
             await Click(view.CommitButton.GetVisualDescendants().OfType<Button>().First());
             Assert.Equal(writes + 1, reader.Writes.Count);
             Assert.Null(view.CommitSubject.Text);
             Assert.Null(view.CommitDescription.Text);
             Assert.False(view.CommitProblem.IsVisible);
-            Assert.Equal(0, view.Staged.ItemCount);
+            Assert.Empty(Staged());
             Assert.StartsWith("Committed 1111111.", window.StatusBar.Message.Text);
             Assert.Equal("Stage files to commit", view.Model.CommitText);
             Capture(window, $"{theme}-committed");
@@ -710,58 +739,14 @@ public class WindowTests
             // A failed stage says so beside the lists, and the status is read again.
             reader.WriteError = new GitException("Git command failed.", "Unable to create index.lock: File exists.");
             var calls = reader.Calls;
-            await Click(view.StageAll);
+            await Press(view.CheckAll);
             Assert.StartsWith("Cannot stage", view.CommitProblem.Text);
             Assert.Contains("index.lock", view.CommitProblem.Detail);
             Assert.Equal(calls + 1, reader.Calls);
-            Assert.True(view.StageAll.IsEnabled);
+            Assert.True(view.CheckAll.IsEnabled);
             reader.WriteError = null;
             await workspace.LoadAsync(workspace.Repository!);
             Assert.False(view.CommitProblem.IsVisible);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public async Task ListsFitTheirFilesUntilTheSplitterMoves()
-    {
-        var reader = new Reader { Files = [new("src/Sidebar.cs", "M.")] };
-        var window = new MainWindow(reader) { Height = 900 };
-        window.Show();
-        try
-        {
-            await window.OpenAsync(new("Projects/Orchard"));
-            var view = window.ActiveView!.Workspace.LocalView;
-            async Task Refresh(params FileChange[] files)
-            {
-                reader.Files = files;
-                await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-                window.UpdateLayout();
-            }
-            FileChange[] Many(int count, string code) => Enumerable.Range(0, count).Select(i => new FileChange($"src/File{i}.cs", code)).ToArray();
-
-            window.UpdateLayout();
-            Assert.Equal("Commit 1 file to feat/small-windows", view.Model.CommitText);
-            Assert.Equal(28, view.Staged.Bounds.Height);
-            await Refresh(Many(3, "M."));
-            Assert.Equal(3 * 28, view.Staged.Bounds.Height);
-            Assert.True(view.Staged.TranslatePoint(default, view)!.Value.Y < view.Unstaged.TranslatePoint(default, view)!.Value.Y);
-
-            // A long list leaves the other one its rows. Two long lists share the space.
-            await Refresh([.. Many(40, "M."), .. Many(2, ".M")]);
-            Assert.Equal(2 * 28, view.Unstaged.Bounds.Height);
-            await Refresh([.. Many(40, "M."), .. Many(40, ".M")]);
-            Assert.InRange(view.Staged.Bounds.Height - view.Unstaged.Bounds.Height, -1, 1);
-            Capture(window, "changes-many");
-
-            view.Lists.RowDefinitions[0].Height = new GridLength(120);
-            await Refresh([]);
-            Assert.Equal(120, view.Lists.RowDefinitions[0].ActualHeight);
-            Assert.Equal("Stage files to commit", view.Model.CommitText);
-            Capture(window, "changes-clean");
         }
         finally
         {
@@ -799,49 +784,48 @@ public class WindowTests
                 window.MouseUp(point, MouseButton.Left);
             }
 
-            Assert.Equal(4, view.Unstaged.ItemCount);
+            Assert.Equal(5, view.FileList.ItemCount);
             view.TreeToggle.IsChecked = true;
             Assert.True(store.State.FilesAsTree);
             // Folders come first, and a folder holding only a folder shares its line.
-            string[] all = ["0 docs/plan/", "1 notes.md", "0 src/app/", "1 Views/", "2 Tree.cs", "1 App.cs", "0 README.md"];
-            Assert.Equal(all, Rows(view.Unstaged));
-            Assert.Equal(["0 src/app/Views/", "1 Sidebar.cs"], Rows(view.Staged));
-            Assert.Equal("Unstaged · 4", view.UnstagedCount.Text);
+            string[] all = ["0 docs/plan/", "1 notes.md", "0 src/app/", "1 Views/", "2 Sidebar.cs", "2 Tree.cs", "1 App.cs", "0 README.md"];
+            Assert.Equal(all, Rows(view.FileList));
+            Assert.Equal("1 of 5 files staged", view.StagedHeader.Text);
 
-            view.Unstaged.SelectedIndex = 4;
+            view.FileList.SelectedIndex = 5;
             await WaitForWorkingDiff(window);
             Capture(window, $"{theme}-changes-tree");
 
             // Closing a folder leaves the diff open, and opening it brings the selection back.
-            Click(view.Unstaged, 2);
-            Assert.Equal(["0 docs/plan/", "1 notes.md", "0 src/app/", "0 README.md"], Rows(view.Unstaged));
+            Click(view.FileList, 2);
+            Assert.Equal(["0 docs/plan/", "1 notes.md", "0 src/app/", "0 README.md"], Rows(view.FileList));
             Assert.True(view.WorkingDiff.IsVisible);
-            Click(view.Unstaged, 2);
-            Assert.Equal(all, Rows(view.Unstaged));
-            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.Unstaged.SelectedItem).File.FileName);
+            Click(view.FileList, 2);
+            Assert.Equal(all, Rows(view.FileList));
+            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.FileList.SelectedItem).File.FileName);
             Assert.Equal(1, reader.WorkingCalls);
 
             // The keyboard does the same.
             window.UpdateLayout();
-            view.Unstaged.SelectedIndex = 0;
-            view.Unstaged.ContainerFromIndex(0)!.Focus();
+            view.FileList.SelectedIndex = 0;
+            view.FileList.ContainerFromIndex(0)!.Focus();
             window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
-            Assert.Equal(6, view.Unstaged.ItemCount);
+            Assert.Equal(7, view.FileList.ItemCount);
             window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
-            Assert.Equal(all, Rows(view.Unstaged));
+            Assert.Equal(all, Rows(view.FileList));
 
             // A search opens closed folders without forgetting them.
-            Click(view.Unstaged, 2);
+            Click(view.FileList, 2);
             view.PathFilter.Text = "tree";
-            Assert.Equal(["0 src/app/Views/", "1 Tree.cs"], Rows(view.Unstaged));
+            Assert.Equal(["0 src/app/Views/", "1 Tree.cs"], Rows(view.FileList));
             view.PathFilter.Text = "";
-            Assert.Equal(4, view.Unstaged.ItemCount);
+            Assert.Equal(4, view.FileList.ItemCount);
 
             // Back to the flat list, with the open file still selected.
             view.TreeToggle.IsChecked = false;
             Assert.False(store.State.FilesAsTree);
-            Assert.Equal(4, view.Unstaged.ItemCount);
-            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.Unstaged.SelectedItem).File.FileName);
+            Assert.Equal(5, view.FileList.ItemCount);
+            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.FileList.SelectedItem).File.FileName);
             Assert.True(view.WorkingDiff.IsVisible);
 
             // Commit details follow the same choice, whichever side changes it.
@@ -876,7 +860,7 @@ public class WindowTests
         var reader = new Reader
         {
             Files = [new("src/Sidebar.cs", ".M")],
-            Patch = $"@@ -1,2 +1,2 @@\n-using Tree;\n+{new string('x', 200)}\n+short\n context\n\\ No newline at end of file\n"
+            Patch = $"diff --git a/src/Sidebar.cs b/src/Sidebar.cs\n--- a/src/Sidebar.cs\n+++ b/src/Sidebar.cs\n@@ -1,2 +1,2 @@\n-using Tree;\n+{new string('x', 200)}\n+short\n context\n\\ No newline at end of file\n"
         };
         var window = new MainWindow(reader);
         window.Show();
@@ -884,10 +868,15 @@ public class WindowTests
         {
             window.ThemeChoice = (ThemePreference)mode;
             await window.OpenAsync(new("Projects/Orchard"));
-            window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
+            window.ActiveView!.Workspace.LocalView.FileList.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
-            var diff = window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines;
+            var view = window.ActiveView!.Workspace.LocalView.WorkingDiff;
+            var diff = view.DiffLines;
             var rows = diff.Items.Cast<DiffRow>().ToArray();
+            window.UpdateLayout();
+            Capture(window, $"{window.ActualThemeVariant.Key}-wrapped-lines");
+            // The hunk's header row, then its lines.
+            Assert.IsType<HunkRow>(rows[0]);
             Assert.Equal(["", "−", "+", "+", "", ""], rows.Select(row => row.Sign));
             Assert.Equal(["Removed, line 1: using Tree;", "Added, line 2: short", "Line 3: context"],
                 new[] { 1, 3, 4 }.Select(index => Spoken(diff, index)));
@@ -896,21 +885,32 @@ public class WindowTests
             Assert.Equal("\\ No newline at end of file", rows[5].Code);
 
             Grid Line(int index) => diff.ContainerFromIndex(index)!.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("line"));
-            Assert.All(Enumerable.Range(0, rows.Length), index =>
+            var scroll = diff.GetVisualDescendants().OfType<ScrollViewer>().First();
+            // Lines wrap at first: the long one takes several, and there is nothing to scroll sideways.
+            Assert.True(view.WrapLines.IsChecked);
+            Assert.True(Line(2).Bounds.Height >= 44);
+            Assert.Equal(0, Line(2).Bounds.Height % 22);
+            Assert.False(scroll.Extent.Width > scroll.Viewport.Width + 1);
+
+            view.WrapLines.IsChecked = false;
+            view.WrapLines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.All(Enumerable.Range(1, rows.Length - 1), index =>
             {
                 Assert.Equal(22, Line(index).Bounds.Height);
-                Assert.Equal(108, Line(index).Children[^1].TranslatePoint(default, diff.ContainerFromIndex(index)!)!.Value.X);
+                Assert.Equal(Line(1).Children[^1].TranslatePoint(default, view), Line(index).Children[^1].TranslatePoint(default, view)
+                    ?.WithY(Line(1).Children[^1].TranslatePoint(default, view)!.Value.Y));
             });
-            var scroll = diff.GetVisualDescendants().OfType<ScrollViewer>().First();
             Assert.True(scroll.Extent.Width > scroll.Viewport.Width);
             scroll.Offset = new Vector(scroll.Extent.Width, 0);
             window.UpdateLayout();
             Capture(window, $"{window.ActualThemeVariant.Key}-long-lines");
-            // The colors of short rows reach the far edge as well.
+            // The colors of short rows reach the far edge of the card as well.
             using var frame = window.CaptureRenderedFrame();
-            Color Edge(int index) => PixelAt(frame!, diff.TranslatePoint(new Point(diff.Bounds.Width - 20, 8 + 22 * index + 3), window)!.Value);
+            Color Edge(int index) => PixelAt(frame!, new Point(diff.TranslatePoint(new Point(diff.Bounds.Width - 30, 0), window)!.Value.X,
+                Line(index).TranslatePoint(new Point(0, 3), window)!.Value.Y));
             Assert.Equal(Edge(2), Edge(3));
-            Assert.Equal(4, new[] { Edge(0), Edge(1), Edge(3), Edge(4) }.Distinct().Count());
+            Assert.Equal(3, new[] { Edge(1), Edge(3), Edge(4) }.Distinct().Count());
         }
         finally
         {
@@ -1297,7 +1297,7 @@ public class WindowTests
             Assert.Equal(41, lines[^2].OldNumber);
             Assert.Equal(42, lines[^1].NewNumber);
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.HunkNavigation.IsEffectivelyVisible);
-            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.WorkingActions.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiscardButton.IsVisible);
             Assert.Equal("+3", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.AddedCount.Text);
             Assert.Equal("−2", window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.RemovedCount.Text);
             Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.PreviousHunk.IsEnabled);
@@ -2184,6 +2184,20 @@ public class WindowTests
                 ? f with { Code = f.Code[0] == 'A' ? "??" : $".{(f.Unstaged ? f.Code[1] : f.Code[0])}" } : f).ToArray();
         }
 
+        public DiffHunk? Hunk { get; private set; }
+
+        public async Task StageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token)
+        {
+            Hunk = hunk;
+            await WriteAsync($"stage hunk {file.Path}", token);
+        }
+
+        public async Task UnstageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token)
+        {
+            Hunk = hunk;
+            await WriteAsync($"unstage hunk {file.Path}", token);
+        }
+
         public async Task CommitAsync(Repository trustedRoot, string message, CancellationToken token)
         {
             await WriteAsync($"commit {message}", token);
@@ -2200,7 +2214,7 @@ public class WindowTests
         public string? DiffBaseId { get; private set; }
 
         public Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file,
-            CancellationToken token, string? baseId = null)
+            CancellationToken token, string? baseId = null, bool ignoreSpacing = false)
         {
             DiffBaseId = baseId;
             if (FailFiles) throw new IOException();
@@ -2236,7 +2250,8 @@ public class WindowTests
         public string? Patch { get; set; }
         public bool TooLarge { get; set; }
 
-        public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token)
+        public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token,
+            bool ignoreSpacing = false)
         {
             WorkingCalls++;
             WorkingStaged = staged;

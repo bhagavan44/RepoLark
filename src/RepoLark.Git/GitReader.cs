@@ -136,18 +136,31 @@ public sealed class GitReader(string executable) : IRepositoryReader
         return labels.ToDictionary(pair => pair.Key, pair => string.Join(" · ", pair.Value));
     }
 
-    public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token) =>
+    public Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token,
+        bool ignoreSpacing = false) =>
         Task.Run(async () =>
         {
             var root = ValidateRoot(trustedRoot);
             if (file.Untracked) return await NewFileDiffAsync(root, file.Path, token);
-            string[] paths = staged && file.OriginalPath != null ? [file.OriginalPath, file.Path] : [file.Path];
-            var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
-                ["--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "diff",
-                 .. staged ? new[] { "--cached", "-M" } : [], "-p", "--no-color", "--no-ext-diff", "--no-textconv",
-                 "--", .. paths]);
-            return Encoding.UTF8.GetString(output);
+            return Encoding.UTF8.GetString(await DiffBytesAsync(root, file, staged, ignoreSpacing, token));
         }, token);
+
+    // The staged or unstaged diff as Git writes it. The writer applies hunks of it, so the user's diff settings
+    // must not change its shape.
+    internal Task<byte[]> DiffBytesAsync(string root, FileChange file, bool staged, bool ignoreSpacing,
+        CancellationToken token)
+    {
+        string[] paths = staged && file.OriginalPath != null ? [file.OriginalPath, file.Path] : [file.Path];
+        return RunLimitedAsync(root, token, 2 * 1024 * 1024,
+            ["--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", .. Plain, "diff",
+             .. staged ? new[] { "--cached", "-M" } : [], .. Shape, .. ignoreSpacing ? new[] { "-w" } : [], "--", .. paths]);
+    }
+
+    private static readonly string[] Plain = ["-c", "diff.suppressBlankEmpty=false"];
+
+    private static readonly string[] Shape =
+        ["-p", "-U3", "--inter-hunk-context=0", "--src-prefix=a/", "--dst-prefix=b/", "--submodule=short",
+         "--no-color", "--no-ext-diff", "--no-textconv"];
 
     // Git has no diff for an untracked file, so compare it with nothing. Git does the reading, which shows a
     // symlink's target rather than following it out of the repository.
@@ -155,8 +168,8 @@ public sealed class GitReader(string executable) : IRepositoryReader
     {
         if (path.EndsWith('/')) return ""; // A nested repository is listed as a folder.
         var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
-            ["--no-optional-locks", "-c", "core.fsmonitor=false", "diff", "--no-index", "-p", "--no-color",
-             "--no-ext-diff", "--no-textconv", "--", "/dev/null", path == "-" ? "./-" : path], comparing: true);
+            ["--no-optional-locks", "-c", "core.fsmonitor=false", .. Plain, "diff", "--no-index", .. Shape, "--",
+             "/dev/null", path == "-" ? "./-" : path], comparing: true);
         return Encoding.UTF8.GetString(output);
     }
 
@@ -254,14 +267,15 @@ public sealed class GitReader(string executable) : IRepositoryReader
     }
 
     public Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,
-        string? baseId = null) =>
+        string? baseId = null, bool ignoreSpacing = false) =>
         Task.Run(async () =>
         {
             var root = ValidateRoot(trustedRoot);
             string[] paths = file.OriginalPath == null ? [file.Path] : [file.OriginalPath, file.Path];
             var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
-                ["--literal-pathspecs", "diff-tree", "--root", "-r", "--no-commit-id", "-p", "-M",
-                 "--no-color", "--no-ext-diff", "--no-textconv", .. Revisions(commit, baseId), "--", .. paths]);
+                ["--literal-pathspecs", .. Plain, "diff-tree", "--root", "-r", "--no-commit-id", "-p", "-M",
+                 "--no-color", "--no-ext-diff", "--no-textconv", .. ignoreSpacing ? new[] { "-w" } : [],
+                 .. Revisions(commit, baseId), "--", .. paths]);
             return Encoding.UTF8.GetString(output);
         }, token);
 

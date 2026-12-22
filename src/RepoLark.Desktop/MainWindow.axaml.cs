@@ -158,6 +158,8 @@ public partial class MainWindow : Window
         view.Workspace.Item = tab.Item;
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
+        view.Workspace.IgnoreSpacing = _state.Settings.HideSpacingChanges;
+        view.Workspace.WrapChanged += wrap => _state.Settings = _state.Settings with { WrapLines = wrap };
         view.Workspace.ListFilesAsTree(_state.FilesAsTree);
         view.Workspace.FilesAsTreeChanged += tree =>
         {
@@ -213,6 +215,9 @@ public partial class MainWindow : Window
         Resources["CodeLineHeight"] = Math.Round(settings.CodeTextSize * 22 / 12.0);
         Resources["CodeNumberWidth"] = Math.Round(settings.CodeTextSize * 3.0);
         Resources["CodeTabWidth"] = settings.TabWidth;
+        Resources["CodeWrap"] = settings.WrapLines;
+        Resources["CodeShowSpaces"] = settings.ShowSpaces;
+        foreach (var view in _views.Values) view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;
         ShowSidebar(settings.SidebarCollapsed);
         UpdateMenu();
     }

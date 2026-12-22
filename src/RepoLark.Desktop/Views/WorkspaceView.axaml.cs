@@ -33,6 +33,7 @@ public partial class WorkspaceView : UserControl
         // The header note takes its height from the view below, so it shows three to eight lines of Git's message.
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
+        LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.CommitRequested += async () => await CommitAsync();
         LocalView.FileSelected += async entry =>
         {
@@ -45,6 +46,8 @@ public partial class WorkspaceView : UserControl
         HistoryView.MoreRequested += async () => await LoadAsync(Repository!, historyOnly: true);
         LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
+        LocalView.WorkingDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
+        HistoryView.Details.CommitDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
         HistoryView.Details.FileSelected += async file =>
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
@@ -72,6 +75,25 @@ public partial class WorkspaceView : UserControl
     internal event Action<RepositoryStatus>? RepositoryOpened;
     // Raised when the user switches a file list between flat and tree.
     internal event Action<bool>? FilesAsTreeChanged;
+    // Raised when the user turns line wrapping on or off above a diff.
+    internal event Action<bool>? WrapChanged;
+
+    private bool _ignoreSpacing;
+
+    // Whether diffs leave out changes that only affect spacing. An open diff is read again.
+    internal bool IgnoreSpacing
+    {
+        get => _ignoreSpacing;
+        set
+        {
+            if (_ignoreSpacing == value) return;
+            _ignoreSpacing = value;
+            var open = LocalView.Open;
+            LocalView.ClearSelection();
+            HistoryView.Details.ClearDiff();
+            Reopen(open);
+        }
+    }
 
     // Applies to the working changes and to commit details alike.
     internal void ListFilesAsTree(bool tree) => LocalView.Model.AsTree = HistoryView.Details.AsTree = tree;
@@ -185,8 +207,14 @@ public partial class WorkspaceView : UserControl
             {
                 LocalView.BeginDiff(change);
                 Report("Reading diff…");
-                var patch = await Reader.WorkingDiffAsync(repository, change.File, change.Staged, operation.Token);
-                var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
+                // One file, both sides: what is staged, then what is not.
+                var changed = change.File;
+                var spacing = IgnoreSpacing;
+                var staged = changed.Staged
+                    ? await Reader.WorkingDiffAsync(repository, changed, true, operation.Token, spacing) : null;
+                var unstaged = changed.Unstaged || changed.Untracked || changed.Conflict
+                    ? await Reader.WorkingDiffAsync(repository, changed, false, operation.Token, spacing) : null;
+                var parsed = await Task.Run(() => ParsedDiff.Working(staged, unstaged, spacing, operation.Token), operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 // The selection can move or clear while Git runs.
                 if (!LocalView.IsSelected(change)) return;
@@ -198,7 +226,8 @@ public partial class WorkspaceView : UserControl
             {
                 details.CommitDiff.Begin(file.DisplayPath);
                 Report("Reading diff…");
-                var patch = await Reader.CommitDiffAsync(repository, target, file, operation.Token, details.BaseId);
+                var patch = await Reader.CommitDiffAsync(repository, target, file, operation.Token, details.BaseId,
+                    IgnoreSpacing);
                 var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 details.ShowDiff(parsed);
@@ -351,19 +380,33 @@ public partial class WorkspaceView : UserControl
         if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
     }
 
-    // Stages or unstages once, then reads the status, since a failed or canceled command can still have changed it.
-    private async Task MoveAsync(IReadOnlyList<FileChange> files, bool unstage)
+    // Stages or unstages whole files.
+    private Task MoveAsync(IReadOnlyList<FileChange> files, bool unstage) => files.Count == 0 ? Task.CompletedTask
+        : WriteIndexAsync(unstage, token => unstage ? Writer!.UnstageAsync(Repository!, files, token)
+            : Writer!.StageAsync(Repository!, files, token));
+
+    // Stages or unstages one hunk, and stays where the reader was in the diff.
+    private async Task MoveHunkAsync(FileChange file, DiffHunk hunk, bool unstage)
+    {
+        var offset = LocalView.WorkingDiff.Offset;
+        await WriteIndexAsync(unstage, token => unstage ? Writer!.UnstageHunkAsync(Repository!, file, hunk, token)
+            : Writer!.StageHunkAsync(Repository!, file, hunk, token));
+        await _reading;
+        if (LocalView.Open?.File.Path == file.Path) LocalView.WorkingDiff.Offset = offset;
+    }
+
+    // Writes to the index once, then reads the status, since a failed or canceled command can still have changed it.
+    private async Task WriteIndexAsync(bool unstage, Func<CancellationToken, Task> write)
     {
         var open = LocalView.Open;
-        if (files.Count == 0 || !await ReadyToWriteAsync()) return;
+        if (!await ReadyToWriteAsync()) return;
         using var operation = BeginWrite(unstage ? "Unstaging…" : "Staging…");
         var repository = Repository!;
         Exception? failure = null;
         RepositoryStatus? status = null;
         try
         {
-            if (unstage) await Writer!.UnstageAsync(repository, files, operation.Token);
-            else await Writer!.StageAsync(repository, files, operation.Token);
+            await write(operation.Token);
         }
         catch (OperationCanceledException)
         {
@@ -395,7 +438,9 @@ public partial class WorkspaceView : UserControl
         EndWrite();
         if (moved) await LoadAsync(repository);
         if (failure != null)
-            ShowCommitProblem(unstage ? "Cannot unstage. Check the files, then try again."
+            ShowCommitProblem(failure is StaleDiffException
+                ? $"The file changed since its diff was read. Nothing was {(unstage ? "unstaged" : "staged")}."
+                : unstage ? "Cannot unstage. Check the files, then try again."
                 : "Cannot stage. Check the files, then try again.", failure);
         Reopen(open);
     }
@@ -462,11 +507,10 @@ public partial class WorkspaceView : UserControl
         LocalView.CommitProblem.Detail = (failure as GitException)?.Detail;
     }
 
-    // Opens the file that was being read, in the other list if that is where it went.
+    // Opens the file that was being read.
     private void Reopen(ChangeEntry? open)
     {
         if (open == null) return;
-        var entry = LocalView.Find(open.File, open.Staged) ?? LocalView.Find(open.File, !open.Staged);
-        if (entry != null) LocalView.Select(entry);
+        if (LocalView.Find(open.File) is { } entry) LocalView.Select(entry);
     }
 }

@@ -27,6 +27,8 @@ public sealed class FileListBox : ListBox
 
     internal event Action<ChangeEntry>? FileOpened;
     internal event Action? FileClosed;
+    // Space was pressed on a file of the working list, which checks or unchecks it.
+    internal event Action<ChangeEntry>? CheckRequested;
 
     internal void Show(FileRows rows)
     {
@@ -87,7 +89,13 @@ public sealed class FileListBox : ListBox
 
     private void Type(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || RowOf(e.Source) is not { DataContext: FolderRow folder }) return;
+        if (e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Key == Key.Space && e.Source is ListBoxItem { DataContext: ChangeEntry { Working: true, CanCheck: true } entry })
+        {
+            CheckRequested?.Invoke(entry);
+            e.Handled = true;
+        }
+        if (RowOf(e.Source) is not { DataContext: FolderRow folder }) return;
         if (e.Key is Key.Enter or Key.Space || e.Key == (folder.IsExpanded ? Key.Left : Key.Right)) Toggle(folder);
         else if (e.Key is not (Key.Left or Key.Right)) return;
         e.Handled = true;

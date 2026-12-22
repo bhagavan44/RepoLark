@@ -134,6 +134,9 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             InterfaceSize = Number(values, nameof(AppSettings.InterfaceSize), AppSettings.InterfaceSizes, defaults.InterfaceSize),
             CodeTextSize = Number(values, nameof(AppSettings.CodeTextSize), AppSettings.CodeTextSizes, defaults.CodeTextSize),
             TabWidth = Number(values, nameof(AppSettings.TabWidth), AppSettings.TabWidths, defaults.TabWidth),
+            WrapLines = Flag(values, nameof(AppSettings.WrapLines), defaults.WrapLines),
+            ShowSpaces = Flag(values, nameof(AppSettings.ShowSpaces), defaults.ShowSpaces),
+            HideSpacingChanges = Flag(values, nameof(AppSettings.HideSpacingChanges), defaults.HideSpacingChanges),
             Hosts = Hosts(values),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
             GitPath = FullPath(values, nameof(AppSettings.GitPath)),
@@ -153,6 +156,9 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         values[nameof(AppSettings.InterfaceSize)] = settings.InterfaceSize;
         values[nameof(AppSettings.CodeTextSize)] = settings.CodeTextSize;
         values[nameof(AppSettings.TabWidth)] = settings.TabWidth;
+        values[nameof(AppSettings.WrapLines)] = settings.WrapLines;
+        values[nameof(AppSettings.ShowSpaces)] = settings.ShowSpaces;
+        values[nameof(AppSettings.HideSpacingChanges)] = settings.HideSpacingChanges;
         values[nameof(AppSettings.PruneOnFetch)] = settings.PruneOnFetch;
         values[nameof(AppSettings.Hosts)] = new JsonArray(settings.Hosts.Select(host =>
             (JsonNode)new JsonObject { ["Address"] = host.Address, ["Type"] = host.Type?.ToString() }).ToArray());
