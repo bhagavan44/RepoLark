@@ -33,10 +33,13 @@ internal sealed partial class ChangesViewModel : ObservableObject
     public partial string State { get; set; } = "All changes";
 
     [ObservableProperty]
-    public partial IReadOnlyList<FileChange> VisibleFiles { get; private set; } = [];
+    public partial IReadOnlyList<ChangeEntry> VisibleFiles { get; private set; } = [];
 
     [ObservableProperty]
     public partial bool NoMatches { get; private set; }
+
+    [ObservableProperty]
+    public partial bool Filtered { get; private set; }
 
     public void Update(IReadOnlyList<FileChange> files, bool reset)
     {
@@ -52,17 +55,21 @@ internal sealed partial class ChangesViewModel : ObservableObject
         State = States[0];
     }
 
+    [RelayCommand]
+    private void ClearQuery() => Query = null;
+
     partial void OnQueryChanged(string? value) => ApplyFilter();
     partial void OnStateChanged(string value) => ApplyFilter();
 
     private void ApplyFilter()
     {
         var query = Query;
-        VisibleFiles = State == States[0] && string.IsNullOrEmpty(query)
-            ? _files
-            : _files.Where(file => MatchesState(file) && (string.IsNullOrEmpty(query) ||
+        // Git reports the changes of a commit the way it reports staged ones.
+        VisibleFiles = _files.Where(file => MatchesState(file) && (string.IsNullOrEmpty(query) ||
                 file.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                file.OriginalPath?.Contains(query, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
+                file.OriginalPath?.Contains(query, StringComparison.OrdinalIgnoreCase) == true))
+            .Select(file => new ChangeEntry(file, Staged: true)).ToArray();
+        Filtered = State != States[0] || !string.IsNullOrEmpty(query);
         NoMatches = _files.Count > 0 && VisibleFiles.Count == 0;
         OnPropertyChanged(nameof(FileCount));
         OnPropertyChanged(nameof(HasFiles));

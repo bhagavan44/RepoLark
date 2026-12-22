@@ -3,53 +3,58 @@
              xmlns:local="using:RepoLark.Desktop"
              xmlns:core="using:RepoLark.Core"
              x:Class="RepoLark.Desktop.CommitView">
-  <UserControl.Styles>
-    <Style Selector="ListBox.files ListBoxItem">
-      <Setter Property="Padding" Value="14,3" />
-      <Setter Property="Margin" Value="0" />
-      <Setter Property="MinHeight" Value="30" />
-      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    </Style>
-  </UserControl.Styles>
   <Grid x:Name="Panes" RowDefinitions="Auto,*" ColumnDefinitions="*,0" x:DataType="core:Commit">
-    <StackPanel Grid.ColumnSpan="2" Margin="14,0,14,6" Spacing="3">
-      <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
-                 FontWeight="SemiBold" FontSize="16" />
-      <TextBlock Text="{Binding Attribution}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
-      <SelectableTextBlock x:Name="CommitLabels" Text="{Binding Labels}" IsVisible="{Binding HasLabels}"
-                           Foreground="{DynamicResource AccentFg}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Labels}" />
-      <SelectableTextBlock Text="{Binding Id}" Foreground="{DynamicResource Muted}" FontSize="12" />
-      <TextBlock x:Name="Comparison" FontWeight="SemiBold" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
-    </StackPanel>
-    <local:DiffView Grid.Row="1" x:Name="CommitDiff" IsVisible="False" CloseText="← Files"
-                    CloseRequested="CloseDiff" />
-    <Grid Grid.Row="1" x:Name="CommitFilePanel"
-          RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
-      <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,14,8" ColumnSpacing="8"
-            IsVisible="{Binding HasFiles}">
-        <TextBox x:Name="CommitPathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter by path"
-                 AutomationProperties.Name="Filter commit files by path" />
-        <ComboBox Grid.Column="1" x:Name="CommitActionFilter" ItemsSource="{Binding States}" Width="150"
+    <Border Grid.ColumnSpan="2" Padding="20,12" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Subject}" ToolTip.Tip="{Binding Subject}" TextTrimming="CharacterEllipsis"
+                   FontWeight="SemiBold" FontSize="16" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" TextElement.FontSize="12" TextElement.FontFeatures="+tnum">
+          <TextBlock x:Name="Attribution" Text="{Binding Attribution}" MaxWidth="280" TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource Muted}" />
+          <SelectableTextBlock Grid.Column="1" Text="{Binding Id}" ToolTip.Tip="{Binding Id}" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Muted}" />
+        </Grid>
+        <ItemsControl x:Name="CommitLabels" AutomationProperties.Name="Branches and tags">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="6" LineSpacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:RefChip">
+              <Border Classes="ref" ToolTip.Tip="{Binding Description}">
+                <SelectableTextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="Comparison" FontSize="12" FontWeight="SemiBold" FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Border>
+    <Grid Grid.Row="1" x:Name="CommitFilePanel" RowDefinitions="Auto,*" x:DataType="local:ChangesViewModel">
+      <Grid ColumnDefinitions="*,Auto,Auto" Margin="20,12,20,8" IsVisible="{Binding HasFiles}">
+        <TextBox x:Name="CommitPathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter files"
+                 AutomationProperties.Name="Filter commit files by path">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
+          </TextBox.KeyBindings>
+          <TextBox.InnerLeftContent>
+            <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ComboBox Grid.Column="1" x:Name="CommitActionFilter" ItemsSource="{Binding States}" Width="130" Margin="8,0,0,0"
                   SelectedItem="{Binding State, Mode=TwoWay}" AutomationProperties.Name="Commit change type" />
-        <Button Grid.Column="2" x:Name="ClearCommitFilters" Content="Clear" Command="{Binding ClearCommand}"
-                AutomationProperties.Name="Clear commit file filters" />
+        <Button Grid.Column="2" x:Name="ClearCommitFilters" Content="Clear" Command="{Binding ClearCommand}" Margin="8,0,0,0"
+                IsVisible="{Binding Filtered}" AutomationProperties.Name="Clear commit file filters" />
       </Grid>
-      <TextBlock Grid.Row="1" x:Name="NoCommitMatches" Text="No files match. Clear filters to see all files." IsVisible="{Binding NoMatches}"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" />
-      <ListBox Grid.Row="1" x:Name="CommitFiles" Classes="files" SelectionChanged="SelectFile" Background="Transparent" BorderThickness="0"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-               ItemsSource="{Binding VisibleFiles}" AutomationProperties.Name="Changed files">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="core:FileChange">
-            <Grid ColumnDefinitions="110,*,Auto">
-              <TextBlock Grid.Column="2" Text="Diff →" Foreground="{DynamicResource AccentFg}" Margin="8,0,0,0" />
-              <TextBlock Text="{Binding Action}" Foreground="{DynamicResource AccentFg}" />
-              <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding DisplayPath}" />
-            </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <TextBlock Grid.Row="1" x:Name="NoCommitMatches" Text="No files match. Clear filters to see all files."
+                 IsVisible="{Binding NoMatches}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
+                 Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <ListBox Grid.Row="1" x:Name="CommitFiles" Classes="changes" Padding="12,0,8,8" BorderThickness="0" SelectionChanged="SelectFile"
+               ItemsSource="{Binding VisibleFiles}" AutomationProperties.Name="Changed files" />
+      <Border x:Name="Divider" Grid.RowSpan="2" Width="1" HorizontalAlignment="Right" IsVisible="False"
+              Background="{DynamicResource Border}" />
     </Grid>
+    <local:DiffView Grid.Row="1" x:Name="CommitDiff" IsVisible="False" CloseText="← Files" CloseRequested="CloseDiff" />
   </Grid>
 </UserControl>

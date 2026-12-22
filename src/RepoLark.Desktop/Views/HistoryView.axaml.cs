@@ -13,8 +13,7 @@ public partial class HistoryView : UserControl
     internal event Action<Commit>? CommitSelected;
     internal event Action? MoreRequested;
 
-    internal void SetModel(HistoryViewModel model) =>
-        HistorySearch.DataContext = History.DataContext = HistoryHeader.DataContext = model;
+    internal void SetModel(HistoryViewModel model) => Browser.DataContext = model;
 
     // Returns to the commit list, or hides the whole view.
     internal void ShowList(bool visible)
@@ -22,20 +21,21 @@ public partial class HistoryView : UserControl
         Details.Hide();
         ResetComparison();
         History.SelectedIndex = -1;
-        History.IsVisible = HistoryHeader.IsVisible = IsVisible = visible;
+        Browser.IsVisible = true;
+        IsVisible = visible;
     }
 
     internal void ShowCommit(Commit commit, IReadOnlyList<FileChange> files)
     {
-        Details.Show(commit, files, ComparisonBase);
+        Details.Show(commit, files, ComparisonBase, (History.SelectedItem as HistoryRow)?.Refs ?? []);
         ResetComparison();
-        History.IsVisible = HistoryHeader.IsVisible = false;
+        Browser.IsVisible = false;
     }
 
     internal void SetBusy(bool busy)
     {
         Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = !busy;
-        HistorySearch.IsEnabled = History.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = More.IsEnabled = !busy;
+        Browser.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = !busy;
     }
 
     private void ResetComparison()
@@ -57,7 +57,7 @@ public partial class HistoryView : UserControl
         if (Details.DataContext is not Commit commit) return;
         BackToHistory(sender, e);
         ComparisonBase = commit;
-        CompareHint.Text = $"Base {commit.ShortId} · Select a second commit";
+        CompareHint.Text = $"Comparing from {commit.ShortId} · Select a second commit";
         ToolTip.SetTip(CompareHint, $"{commit.Id}\n{commit.Subject}");
         ComparePrompt.IsVisible = true;
     }
@@ -66,7 +66,7 @@ public partial class HistoryView : UserControl
 
     private void SelectCommit(object? sender, SelectionChangedEventArgs e)
     {
-        if (History.SelectedItem is GraphRow row) CommitSelected?.Invoke(row.Commit);
+        if (History.SelectedItem is HistoryRow row) CommitSelected?.Invoke(row.Commit);
     }
 
     private void Older(object? sender, RoutedEventArgs e) => MoreRequested?.Invoke();

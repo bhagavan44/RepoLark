@@ -281,14 +281,14 @@ public class WindowTests
             Assert.Equal(1, side.Incoming);
             Assert.Equal("Branch feature/sidebar", side.Commit.Labels);
             Assert.Contains(window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.IsEffectivelyVisible && text.Text == side.Commit.Labels);
+                text => text.IsEffectivelyVisible && text.Text == "feature/sidebar");
             Assert.Equal([0], side.Continuing);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             window.UpdateLayout();
             window.CaptureRenderedFrame()?.Dispose(); // Apply the resized viewport before scrolling.
             var scroll = window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<ScrollViewer>().First();
-            Assert.True(scroll.Viewport.Height >= 2 * 48, scroll.Viewport.ToString());
+            Assert.True(scroll.Viewport.Height >= 4 * 40, scroll.Viewport.ToString());
             scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height - 2 * cells[0].Bounds.Height);
             window.UpdateLayout();
             Capture(window, $"{theme}-history-small");
@@ -323,7 +323,7 @@ public class WindowTests
             reader.FailFiles = false;
             window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.IsVisible);
-            Assert.Equal("Branch main · Remote origin/main · Tag v1.0", window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Text);
+            Assert.Equal(["main", "origin/main", "v1.0"], window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Items.Cast<RefChip>().Select(chip => chip.Name));
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.IsVisible);
             Assert.Contains("first parent 000000c9", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
             Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.ItemCount);
@@ -785,7 +785,7 @@ public class WindowTests
             Assert.DoesNotContain(window.ActiveView!.Workspace.HistoryView.History.GetVisualDescendants().OfType<GraphCell>(),
                 cell => cell.IsEffectivelyVisible);
             window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 1;
-            Assert.Equal("Branch feature/sidebar", window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Text);
+            Assert.Equal("Branch feature/sidebar", Assert.IsType<RefChip>(Assert.Single(window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Items)).Description);
             window.ActiveView!.Workspace.HistoryView.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(2, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
@@ -1065,6 +1065,121 @@ public class WindowTests
             window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 1;
             Assert.False(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsVisible);
             Assert.Equal(-1, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task HistoryTableAlignsItsColumnsAndShowsChips(int mode)
+    {
+        var window = new MainWindow(new Reader { Files = [], Times = true });
+        window.Show();
+        try
+        {
+            window.TabStrip.ThemePicker.SelectedIndex = mode;
+            await window.OpenAsync(new("Projects/Orchard"));
+            Toggle(window);
+            var view = window.ActiveView!.Workspace.HistoryView;
+            Capture(window, $"{window.ActualThemeVariant.Key}-history-top");
+            foreach (var width in new[] { window.Width, window.MinWidth })
+            {
+                window.Width = width;
+                window.UpdateLayout();
+                var grids = view.Table.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("columns")).ToArray();
+                Assert.True(grids.Length > 5);
+                foreach (var grid in grids)
+                    Assert.Equal(grids[0].ColumnDefinitions.Select(c => Math.Round(c.ActualWidth)),
+                        grid.ColumnDefinitions.Select(c => Math.Round(c.ActualWidth)));
+                Assert.Equal(grids[0].TranslatePoint(default, view)!.Value.X, grids[1].TranslatePoint(default, view)!.Value.X);
+            }
+            var first = Assert.IsType<HistoryRow>(view.History.Items[0]);
+            Assert.Equal(["HEAD", "feat/small-windows", "+2"], first.Chips.Select(chip => chip.Name));
+            Assert.Equal("Branch dev\nRemote origin/dev", first.Chips[2].Description.ReplaceLineEndings("\n"));
+            Assert.Equal("5 min ago", first.Age);
+            Assert.Contains("Branch feat/small-windows", first.Automation);
+            // The message keeps some room beside the chips in the smallest window.
+            var subject = view.History.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == first.Commit.Subject);
+            Assert.True(subject.Bounds.Width >= 40, subject.Bounds.ToString());
+            Capture(window, $"{window.ActualThemeVariant.Key}-history-top-small");
+
+            // A short table ends after its rows, and Load more follows it.
+            Assert.False(view.ClearHistoryFilter.IsVisible);
+            view.HistoryFilter.Text = "layout #2";
+            window.UpdateLayout();
+            view.HistoryFilter.Text = "layout #200";
+            window.UpdateLayout();
+            Assert.InRange(view.Table.Bounds.Height, 36 + 40, 36 + 40 + 4);
+            Assert.True(view.More.TranslatePoint(default, view)!.Value.Y < 300);
+            Assert.Equal("1 of 200 loaded", view.HistoryCount.Text);
+
+            // Escape clears the search and keeps the commit type.
+            view.HistoryKind.SelectedItem = "Non-merges";
+            view.HistoryFilter.Focus();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.True(string.IsNullOrEmpty(view.HistoryFilter.Text));
+            Assert.Equal("Non-merges", view.HistoryKind.SelectedItem);
+            Assert.True(view.ClearHistoryFilter.IsVisible);
+
+            view.History.SelectedIndex = 0;
+            window.UpdateLayout();
+            Assert.Equal(["HEAD", "feat/small-windows", "dev", "origin/dev"], view.Details.CommitLabels.Items.Cast<RefChip>().Select(chip => chip.Name));
+            Assert.Equal(["M", "R", "A"], view.Details.CommitFiles.Items.Cast<ChangeEntry>().Select(entry => entry.Badge));
+            Capture(window, $"{window.ActualThemeVariant.Key}-details-refs");
+            double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), view)!.Value.X;
+            Assert.Equal(Right(view.CompareFrom), Right(view.Details.CommitActionFilter));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ManyLanesLeaveRoomForTheMessage()
+    {
+        var window = new MainWindow(new Reader { Files = [], Lanes = 20 });
+        window.Show();
+        try
+        {
+            window.Width = window.MinWidth;
+            await window.OpenAsync(new("Projects/Orchard"));
+            Toggle(window);
+            window.UpdateLayout();
+            var view = window.ActiveView!.Workspace.HistoryView;
+            var cell = view.History.GetVisualDescendants().OfType<GraphCell>().First();
+            Assert.Equal(20, Assert.IsType<GraphRow>(cell.DataContext).Targets.Length);
+            Assert.True(12 + 19 * cell.LaneSpacing + 5 <= cell.Bounds.Width, cell.Bounds.ToString());
+            var columns = view.History.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("columns")).ColumnDefinitions;
+            Assert.True(columns[1].ActualWidth > 200, columns[1].ActualWidth.ToString());
+            Capture(window, "history-lanes");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task HistoryWithoutCommitsShowsNoTable()
+    {
+        var window = new MainWindow(new Reader { Files = [], NoCommits = true });
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            Toggle(window);
+            var view = window.ActiveView!.Workspace.HistoryView;
+            Assert.False(view.Table.IsVisible);
+            Assert.False(view.More.IsVisible);
+            Assert.False(view.HistorySearch.IsVisible);
+            Assert.True(view.NoHistory.IsEffectivelyVisible);
+            Assert.Equal("No commits yet.", view.NoHistory.Text);
+            Capture(window, "history-empty");
         }
         finally
         {
@@ -1404,6 +1519,11 @@ public class WindowTests
         public bool DelayHistory { get; set; }
         public bool FailHistory { get; set; }
         public int HistoryCalls { get; private set; }
+        // Dates the commits back from now, and puts HEAD and three labels on the first one.
+        public bool Times { get; set; }
+        public bool NoCommits { get; set; }
+        // How many parents the first commit has.
+        public int Lanes { get; set; } = 1;
 
         public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token)
         {
@@ -1415,6 +1535,7 @@ public class WindowTests
             {
                 string[] parents = i switch
                 {
+                    0 when Lanes > 1 => [.. Enumerable.Range(1, Lanes).Select(Id)],
                     199 => [Id(201), Id(200)],
                     200 or 201 => [Id(202)],
                     202 => [],
@@ -1427,12 +1548,13 @@ public class WindowTests
                     201 => "Update keyboard shortcuts",
                     202 => "Create Orchard workspace",
                     _ => $"Refine navigation layout #{200 - i}"
-                });
+                }) { When = Times ? DateTimeOffset.Now.AddMinutes(-5 - i * 200) : null };
             }).ToArray();
             return Task.FromResult(new HistoryPage(commits, skip == 0)
             {
                 LabelsById = skip == 0 ? new Dictionary<string, string>
                 {
+                    [Id(0)] = Times ? "Branch dev · Branch feat/small-windows · Remote origin/dev" : "",
                     [Id(199)] = "Branch main · Remote origin/main · Tag v1.0",
                     [Id(200)] = "Branch feature/sidebar"
                 } : null
@@ -1452,7 +1574,8 @@ public class WindowTests
         {
             Calls++;
             if (FailStatus) throw new IOException();
-            if (Files != null) return new("main", "No upstream", Files, "00000000");
+            if (Files != null)
+                return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : "00000000");
             if (Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
