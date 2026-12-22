@@ -137,6 +137,45 @@ public class AppStateTests
     }
 
     [Fact]
+    public void HomeListSortsBelowThePinnedRepositories()
+    {
+        var state = new AppState(new Store
+        {
+            State = new()
+            {
+                Repositories = [new(Folder("Birch"), false, new(2026, 1, 1, 0, 0, 0, default)), new(Folder("Aspen"), false, new(2026, 1, 3, 0, 0, 0, default)),
+                    new(Folder("Cedar"), true, new(2026, 1, 2, 0, 0, 0, default)), new(Folder("Elder"), false, new(2025, 1, 1, 0, 0, 0, default))]
+            }
+        });
+        var list = new RepositoryListViewModel(state, home: true);
+        string[] Names() => list.Items.Select(r => r.Name).ToArray();
+        void Read(string name, int changes, int? ahead, int? behind, string? host, int? day) => state.Get(Folder(name)).Apply(new(
+            new("main", "", [.. Enumerable.Range(0, changes).Select(i => new FileChange($"{i}", ".M"))]) { Upstream = host == null ? null : "origin/main", Ahead = ahead, Behind = behind },
+            host, day == null ? null : new DateTimeOffset(2026, 2, day.Value, 0, 0, 0, default)));
+        Assert.Equal(["Cedar", "Aspen", "Birch", "Elder"], Names());
+        Read("Birch", 1, 0, 1, "github.com", 3);
+        Read("Aspen", 0, 0, 0, "gitlab.com", 1);
+        Read("Elder", 5, null, null, "example.org", null);
+        Assert.Equal("4 repositories · 2 with local changes · 1 behind its remote", list.Summary);
+        Assert.Equal(["Behind remote", "Up to date", "", "Upstream gone"],
+            [list.Filters[3].Label, .. new[] { "Aspen", "Birch", "Elder" }.Select(n => state.Get(Folder(n)).SyncNote)]);
+        Assert.Equal(["1 file", "Clean", "5 files", ""], new[] { "Birch", "Aspen", "Elder", "Cedar" }.Select(n => state.Get(Folder(n)).FilesText));
+
+        list.Sort = "Name";
+        Assert.Equal(["Cedar", "Aspen", "Birch", "Elder"], Names());
+        list.Sort = "Most changes";
+        Assert.Equal(["Cedar", "Elder", "Birch", "Aspen"], Names());
+        list.Sort = "Last commit";
+        Assert.Equal(["Cedar", "Birch", "Aspen", "Elder"], Names()); // Without a commit, last.
+        list.Sort = "Recently used";
+        state.Remember(state.Get(Folder("Elder")), new("main", "", []));
+        Assert.Equal(["Cedar", "Elder", "Aspen", "Birch"], Names());
+        list.Query = "GITLAB";
+        Assert.Equal(["Aspen"], Names());
+        Assert.Empty(new RepositoryListViewModel(state) { Query = "gitlab" }.Items); // The sidebar does not show remotes.
+    }
+
+    [Fact]
     public void ReportsAFailedSave()
     {
         var state = new AppState(new Store { Fail = true });

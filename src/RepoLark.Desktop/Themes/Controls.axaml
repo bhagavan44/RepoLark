@@ -376,6 +376,21 @@
     </Style>
   </Style>
 
+  <!-- Table header and rows. The color sits on the row, because a class style would beat a color set on a cell. -->
+  <Style Selector="Grid.columns">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Muted}" />
+    <Style Selector="^ TextBlock.cell">
+      <Setter Property="Margin" Value="12,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="^.header TextBlock.cell">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </Style>
+
   <!-- Changed files -->
   <Style Selector="ListBox.changes">
     <Setter Property="Padding" Value="8,0" />
