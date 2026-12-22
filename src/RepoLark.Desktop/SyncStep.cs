@@ -11,6 +11,17 @@ internal sealed record SyncStep(string Label, SyncKind Kind, string? Why = null)
 
     private static string Commits(int count) => count == 1 ? "1 commit" : $"{count:N0} commits";
 
+    // Whether a commit made now can be pushed straight after, and what that does or why it cannot.
+    public static (bool Allowed, string Tip) AfterCommit(RepositoryStatus status, bool detached) => status switch
+    {
+        _ when detached => (false, "No branch is checked out."),
+        { Upstream: null } => (true, "Commit, then publish the branch"),
+        { Ahead: null } or { Behind: null } => (false, "The branch this one follows no longer exists."),
+        { Behind: > 0 } => (false, "The remote has commits you do not have. Pull them first."),
+        { Ahead: > 0 } => (true, $"Commit, then push it with {Commits(status.Ahead.Value)} not pushed yet"),
+        _ => (true, "Commit, then push")
+    };
+
     public static SyncStep For(RepositoryStatus status, bool detached) => status switch
     {
         _ when detached => new("No branch", SyncKind.None, "No branch is checked out."),

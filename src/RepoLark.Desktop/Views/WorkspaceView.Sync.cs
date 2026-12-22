@@ -38,7 +38,9 @@ public partial class WorkspaceView
 
     private void ShowSync(RepositoryStatus status)
     {
-        _step = SyncStep.For(status, _currentBranch == null && status.Head != null);
+        var detached = _currentBranch == null && status.Head != null;
+        _step = SyncStep.For(status, detached);
+        LocalView.Model.Push = Sync() == null ? default : SyncStep.AfterCommit(status, detached);
         SyncText.Text = _step.Label;
         SyncButton.IsEnabled = _step.Enabled && !IsBusy && Sync() != null;
         SyncButton.Classes.Set("primary", _step.Enabled);
@@ -52,27 +54,29 @@ public partial class WorkspaceView
             return "Fetched";
         });
 
-    private async void SyncNow(object? sender, RoutedEventArgs e)
+    private async void SyncNow(object? sender, RoutedEventArgs e) => await SyncAsync();
+
+    // Does what the sync button says. Returns whether it worked.
+    private async Task<bool> SyncAsync()
     {
         switch (_step?.Kind)
         {
             case SyncKind.Pull:
-                await NetworkAsync("Pulling…", "Cannot pull. Nothing was changed.", PullAsync);
-                break;
+                return await NetworkAsync("Pulling…", "Cannot pull. Nothing was changed.", PullAsync);
             case SyncKind.Push:
-                await NetworkAsync("Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
+                return await NetworkAsync("Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
                 {
                     await sync.PushAsync(repository, interactive: true, progress, token);
                     return "Pushed";
                 });
-                break;
             case SyncKind.Publish:
-                await NetworkAsync("Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
+                return await NetworkAsync("Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
                 {
                     await sync.PublishAsync(repository, interactive: true, progress, token);
                     return "Published the branch";
                 });
-                break;
+            default:
+                return false;
         }
     }
 
@@ -101,10 +105,10 @@ public partial class WorkspaceView
             : throw new IOException("The repository changed while pulling.");
     }
 
-    private async Task NetworkAsync(string starting, string failed,
+    private async Task<bool> NetworkAsync(string starting, string failed,
         Func<IRemoteSync, Repository, IProgress<string>, CancellationToken, Task<string>> work)
     {
-        if (Sync() is not { } sync || Repository is not { } repository || _operation != null) return;
+        if (Sync() is not { } sync || Repository is not { } repository || _operation != null) return false;
         var open = LocalView.Open;
         string? done = null;
         Exception? failure = null;
@@ -135,12 +139,13 @@ public partial class WorkspaceView
         if (failure == null)
         {
             Report(done == null ? $"Canceled. {_lastRefresh}" : $"{done}. {_lastRefresh}");
-            return;
+            return done != null;
         }
         Problem.Text = failure is SyncException { Kind: SyncFailure.Refused } ? "The push was refused. Nothing was lost."
             : failure is SyncException sorted && sorted.Kind != SyncFailure.Other ? $"{failed} {sorted.Message}"
             : failure is GitException ? failed : $"{failed} {failure.Message}";
         Problem.Detail = (failure as GitException)?.Detail;
+        return false;
     }
 
     private bool ReadSince(string path) => Path.Exists(path) && File.GetLastWriteTimeUtc(path) < _readAt;

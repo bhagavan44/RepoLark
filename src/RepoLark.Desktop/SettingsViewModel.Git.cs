@@ -12,6 +12,7 @@ internal sealed partial class SettingsViewModel
     private IdentityFormRow _form = null!;
     private AddHostRow _addHost = null!;
     private SwitchRow _prune = null!;
+    private ChoiceRow _titles = null!;
     private GitSettings? _git;
     private string? _gitProblem;
 
@@ -36,6 +37,8 @@ internal sealed partial class SettingsViewModel
         _sign = new("Sign commits", "Uses the key in your Git settings.",
             sign => ChangeGitAsync(git => git.SetSigningAsync(sign, default)));
         _form = new(AddIdentityAsync);
+        _titles = new(_state, "Titles in repositories without a workflow", ["Any text", "Conventional"],
+            s => (int)s.CommitTitles, (s, i) => s with { CommitTitles = (CommitTitles)i });
         _prune = new("Forget branches that were deleted on the remote", "Your local branches are never removed.", prune =>
         {
             _state.Settings = _state.Settings with { PruneOnFetch = prune };
@@ -128,11 +131,13 @@ internal sealed partial class SettingsViewModel
         var programGroup = new SettingGroup("Git program", programRows);
         _prune.Show(_state.Settings.PruneOnFetch);
         var fetchGroup = new SettingGroup("Fetch and pull", [_prune]);
+        _titles.Refresh();
         if (_git == null)
             return
             [
                 new("Identity", [new TextRow(_gitProblem == null ? "Reading your Git settings…" : "Cannot read your Git settings",
                     help: _gitProblem)]),
+                new("Commits", [_titles]),
                 fetchGroup,
                 programGroup
             ];
@@ -147,7 +152,7 @@ internal sealed partial class SettingsViewModel
         [
             new("Identity", [_name, _email], "Shown on your commits. Saved to your global Git settings, so other Git tools use it too."),
             new("Different identity by folder", folders, "For example, a personal email for personal projects."),
-            new("Commits", [_sign]),
+            new("Commits", [_titles, _sign]),
             fetchGroup,
             programGroup
         ];

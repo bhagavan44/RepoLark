@@ -36,7 +36,7 @@ public partial class WorkspaceView : UserControl
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
-        LocalView.CommitRequested += async () => await CommitAsync();
+        LocalView.CommitRequested += async push => await CommitAsync(push);
         LocalView.FileSelected += async entry =>
         {
             if (Repository != null) await LoadAsync(Repository, change: entry);
@@ -344,7 +344,7 @@ public partial class WorkspaceView : UserControl
     {
         _status = status;
         LocalView.ClearSelection();
-        LocalView.Model.Update(status.Files, _currentBranch, reset, detached: _currentBranch == null && status.Head != null);
+        LocalView.Model.Update(status.Files, reset, detached: _currentBranch == null && status.Head != null);
         Branch.Text = status.Branch;
         Tracking.Text = status.Tracking;
         LocalCount.Text = status.Files.Count.ToString("N0");
@@ -461,66 +461,10 @@ public partial class WorkspaceView : UserControl
         EndWrite();
         if (moved) await LoadAsync(repository);
         if (failure != null)
-            ShowCommitProblem(failure is StaleDiffException
-                ? $"The file changed since its diff was read. {nothing}" : failed, failure);
+            ShowCommitProblem(failure is StaleDiffException ? $"The file changed since its diff was read. {nothing}"
+                : failure is UndoRefusedException ? failure.Message : failed, failure);
         Reopen(open);
         return done;
-    }
-
-    private async Task CommitAsync()
-    {
-        if (!LocalView.Model.CanCommit) return;
-        var open = LocalView.Open;
-        var message = LocalView.Model.Message;
-        var shown = _status;
-        if (!await ReadyToWriteAsync()) return;
-        using var operation = BeginWrite("Committing…");
-        var repository = Repository!;
-        Exception? failure = null;
-        var stale = false;
-        var committed = false;
-        string? before = null;
-        try
-        {
-            // Commit only what is on screen. Another program can change the index at any time.
-            var current = await Reader!.ReadAsync(repository, operation.Token);
-            stale = !shown!.SameStagedAs(current);
-            if (!stale)
-            {
-                before = current.Head ?? "";
-                await Writer!.CommitAsync(repository, message, operation.Token);
-                committed = true;
-                LocalView.Model.ClearDraft();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex) when (IsFailure(ex))
-        {
-            failure = ex;
-        }
-
-        EndWrite();
-        await LoadAsync(repository);
-        // A commit canceled or failed late can still have been made.
-        var after = _status?.Head;
-        var moved = before != null && after != null && after != before;
-        if (moved && !committed)
-        {
-            committed = true;
-            LocalView.Model.ClearDraft();
-        }
-
-        if (committed)
-        {
-            if (moved) Report($"Committed {after![..7]}. {_lastRefresh}");
-        }
-        else if (stale)
-            LocalView.CommitProblem.Text = "The staged files changed outside RepoLark. Review them, then commit again.";
-        else if (failure != null) ShowCommitProblem("Cannot commit. Your message is kept.", failure);
-        else Report($"Commit canceled. {_lastRefresh}");
-        if (!committed) Reopen(open);
     }
 
     private void ShowCommitProblem(string text, Exception failure)

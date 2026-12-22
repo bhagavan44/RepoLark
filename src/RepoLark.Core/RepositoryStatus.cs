@@ -84,7 +84,11 @@ public interface IRepositoryWriter
     // StaleDiffException when the file no longer has that hunk, and changes nothing.
     Task StageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token);
     Task UnstageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token);
-    Task CommitAsync(Repository trustedRoot, string message, CancellationToken token);
+    // Returns how to take the commit back, or null when moving the branch back would not do that.
+    Task<CommitUndo?> CommitAsync(Repository trustedRoot, string message, CancellationToken token);
+    // Takes the commit back and stages its changes again. Throws UndoRefusedException, and changes nothing,
+    // when the branch has moved or the commit was pushed.
+    Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token);
     // Reads everything a discard of this file can change, to be saved before discarding.
     Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token);
     // Both discards throw StaleDiffException, and change nothing, when the file is no longer what was copied

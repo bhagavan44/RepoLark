@@ -273,7 +273,14 @@ public class RemoteWorkTests
 
         public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
 
-        public Task PublishAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
+        public Exception? PushError { get; set; }
+        public int Published { get; private set; }
+
+        public Task PublishAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t)
+        {
+            Published++;
+            return PushError == null ? Task.CompletedTask : Task.FromException(PushError);
+        }
 
         public Task CheckSignInAsync(Repository r, CancellationToken token)
         {

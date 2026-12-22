@@ -1,0 +1,94 @@
+using RepoLark.Core;
+
+namespace RepoLark.Desktop;
+
+// Committing, pushing what was committed, and taking a commit back.
+public partial class WorkspaceView
+{
+    // The draft, so that undoing a commit puts it back in the boxes.
+    private sealed record Draft(string? Summary, string? Description, string Type);
+
+    private async Task CommitAsync(bool push)
+    {
+        var model = LocalView.Model;
+        if (push ? !model.CanCommitAndPush : !model.CanCommit) return;
+        var open = LocalView.Open;
+        var message = model.Message;
+        var draft = new Draft(model.Summary, model.Description, model.CommitType);
+        var files = model.StagedCount == 1 ? "1 file" : $"{model.StagedCount:N0} files";
+        var shown = _status;
+        if (!await ReadyToWriteAsync()) return;
+        HideBar();
+        using var operation = BeginWrite("Committing…");
+        var repository = Repository!;
+        Exception? failure = null;
+        var stale = false;
+        var committed = false;
+        CommitUndo? undo = null;
+        string? before = null;
+        try
+        {
+            // Commit only what is on screen. Another program can change the index at any time.
+            var current = await Reader!.ReadAsync(repository, operation.Token);
+            stale = !shown!.SameStagedAs(current);
+            if (!stale)
+            {
+                before = current.Head ?? "";
+                undo = await Writer!.CommitAsync(repository, message, operation.Token);
+                committed = true;
+                model.ClearDraft();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            failure = ex;
+        }
+
+        EndWrite();
+        await LoadAsync(repository);
+        // A commit canceled or failed late can still have been made.
+        var after = _status?.Head;
+        var moved = before != null && after != null && after != before;
+        if (moved && !committed)
+        {
+            committed = true;
+            model.ClearDraft();
+        }
+
+        if (committed)
+        {
+            if (moved) Report($"Committed {after![..7]}. {_lastRefresh}");
+            var where = _currentBranch == null ? "" : $" to {_currentBranch}";
+            // The push button's own rules, as they stand now that the repository was read again.
+            var pushed = push && _step?.Kind is SyncKind.Push or SyncKind.Publish && await SyncAsync();
+            if (pushed) Tell($"Committed {files} and pushed{where}.");
+            else
+            {
+                var said = push ? $"Committed {files}{where}, but did not push." : $"Committed {files}{where}.";
+                if (undo != null) Offer(said, "Undo", () => UndoCommitAsync(undo, draft));
+                else Tell(said);
+            }
+        }
+        else if (stale)
+            LocalView.CommitProblem.Text = "The staged files changed outside RepoLark. Review them, then commit again.";
+        else if (failure != null) ShowCommitProblem("Cannot commit. Your message is kept.", failure);
+        else Report($"Commit canceled. {_lastRefresh}");
+        if (!committed) Reopen(open);
+    }
+
+    private async Task UndoCommitAsync(CommitUndo undo, Draft draft)
+    {
+        var repository = Repository!;
+        var done = await ChangeAsync("Undoing the commit…", token => Writer!.UndoCommitAsync(repository, undo, token),
+            "Cannot undo the commit. Check the repository, then try again.", "");
+        if (!done) return;
+        var model = LocalView.Model;
+        // A message typed since stays.
+        if (string.IsNullOrEmpty(model.Summary) && string.IsNullOrEmpty(model.Description))
+            (model.Summary, model.Description, model.CommitType) = (draft.Summary, draft.Description, draft.Type);
+        Tell("Commit undone. Its changes are staged again.");
+    }
+}

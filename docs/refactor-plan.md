@@ -2,7 +2,7 @@
 
 Status: approved, all of section 4 included. This replaces the v1 plan, whose steps are built. Work is on
 `feature/ui-redesign`, branched from `main`. Screenshots to compare against are rendered from the HTML,
-which answers questions 1 to 3. Questions 4 to 25 are asked again before the step that needs them. Question 7: JSON. Question 4: build bulk pull. Question 20: the upstream's remote, then `origin`, then the only remote, otherwise skip and say why. Question 22: keep `GIT_SSH_COMMAND` and `GIT_ASKPASS` for network commands only. Question 24: untracked files do not stop a bulk pull. Question 6: adding a folder asks once, then trusts every repository in it, including ones added later. Questions 14, 18 and 25: keep the extra filter and sorts and count unreadable repositories as Problems; build undesigned input as small overlays; follow the spec where it gives a number and the design elsewhere. Question 5: discard without asking, save a copy first and offer Undo; ask only when the copy cannot be saved. Question 13: the sync button publishes a branch with no upstream, and is off, saying why, when detached or the upstream is gone.
+which answers questions 1 to 3. Questions 4 to 25 are asked again before the step that needs them. Question 7: JSON. Question 4: build bulk pull. Question 20: the upstream's remote, then `origin`, then the only remote, otherwise skip and say why. Question 22: keep `GIT_SSH_COMMAND` and `GIT_ASKPASS` for network commands only. Question 24: untracked files do not stop a bulk pull. Question 6: adding a folder asks once, then trusts every repository in it, including ones added later. Questions 14, 18 and 25: keep the extra filter and sorts and count unreadable repositories as Problems; build undesigned input as small overlays; follow the spec where it gives a number and the design elsewhere. Question 5: discard without asking, save a copy first and offer Undo; ask only when the copy cannot be saved. Question 13: the sync button publishes a branch with no upstream, and is off, saying why, when detached or the upstream is gone. Question 11: the type picker also shows without a workflow when Settings says Conventional. In 5d, "move changes to a new branch" moved to 8b, with the protected-branch notice that holds its button.
 
 Inputs: [ui-spec.md](ui-spec.md) v2, the HTML files in `design/_runtime/`, [AGENTS.md](../AGENTS.md),
 [CONTRIBUTING.md](../CONTRIBUTING.md), [RepoLark-Plan.md](RepoLark-Plan.md) and the source on `main`
@@ -312,7 +312,7 @@ in the step that makes it work, so there are no dead switches.
 | **5a** Workspace shell | Sidebar groups and rail, header, Fetch with time, sync button (push; fast-forward pull), file watcher | Button states; rail remembered; external edit appears | Edit in another editor; push and pull a throwaway clone |
 | **5b** Changes and hunk staging | One list, tri-state boxes, hunk cards, wrap, spacing options | Section 4, then list and card states | Stage one of two hunks and check with `git diff --cached` |
 | **5c** Discard and undo | Discard file and hunk, discard store, retention setting | Section 4 | Discard staged, unstaged and new files, then Undo |
-| **5d** Commit box | Type, count, commit and push, undo commit, move changes to a new branch | Message building; undo rules | Commit, Undo, commit and push |
+| **5d** Commit box | Type, count, commit and push, undo commit | Message building; undo rules | Commit, Undo, commit and push |
 | **6a** History | Details panel, Copy hash, Cherry-pick to…, Revert (a conflict aborts until 7b) | Section 4; kept search, filters, compare | Compare with HistoryV2 |
 | **6b** Branches | Comparisons, Switch with Undo, cleanup with Undo | Section 4 | Delete merged branches in a throwaway clone, then Undo |
 | **6c** Stashes | Restyle | Empty and filtered states | Light and dark |
@@ -320,7 +320,7 @@ in the step that makes it work, so there are no dead switches.
 | **7b** Conflicts | Conflict screen; merge or rebase pull for diverged branches; pull setting | Section 4 | Make a conflict, resolve it, and abort another |
 | **7c** Refused push | Notice under the header, "Pull, then push again", force push setting (Q16) | Section 4 | Push from two clones |
 | **8a** Workflow model | Types, validation, store, import, export | Section 4 | Read an exported file |
-| **8b** Setup screen | Templates, stages, repository assignment, Undo; protected-branch notice and lock; commit types per workflow | Autosave, Undo, notes per repository | Compare with WorkflowSetup; edit on a protected branch |
+| **8b** Setup screen | Templates, stages, repository assignment, Undo; protected-branch notice and lock, with move changes to a new branch; commit types per workflow | Autosave, Undo, notes per repository | Compare with WorkflowSetup; edit on a protected branch |
 | **9a** Waiting counts | Git reader, releases, next version | The spec's cases | Test results only |
 | **9b** Release flow | Tables, filters, details, Copy list, review request, direct merge, release action (Q17) | Cell texts; no push without confirmation | Compare numbers with `git rev-list` on a throwaway repository |
 | **9c** Missing commits | Check, flag, Not needed, merge back, cherry-pick, note beside Git program | The spec's cases | Add a hotfix on the last stage |

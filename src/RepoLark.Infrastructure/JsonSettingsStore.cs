@@ -139,6 +139,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             HideSpacingChanges = Flag(values, nameof(AppSettings.HideSpacingChanges), defaults.HideSpacingChanges),
             KeepDiscardedDays = Number(values, nameof(AppSettings.KeepDiscardedDays), AppSettings.DiscardDays, defaults.KeepDiscardedDays),
             AskBeforeDiscarding = Flag(values, nameof(AppSettings.AskBeforeDiscarding), defaults.AskBeforeDiscarding),
+            CommitTitles = Choice(values, nameof(AppSettings.CommitTitles), defaults.CommitTitles),
             Hosts = Hosts(values),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
             GitPath = FullPath(values, nameof(AppSettings.GitPath)),
@@ -164,6 +165,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         values[nameof(AppSettings.PruneOnFetch)] = settings.PruneOnFetch;
         values[nameof(AppSettings.KeepDiscardedDays)] = settings.KeepDiscardedDays;
         values[nameof(AppSettings.AskBeforeDiscarding)] = settings.AskBeforeDiscarding;
+        values[nameof(AppSettings.CommitTitles)] = settings.CommitTitles.ToString();
         values[nameof(AppSettings.Hosts)] = new JsonArray(settings.Hosts.Select(host =>
             (JsonNode)new JsonObject { ["Address"] = host.Address, ["Type"] = host.Type?.ToString() }).ToArray());
     }

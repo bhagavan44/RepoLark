@@ -51,7 +51,7 @@ public partial class ChangesView : UserControl
         {
             if (e.Key != Key.Enter || e.KeyModifiers != command) return;
             e.Handled = true;
-            if (Model.CanCommit) CommitRequested?.Invoke();
+            if (Model.CanCommit) CommitRequested?.Invoke(false);
         }, RoutingStrategies.Tunnel);
     }
 
@@ -64,7 +64,9 @@ public partial class ChangesView : UserControl
         StageRequested?.Invoke(unstage ? Model.Unstageable : Model.Stageable, unstage);
     }
 
-    private void CommitClicked(object? sender, RoutedEventArgs e) => CommitRequested?.Invoke();
+    private void CommitClicked(object? sender, RoutedEventArgs e) => CommitRequested?.Invoke(false);
+
+    private void CommitAndPushClicked(object? sender, RoutedEventArgs e) => CommitRequested?.Invoke(true);
 
     private void UpdateHunkButtons()
     {
@@ -119,7 +121,8 @@ public partial class ChangesView : UserControl
     // The file to discard. With a hunk, only that, and whether it is a staged one.
     internal event Action<FileChange, DiffHunk?, bool>? DiscardRequested;
 
-    internal event Action? CommitRequested;
+    // Whether to push after committing.
+    internal event Action<bool>? CommitRequested;
 
     internal bool IsSelected(ChangeEntry entry) => FileList.Open == entry.File;
 

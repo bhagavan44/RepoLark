@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
              x:Class="RepoLark.Desktop.ChangesView">
   <UserControl.Styles>
     <Style Selector="TextBlock.empty">
@@ -11,7 +12,7 @@
     </Style>
     <!-- The side panel reads one size smaller than the rest of the window. -->
     <Style Selector="Grid#ChangePanel">
-      <Style Selector="^ TextBox, ^ CheckBox, ^ SplitButton">
+      <Style Selector="^ TextBox, ^ CheckBox, ^ Button#CommitButton, ^ Button#CommitPushButton">
         <Setter Property="FontSize" Value="11" />
       </Style>
       <Style Selector="^ Button.link">
@@ -30,6 +31,18 @@
     </Style>
     <Style Selector="StackPanel#CommitFields">
       <Setter Property="Spacing" Value="6" />
+    </Style>
+    <Style Selector="ComboBox#CommitType">
+      <Setter Property="Width" Value="84" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="7" />
+    </Style>
+    <Style Selector="TextBlock#Left">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+    <Style Selector="TextBlock#Left.over">
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
     </Style>
     <Style Selector="ListBox.changes">
       <Setter Property="Padding" Value="8,6" />
@@ -124,9 +137,21 @@
       </Panel>
       <Border Grid.Row="3" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
         <StackPanel x:Name="CommitFields">
-          <TextBox x:Name="CommitSubject" PlaceholderText="Summary (required)" MinHeight="34" Text="{Binding Summary, Mode=TwoWay}"
-                   IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}" AutomationProperties.Name="Commit summary" />
-          <TextBox x:Name="CommitDescription" PlaceholderText="Description" AcceptsReturn="True" TextWrapping="Wrap"
+          <Grid ColumnDefinitions="Auto,*">
+            <ComboBox x:Name="CommitType" Margin="0,0,6,0" FontSize="11" IsVisible="{Binding ShowType}"
+                      ItemsSource="{x:Static core:CommitMessage.Types}" SelectedItem="{Binding CommitType, Mode=TwoWay}"
+                      IsEnabled="{Binding CanWrite}" AutomationProperties.Name="Commit type" />
+            <TextBox Grid.Column="1" x:Name="CommitSubject" PlaceholderText="What changed?" MinHeight="34"
+                     Text="{Binding Summary, Mode=TwoWay}" IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}"
+                     AutomationProperties.Name="Commit summary">
+              <TextBox.InnerRightContent>
+                <TextBlock x:Name="Left" Text="{Binding Left}" Classes.over="{Binding TooLong}" FontFeatures="+tnum"
+                           Margin="4,0,9,0" VerticalAlignment="Center"
+                           ToolTip.Tip="Characters left before the title gets cut off in logs" />
+              </TextBox.InnerRightContent>
+            </TextBox>
+          </Grid>
+          <TextBox x:Name="CommitDescription" PlaceholderText="Why? (optional)" AcceptsReturn="True" TextWrapping="Wrap"
                    Text="{Binding Description, Mode=TwoWay}" IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}"
                    AutomationProperties.Name="Commit description" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -136,15 +161,16 @@
                        Foreground="{DynamicResource Muted}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />
           </Grid>
-          <SplitButton x:Name="CommitButton" Classes="primary" MinHeight="36" HorizontalAlignment="Stretch" FontWeight="SemiBold"
-                       IsEnabled="{Binding CanCommit}" Click="CommitClicked" AutomationProperties.Name="{Binding CommitText}">
-            <TextBlock Text="{Binding CommitText}" TextTrimming="CharacterEllipsis" />
-            <SplitButton.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="Commit and push (not available yet)" IsEnabled="False" />
-              </MenuFlyout>
-            </SplitButton.Flyout>
-          </SplitButton>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Button x:Name="CommitButton" Classes="primary" MinHeight="36" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" FontWeight="SemiBold" IsEnabled="{Binding CanCommit}"
+                    Click="CommitClicked" AutomationProperties.Name="{Binding CommitText}">
+              <TextBlock Text="{Binding CommitText}" TextTrimming="CharacterEllipsis" />
+            </Button>
+            <Button Grid.Column="1" x:Name="CommitPushButton" Content="Commit and push" MinHeight="36"
+                    IsEnabled="{Binding CanCommitAndPush}" Click="CommitAndPushClicked"
+                    ToolTip.Tip="{Binding PushTip}" ToolTip.ShowOnDisabled="True" />
+          </Grid>
           <!-- Errors from staging and committing, which both start in this column. -->
           <local:ErrorNote x:Name="CommitProblem" />
         </StackPanel>
