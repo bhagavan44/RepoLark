@@ -221,6 +221,7 @@ public partial class WorkspaceView : UserControl
                 return;
             }
 
+            var began = DateTime.UtcNow;
             var status = await Reader.ReadAsync(repository, operation.Token);
             var refs = await Reader.RefsAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
@@ -237,6 +238,7 @@ public partial class WorkspaceView : UserControl
             }
             operation.Token.ThrowIfCancellationRequested();
             _history = history;
+            _readAt = began;
             HistoryView.SetModel(history);
             Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
             _refs.Update(repository.RootPath, refs);

@@ -14,6 +14,8 @@ public partial class WorkspaceView
     // Changes seen while the view could not take them. All is set when it is not known which.
     private readonly HashSet<string> _changed = new(StringComparer.Ordinal);
     private bool _stale, _allChanged, _refreshing;
+    // When the last full read began.
+    private DateTime _readAt;
 
     // Null until Git is found.
     internal Func<IRemoteSync?> Sync { get; set; } = () => null;
@@ -141,6 +143,8 @@ public partial class WorkspaceView
         Problem.Detail = (failure as GitException)?.Detail;
     }
 
+    private bool ReadSince(string path) => Path.Exists(path) && File.GetLastWriteTimeUtc(path) < _readAt;
+
     private void Watch(Repository repository)
     {
         _watcher?.Dispose();
@@ -186,7 +190,10 @@ public partial class WorkspaceView
                 return;
             }
             var open = LocalView.Open;
-            var refs = paths.Any(path => path.StartsWith(".git/refs/", StringComparison.Ordinal) || path == ".git/packed-refs");
+            // The watcher reports late, so RepoLark's own fetch or push arrives after the read that followed it.
+            // Reading again for that would disable the buttons just as the user reaches for one.
+            var refs = paths.Any(path => (path.StartsWith(".git/refs/", StringComparison.Ordinal) || path == ".git/packed-refs")
+                && !ReadSince(Path.Combine(repository.RootPath, path)));
             if (all || refs || status.Head != shown.Head || status.Branch != shown.Branch || status.Upstream != shown.Upstream
                 || status.Ahead != shown.Ahead || status.Behind != shown.Behind)
             {
