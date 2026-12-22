@@ -172,6 +172,19 @@
   <Style Selector="SplitButton:disabled">
     <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
   </Style>
+  <!-- The main action of its panel, such as Commit. -->
+  <Style Selector="SplitButton.primary:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Accent}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+    <Style Selector="^ /template/ Button">
+      <Style Selector="^:pointerover /template/ ContentPresenter, ^:pressed /template/ ContentPresenter, ^[Tag=flyout-open] /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      </Style>
+    </Style>
+  </Style>
 
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{DynamicResource Accent}" />

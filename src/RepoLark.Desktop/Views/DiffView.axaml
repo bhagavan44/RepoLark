@@ -27,7 +27,7 @@
             </Button>
           </StackPanel>
           <StackPanel x:Name="WorkingActions" Orientation="Horizontal" Spacing="8" IsVisible="False">
-            <Button x:Name="StageButton" Classes="small" IsEnabled="False" ToolTip.ShowOnDisabled="True" />
+            <Button x:Name="StageButton" Classes="small" IsEnabled="False" ToolTip.ShowOnDisabled="True" Click="Stage" />
             <Button x:Name="DiscardButton" Classes="small danger" Content="Discard" IsEnabled="False"
                     ToolTip.Tip="Discarding is not available yet" ToolTip.ShowOnDisabled="True" />
           </StackPanel>

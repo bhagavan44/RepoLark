@@ -34,7 +34,8 @@ public static class StatusParser
                     throw new InvalidDataException();
 
                 var original = line[0] == '2' ? Next(ref data) : null;
-                files.Add(new(parts[^1], parts[1], original));
+                // Fields 4 and 7 are the mode and object in the index. Conflicts have one per side instead.
+                files.Add(new(parts[^1], parts[1], original) { IndexEntry = line[0] == 'u' ? null : $"{parts[4]} {parts[7]}" });
             }
         }
 

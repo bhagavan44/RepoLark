@@ -14,6 +14,13 @@ internal sealed record ChangeEntry(FileChange File, bool Staged)
     public bool IsRemoved => IsConflict || Action == "Deleted";
     public bool IsRenamed => !IsConflict && Action == "Renamed";
     public bool IsModified => !IsAdded && !IsRemoved && !IsRenamed;
+    // Why the file cannot be staged here, or null when it can. What is staged can always be unstaged.
+    public string? Blocked => Staged ? null : StageBlock(File);
+
+    public static string? StageBlock(FileChange file) =>
+        file.Conflict ? "Resolve the conflict, then stage the file with Git"
+        : file.Untracked && file.Path.EndsWith('/') ? "This folder is another repository"
+        : null;
 
     // A letter keeps status readable without color.
     public string Badge => IsConflict ? "!" : File.Untracked ? "U" : Action switch
@@ -41,6 +48,9 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     private readonly HashSet<string> _closedUnstaged = [];
     private IReadOnlyList<FileChange> _files = [];
     private string? _branch;
+    private bool _detached;
+    private int _allStaged;
+    private bool _conflicts;
 
     // Shows the files under their folders instead of as a flat list.
     [ObservableProperty]
@@ -79,21 +89,73 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     [ObservableProperty]
     public partial string CommitText { get; private set; } = "";
 
+    // The commit draft. It stays until the commit succeeds.
+    [ObservableProperty]
+    public partial string? Summary { get; set; }
+
+    [ObservableProperty]
+    public partial string? Description { get; set; }
+
+    // Set once the repository has something to write with.
+    [ObservableProperty]
+    public partial bool CanWrite { get; set; }
+
+    // A write or a full read is running, so another cannot start.
+    [ObservableProperty]
+    public partial bool Busy { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanStageAll { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanUnstageAll { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanCommit { get; private set; }
+
+    [ObservableProperty]
+    public partial string StageAllText { get; private set; } = "Stage all";
+
+    [ObservableProperty]
+    public partial string UnstageAllText { get; private set; } = "Unstage all";
+
+    // Why the commit button is off, or how to press it.
+    [ObservableProperty]
+    public partial string CommitNote { get; private set; } = "";
+
     public bool Filtered => !string.IsNullOrEmpty(Query);
 
+    // The shortcut as this system writes it.
+    public string CommitShortcut { get; set; } = "Ctrl+Enter";
+
+    // Only the listed files, so a filter never stages what it hides.
+    public IReadOnlyList<FileChange> Stageable => Unstaged.Where(e => e.Blocked == null).Select(e => e.File).ToArray();
+    public IReadOnlyList<FileChange> Unstageable => Staged.Select(e => e.File).ToArray();
+
+    public string Message => string.IsNullOrWhiteSpace(Description) ? Summary!.Trim()
+        : $"{Summary!.Trim()}\n\n{Description.ReplaceLineEndings("\n").Trim('\n').TrimEnd()}";
+
     // The branch is null while HEAD is detached and before the first commit.
-    public void Update(IReadOnlyList<FileChange> files, string? branch, bool reset)
+    public void Update(IReadOnlyList<FileChange> files, string? branch, bool reset, bool detached = false)
     {
         if (reset)
         {
             _closedStaged.Clear();
             _closedUnstaged.Clear();
             Clear();
+            ClearDraft();
         }
         _files = files;
         _branch = branch;
+        _detached = detached;
         ApplyFilter();
     }
+
+    public void ClearDraft() => Summary = Description = null;
+
+    partial void OnSummaryChanged(string? value) => UpdateActions();
+    partial void OnCanWriteChanged(bool value) => UpdateActions();
+    partial void OnBusyChanged(bool value) => UpdateActions();
 
     [RelayCommand]
     private void Clear() => Query = null;
@@ -133,6 +195,25 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
         // A commit takes every staged file, including those the filter hides.
         CommitText = allStaged.Length == 0 ? "Stage files to commit" :
             $"Commit {allStaged.Length:N0} {(allStaged.Length == 1 ? "file" : "files")}{(_branch == null ? "" : $" to {_branch}")}";
+        _allStaged = allStaged.Length;
+        _conflicts = _files.Any(f => f.Conflict);
+        StageAllText = Unstaged.Count < allUnstaged.Length ? "Stage shown" : "Stage all";
+        UnstageAllText = Staged.Count < allStaged.Length ? "Unstage shown" : "Unstage all";
+        UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        var ready = CanWrite && !Busy;
+        CanStageAll = ready && Stageable.Count > 0;
+        CanUnstageAll = ready && Staged.Count > 0;
+        CanCommit = ready && _allStaged > 0 && !_conflicts && !string.IsNullOrWhiteSpace(Summary);
+        CommitNote = !CanWrite ? ""
+            : _conflicts ? "Resolve conflicts first"
+            : _allStaged == 0 ? ""
+            : _detached ? "HEAD is detached"
+            : string.IsNullOrWhiteSpace(Summary) ? "Add a summary"
+            : $"{CommitShortcut} to commit";
     }
 
     private static string Count(int shown, int total) => shown == total ? $"{total}" : $"{shown} of {total}";
