@@ -31,6 +31,15 @@
       <Setter Property="Background" Value="{DynamicResource Bg}" />
       <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentFg}" />
     </Style>
+    <Style Selector="Border.tab Button.iconButton">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+    <!-- A cell like the home tab, not a button floating beside the tabs. -->
+    <Style Selector="Button#NewTab">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
     <Style Selector="Border.underline">
       <Setter Property="Height" Value="2" />
       <Setter Property="VerticalAlignment" Value="Bottom" />
@@ -84,7 +93,7 @@
             </DataTemplate>
           </ListBox.DataTemplates>
         </ListBox>
-        <Button x:Name="NewTab" Classes="iconButton" Width="36" Margin="4,0" Click="ShowHome"
+        <Button x:Name="NewTab" Classes="iconButton" Click="ShowHome"
                 AutomationProperties.Name="Open another repository" ToolTip.Tip="Open another repository">
           <local:LineIcon Data="{x:Static local:Icons.Plus}" />
         </Button>

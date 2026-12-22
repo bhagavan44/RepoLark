@@ -233,6 +233,14 @@ public class WindowTests
             Assert.Equal("↑2", window.StatusBar.Sync.Text);
             Assert.Equal("1 of 1 repository open", window.StatusBar.OpenCount.Text);
             Assert.NotEmpty(window.StatusBar.Platform.Text!);
+            // Left to right: what the app last did, the repository, the versions, then the open count at the edge.
+            window.UpdateLayout();
+            var order = new Control[] { window.StatusBar.Message, window.StatusBar.Head, window.StatusBar.Platform, window.StatusBar.OpenCount }
+                .Select(part => part.TranslatePoint(default, window)!.Value.X).ToArray();
+            Assert.Equal(14, order[0]);
+            Assert.Equal(order.Order(), order);
+            Assert.Equal(window.ClientSize.Width - 14,
+                window.StatusBar.OpenCount.TranslatePoint(new Point(window.StatusBar.OpenCount.Bounds.Width, 0), window)!.Value.X);
             Capture(window, $"{theme.Key}-workspace");
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
@@ -1928,13 +1936,24 @@ public class WindowTests
             Assert.Equal(41, bar.Bounds.Height);
             double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
             Assert.True(bar.Jump.Bounds.Width >= 300, bar.Jump.Bounds.ToString());
-            Assert.True(Right(mac ? bar.ThemeToggle : bar.CloseWindow) <= 960);
+            double Left(Control control) => control.TranslatePoint(default, window)!.Value.X;
+            // Windows keeps Close in the corner. The others leave the design's margin.
+            Assert.Equal(style == ChromeStyle.Windows ? 960 : 942, Right(mac ? bar.ThemeToggle : bar.CloseWindow));
+            // What a platform hides leaves no gap before what follows it.
+            if (mac) Assert.Equal(84, Left(bar.Brand));
+            else
+            {
+                Assert.Equal(14, Left(bar.Menu));
+                Assert.Equal(58, Left(bar.Brand));
+            }
             Capture(window, $"chrome-{style}");
             if (mac)
             {
                 Assert.NotNull(NativeMenu.GetMenu(window));
                 window.WindowState = WindowState.FullScreen;
                 Assert.False(bar.TrafficLights.IsVisible);
+                window.UpdateLayout();
+                Assert.Equal(14, Left(bar.Brand));
                 return;
             }
             // The glyphs take the button's text color, so each state can recolor them.
