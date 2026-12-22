@@ -26,7 +26,11 @@ public partial class RepositoryTabView : UserControl
     // Reads the repository the first time its tab is shown, so restored tabs cost nothing until then.
     internal async Task ShowAsync()
     {
-        if (!_trusted) return;
+        if (!_trusted)
+        {
+            await Trust.LoadAsync();
+            return;
+        }
         if (_started)
         {
             // What changed while another tab was open.

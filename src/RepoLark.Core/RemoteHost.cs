@@ -16,6 +16,32 @@ public static class RemoteHost
         return host.Length > 1 ? host.ToLowerInvariant() : null;
     }
 
+    // A remote address to show: the host and path, never a user name, password or token.
+    public static string Display(string url)
+    {
+        url = new string(url.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        // "helper::address" hands the address to another program, which the user should see.
+        var helper = url.IndexOf("::", StringComparison.Ordinal);
+        if (helper > 0 && url.AsSpan(0, helper).IndexOfAny(':', '/', '@') < 0) return url[..(helper + 2)] + Display(url[(helper + 2)..]);
+        if (url.Contains("://"))
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return "An address that cannot be read";
+            if (uri.IsFile) return uri.LocalPath;
+            var port = uri.IsDefaultPort || uri.Port < 0 ? "" : $":{uri.Port}";
+            return Trim(uri.Host + port + uri.AbsolutePath);
+        }
+        var colon = url.IndexOf(':');
+        if (colon < 0 || url.AsSpan(0, colon).Contains('/')) return url;
+        var host = url[(url.LastIndexOf('@', colon) + 1)..colon];
+        return host.Length > 1 ? Trim(host + "/" + url[(colon + 1)..].TrimStart('/')) : url;
+
+        static string Trim(string address)
+        {
+            address = address.TrimEnd('/');
+            return address.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? address[..^4] : address;
+        }
+    }
+
     // The kind of the public hosts, known by name.
     public static HostType? Recognize(string host) => host switch
     {

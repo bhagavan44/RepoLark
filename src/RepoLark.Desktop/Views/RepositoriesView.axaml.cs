@@ -30,6 +30,7 @@ public partial class RepositoriesView : UserControl
             }
         };
         Clone.Click += (_, _) => OpenClone();
+        FirstClone.Click += (_, _) => OpenClone();
     }
 
     private void OpenClone()

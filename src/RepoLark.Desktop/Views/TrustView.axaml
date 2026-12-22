@@ -3,16 +3,60 @@
              xmlns:local="using:RepoLark.Desktop"
              xmlns:core="using:RepoLark.Core"
              x:Class="RepoLark.Desktop.TrustView">
-  <StackPanel Spacing="14">
-    <TextBlock Text="Trust this repository?" FontSize="24" FontWeight="SemiBold" />
-    <ScrollViewer MaxHeight="88">
-      <TextBlock x:Name="Candidate" TextWrapping="Wrap" Foreground="{DynamicResource AccentFg}" />
-    </ScrollViewer>
-    <TextBlock Text="Git can run commands from the configuration in this repository. Open it only if you trust its contents."
-               TextWrapping="Wrap" />
-    <StackPanel Orientation="Horizontal" Spacing="10">
-      <Button Classes="primary" Click="Approve" Content="Trust and open" />
-      <Button Click="Dismiss" Content="Cancel" />
-    </StackPanel>
-  </StackPanel>
+  <UserControl.Styles>
+    <Style Selector="Border.fact">
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,7" />
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="card">
+      <StackPanel Spacing="14">
+        <TextBlock x:Name="Question" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="Git hooks and settings inside this folder can run programs on your computer."
+                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+        <StackPanel>
+          <Border Classes="fact">
+            <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
+              <TextBlock Text="Folder" Foreground="{DynamicResource Muted}" />
+              <SelectableTextBlock Grid.Column="1" x:Name="Candidate" TextWrapping="Wrap" />
+            </Grid>
+          </Border>
+          <Border Classes="fact">
+            <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
+              <TextBlock Text="Remote" Foreground="{DynamicResource Muted}" />
+              <SelectableTextBlock Grid.Column="1" x:Name="Remote" TextWrapping="Wrap" />
+            </Grid>
+          </Border>
+          <Border Classes="fact">
+            <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
+              <TextBlock Text="Hooks" Foreground="{DynamicResource Muted}" />
+              <TextBlock Grid.Column="1" x:Name="HookNames" TextWrapping="Wrap" />
+            </Grid>
+          </Border>
+        </StackPanel>
+        <TextBlock x:Name="Unread" Foreground="{DynamicResource Modified}" TextWrapping="Wrap" IsVisible="False" />
+        <Border x:Name="HookPanel" IsVisible="False" Background="{DynamicResource Bg}" CornerRadius="8">
+          <ScrollViewer MaxHeight="220" Padding="12,10">
+            <ItemsControl x:Name="HookList" AutomationProperties.Name="Hooks">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:Hook">
+                  <StackPanel Margin="0,0,0,10" Spacing="4">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <SelectableTextBlock Text="{Binding Text}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="TrustButton" Classes="primary" Click="Approve" Content="Trust and open" IsEnabled="False" />
+          <Button x:Name="HooksButton" Click="ToggleHooks" Content="View hooks" IsVisible="False" />
+          <Button x:Name="CancelButton" Click="Dismiss" Content="Cancel" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
 </UserControl>

@@ -117,15 +117,13 @@
     <Setter Property="Background" Value="{DynamicResource Panel}" />
   </Style>
 
-  <!-- Outlined row for short lists such as branches -->
-  <Style Selector="Border.card">
+  <!-- A highlighted line saying what to do next, such as choosing a commit to compare with -->
+  <Style Selector="Border.prompt">
     <Setter Property="MinHeight" Value="44" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
-  </Style>
-  <Style Selector="Border.card.current">
     <Setter Property="Background" Value="{DynamicResource Selection}" />
   </Style>
 

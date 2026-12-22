@@ -216,7 +216,7 @@ public class WindowTests
             Assert.Empty(store.State.Repositories);
             Assert.Equal(0, reader.Calls);
             Capture(window, $"{theme.Key}-trust");
-            var approve = view.Trust.GetVisualDescendants().OfType<Button>().First();
+            var approve = view.Trust.TrustButton;
             approve.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(window.ActiveView!.Workspace.Body.IsEffectivelyVisible);
             Assert.False(view.Trust.IsVisible);
@@ -1675,7 +1675,7 @@ public class WindowTests
             Assert.Equal(4, window.Shell.Tabs.Count);
             Assert.Equal("Not trusted", ((RepositoryTab)window.Shell.ActiveTab).Item.Subtitle);
             window.UpdateLayout();
-            window.ActiveView!.Trust.GetVisualDescendants().OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.ActiveView!.Trust.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(3, window.Shell.Tabs.Count);
             Assert.Equal(2, store.State.Repositories.Count);
 
