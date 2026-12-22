@@ -96,6 +96,37 @@ public class WorkspaceSyncTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task RefsItHasAlreadyReadDoNotReadEverythingAgain()
+    {
+        var root = Directory.CreateTempSubdirectory("repolark-refs-");
+        var branch = Path.Combine(root.FullName, ".git", "refs", "heads", "main");
+        Directory.CreateDirectory(Path.GetDirectoryName(branch)!);
+        File.WriteAllText(branch, "0000");
+        File.SetLastWriteTimeUtc(branch, DateTime.UtcNow.AddMinutes(-1));
+        var reader = new WindowTests.Reader { Files = [] };
+        var window = new MainWindow(reader, new Store(), new SettingsStore());
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new(root.FullName));
+            var workspace = window.ActiveView!.Workspace;
+            var reloads = 0;
+            workspace.StatusChanged += () => reloads += workspace.IsBusy ? 1 : 0;
+            workspace.Changed([".git/refs/heads/main"]);
+            Assert.Equal(0, reloads);
+
+            File.SetLastWriteTimeUtc(branch, DateTime.UtcNow.AddSeconds(1)); // Moved since.
+            workspace.Changed([".git/refs/heads/main"]);
+            await WindowTests.WaitFor(() => reloads > 0 && !workspace.IsBusy);
+        }
+        finally
+        {
+            window.Close();
+            root.Delete(recursive: true);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
     [InlineData(ThemePreference.Dark)]
