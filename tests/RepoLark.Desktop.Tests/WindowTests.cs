@@ -138,8 +138,8 @@ public class WindowTests
             Assert.Equal(Token("AccentFg"), Face(toggle).Foreground);
             Assert.Equal(Token("Selection"), Face(list.ContainerFromIndex(0)!).Background);
             static Border Part(Visual control, string name) => control.GetVisualDescendants().OfType<Border>().Single(b => b.Name == name);
-            Assert.Equal(Token("Accent"), Part(check, "NormalRectangle").Background);
-            Assert.Equal(Token("Input"), Part(uncheck, "NormalRectangle").Background);
+            Assert.Equal(Token("Accent"), Part(check, "PART_Box").Background);
+            Assert.Equal(Brushes.Transparent.Color, Assert.IsAssignableFrom<ISolidColorBrush>(Part(uncheck, "PART_Box").Background).Color);
             Assert.Equal(26, Part(tree, "PART_LayoutRoot").Bounds.Height);
             var placeholder = input.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Placeholder");
             Assert.Equal(1, placeholder.Opacity);

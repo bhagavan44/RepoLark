@@ -358,33 +358,111 @@
     </Style>
   </Style>
 
-  <!-- Check boxes -->
+  <!-- Check boxes: an 18px box with a tick when all are chosen and a dash when some are -->
   <Style Selector="CheckBox">
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Style Selector="^:unchecked /template/ Border#NormalRectangle, ^:pointerover /template/ Border#NormalRectangle, ^:pressed /template/ Border#NormalRectangle">
-      <Setter Property="Background" Value="{DynamicResource Input}" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*" Background="{TemplateBinding Background}">
+          <Border Name="PART_Box" Width="18" Height="18" CornerRadius="5" BorderThickness="1.5" VerticalAlignment="Center">
+            <Viewbox Width="12" Height="12">
+              <Canvas Width="24" Height="24">
+                <Path Name="PART_Tick" Data="{x:Static local:Icons.Check}" />
+                <Path Name="PART_Dash" Data="M6,12H18" />
+              </Canvas>
+            </Viewbox>
+          </Border>
+          <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            RecognizesAccessKey="True"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Border#PART_Box">
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{DynamicResource Faint}" />
     </Style>
-    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Style Selector="^ /template/ Path">
+      <Setter Property="Stroke" Value="{DynamicResource OnAccent}" />
+      <Setter Property="StrokeThickness" Value="3.4" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="^:checked /template/ Border#NormalRectangle, ^:checked:pointerover /template/ Border#NormalRectangle, ^:checked:pressed /template/ Border#NormalRectangle">
+    <Style Selector="^:pointerover /template/ Border#PART_Box">
+      <Setter Property="BorderBrush" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="^:checked /template/ Border#PART_Box, ^:indeterminate /template/ Border#PART_Box">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
-    <Style Selector="^:checked /template/ Path#CheckGlyph, ^:checked:pointerover /template/ Path#CheckGlyph, ^:checked:pressed /template/ Path#CheckGlyph">
-      <Setter Property="Fill" Value="{DynamicResource OnAccent}" />
+    <Style Selector="^:checked /template/ Path#PART_Tick, ^:indeterminate /template/ Path#PART_Dash">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
-    <Style Selector="^:disabled /template/ Border#NormalRectangle">
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
+    <Style Selector="^:disabled /template/ Border#PART_Box">
       <Setter Property="Background" Value="{DynamicResource Panel2}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
     </Style>
-    <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter, ^:disabled /template/ Path#CheckGlyph">
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource Faint}" />
+    <Style Selector="^:disabled /template/ Path">
+      <Setter Property="Stroke" Value="{DynamicResource Faint}" />
     </Style>
-    <Style Selector="^:disabled:checked /template/ Path#CheckGlyph">
+  </Style>
+
+  <!-- On/off switch. A ToggleButton, so it is announced and works from the keyboard. -->
+  <Style Selector="ToggleButton.switch">
+    <Setter Property="Width" Value="42" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="15" Margin="-3"
+                AdornerLayer.IsClipEnabled="False" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Track" CornerRadius="12" BorderThickness="1">
+          <Ellipse Name="PART_Knob" Width="16" Height="16" Margin="3,0" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Border#PART_Track">
+      <Setter Property="Background" Value="{DynamicResource Panel2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Faint}" />
+    </Style>
+    <Style Selector="^ /template/ Ellipse#PART_Knob">
       <Setter Property="Fill" Value="{DynamicResource Faint}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#PART_Track">
+      <Setter Property="BorderBrush" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Ellipse#PART_Knob">
+      <Setter Property="Fill" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="^:checked /template/ Border#PART_Track">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="^:checked /template/ Ellipse#PART_Knob">
+      <Setter Property="Fill" Value="{DynamicResource OnAccent}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="^:checked:pointerover /template/ Border#PART_Track">
+      <Setter Property="Background" Value="{DynamicResource AccentHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.5" />
     </Style>
   </Style>
 
@@ -498,6 +576,109 @@
     </Style>
     <Style Selector="^ /template/ ToggleButton#PART_ExpandCollapseChevron:unchecked /template/ Path#ChevronPath, ^ /template/ ToggleButton#PART_ExpandCollapseChevron:checked /template/ Path#ChevronPath">
       <Setter Property="Fill" Value="{DynamicResource Muted}" />
+    </Style>
+  </Style>
+
+  <!-- Segmented control: a short set of choices of which one is always selected -->
+  <Style Selector="ListBox.segmented">
+    <Setter Property="SelectionMode" Value="Single,AlwaysSelected" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Background" Value="{DynamicResource Chrome}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="3" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Style Selector="^ ListBoxItem">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="6" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="^ ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^ ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="^ ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ^ ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^ ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SegmentSelected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+  </Style>
+
+  <!-- Message bar: inverted, for an undo offer or the actions on a selection -->
+  <Style Selector="Border.message">
+    <Setter Property="Background" Value="{DynamicResource MessageBg}" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="16,10,12,10" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource MessageText}" />
+    <Setter Property="TextElement.FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="Border.message.bulk">
+    <Setter Property="CornerRadius" Value="12" />
+  </Style>
+  <!-- Buttons on the message bar. Hover swaps the bar's two colors. -->
+  <Style Selector="Button.onMessage">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource MessageText}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource MessageText}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MessageText}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MessageText}" />
+      <Setter Property="Foreground" Value="{DynamicResource MessageBg}" />
+    </Style>
+    <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MessageText}" />
+      <Setter Property="Foreground" Value="{DynamicResource MessageText}" />
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!-- The dismiss button: an icon without an outline -->
+    <Style Selector="^.close">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+  </Style>
+
+  <!-- Warning box, such as the protected-branch notice -->
+  <Style Selector="Border.warning">
+    <Setter Property="Background" Value="{DynamicResource WarnBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Modified}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}" />
+    <Style Selector="^ TextBlock">
+      <Setter Property="LineHeight" Value="19" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="^ Button">
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="^ Button TextBlock">
+      <Setter Property="LineHeight" Value="NaN" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
   </Style>
 
