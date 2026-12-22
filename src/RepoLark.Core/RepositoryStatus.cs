@@ -2,6 +2,9 @@ namespace RepoLark.Core;
 
 public sealed record FileChange(string Path, string Code, string? OriginalPath = null)
 {
+    // Lines a commit added and removed. Null for a binary file, and for changes not yet committed.
+    public int? Added { get; init; }
+    public int? Removed { get; init; }
     // The mode and object Git holds in the index, so that a change to staged content can be told apart.
     public string? IndexEntry { get; init; }
     public bool Conflict => Code is "DD" or "AU" or "UD" or "UA" or "DU" or "AA" or "UU";
@@ -89,6 +92,12 @@ public interface IRepositoryWriter
     // Takes the commit back and stages its changes again. Throws UndoRefusedException, and changes nothing,
     // when the branch has moved or the commit was pushed.
     Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token);
+    // Switches to the local branch and commits a copy of the commit there. Throws RefusedException, and leaves
+    // the repository as it was, when the tree is not clean, the change conflicts or the branch has it already.
+    Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token);
+    Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token);
+    // Stages the opposite of the commit on the current branch, to be reviewed and committed.
+    Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token);
     // Reads everything a discard of this file can change, to be saved before discarding.
     Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token);
     // Both discards throw StaleDiffException, and change nothing, when the file is no longer what was copied

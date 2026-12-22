@@ -16,7 +16,9 @@ public static partial class CommitMessage
     public static string Title(string? type, string? summary)
     {
         var text = summary?.Trim() ?? "";
-        return type == null || text.Length == 0 || Typed().IsMatch(text) ? text : $"{type}: {text}";
+        // Git's own title for a revert stays as Git writes it.
+        return type == null || text.Length == 0 || Typed().IsMatch(text) || text.StartsWith("Revert \"", StringComparison.Ordinal)
+            ? text : $"{type}: {text}";
     }
 
     // Characters left for the summary, counting the type that will be put before it.
@@ -38,5 +40,11 @@ public static partial class CommitMessage
 // Parent is null for the first commit.
 public sealed record CommitUndo(string? Branch, string? Parent, string Commit);
 
+// A cherry-pick that can be taken back: the commit it made, and the branch to return to.
+public sealed record CherryPick(CommitUndo Made, string From);
+
+// A change RepoLark would not make. The message says why, for the user.
+public class RefusedException(string reason) : IOException(reason);
+
 // Why a commit was left in place.
-public sealed class UndoRefusedException(string reason) : IOException(reason);
+public sealed class UndoRefusedException(string reason) : RefusedException(reason);

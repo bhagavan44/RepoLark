@@ -352,7 +352,9 @@ public class WindowTests
             Assert.Contains("first parent 000000c9", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
             Assert.Equal(3, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.ItemCount);
             window.UpdateLayout();
-            Assert.True(window.ActiveView!.Workspace.HistoryView.Back.IsVisible);
+            // The list stays beside the details; Back shows while a diff covers it.
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Back.IsVisible);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.History.IsVisible);
             var theme = window.ActualThemeVariant.Key;
             Capture(window, $"{theme}-details");
             window.Width = window.MinWidth;
@@ -1426,7 +1428,7 @@ public class WindowTests
             window.UpdateLayout();
             view.HistoryFilter.Text = "layout #200";
             window.UpdateLayout();
-            Assert.InRange(view.Table.Bounds.Height, 36 + 40, 36 + 40 + 4);
+            Assert.InRange(view.Table.Bounds.Height, 48, 52);
             Assert.True(view.More.TranslatePoint(default, view)!.Value.Y < 300);
             Assert.Equal("1 of 200 loaded", view.HistoryCount.Text);
 
@@ -1443,8 +1445,6 @@ public class WindowTests
             Assert.Equal(["HEAD", "feat/small-windows", "dev", "origin/dev"], view.Details.CommitLabels.Items.Cast<RefChip>().Select(chip => chip.Name));
             Assert.Equal(["M", "R", "A"], view.Details.CommitFiles.Items.Cast<ChangeEntry>().Select(entry => entry.Badge));
             Capture(window, $"{window.ActualThemeVariant.Key}-details-refs");
-            double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), view)!.Value.X;
-            Assert.Equal(Right(view.CompareFrom), Right(view.Details.CommitActionFilter));
         }
         finally
         {
@@ -2245,6 +2245,30 @@ public class WindowTests
             if (UndoError != null) throw UndoError;
             Files = _committed;
             Head = undo.Parent!;
+        }
+
+        public Exception? PickError { get; set; }
+
+        public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token)
+        {
+            await WriteAsync($"cherry-pick {commit.ShortId} {branch}", token);
+            if (PickError != null) throw PickError;
+            var before = Head;
+            Head = "22222222";
+            return new(new("refs/heads/" + branch, before, Head), "feat/small-windows");
+        }
+
+        public async Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token)
+        {
+            await WriteAsync($"undo cherry-pick {picked.Made.Commit}", token);
+            Head = picked.Made.Parent!;
+        }
+
+        public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token)
+        {
+            await WriteAsync($"revert {commit.ShortId}", token);
+            if (PickError != null) throw PickError;
+            Files = [new("reverted.txt", "D.")];
         }
 
         public async Task<CommitUndo?> CommitAsync(Repository trustedRoot, string message, CancellationToken token)

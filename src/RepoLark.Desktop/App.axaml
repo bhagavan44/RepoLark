@@ -18,7 +18,7 @@
   <Application.DataTemplates>
     <!-- A changed file in the working tree or in a commit -->
     <DataTemplate x:DataType="local:ChangeEntry">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="{Binding Indent}" ToolTip.Tip="{Binding Description}"
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Margin="{Binding Indent}" ToolTip.Tip="{Binding Description}"
             AutomationProperties.Name="{Binding Description}">
         <Border Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
                 Classes.modified="{Binding IsModified}" Classes.renamed="{Binding IsRenamed}"
@@ -29,6 +29,10 @@
           <Run Text="{Binding File.FileName}" Foreground="{DynamicResource Text}" />
           <Run Text="{Binding Folder}" />
         </TextBlock>
+        <TextBlock Grid.Column="2" Text="{Binding File.Added, StringFormat='+{0}'}" IsVisible="{Binding File.Added, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   FontSize="11" FontFeatures="+tnum" Foreground="{DynamicResource Added}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="3" Text="{Binding File.Removed, StringFormat='−{0}'}" IsVisible="{Binding File.Removed, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   FontSize="11" FontFeatures="+tnum" Foreground="{DynamicResource Deleted}" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
     <!-- A folder in the tree view of those files -->
