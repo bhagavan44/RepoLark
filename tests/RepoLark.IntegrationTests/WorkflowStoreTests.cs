@@ -89,6 +89,17 @@ public sealed class WorkflowStoreTests : IDisposable
         Assert.Equal([Spec], store.Load());
     }
 
+    [Fact]
+    public async Task ASavedWorkflowThatIsWrongDoesNotStopOthersBeingSaved()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Workflows)!);
+        await File.WriteAllTextAsync(Workflows, Example.Replace("\"qa\"", "\"two words\""), Token);
+        var store = new JsonWorkflowStore(Workflows);
+        var broken = Assert.Single(store.Load());
+        await store.SaveAsync([broken, Other]);
+        Assert.Equal([broken, Other], store.Load());
+    }
+
     [Theory]
     [InlineData("{ \"version\": 1, \"workflows\": ")]
     [InlineData("[1]")]

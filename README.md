@@ -196,6 +196,19 @@ Each folder identity is kept in a `.gitconfig-repolark-…` file beside your glo
 also choose which Git program RepoLark runs. **Hosts** says what kind of server your own
 addresses are.
 
+**Workflows**, below the sections in **Settings**, describes how changes reach a release. Start
+from a template, or a blank one, and name its stages in order. Tick the repositories that follow
+it; a note under each says which stage branches its remote has, as of the last fetch. Changes are
+saved as you make them, except while a problem is shown. **Export for your team** writes the
+workflows, without your repositories, to a file that **Import** reads.
+
+A repository that follows a workflow takes its commit titles from it. **Delete merged branches**
+keeps the stage branches. With **Moving to the next stage** set to **Review request**, the stages
+are protected: a lock marks them, **Commit and push** is off, replacing commits is not offered,
+and **Move changes to a new branch** takes your uncommitted work to a branch of its own, with
+**Undo**. This is RepoLark's own reading of the workflow. It does not set or check any rule on
+the server.
+
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging

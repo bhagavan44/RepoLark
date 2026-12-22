@@ -69,6 +69,19 @@
       <Style Selector="^ CheckBox#Amend">
         <Setter Property="MinHeight" Value="24" />
       </Style>
+      <Style Selector="^ Border#ProtectedNotice">
+        <Setter Property="Padding" Value="10,6" />
+      </Style>
+      <!-- While a name is being typed, the line above it goes too. -->
+      <Style Selector="^ Border#ProtectedNotice.naming TextBlock#ProtectedText">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^ TextBlock#NewBranchLabel">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^ Border#ProtectedNotice > StackPanel">
+        <Setter Property="Spacing" Value="4" />
+      </Style>
     </Style>
   </UserControl.Styles>
   <Grid x:Name="Panes">
@@ -137,6 +150,26 @@
       </Panel>
       <Border Grid.Row="3" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
         <StackPanel x:Name="CommitFields">
+          <Border x:Name="ProtectedNotice" Classes="warning" IsVisible="False">
+            <StackPanel Spacing="8">
+              <TextBlock x:Name="ProtectedText" FontSize="12" />
+              <Button x:Name="MoveChanges" Content="Move changes to a new branch" HorizontalAlignment="Left" Click="MoveClicked"
+                      IsEnabled="{Binding CanWrite}" />
+              <Grid x:Name="NewBranchForm" IsVisible="False" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*"
+                    ColumnSpacing="8" RowSpacing="6">
+                <TextBlock Grid.ColumnSpan="2" x:Name="NewBranchLabel" Text="New branch name" FontSize="11"
+                           Foreground="{DynamicResource Muted}" />
+                <TextBox Grid.Row="1" Grid.ColumnSpan="2" x:Name="NewBranchName" PlaceholderText="Branch name" MinHeight="30"
+                         KeyDown="NewBranchKeyDown" AutomationProperties.Name="Name of the new branch" />
+                <Button Grid.Row="2" x:Name="CreateBranch" Classes="primary" Content="Move changes" MinHeight="30"
+                        Click="CreateClicked" IsEnabled="{Binding CanWrite}" />
+                <Button Grid.Row="2" Grid.Column="1" x:Name="CancelBranch" MinHeight="30" HorizontalAlignment="Left"
+                        Click="CancelBranchClicked">
+                  <TextBlock x:Name="StayText" TextTrimming="CharacterEllipsis" />
+                </Button>
+              </Grid>
+            </StackPanel>
+          </Border>
           <Grid ColumnDefinitions="Auto,*">
             <ComboBox x:Name="CommitType" Margin="0,0,6,0" FontSize="11" IsVisible="{Binding ShowType}"
                       ItemsSource="{x:Static core:CommitMessage.Types}" SelectedItem="{Binding CommitType, Mode=TwoWay}"

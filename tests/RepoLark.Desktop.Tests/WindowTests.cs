@@ -2305,6 +2305,16 @@ public class WindowTests
         public async Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token) =>
             await WriteAsync($"switch back {switched.From}", token);
 
+        public async Task<NewBranch> CreateBranchAsync(Repository trustedRoot, string name, CancellationToken token)
+        {
+            await WriteAsync($"create {name}", token);
+            if (SwitchError != null) throw SwitchError;
+            return new(new(name, "main", false), "1111");
+        }
+
+        public async Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token) =>
+            await WriteAsync($"create undone {created.Switched.To}", token);
+
         public async Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
             IReadOnlyList<LocalBranch> branches, CancellationToken token)
         {
@@ -2407,11 +2417,16 @@ public class WindowTests
             return Task.FromResult(Patch ?? $"diff --git a/{file.Path} b/{file.Path}\n--- a/{file.Path}\n+++ b/{file.Path}\n@@ -1 +1,3 @@\n-using Tree;\n+using Orchard;\n+using Orchard.Trees;\n using System;\n");
         }
 
+        public string Current { get; set; } = "feat/small-windows";
+        // Remote branches by repository name, where a test needs them to differ.
+        public Dictionary<string, string[]>? RemoteNames { get; set; }
+
         public Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token) =>
             Task.FromResult(new RepositoryRefs(
-                ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"], "feat/small-windows",
-                [new("origin", "feat/severity-colour"), new("origin", "feat/small-windows"), new("origin", "fix/grid-input-hardening"),
-                    new("origin", "main")], ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"]));
+                ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"], Current,
+                (RemoteNames?.GetValueOrDefault(trustedRoot.Name)
+                    ?? ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"])
+                    .Select(name => new RemoteBranch("origin", name)).ToArray(), ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"]));
 
         public IReadOnlyList<string> Stashes { get; set; } = ["stash@{0}: WIP on main"];
         public bool DelayHistory { get; set; }

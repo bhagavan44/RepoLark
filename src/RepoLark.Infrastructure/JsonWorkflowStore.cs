@@ -19,6 +19,8 @@ public sealed class JsonWorkflowStore(string path) : IWorkflowStore
 
     private readonly SemaphoreSlim _writing = new(1, 1);
     private int _latest;
+    // What the file held, which can include a workflow that was edited by hand into something unusable.
+    private IReadOnlyList<Workflow> _loaded = [];
 
     public static string DefaultPath =>
         Path.Combine(Path.GetDirectoryName(JsonWorkspaceStore.DefaultPath)!, "workflows.json");
@@ -53,12 +55,12 @@ public sealed class JsonWorkflowStore(string path) : IWorkflowStore
             return [];
         }
         if (!whole) JsonFile.KeepDamaged(path);
-        return workflows;
+        return _loaded = workflows;
     }
 
     public Task SaveAsync(IReadOnlyList<Workflow> workflows)
     {
-        if (WorkflowRules.CheckAll(workflows) is { } problem) throw new InvalidDataException(problem);
+        if (WorkflowRules.CheckAll(workflows, _loaded) is { } problem) throw new InvalidDataException(problem);
         var copy = workflows.ToArray();
         var request = Interlocked.Increment(ref _latest);
         return Task.Run(async () =>

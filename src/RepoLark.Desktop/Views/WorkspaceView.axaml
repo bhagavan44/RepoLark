@@ -64,6 +64,8 @@
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.Branch}" />
               <TextBlock x:Name="Branch" MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <local:LineIcon x:Name="BranchLock" Width="13" Height="13" Foreground="{DynamicResource Modified}"
+                              IsVisible="False" Data="{x:Static local:Icons.Lock}" />
               <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
             </StackPanel>
           </Button>

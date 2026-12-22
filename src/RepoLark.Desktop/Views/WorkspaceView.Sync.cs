@@ -50,6 +50,7 @@ public partial class WorkspaceView
         SyncButton.IsEnabled = _step.Enabled && !IsBusy && Sync() != null;
         SyncButton.Classes.Set("primary", _step.Enabled);
         ToolTip.SetTip(SyncButton, _step.Why);
+        ShowProtection(status);
         ShowRefusal(status);
     }
 

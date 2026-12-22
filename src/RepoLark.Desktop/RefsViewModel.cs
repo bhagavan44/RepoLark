@@ -18,11 +18,14 @@ internal sealed record StashItem(string Full)
 // A local branch in the list. Comparison says how far it is from what it follows, or from the base.
 internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent, string? Elsewhere)
 {
+    // Changes reach it by review request only.
+    public bool IsProtected { get; init; }
     public bool CanSwitch => !IsCurrent && Elsewhere == null;
     public bool ShowSwitch => !IsCurrent;
     public string ToolTip => Elsewhere == null ? Name : $"Checked out in {Elsewhere}";
     public string SwitchName => $"Switch to {Name}";
-    public string Automation => IsCurrent ? $"{Name}, current branch, {Comparison}" : $"{Name}, {Comparison}";
+    public string Automation => (IsCurrent ? $"{Name}, current branch, {Comparison}" : $"{Name}, {Comparison}")
+        + (IsProtected ? ", protected" : "");
 
     public static BranchRow Create(LocalBranch branch, BranchReport report, string? current)
     {
@@ -100,7 +103,22 @@ internal sealed partial class RefsViewModel : ObservableObject
 
     public BranchReport Report => _report;
 
-    public IReadOnlyList<LocalBranch> Merged => _report.Merged(_refs.CurrentBranch);
+    // A workflow's stages are never cleared out, merged or not.
+    public IReadOnlyList<LocalBranch> Merged => _report.Merged(_refs.CurrentBranch)
+        .Where(branch => _workflow?.HasStage(branch.Name) != true).ToArray();
+
+    private Workflow? _workflow;
+
+    public Workflow? Workflow
+    {
+        get => _workflow;
+        set
+        {
+            if (Equals(_workflow, value)) return;
+            _workflow = value;
+            if (_repository != null) Show();
+        }
+    }
 
     // Remotes, tags and submodules.
     [ObservableProperty]
@@ -129,10 +147,15 @@ internal sealed partial class RefsViewModel : ObservableObject
         }
         _refs = refs;
         _report = report;
+        Show();
+    }
+
+    private void Show()
+    {
         var merged = Merged;
         MergedText = merged.Count == 0 ? null : merged.Count == 1
-            ? $"1 local branch is already merged into {report.BaseName}."
-            : $"{merged.Count:N0} local branches are already merged into {report.BaseName}.";
+            ? $"1 local branch is already merged into {_report.BaseName}."
+            : $"{merged.Count:N0} local branches are already merged into {_report.BaseName}.";
         MergedNames = string.Join(", ", merged.Select(b => b.Name));
         Rebuild();
         FilterStashes();
@@ -161,7 +184,7 @@ internal sealed partial class RefsViewModel : ObservableObject
         var filtering = !string.IsNullOrEmpty(query);
         _remember = !filtering; // A search opens every match without changing the saved layout.
         Locals = _report.Branches.Where(b => !filtering || b.Name.Contains(query!, StringComparison.OrdinalIgnoreCase))
-            .Select(b => BranchRow.Create(b, _report, _refs.CurrentBranch))
+            .Select(b => BranchRow.Create(b, _report, _refs.CurrentBranch) with { IsProtected = _workflow?.Protects(b.Name) == true })
             .OrderByDescending(row => row.IsCurrent).ToArray();
 
         var remotes = Section("remotes", "Remotes", RefKind.Section, null);

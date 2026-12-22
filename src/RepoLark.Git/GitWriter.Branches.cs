@@ -24,6 +24,31 @@ public sealed partial class GitWriter
         else await SwitchAsync(trustedRoot, switched.From, token);
     }
 
+    public async Task<NewBranch> CreateBranchAsync(Repository trustedRoot, string name, CancellationToken token)
+    {
+        // Git reads a name that starts with "-" as an option.
+        if (!WorkflowRules.IsBranchName(name) || BranchPattern.IsPattern(name))
+            throw new RefusedException($"Git does not allow a branch named {name}.");
+        var from = await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD")
+            ?? throw new RefusedException("No branch is checked out.");
+        var tip = await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "HEAD");
+        if (await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "refs/heads/" + name) != null)
+            throw new RefusedException($"A branch named {name} already exists.");
+        await RunAsync(trustedRoot, [], token, "switch", "--quiet", "--no-track", "-c", name);
+        return new(new(name, from, false), tip);
+    }
+
+    public async Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token)
+    {
+        var (switched, tip) = created;
+        if (tip == null) throw new RefusedException("There was no commit to come back to.");
+        if (await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "refs/heads/" + switched.To) != tip)
+            throw new RefusedException($"{switched.To} has changed since it was made, so it was left as it is.");
+        await UndoSwitchAsync(trustedRoot, switched, token);
+        // Git deletes it only if it still points where it started.
+        await RunAsync(trustedRoot, [], token, "update-ref", "-d", "refs/heads/" + switched.To, tip);
+    }
+
     // Deletes the local branches that are still as they were listed, still wholly on the base and not checked
     // out. Returns those it deleted.
     public async Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,

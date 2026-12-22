@@ -120,6 +120,31 @@ public class WorkflowTests
     }
 
     [Fact]
+    public void StageBranchesAreProtectedOnlyWhenChangesMoveByReviewRequest()
+    {
+        var flow = Flow("develop", "release/*", "main");
+        Assert.True(flow.Protects("main"));
+        Assert.True(flow.Protects("release/2.4"));
+        Assert.False(flow.Protects("feature/login"));
+        var direct = flow with { MoveBy = MoveBy.DirectMerge };
+        Assert.False(direct.Protects("main"));
+        // Cleanup still leaves them alone.
+        Assert.True(direct.HasStage("main"));
+    }
+
+    [Fact]
+    public void AWorkflowThatWasAlreadyWrongDoesNotStopChangesToTheOthers()
+    {
+        var broken = Flow("") with { Id = "b", Name = "Broken" };
+        var good = Flow("main");
+        Assert.Null(WorkflowRules.CheckAll([broken, good], [broken]));
+        // Changing it has to make it right, and a new one cannot take its name.
+        Assert.NotNull(WorkflowRules.CheckAll([broken with { Name = "Still broken" }, good], [broken]));
+        Assert.Equal("Two workflows are called Broken.",
+            WorkflowRules.CheckAll([good with { Name = "Broken" }, broken], [broken]));
+    }
+
+    [Fact]
     public void KeepingBothShortensALongNameToFit()
     {
         var long1 = Flow("main") with { Name = new string('a', WorkflowRules.NameLength) };

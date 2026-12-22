@@ -1,0 +1,305 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.WorkflowSetupView"
+             x:DataType="local:WorkflowSetupViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.help">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.problem">
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="ListBox.workflows ListBoxItem">
+      <Setter Property="MinHeight" Value="50" />
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="9" />
+        </FocusAdornerTemplate>
+      </Setter>
+      <Style Selector="^:selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentFg}" />
+      </Style>
+    </Style>
+    <Style Selector="Button.template">
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="CheckBox.repository">
+      <Setter Property="MinHeight" Value="46" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Style Selector="^ TextBlock.note">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style Selector="^ TextBlock.note.warn">
+        <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+      </Style>
+      <Style Selector="^ TextBlock.note.match">
+        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      </Style>
+    </Style>
+    <Style Selector="Button.header">
+      <Setter Property="MinHeight" Value="36" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <Grid x:Name="Page" RowDefinitions="Auto,Auto" RowSpacing="18" MaxWidth="1376" Margin="32,24,32,72"
+            IsEnabled="{Binding Question, Converter={x:Static ObjectConverters.IsNull}}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <StackPanel Spacing="3">
+            <TextBlock Text="Workflows" FontSize="20" FontWeight="Bold" />
+            <TextBlock Classes="help" FontSize="14" Text="Describe how changes reach a release. Each repository follows one workflow." />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Button x:Name="ImportButton" Classes="header" Content="Import" Command="{Binding ImportCommand}" />
+            <Button x:Name="ExportButton" Classes="header" Content="Export for your team" Command="{Binding ExportCommand}"
+                    IsEnabled="{Binding HasWorkflows}" />
+            <Button x:Name="Done" Classes="primary" Content="Done" Click="DoneClicked" />
+          </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" x:Name="Body" ColumnDefinitions="250,*,290" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="20">
+          <StackPanel Grid.RowSpan="2" Spacing="22">
+            <StackPanel Spacing="8" IsVisible="{Binding HasWorkflows}">
+              <TextBlock Classes="heading" Text="Your workflows" />
+              <ListBox x:Name="List" Classes="workflows" ItemsSource="{Binding Drafts}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Your workflows">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:WorkflowDraft">
+                    <StackPanel Spacing="2" AutomationProperties.Name="{Binding Title}">
+                      <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Count}" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="heading" Text="Add from a template" Margin="0,0,0,4" />
+              <ItemsControl x:Name="TemplateList" ItemsSource="{Binding Templates}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:WorkflowTemplate">
+                    <Button Classes="template" AutomationProperties.Name="{Binding Automation}"
+                            Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).AddTemplateCommand}"
+                            CommandParameter="{Binding}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Path}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <local:LineIcon Grid.Column="1" Width="14" Height="14" Foreground="{DynamicResource Muted}"
+                                        Data="{x:Static local:Icons.Plus}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+
+          <Border Grid.Column="1" x:Name="NoWorkflow" Classes="card" Padding="24,56" VerticalAlignment="Top"
+                  IsVisible="{Binding !HasSelection}">
+            <TextBlock Classes="help" FontSize="14" TextAlignment="Center" Text="Pick a template to create your first workflow." />
+          </Border>
+
+          <Panel Grid.Column="1" x:Name="EditorPanel" IsVisible="{Binding HasSelection}" VerticalAlignment="Top">
+            <Border x:Name="Editor" Classes="card" Padding="22" DataContext="{Binding Selected}" x:DataType="local:WorkflowDraft">
+              <StackPanel Spacing="24">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Name" FontWeight="SemiBold" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBox x:Name="WorkflowName" Text="{Binding Name, Mode=TwoWay}" FontSize="15" FontWeight="Medium" MinHeight="38"
+                             AutomationProperties.Name="Workflow name" />
+                    <Button Grid.Column="1" x:Name="DeleteWorkflow" Classes="danger" Content="Delete" MinHeight="38"
+                            Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).DeleteCommand}" />
+                  </Grid>
+                  <TextBlock x:Name="NameError" Classes="problem" Text="{Binding NameError}"
+                             IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+
+                <StackPanel Spacing="10">
+                  <StackPanel Spacing="3">
+                    <TextBlock Classes="heading" Text="Stages" />
+                    <TextBlock Classes="help" Text="Branches in the order that changes move through them. Use * to match a family of branches, such as release/*." />
+                  </StackPanel>
+                  <Grid ColumnDefinitions="22,*,124,104" ColumnSpacing="8" TextElement.FontSize="12" TextElement.FontWeight="SemiBold"
+                        TextElement.Foreground="{DynamicResource Muted}">
+                    <TextBlock Grid.Column="1" Text="Branch" />
+                    <TextBlock Grid.Column="2" Text="Flag after" />
+                  </Grid>
+                  <ItemsControl x:Name="Stages" ItemsSource="{Binding Stages}" AutomationProperties.Name="Stages">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="10" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="local:StageDraft">
+                        <StackPanel Spacing="4">
+                          <Grid ColumnDefinitions="22,*,76,40,104" ColumnSpacing="8">
+                            <TextBlock Text="{Binding Number}" FontWeight="SemiBold" FontFeatures="+tnum" Foreground="{DynamicResource Muted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Classes="branch" Text="{Binding Branch, Mode=TwoWay}" PlaceholderText="Branch name"
+                                     MinHeight="36" AutomationProperties.Name="{Binding BranchName}" />
+                            <TextBox Grid.Column="2" Classes="days" Text="{Binding Days, Mode=TwoWay}" MaxLength="4" MinHeight="36"
+                                     AutomationProperties.Name="{Binding DaysName}" />
+                            <TextBlock Grid.Column="3" Text="{Binding Unit}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4">
+                              <Button Classes="iconButton up" IsEnabled="{Binding CanMoveUp}" ToolTip.Tip="Move earlier"
+                                      AutomationProperties.Name="{Binding UpName}" CommandParameter="{Binding}"
+                                      Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).MoveUpCommand}">
+                                <local:LineIcon Data="{x:Static local:Icons.ArrowUp}" />
+                              </Button>
+                              <Button Classes="iconButton down" IsEnabled="{Binding CanMoveDown}" ToolTip.Tip="Move later"
+                                      AutomationProperties.Name="{Binding DownName}" CommandParameter="{Binding}"
+                                      Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).MoveDownCommand}">
+                                <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
+                              </Button>
+                              <Button Classes="iconButton remove" ToolTip.Tip="Remove stage" AutomationProperties.Name="{Binding RemoveName}"
+                                      CommandParameter="{Binding}"
+                                      Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).RemoveStageCommand}">
+                                <local:LineIcon Data="{x:Static local:Icons.Close}" />
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                          <TextBlock Classes="problem" Margin="30,0,0,0" Text="{Binding Error}"
+                                     IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="AddStageButton" HorizontalAlignment="Left" Margin="30,0,0,0"
+                          Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).AddStageCommand}"
+                          AutomationProperties.Name="Add stage">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <local:LineIcon Width="13" Height="13" Data="{x:Static local:Icons.Plus}" />
+                      <TextBlock Text="Add stage" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+
+                <WrapPanel ItemSpacing="22" LineSpacing="22">
+                  <StackPanel Spacing="8" Width="300">
+                    <TextBlock Classes="heading" Text="Moving to the next stage" />
+                    <ListBox x:Name="MoveChoice" Classes="segmented" SelectedIndex="{Binding MoveBy, Mode=TwoWay}"
+                             AutomationProperties.Name="Moving to the next stage">
+                      <ListBoxItem Content="Review request" />
+                      <ListBoxItem Content="Direct merge" />
+                    </ListBox>
+                    <TextBlock Classes="help" Text="{Binding MoveHelp}" />
+                  </StackPanel>
+                  <StackPanel Spacing="8" Width="300">
+                    <TextBlock Classes="heading" Text="Commit titles" />
+                    <ListBox x:Name="TitleChoice" Classes="segmented" SelectedIndex="{Binding Titles, Mode=TwoWay}"
+                             AutomationProperties.Name="Commit titles">
+                      <ListBoxItem Content="Conventional" />
+                      <ListBoxItem Content="Any text" />
+                    </ListBox>
+                    <TextBlock Classes="help" Text="{Binding TitlesHelp}" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <StackPanel Spacing="10">
+                  <CheckBox x:Name="TagReleases" IsChecked="{Binding Release, Mode=TwoWay}" FontSize="15" FontWeight="SemiBold"
+                            Content="Tag releases on the last stage" />
+                  <WrapPanel ItemSpacing="12" LineSpacing="8" Margin="28,0,0,0" IsVisible="{Binding Release}">
+                    <TextBlock Text="Tag format" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Height="36"
+                               Padding="0,9,0,0" />
+                    <TextBox x:Name="TagFormatBox" Width="230" MinHeight="36" Text="{Binding TagFormat, Mode=TwoWay}"
+                             AutomationProperties.Name="Tag format" />
+                    <TextBlock Text="{Binding Example}" Foreground="{DynamicResource Muted}" FontFeatures="+tnum"
+                               VerticalAlignment="Center" Height="36" Padding="0,9,0,0" />
+                  </WrapPanel>
+                  <TextBlock x:Name="TagError" Classes="problem" Margin="28,0,0,0" Text="{Binding TagError}"
+                             IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock Classes="help" Margin="28,0,0,0" IsVisible="{Binding !Release}"
+                             Text="Changes count as delivered when they reach the last stage." />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Panel>
+
+          <Border Grid.Column="2" x:Name="Assignments" Classes="card" Padding="12,18,12,12" VerticalAlignment="Top"
+                  IsVisible="{Binding HasSelection}">
+            <StackPanel Spacing="10">
+              <StackPanel Spacing="3" Margin="8,0">
+                <TextBlock Classes="heading" Text="Repositories" />
+                <TextBlock Classes="help" Text="Tick the ones that follow this workflow." />
+              </StackPanel>
+              <ItemsControl x:Name="RepositoryList" ItemsSource="{Binding Repositories}" Margin="8,0"
+                            AutomationProperties.Name="Repositories in this workflow">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:AssignRow">
+                    <CheckBox Classes="repository" IsChecked="{Binding IsChecked, Mode=OneWay}" CommandParameter="{Binding}"
+                              Command="{Binding $parent[local:WorkflowSetupView].((local:WorkflowSetupViewModel)DataContext).ToggleCommand}"
+                              AutomationProperties.Name="{Binding Automation}" ToolTip.Tip="{Binding Path}">
+                      <StackPanel Spacing="1">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="note" Classes.warn="{Binding IsWarning}" Classes.match="{Binding IsMatch}" Text="{Binding Note}" />
+                      </StackPanel>
+                    </CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Grid>
+    </ScrollViewer>
+
+    <Border x:Name="MessageBar" Classes="message" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,20"
+            IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+        <TextBlock x:Name="MessageText" Text="{Binding Message}" VerticalAlignment="Center" MaxWidth="520" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button Grid.Column="1" x:Name="UndoButton" Classes="onMessage" Content="Undo" Command="{Binding UndoCommand}"
+                IsVisible="{Binding CanUndo}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Classes="onMessage close" Command="{Binding DismissCommand}"
+                AutomationProperties.Name="Dismiss message" VerticalAlignment="Center">
+          <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- Asked when an imported name is one the user already has. -->
+    <Border x:Name="ImportQuestion" Classes="scrim" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="card" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Import workflows" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock x:Name="QuestionText" Text="{Binding Question}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="CancelImport" Content="Cancel" Command="{Binding CancelImportCommand}" />
+            <Button x:Name="ReplaceImport" Content="Replace" Command="{Binding ReplaceExistingCommand}" />
+            <Button x:Name="KeepBothImport" Classes="primary" Content="Keep both" Command="{Binding KeepBothCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
+</UserControl>

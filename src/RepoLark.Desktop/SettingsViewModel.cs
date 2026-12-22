@@ -521,4 +521,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearQuery() => Query = "";
+
+    [RelayCommand]
+    private void OpenWorkflows() => _shell.OpenWorkflows();
 }
