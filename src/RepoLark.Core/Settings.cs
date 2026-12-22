@@ -48,6 +48,8 @@ public sealed record AppSettings
     // How long copies of discarded work are kept.
     public int KeepDiscardedDays { get; init; } = 7;
     public bool AskBeforeDiscarding { get; init; }
+    // For repositories without a workflow.
+    public CommitTitles CommitTitles { get; init; }
     public HostList Hosts { get; init; } = new();
     // Whether a fetch removes remote-tracking branches that were deleted on the remote.
     public bool PruneOnFetch { get; init; } = true;

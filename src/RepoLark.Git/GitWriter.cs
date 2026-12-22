@@ -40,13 +40,6 @@ public sealed partial class GitWriter(string executable) : IRepositoryWriter
             "--whitespace=nowarn", .. staged ? new[] { "--reverse" } : [], "-"]);
     }
 
-    // The message goes in on standard input, so none of it is read as an option.
-    public Task CommitAsync(Repository trustedRoot, string message, CancellationToken token)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        return RunAsync(trustedRoot, Encoding.UTF8.GetBytes(message), token, "commit", "--quiet", "--file=-");
-    }
-
     // Paths go in on standard input, which has no length limit, and are never read as patterns.
     private Task PathsAsync(Repository repository, IReadOnlyList<FileChange> files, int side, CancellationToken token,
         params string[] command)

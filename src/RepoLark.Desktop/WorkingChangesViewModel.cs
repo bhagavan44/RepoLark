@@ -57,7 +57,6 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
 {
     private readonly HashSet<string> _closed = [];
     private IReadOnlyList<FileChange> _files = [];
-    private string? _branch;
     private bool _detached;
     private int _allStaged;
     private bool _conflicts;
@@ -101,6 +100,29 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Description { get; set; }
 
+    // Whether titles start with a type, and which one the next commit takes.
+    [ObservableProperty]
+    public partial CommitTitles Titles { get; set; }
+
+    [ObservableProperty]
+    public partial string CommitType { get; set; } = CommitMessage.Types[0];
+
+    public bool ShowType => Titles == CommitTitles.Conventional;
+    private string? Type => ShowType ? CommitType : null;
+
+    // Characters left before the title gets cut off in logs.
+    public int Left => CommitMessage.Left(Type, Summary);
+    public bool TooLong => Left < 0;
+
+    // Whether the branch can be pushed after a commit, and what that would do or why it cannot.
+    [ObservableProperty]
+    public partial (bool Allowed, string? Tip) Push { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanCommitAndPush { get; private set; }
+
+    public string? PushTip => Push.Tip;
+
     // Set once the repository has something to write with.
     [ObservableProperty]
     public partial bool CanWrite { get; set; }
@@ -135,27 +157,51 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     // Whether the header box would take everything out of the index rather than put the rest in.
     public bool AllWouldUnstage => AllChecked == true || Stageable.Count == 0;
 
-    public string Message => string.IsNullOrWhiteSpace(Description) ? Summary!.Trim()
-        : $"{Summary!.Trim()}\n\n{Description.ReplaceLineEndings("\n").Trim('\n').TrimEnd()}";
+    public string Message => CommitMessage.Build(Type, Summary!, Description);
 
-    // The branch is null while HEAD is detached and before the first commit.
-    public void Update(IReadOnlyList<FileChange> files, string? branch, bool reset, bool detached = false)
+    public int StagedCount => _allStaged;
+
+    public void Update(IReadOnlyList<FileChange> files, bool reset, bool detached = false)
     {
         if (reset)
         {
+            CommitType = CommitMessage.Types[0];
             _closed.Clear();
             Clear();
             ClearDraft();
         }
         _files = files;
-        _branch = branch;
         _detached = detached;
         ApplyFilter();
     }
 
     public void ClearDraft() => Summary = Description = null;
 
-    partial void OnSummaryChanged(string? value) => UpdateActions();
+    partial void OnSummaryChanged(string? value)
+    {
+        CountTitle();
+        UpdateActions();
+    }
+
+    partial void OnCommitTypeChanged(string value) => CountTitle();
+
+    partial void OnTitlesChanged(CommitTitles value)
+    {
+        OnPropertyChanged(nameof(ShowType));
+        CountTitle();
+    }
+
+    private void CountTitle()
+    {
+        OnPropertyChanged(nameof(Left));
+        OnPropertyChanged(nameof(TooLong));
+    }
+
+    partial void OnPushChanged((bool Allowed, string? Tip) value)
+    {
+        OnPropertyChanged(nameof(PushTip));
+        UpdateActions();
+    }
     partial void OnCanWriteChanged(bool value) => UpdateActions();
     partial void OnBusyChanged(bool value) => UpdateActions();
 
@@ -193,8 +239,6 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
 
         // A commit takes every staged file, including those the filter hides.
         _allStaged = _files.Count(f => f.Staged);
-        CommitText = _allStaged == 0 ? "Stage files to commit" :
-            $"Commit {_allStaged:N0} {(_allStaged == 1 ? "file" : "files")}{(_branch == null ? "" : $" to {_branch}")}";
         _conflicts = _files.Any(f => f.Conflict);
         CheckAllText = (AllWouldUnstage ? "Unstage " : "Stage ") + (shown ? "shown files" : "all");
         UpdateActions();
@@ -203,13 +247,17 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     private void UpdateActions()
     {
         var ready = CanWrite && !Busy;
+        CommitText = _allStaged == 0 ? "Stage files to commit"
+            : string.IsNullOrWhiteSpace(Summary) ? "Add a summary"
+            : $"Commit {_allStaged:N0} {(_allStaged == 1 ? "file" : "files")}";
         CanCheckAll = ready && (Stageable.Count > 0 || Unstageable.Count > 0);
         CanCommit = ready && _allStaged > 0 && !_conflicts && !string.IsNullOrWhiteSpace(Summary);
         CommitNote = !CanWrite ? ""
             : _conflicts ? "Resolve conflicts first"
             : _allStaged == 0 ? ""
             : _detached ? "HEAD is detached"
-            : string.IsNullOrWhiteSpace(Summary) ? "Add a summary"
+            : string.IsNullOrWhiteSpace(Summary) ? ""
             : $"{CommitShortcut} to commit";
+        CanCommitAndPush = CanCommit && Push.Allowed;
     }
 }

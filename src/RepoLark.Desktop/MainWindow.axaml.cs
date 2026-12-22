@@ -163,6 +163,7 @@ public partial class MainWindow : Window
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.IgnoreSpacing = _state.Settings.HideSpacingChanges;
+        view.Workspace.LocalView.Model.Titles = _state.Settings.CommitTitles;
         view.Workspace.Discards = _discards;
         view.Workspace.DiscardRules = () => (_state.Settings.AskBeforeDiscarding, _state.Settings.KeepDiscardedDays);
         view.Workspace.WrapChanged += wrap => _state.Settings = _state.Settings with { WrapLines = wrap };
@@ -223,7 +224,11 @@ public partial class MainWindow : Window
         Resources["CodeTabWidth"] = settings.TabWidth;
         Resources["CodeWrap"] = settings.WrapLines;
         Resources["CodeShowSpaces"] = settings.ShowSpaces;
-        foreach (var view in _views.Values) view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;
+        foreach (var view in _views.Values)
+        {
+            view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;
+            view.Workspace.LocalView.Model.Titles = settings.CommitTitles;
+        }
         ShowSidebar(settings.SidebarCollapsed);
         UpdateMenu();
     }

@@ -419,7 +419,7 @@ public class WindowTests
             Assert.False(view.CommitButton.IsEnabled);
             Assert.Equal("Resolve conflicts first", view.CommitNote.Text);
             view.CommitSubject.Text = null;
-            Assert.Equal("Commit 2 files to feat/small-windows", view.Model.CommitText);
+            Assert.Equal("Add a summary", view.Model.CommitText);
             Capture(window, $"{theme}-working");
 
             view.PathFilter.Text = "SRC/";
@@ -428,7 +428,7 @@ public class WindowTests
             Assert.Equal("Stage shown files", view.Model.CheckAllText);
             Assert.True(view.ClearFilters.IsEffectivelyVisible);
             // The filter hides staged files, but a commit still includes them.
-            Assert.Equal("Commit 2 files to feat/small-windows", view.Model.CommitText);
+            Assert.Equal("Add a summary", view.Model.CommitText);
             Capture(window, $"{theme}-filtered");
             view.PathFilter.Text = "intro";
             Assert.Equal(reader.Files[4], Assert.Single(Listed()).File);
@@ -666,7 +666,7 @@ public class WindowTests
 
             // A commit needs a summary, then takes the whole draft.
             Assert.False(view.CommitButton.IsEnabled);
-            Assert.Equal("Add a summary", view.CommitNote.Text);
+            Assert.Equal("Add a summary", view.Model.CommitText);
             view.CommitSubject.Text = "  Grow the tree ";
             view.CommitDescription.Text = "Roots first.\r\nThen leaves.\n";
             Assert.True(view.CommitButton.IsEnabled);
@@ -674,7 +674,7 @@ public class WindowTests
             Capture(window, $"{theme}-commit-ready");
             // The accent stays accent under the pointer.
             window.UpdateLayout();
-            var primary = view.CommitButton.GetVisualDescendants().OfType<Button>().First();
+            var primary = view.CommitButton;
             window.MouseMove(primary.TranslatePoint(new Point(primary.Bounds.Width / 2, primary.Bounds.Height / 2), window)!.Value);
             Capture(window, $"{theme}-commit-hover");
             Assert.True(window.TryFindResource("AccentHover", window.ActualThemeVariant, out var hover));
@@ -705,7 +705,7 @@ public class WindowTests
 
             // A commit can be canceled, and says so.
             reader.DelayWrite = true;
-            view.CommitButton.GetVisualDescendants().OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.CommitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(window.StatusBar.Cancel.IsVisible);
             Assert.False(view.CommitButton.IsEnabled);
             Assert.False(view.CheckAll.IsEnabled);
@@ -721,12 +721,12 @@ public class WindowTests
             var shown = reader.Files!;
             reader.Files = [.. shown, new("secrets.env", "A.")];
             writes = reader.Writes.Count;
-            await Click(view.CommitButton.GetVisualDescendants().OfType<Button>().First());
+            await Click(view.CommitButton);
             Assert.Equal(writes, reader.Writes.Count);
             Assert.StartsWith("The staged files changed", view.CommitProblem.Text);
             Assert.Contains("secrets.env", Staged());
 
-            await Click(view.CommitButton.GetVisualDescendants().OfType<Button>().First());
+            await Click(view.CommitButton);
             Assert.Equal(writes + 1, reader.Writes.Count);
             Assert.Null(view.CommitSubject.Text);
             Assert.Null(view.CommitDescription.Text);
@@ -2234,11 +2234,27 @@ public class WindowTests
             return Beside;
         }
 
-        public async Task CommitAsync(Repository trustedRoot, string message, CancellationToken token)
+        // What the next commit says can be taken back.
+        public bool NoUndo { get; set; }
+        public Exception? UndoError { get; set; }
+        private FileChange[]? _committed;
+
+        public async Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token)
+        {
+            await WriteAsync($"undo {undo.Commit}", token);
+            if (UndoError != null) throw UndoError;
+            Files = _committed;
+            Head = undo.Parent!;
+        }
+
+        public async Task<CommitUndo?> CommitAsync(Repository trustedRoot, string message, CancellationToken token)
         {
             await WriteAsync($"commit {message}", token);
+            _committed = [.. Files!];
+            var before = Head;
             Files = Files!.Where(f => f.Unstaged || f.Untracked).Select(f => f with { Code = f.Untracked ? "??" : $".{f.Code[1]}" }).ToArray();
             Head = "11111111";
+            return NoUndo ? null : new("refs/heads/main", before, Head);
         }
 
         public bool FailFiles { get; set; }
