@@ -163,6 +163,7 @@ public partial class MainWindow : Window
         view.Workspace.Item = tab.Item;
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
+        view.Workspace.WhenDiverged = () => _state.Settings.WhenDiverged;
         view.Workspace.IgnoreSpacing = _state.Settings.HideSpacingChanges;
         view.Workspace.LocalView.Model.Titles = _state.Settings.CommitTitles;
         view.Workspace.Discards = _discards;

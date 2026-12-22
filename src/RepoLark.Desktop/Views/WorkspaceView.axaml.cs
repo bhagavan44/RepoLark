@@ -36,6 +36,7 @@ public partial class WorkspaceView : UserControl
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
         Branches.SwitchRequested += async name => await SwitchAsync(name);
         Branches.CleanupRequested += async () => await DeleteMergedAsync();
+        WireConflicts();
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
@@ -178,6 +179,7 @@ public partial class WorkspaceView : UserControl
         HistoryView.SetBusy(busy, listStays);
         _refs.CanAct = !busy && Writer != null;
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
+        LocalView.Conflicts.Ready = !busy;
         Fetch.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -262,6 +264,7 @@ public partial class WorkspaceView : UserControl
 
             var began = DateTime.UtcNow;
             var status = await Reader.ReadAsync(repository, operation.Token);
+            var conflicts = await Reader.ConflictsAsync(repository, operation.Token);
             var refs = await Reader.RefsAsync(repository, operation.Token);
             var branches = await Reader.BranchesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
@@ -293,6 +296,7 @@ public partial class WorkspaceView : UserControl
             Project.Text = repository.Name;
             RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
             ShowFiles(status, reset);
+            ShowConflicts(conflicts);
             Pending.IsVisible = false;
             Body.IsVisible = true;
             ShowFetched();
@@ -475,7 +479,9 @@ public partial class WorkspaceView : UserControl
         }
 
         // Something else moved the repository, so the branches and history are out of date too.
-        var moved = status != null && (status.Head != _status!.Head || status.Branch != _status.Branch);
+        // Conflicts are read along with everything else.
+        var moved = status != null && (status.Head != _status!.Head || status.Branch != _status.Branch
+            || LocalView.Conflicts.State != null || status.Files.Any(f => f.Conflict) || failure is ConflictsException);
         if (status != null && !moved) ShowFiles(status);
         EndWrite();
         if (moved) await LoadAsync(repository);

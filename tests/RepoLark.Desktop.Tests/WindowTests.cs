@@ -2241,6 +2241,56 @@ public class WindowTests
         // Set to list branches with comparisons. Otherwise the names from RefsAsync are listed alone.
         public BranchReport? Report { get; set; }
 
+        // What is stopped part way, and what was asked of it.
+        public ConflictState? Conflicts { get; set; }
+        public List<string> Resolutions { get; } = [];
+        public Exception? ResolveError { get; set; }
+        // Set to say where the branch stands against its upstream.
+        public RepositoryStatus? Branch { get; set; }
+
+        public Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Conflicts);
+
+        private void Settle(string path, bool resolved) => Conflicts = Conflicts! with
+        {
+            Files = Conflicts.Files.Select(file => file.Path == path ? file with { Resolved = resolved } : file).ToArray()
+        };
+
+        public Task ResolveAsync(Repository trustedRoot, string path, ConflictSide side, bool replaceEdits, CancellationToken token)
+        {
+            if (ResolveError != null && !replaceEdits) return Task.FromException(ResolveError);
+            Resolutions.Add($"{side} {path}{(replaceEdits ? " replacing" : "")}");
+            Settle(path, true);
+            return Task.CompletedTask;
+        }
+
+        public Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token)
+        {
+            Resolutions.Add($"Mark {path}");
+            Settle(path, true);
+            return Task.CompletedTask;
+        }
+
+        public Task ReopenAsync(Repository trustedRoot, string path, CancellationToken token)
+        {
+            Resolutions.Add($"Reopen {path}");
+            Settle(path, false);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> FinishAsync(Repository trustedRoot, CancellationToken token)
+        {
+            Resolutions.Add("Finish");
+            (Conflicts, Files) = (null, []);
+            return Task.FromResult(true);
+        }
+
+        public Task AbortAsync(Repository trustedRoot, CancellationToken token)
+        {
+            Resolutions.Add("Abort");
+            (Conflicts, Files) = (null, []);
+            return Task.CompletedTask;
+        }
+
         public Task<BranchReport> BranchesAsync(Repository trustedRoot, CancellationToken token) =>
             Task.FromResult(Report ?? new(null, null, new[] { "feat/severity-colour", "feat/small-windows",
                 "fix/grid-input-hardening", "main" }.Select(name => new LocalBranch(name, "0")).ToArray()));
@@ -2425,6 +2475,7 @@ public class WindowTests
         {
             Calls++;
             if (Hold != null) await Hold.Task;
+            if (Branch != null) return Branch with { Files = Files ?? [] };
             if (FailStatus) throw Detail == null ? new IOException() : new GitException("Git command failed.", Detail);
             if (Files != null)
                 return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : Head);

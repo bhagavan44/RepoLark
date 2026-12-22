@@ -70,11 +70,23 @@ public partial class ChangesView : UserControl
 
     private void UpdateHunkButtons()
     {
-        var ready = Model.CanWrite && !Model.Busy;
+        // While conflicts are open, only the panel beside the diff changes anything.
+        var ready = Model.CanWrite && !Model.Busy && Conflicts.State == null;
         WorkingDiff.HunksEnabled = ready;
+        WorkingDiff.HunksLocked = Conflicts.State != null;
         // A conflict is resolved first, and another repository's folder is not this one's to delete.
         WorkingDiff.CanDiscard = ready && _open is { File: { Conflict: false } file }
             && !(file.Untracked && file.Path.EndsWith('/'));
+    }
+
+    // Puts the conflict panel where the file list and commit box are, or takes it away.
+    internal void ShowConflicts(ConflictState? state, Func<string, bool> exists)
+    {
+        var shown = state != null;
+        ChangePanel.IsVisible = !shown;
+        Conflicts.IsVisible = shown;
+        Conflicts.Show(state, exists);
+        UpdateHunkButtons();
     }
 
     // Shows the diff pane for a file.

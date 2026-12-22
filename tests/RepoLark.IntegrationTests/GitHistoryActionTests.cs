@@ -63,7 +63,6 @@ public class GitHistoryActionTests
     }
 
     [Theory]
-    [InlineData("conflict")]
     [InlineData("already there")]
     [InlineData("local changes")]
     [InlineData("current branch")]
@@ -74,10 +73,10 @@ public class GitHistoryActionTests
         var root = Prepare(repo);
         CommitFile(repo, "hello world.txt", "main\n", "Change");
         var commit = Head(repo);
-        if (why is "conflict" or "already there")
+        if (why == "already there")
         {
             repo.Run("switch", "--quiet", "release");
-            CommitFile(repo, "hello world.txt", why == "conflict" ? "release\n" : "main\n", "Other");
+            CommitFile(repo, "hello world.txt", "main\n", "Other");
             repo.Run("switch", "--quiet", "main");
         }
         if (why == "local changes") Write(repo, "hello world.txt", "edited\n");
@@ -123,21 +122,6 @@ public class GitHistoryActionTests
         await Writer.RevertAsync(root, Head(repo), Token);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD"));
         Assert.Equal("D  side.txt", Status(repo));
-        Assert.False(File.Exists(Path.Combine(repo.Root, ".git", "REVERT_HEAD")));
-    }
-
-    [Fact]
-    public async Task ARevertThatConflictsChangesNothing()
-    {
-        using var repo = new RepositoryFixture();
-        var root = Prepare(repo);
-        CommitFile(repo, "hello world.txt", "second\n", "Second");
-        var second = Head(repo);
-        CommitFile(repo, "hello world.txt", "third\n", "Third");
-
-        await Assert.ThrowsAsync<RefusedException>(() => Writer.RevertAsync(root, second, Token));
-        Assert.Equal("", Status(repo));
-        Assert.Equal("third\n", Read(repo, "hello world.txt"));
         Assert.False(File.Exists(Path.Combine(repo.Root, ".git", "REVERT_HEAD")));
     }
 

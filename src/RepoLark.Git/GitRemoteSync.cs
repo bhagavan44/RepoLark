@@ -48,6 +48,40 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             return now.Behind;
         });
 
+    public Task<bool?> IntegrateAsync(Repository trustedRoot, PullState state, bool rebase, CancellationToken token) =>
+        InRepositoryAsync(trustedRoot, token, async root =>
+        {
+            var now = await StateAsync(root, token);
+            if (now != state || now.InProgress || now is not { Branch: not null, Head: not null, UpstreamHead: not null }
+                || now.Ahead == 0 || now.Behind == 0) return (bool?)null;
+            if (now.Dirty) throw new RefusedException("Commit or discard your changes first.");
+            // Git writes over an ignored file where a commit coming in adds one.
+            var incoming = Encoding.UTF8.GetString((await RunAsync(root, token,
+                    "diff", "-z", "--no-renames", "--name-only", "--diff-filter=A", now.Head, now.UpstreamHead)).Output)
+                .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            if (incoming.FirstOrDefault(path => File.Exists(Path.Combine(root, path))) is { } inTheWay)
+                throw new RefusedException($"{inTheWay} is in the way of a file coming in. Move it first.");
+            // By name, so that the merge message says which branch was merged. The short name is used only when
+            // it means the same commit, since a local branch or a tag can share it.
+            var upstream = (await LinesAsync(root, token, 0, "rev-parse", "--symbolic-full-name", "@{upstream}"))[0];
+            var shortName = (await LinesAsync(root, token, 0, "rev-parse", "--abbrev-ref", "@{upstream}"))[0];
+            if ((await LinesAsync(root, token, 1, "rev-parse", "--verify", "--quiet", shortName + "^{commit}")).FirstOrDefault()
+                == now.UpstreamHead) upstream = shortName;
+            string[] command = rebase
+                ? ["-c", "rebase.autoStash=false", "-c", "rebase.updateRefs=false", "-c", "submodule.recurse=false",
+                    // Without this, merges among the user's own commits would be flattened.
+                    "rebase", "--quiet", "--no-autosquash", "--rebase-merges", upstream]
+                : ["-c", "merge.autoStash=false", "-c", "submodule.recurse=false",
+                    "merge", "--quiet", "--no-edit", "--no-ff", upstream];
+            // No token from here: stopping part way would leave the working tree half changed.
+            var result = await StartAsync(root, Prepare(root, command), null, CancellationToken.None);
+            if (result.Exit == 0) return true;
+            var unmerged = (await RunAsync(root, CancellationToken.None, "ls-files", "-u", "-z")).Output.Length > 0;
+            if (unmerged) return false;
+            var report = GitMessage.Sanitize($"{result.Errors}\n{Encoding.UTF8.GetString(result.Output)}".Trim());
+            throw new GitException("Git command failed.", report);
+        });
+
     public Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token) =>
         InRepositoryAsync(trustedRoot, token, async root =>
         {

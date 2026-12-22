@@ -2,7 +2,7 @@ using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
-internal enum SyncKind { None, Pull, Push, Publish }
+internal enum SyncKind { None, Pull, Push, Publish, Integrate }
 
 // What the one sync button says and does. Why is set when it cannot be pressed.
 internal sealed record SyncStep(string Label, SyncKind Kind, string? Why = null)
@@ -28,8 +28,11 @@ internal sealed record SyncStep(string Label, SyncKind Kind, string? Why = null)
         { Head: null } => new("Publish branch", SyncKind.None, "Make a commit first."),
         { Upstream: null } => new("Publish branch", SyncKind.Publish),
         { Ahead: null } or { Behind: null } => new("Upstream gone", SyncKind.None, "The branch this one follows no longer exists."),
-        { Ahead: > 0, Behind: > 0 } => new($"Pull {status.Behind:N0}, then push {status.Ahead:N0}", SyncKind.None,
-            "Both sides have new commits. Merging or rebasing is not available yet."),
+        // Merging and rebasing start from a clean tree, so that aborting can put everything back.
+        { Ahead: > 0, Behind: > 0 } when status.Files.Any(file => !file.Untracked) => new(
+            $"Pull {status.Behind:N0}, then push {status.Ahead:N0}", SyncKind.None,
+            "Both sides have new commits. Commit or discard your changes first."),
+        { Ahead: > 0, Behind: > 0 } => new($"Pull {status.Behind:N0}, then push {status.Ahead:N0}", SyncKind.Integrate),
         { Behind: > 0 } => new($"Pull {Commits(status.Behind.Value)}", SyncKind.Pull),
         { Ahead: > 0 } => new($"Push {Commits(status.Ahead.Value)}", SyncKind.Push),
         _ => new("Up to date", SyncKind.None, "Nothing to pull or push.")

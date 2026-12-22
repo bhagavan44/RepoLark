@@ -4,6 +4,9 @@ public enum ThemePreference { System, Light, Dark }
 
 public enum StartupView { RestoreTabs, AllRepositories }
 
+// What a pull does when both sides have new commits.
+public enum PullChoice { Ask, Merge, Rebase }
+
 public enum HostType { GitHub, GitLab, AzureDevOps, Bitbucket, Other }
 
 // A host the user added or typed. A null type is still to be chosen.
@@ -51,6 +54,7 @@ public sealed record AppSettings
     // For repositories without a workflow.
     public CommitTitles CommitTitles { get; init; }
     public HostList Hosts { get; init; } = new();
+    public PullChoice WhenDiverged { get; init; }
     // Whether a fetch removes remote-tracking branches that were deleted on the remote.
     public bool PruneOnFetch { get; init; } = true;
     // The Git program the user chose. Null means the one found on this computer.

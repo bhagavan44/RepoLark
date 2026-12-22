@@ -77,6 +77,10 @@
         <Style Selector="ListBox.readonly Button.hunkAction, ListBox.readonly Button.discard">
           <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
+        <!-- Gone rather than only blocked, so the keyboard cannot reach them either. -->
+        <Style Selector="ListBox.locked Button.hunkAction, ListBox.locked Button.discard">
+          <Setter Property="IsVisible" Value="False" />
+        </Style>
         <Style Selector="Grid.line">
           <Setter Property="MinHeight" Value="{DynamicResource CodeLineHeight}" />
           <Style Selector="^.added">

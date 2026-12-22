@@ -230,6 +230,12 @@ public partial class DiffView : UserControl
         set => DiffLines.Classes.Set("readonly", !value);
     }
 
+    // Takes the buttons away, for a diff that cannot be changed from here at all.
+    internal bool HunksLocked
+    {
+        set => DiffLines.Classes.Set("locked", value);
+    }
+
     // How far down the reader is.
     internal Vector Offset
     {

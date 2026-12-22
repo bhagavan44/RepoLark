@@ -6,8 +6,9 @@ exactly what they are about to commit.
 
 Today you can track several local repositories, clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
-files. You can fetch, fast-forward pull, push and publish a branch from its tab.
-Merging, rebasing and amend are not available yet.
+files. You can fetch, pull, push and publish a branch from its tab, and resolve
+conflicts. Merging or rebasing another branch yourself, and amending, are not
+available yet.
 
 ## Inspect a repository
 
@@ -41,10 +42,13 @@ Merging, rebasing and amend are not available yet.
    for trust like any other folder.
 3. Review the current branch, upstream and working changes. **Fetch** shows when
    the repository was last fetched. The button beside it names the next step:
-   **Pull**, **Push** or **Publish branch**. A pull only fast-forwards, and Git
-   refuses one that would touch your uncommitted changes. When both sides have new
-   commits the button is off. The counts are as of the last fetch. Hover over
-   **Changes** for the totals, including untracked files and conflicts.
+   **Pull**, **Push** or **Publish branch**. A pull fast-forwards, and Git
+   refuses one that would touch your uncommitted changes. When you and the remote
+   both have new commits, the button asks whether to merge or rebase, then pushes
+   the result. **Settings > Git** can make the choice for you. This needs a working
+   tree without uncommitted changes to tracked files. The counts are as of the
+   last fetch. Hover over **Changes** for the totals, including untracked files
+   and conflicts.
 4. Select **Changes** for one list of changed files. A file's check box shows what
    is in the index: ticked when all of it is staged, a dash when part of it is, and
    empty when none is. The line above the list counts the staged files. Type part
@@ -60,8 +64,8 @@ Merging, rebasing and amend are not available yet.
    each change in a box of its own, with **Stage hunk** or **Staged. Unstage** to
    move only those lines. If the file changed since the diff was read, nothing
    moves and the diff is read again. Binary files, mode changes, links and
-   submodules are staged whole. Conflicted files and nested repositories have to
-   be staged with Git.
+   submodules are staged whole. Conflicted files are resolved as described below,
+   and nested repositories have to be staged with Git.
    **Discard file** above a diff puts the file back to the last commit, staged and
    unstaged changes alike, and deletes a new file. **Discard** on a box takes back
    only those lines. RepoLark saves a copy first and offers **Undo** until you
@@ -86,6 +90,15 @@ Merging, rebasing and amend are not available yet.
    for a merge commit. Set **Settings > Git > Titles in repositories without a
    workflow** to **Conventional** to pick a type such as `feat` or `fix` beside the
    summary. Amending is not available yet.
+
+   When a merge, rebase, cherry-pick or revert stops on conflicts, whether here or
+   in a terminal, **Changes** lists the files to resolve. **Keep mine** and the
+   **Take** button replace the whole file with one side, and ask first if you have
+   edited it. **Open in editor** opens it in your text editor; once the conflict
+   markers are gone, **Mark resolved** stages it. **Undo choice** brings a conflict
+   back. **Finish merge** (or **Continue rebase**, and so on) completes the work,
+   and **Abort** returns to where you were. After a pull that conflicted, select
+   **Push** once you have finished.
 7. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** below the table for the next 200 commits. The graph follows parents
    across pages. Chips mark HEAD, local branches, remote-tracking branches and tags at
@@ -104,8 +117,8 @@ Merging, rebasing and amend are not available yet.
    to the local branch you choose and commits the change there; **Undo** takes it
    back and switches you back. **Revert** stages the opposite change with Git's
    message, for you to review and commit. Both need a working tree without
-   uncommitted changes to tracked files. If the change would conflict, nothing is
-   changed. Merge commits show
+   uncommitted changes to tracked files. If the change conflicts, resolve it in
+   **Changes** or abort it. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Filter files by path or change type. Path searches ignore case and include
    both names of a rename. The count covers the entire commit. Opening another
@@ -159,7 +172,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, or switch or delete branches. RepoLark
+a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, or switch or delete branches. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what
