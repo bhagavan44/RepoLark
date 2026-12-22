@@ -127,7 +127,7 @@ Hours include implementation, tests and documentation for each milestone. Comple
 | Azure DevOps | Organization/project selection, PR creation, reviewers, policies and pipeline status | 56–96 |
 | Advanced repository formats | Worktree creation/removal, submodule updates, Git LFS diagnostics and image comparison | 64–112 |
 
-Keep provider APIs behind optional adapters. Add browser links to remote repositories before building API integrations. Store provider tokens in the operating system credential vault. Postpone bulk pull, bulk push, custom scripts, telemetry and cloud sync until a concrete use case warrants them.
+Keep provider APIs behind optional adapters. Add browser links to remote repositories before building API integrations. Store provider tokens in the operating system credential vault. Bulk pull is fast-forward only and skips, with a reason, any repository it cannot pull that way. Postpone bulk push, custom scripts, telemetry and cloud sync until a concrete use case warrants them.
 
 ## 5. Risk controls and verification
 

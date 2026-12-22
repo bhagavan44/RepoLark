@@ -9,8 +9,10 @@ internal static partial class GitMessage
     private const int Limit = 8 * 1024;
 
     // Reads to the end, so Git never blocks on a full pipe, and keeps the last of it.
-    public static async Task<string> ReadAsync(Stream errors)
+    // line, when given, receives each line as it arrives, including the ones progress rewrites in place.
+    public static async Task<string> ReadAsync(Stream errors, Action<string>? line = null)
     {
+        var pending = new List<byte>();
         var kept = new byte[Limit];
         var chunk = new byte[4096];
         var length = 0;
@@ -18,6 +20,15 @@ internal static partial class GitMessage
         int size;
         while ((size = await errors.ReadAsync(chunk)) > 0)
         {
+            if (line != null)
+                foreach (var character in chunk.AsSpan(0, size))
+                    if (character is (byte)'\r' or (byte)'\n')
+                    {
+                        if (pending.Count > 0 && Sanitize(Encoding.UTF8.GetString(pending.ToArray())) is { Length: > 0 } text) line(text);
+                        pending.Clear();
+                    }
+                    else if (pending.Count < Limit) pending.Add(character);
+
             var drop = Math.Max(0, length + size - Limit);
             if (drop > 0)
             {
