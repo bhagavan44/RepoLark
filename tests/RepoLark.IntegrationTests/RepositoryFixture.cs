@@ -8,6 +8,9 @@ internal sealed class RepositoryFixture : IDisposable
 
     public string Root => _root.FullName;
 
+    // When the next commands say they happen.
+    public string Date { get; set; } = "2025-01-01T00:00:00Z";
+
     public void Initialize()
     {
         Run("init", "--initial-branch=main", "--object-format=sha1", "--template=");
@@ -42,7 +45,7 @@ internal sealed class RepositoryFixture : IDisposable
         {
             start.Environment[$"GIT_{role}_NAME"] = "Fixture";
             start.Environment[$"GIT_{role}_EMAIL"] = "test@example.invalid";
-            start.Environment[$"GIT_{role}_DATE"] = "2025-01-01T00:00:00Z";
+            start.Environment[$"GIT_{role}_DATE"] = Date;
         }
 
         foreach (var argument in arguments)

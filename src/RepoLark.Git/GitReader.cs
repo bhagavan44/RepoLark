@@ -350,6 +350,22 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
     private async Task<byte[]> RunLimitedAsync(string directory, CancellationToken token, int limit, string[] arguments,
         bool comparing = false)
     {
+        var (code, output, error) = await ExecuteAsync(directory, token, limit, arguments);
+        var differs = comparing && code == 1 && output.Length > 0;
+        if (code != 0 && !differs) throw new GitException("Git command failed.", error);
+        return output;
+    }
+
+    // For a command that answers with its exit code: 0 when two sides are the same and 1 when they differ.
+    private async Task<bool> SameAsync(string directory, CancellationToken token, params string[] arguments)
+    {
+        var (code, _, error) = await ExecuteAsync(directory, token, 16 * 1024 * 1024, arguments);
+        return code is 0 or 1 ? code == 0 : throw new GitException("Git command failed.", error);
+    }
+
+    private async Task<(int Code, byte[] Output, string Error)> ExecuteAsync(string directory, CancellationToken token,
+        int limit, string[] arguments)
+    {
         token.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
             throw new FileNotFoundException("Git Executable unavailable.");
@@ -379,8 +395,6 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         }
         await Task.WhenAll(errors, process.WaitForExitAsync());
         token.ThrowIfCancellationRequested();
-        var differs = comparing && process.ExitCode == 1 && output.Length > 0;
-        if (process.ExitCode != 0 && !differs) throw new GitException("Git command failed.", await errors);
-        return output.ToArray();
+        return (process.ExitCode, output.ToArray(), await errors);
     }
 }
