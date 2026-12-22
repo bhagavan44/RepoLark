@@ -15,17 +15,14 @@
     </TextBox>
     <TextBlock Grid.Row="1" x:Name="NoStashes" Text="{Binding StashesEmpty}"
                IsVisible="{Binding StashesEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
+               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,48" TextWrapping="Wrap" TextAlignment="Center"
+               Foreground="{DynamicResource Muted}" />
     <ScrollViewer Grid.Row="1" Padding="20,12,20,16" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl x:Name="StashList" ItemsSource="{Binding Stashes}" AutomationProperties.Name="Stashes">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Spacing="6" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="local:StashItem">
-            <Border Classes="card" AutomationProperties.Name="{Binding Full}" ToolTip.Tip="{Binding Full}">
+            <Border MinHeight="50" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,0"
+                    Background="Transparent" AutomationProperties.Name="{Binding Full}" ToolTip.Tip="{Binding Full}">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                 <local:LineIcon Foreground="{DynamicResource Muted}" Data="{x:Static local:Icons.Stash}" />
                 <TextBlock Grid.Column="1" Text="{Binding Message}" FontWeight="Medium" TextTrimming="CharacterEllipsis"
