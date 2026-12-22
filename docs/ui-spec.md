@@ -1,9 +1,9 @@
-# UI spec: Git repo manager (desktop)
+# UI spec: RepoLark (v2)
 
 Build target: Avalonia UI on .NET, one codebase for Windows, macOS and Linux.
-Visual source of truth: the exported design in `design/` (`Main.html`, `Repositories.html`, `Platforms.html` plus PNG screenshots). Where this spec and the design disagree, ask; do not guess.
+This replaces the first version of this spec. Visual source of truth: the exported v2 design in `design/`. Where this spec and the design disagree, ask; do not guess.
 
-App name is RepoLark.
+All repository names, branches, commits and workflows in the design are sample data. Never hard-code a branch name such as `dev`, `qa`, `uat` or `main` anywhere in the app.
 
 ---
 
@@ -11,11 +11,16 @@ App name is RepoLark.
 
 | Screen | Design file | Purpose |
 |---|---|---|
-| Workspace | `Main.html` | One repo per tab: sidebar of all repos, repo header, Changes / History / Branches / Stashes views |
-| All repositories | `Repositories.html` | The pinned home tab: searchable, filterable table of every repo, add / clone / scan |
-| Platform chrome | `Platforms.html` | How the title bar differs on macOS, Windows, Linux |
+| Workspace | `WorkspaceV2` | One repo per tab: Changes, History, Branches, Stashes |
+| History | `HistoryV2` | The History view of the workspace, in the light theme |
+| All repositories | `RepositoriesV2` | Home tab, first page: every repo, with actions on several at once |
+| Release flow | `ReleaseFlow` | Home tab, second page: what is waiting at each stage, grouped by workflow |
+| Set up workflows | `WorkflowSetup` | Define workflows and choose which repos follow them |
+| Settings | `Settings`, `SettingsAppearance` | App preferences. The two files show the Git section in light and Appearance in dark; open the HTML to reach the other sections |
+| States | `StatesV2` | Trust prompt, merge conflict, refused push, first launch, bulk progress, protected branch |
+| Platform chrome | `Platforms` | Title bar on macOS, Windows and Linux (unchanged from v1) |
 
-The home tab (grid icon) is always the first tab and cannot be closed.
+The home tab (grid icon) is always first and cannot be closed.
 
 ---
 
@@ -38,14 +43,17 @@ Put these in `Themes/Tokens.axaml` as `ThemeDictionaries` keyed `Light` and `Dar
 | `AccentFg` | `#7AA7FF` | `#1D4ED8` | Links, selected text and icons, refs |
 | `OnAccent` | `#FFFFFF` | `#FFFFFF` | Text on Accent |
 | `Selection` | `#22304A` | `#DCE7FD` | Selected list row / file / filter chip |
-| `Added` | `#3FB950` | `#1A7F37` | A badge, + diff sign |
-| `Modified` | `#E3B341` | `#8A5A00` | M badge, "n changed", dirty dot |
-| `Deleted` | `#FF7B72` | `#C9252D` | D badge, − diff sign, Discard, behind count |
+| `Added` | `#3FB950` | `#1A7F37` | "Added", + diff sign |
+| `Modified` | `#E3B341` | `#8A5A00` | "Modified", changed counts, dirty dot, past-limit ages, diverged |
+| `Deleted` | `#FF7B72` | `#C9252D` | "Deleted", − diff sign, Discard, errors. Not for "to pull": being behind is not an error |
 | `AddedBg` | `#3FB950` @ 13% | `#E6F6EA` | Added diff line |
 | `DeletedBg` | `#F85149` @ 13% | `#FDECEC` | Deleted diff line |
 | `HunkBg` | `#1B2333` | `#EEF3FD` | `@@` hunk header line |
 | `ButtonBg` | `#232833` | `#FFFFFF` | Secondary buttons |
 | `ButtonBorder` | `#353B48` | `#CDD2DB` | Secondary button and input outline |
+| `WarnBg` | `#2B2618` | `#FFF6DF` | Protected-branch notice |
+| `MessageBg` | `#E7E9EE` | `#1F232C` | Undo message, bulk action bar |
+| `MessageText` | `#171A21` | `#FFFFFF` | Text on MessageBg |
 
 All text/background pairs above meet WCAG AA (4.5:1). Keep it that way if you add tokens.
 
@@ -71,67 +79,206 @@ All text/background pairs above meet WCAG AA (4.5:1). Keep it that way if you ad
 
 ---
 
-## 3. Window layout (top to bottom)
+## 3. Layout
 
 | Region | Height | Notes |
 |---|---|---|
-| Title bar | 40 | Custom-drawn, see §6 |
-| Tab strip | 44 | Home tab (44 wide) + repo tabs (210 wide each) + "+" (44 wide); scrolls horizontally when full |
-| Body | fill | Sidebar + main, see below |
-| Status bar | 28 | Branch, sync, last fetch on the left; open count and OS on the right |
+| Title bar | 40 | Custom-drawn, see section 8. Holds the search button, theme toggle and settings button |
+| Tab strip | 44 | Home tab (44 wide), repo tabs (210 wide), "+" (44 wide); scrolls when full |
+| Body | fill | See below |
+| Status bar | 28 | Last fetch or current progress on the left, open count on the right |
 
-Minimum window size: 960 × 600. Body below ~900 px wide: the sidebar collapses to a toggle (design shows it stacking; a collapsible pane is fine on desktop).
+Minimum window size: 960 × 600.
 
-### Workspace body
-- **Sidebar** 280 wide, `Chrome` background, right border.
-  - Header: "REPOSITORIES · n" + "Manage" link (opens home tab).
-  - Search box, 32 high, magnifier icon, placeholder "Search name, path or branch". Filters live as you type (name, path, branch; case-insensitive).
-  - Filter chips: All / Pinned / Changed with counts. Single select.
-  - Repo rows: folder icon, name (+ pin icon if pinned), branch on second line; right side shows "n changed" in `Modified` and ↑ahead ↓behind. Selected row uses `Selection`. Click opens the repo in a tab (or focuses its existing tab).
-  - Empty state: `No repositories match "<query>".`
-- **Main** fills the rest, `Panel` background.
-  - Header (padding 16/20): repo name + path, branch picker button, Fetch, Pull (shows ↓n when behind), Push (shows ↑n when ahead; becomes the Accent primary button only when ahead > 0).
-  - View switcher: Changes (with count pill) / History / Branches / Stashes. 44 high, active one has a 2px `Accent` underline.
-  - **Changes view:** left column 320 min (Staged list, Unstaged list, commit box pinned to the bottom); right column is the diff.
-    - File row: 28 high in the Changes view and 36 in a commit, status badge (M / A / D in a 15px outlined square, colored by kind, with a tooltip "Modified" etc.), file name, folder in `Faint`.
-    - "Unstage all" / "Stage all" links per section.
-    - A "Tree view" toggle beside the filter lists files under their folders. Commit details have the same toggle. The choice is shared by both and remembered; the flat list is the default. Folders come first and start open, and a folder holding only another folder shares its line.
-    - Commit box: Summary (required), Description (multi-line), button "Commit n files to <branch>" (disabled, text "Stage files to commit", when nothing is staged).
-    - Diff: header with path, +n −n, Stage/Unstage and Discard buttons; body with old/new line numbers (44 wide each), sign column, code. Horizontal scroll, no wrapping.
-  - **History view:** table with Message (with ref chips like `HEAD`, `origin/dev`, `v2.3.0`), Author, Commit (short hash), When.
-  - **Branches view:** one tree with Local, Remotes, Tags and Submodules sections. Branch names with `/` group into folders, folders first. Folders start closed, except those leading to the current branch. The current local branch is marked "Current", other local branches get "Checkout".
-  - **Stashes view:** list; empty state "No stashes in this repository."
-  - No tab open: centered "No repository open" with an "All repositories" button.
+### Workspace
+- **Sidebar**, about 264 wide, collapses to a 48 rail with the panel button; remember the choice. Filter box, then repos grouped by parent folder. Each row: name, branch, ↑ahead ↓behind in `Muted`, ● and changed-file count in `Modified`. Click opens the repo or focuses its tab.
+- **Header**: name and path, branch button (lock icon when protected; opens Branches), Fetch with the time of the last fetch, and one sync button that names the next step:
 
-### All repositories (home tab) body
-- Centered content, max width 1360, padding 32.
-- Title "Repositories" + summary line: "n repositories · n with local changes · n behind their remote".
-- Actions: Scan a folder, Clone, Add existing repository (primary).
-- Toolbar: search (name, path, branch, remote), chips All / Pinned / With changes / Behind remote, Sort dropdown (Recently used, Name, Most changes, Last commit).
-- Table columns: Repository (pin toggle, name, path), Branch, Local changes ("n files" in `Modified` or "Clean"), Sync (↑ in `AccentFg`, ↓ in `Deleted`, or "Up to date"), Remote (GitHub / GitLab / Azure DevOps / Local only), Last commit, actions ("Go to tab" if open, else "Open in tab", plus a ⋯ menu).
-- Pinned repos sort to the top.
+| State | Button | Style |
+|---|---|---|
+| Behind only | Pull 3 commits | Primary |
+| Ahead only | Push 2 commits | Primary |
+| Both | Pull 1, then push 1 (merges or rebases as set in Settings) | Primary |
+| Neither | Up to date | Disabled |
 
----
+- **Changes**: file list and commit box on the left (about 370 wide), diff on the right.
+  - One list of files. The checkbox shows the Git index: ticked = fully staged, dash = some hunks staged, empty = not staged. The header checkbox stages or unstages everything.
+  - The diff is split into hunk cards, each with "Stage hunk" / "Staged. Unstage" and Discard. Staged cards have an `Accent` border. "Wrap lines" is on by default and remembered.
+  - Commit box: type picker (only when the repo's workflow uses conventional titles), summary with characters left out of 72, description, "Commit n files" and "Commit and push".
+  - On a protected branch with changes, show the notice with "Move changes to a new branch" and disable "Commit and push".
+- **History**: commit graph, title, ref labels, author, time; the selected commit's details on the right with Copy hash, Cherry-pick to… and Revert.
+- **Branches**: a notice listing local branches already merged, with "Delete merged branches"; then each branch with its comparison and Switch.
+- **Stashes**: list; empty state "No stashes in this repository."
 
-## 4. Behaviour
+### All repositories
+- Page switch (Repositories / Release flow), Fetch all, Clone, Add folder.
+- Search by name, branch or host. Filters: All, Uncommitted, To push, To pull, Problems (sign-in expired or diverged). Sort: Needs attention first (default), Name, Last commit.
+- Columns: checkbox and repository, branch, local changes, remote (state in words, host below), last commit, Open / Go to tab.
+- Selecting rows shows the action bar: Pull, Fetch, Open in tabs, clear.
 
-- **Tabs:** clicking a repo opens it in a new tab or focuses the existing one. × closes a tab; focus moves to the tab on its left. The dirty dot (`Modified`) shows when the repo has uncommitted changes. Tab state (which repos are open, which is active) is restored on next launch.
-- **Theme:** default follows the OS (`ThemeVariant.Default`). The title bar button toggles Light/Dark and remembers the choice. Switching must not reload views.
-- **Search:** filters as you type, no search button. Esc clears.
-- **Refresh:** watch each open repo's working tree with a file watcher (debounced ~300 ms) to update changes and the dirty dot. Fetch is manual, plus an optional background fetch interval (setting, default off).
-- **Long operations** (fetch, pull, push, clone, scan): disable the triggering button, show progress in the status bar, never block the UI thread.
-- **Errors:** show inline in the area that failed (for example under the commit box, or in the header for a failed push), with the git message. No modal error dialogs.
-- **Keyboard:** quick jump `⌘K` / `Ctrl K`; next/previous tab `Ctrl Tab` / `Ctrl Shift Tab`; close tab `⌘W` / `Ctrl W`; commit `⌘Enter` / `Ctrl Enter` in the summary box. All controls reachable by Tab, visible 2px focus ring.
+### Release flow
+- One table per workflow, under the workflow's name and stage path, with an Edit link. Columns come from that workflow's stages: "Waiting on <stage>" for each stage, "Unreleased on <last stage>" and "Last release" when the workflow tags releases.
+- A cell shows the count and its destination ("4 for main") and the age. Past the stage's limit, the age reads "Waiting 16 days" in `Modified`.
+- Other cell texts: "Nothing", "All released", and "No branch" when the repo lacks that stage's branch.
+- Under a repo's name, "1 commit not on dev" with a warning icon in `Modified` when a later stage has a change the first stage lacks (see Missing commits in section 4). Selecting it lists those commits on the right, each with Not needed, and offers the merge back or Cherry-pick.
+- Filters: All, Past limit and Missing commits. Repos without a workflow are listed in one row at the bottom with Assign.
+- Selecting a cell lists its commits on the right, with the next action and Copy list.
 
----
-
-## 5. Icons
-
-Line icons, 1.8 stroke, round caps, 14 to 16 px, colored by `Muted` / `Faint` unless selected. Use one icon set throughout (Lucide or Fluent System Icons as path geometry); never emoji. Needed: search, folder, pin, branch, plus, close, grid, refresh (fetch), arrow-down (pull), arrow-up (push), chevron-down, sun, moon, menu, more (⋯).
+### Set up workflows
+- Left: the user's workflows and templates (Trunk, Two branches, Gitflow, Environments, Start blank).
+- Middle: name, stages (branch, days before flagging, move earlier or later, remove), Add stage, how changes move, commit titles, and release tagging with a tag format and live example.
+- Right: every repo with a checkbox and a note: "All branches found", "No uat branch", "Uses Gitflow", "No workflow yet", or "No workflow yet, branches match".
+- Changes save as they are made. Deleting a workflow, removing a stage or moving a repo out of another workflow offers Undo.
 
 ---
 
-## 6. Platform chrome
+## 4. Workflows
+
+A workflow describes how changes reach a release. A repo follows one workflow or none, and everything else in the app must work with none.
+
+```json
+{
+  "version": 1,
+  "workflows": [
+    {
+      "id": "b0c7…",
+      "name": "Test environments",
+      "stages": [
+        { "id": "s1", "branch": "dev", "flagAfterDays": 14 },
+        { "id": "s2", "branch": "qa", "flagAfterDays": 7 },
+        { "id": "s3", "branch": "main", "flagAfterDays": 14 }
+      ],
+      "moveBy": "reviewRequest",
+      "commitTitles": "conventional",
+      "release": { "enabled": true, "tagFormat": "v{major}.{minor}.{patch}" }
+    }
+  ]
+}
+```
+
+`moveBy` is `reviewRequest` or `directMerge`. `commitTitles` is `conventional` or `any`. Which repo follows which workflow is stored in the user's settings, not in this file.
+
+### Rules
+- **Stages:** at least one, in order, with unique ids. A branch is a full name or contains one `*`. Block empty and duplicate branch names with an inline message.
+- **Patterns:** when `*` matches several branches in a repo, use the one with the newest commit and show its real name in the details panel.
+- **Missing stage:** show "No branch" and compare with the next stage that does exist.
+- **Waiting:** compare the fetched remote branches, never local ones.
+  1. If `git diff --quiet origin/<next> origin/<stage>` finds no difference, nothing is waiting. This also covers a squash that brought everything across.
+  2. Otherwise count `git rev-list --count --cherry-pick --right-only --no-merges origin/<next>...origin/<stage>`, and list the same commits in the details panel.
+  - This is exact when stages move by merge commit or fast-forward, and it leaves out commits that were cherry-picked unchanged.
+  - After a squash between stages, older commits are counted again until the next normal merge. Show that count as it is; do not guess which commits to hide.
+  - Core tests, each in a disposable repository: new commits; merge; new commits after a merge; cherry-pick; squash (0); one new commit after a squash; normal merge after a squash (0).
+- **Missing commits:** changes made directly on a later stage, such as a hotfix on `main`, that the first stage lacks. Without a merge back, a later release can undo them. Workflows with one stage skip this check.
+  1. Candidates: `git rev-list --no-merges origin/<first>..origin/<later>` for each later stage.
+  2. For each candidate, try it on the first stage without touching any files: `git merge-tree --write-tree --merge-base=<commit>^ origin/<first> <commit>`. If the resulting tree equals the tree of `origin/<first>`, the change is already there: leave it out. A different tree or a conflict means it is missing.
+  - Do not use a plain commit count here. It wrongly reports commits that were cherry-picked or squashed between stages.
+  - List a commit once, under the earliest later stage that has it.
+  - If the first stage has since changed the same lines, a commit can be reported although it was dealt with. Not needed hides that commit for that repo, with Undo; store its hash in the user's settings.
+  - The main action merges the later stage back into the first one, as a review request or a direct merge according to the workflow. Cherry-pick creates a new branch from the first stage with the commit on it; never commit to a stage directly.
+  - Run it after a fetch, off the UI thread, and cache each result by commit and first-stage commit.
+  - `--merge-base` needs Git 2.40 or later. With an older version, leave the check out and say so beside Git program in Settings.
+  - Core tests, each in a disposable repository: normal merge; cherry-pick forward; squash forward; a real hotfix (reported); hotfix brought back by cherry-pick or squash; first stage changed the same line differently (reported); after a merge back.
+- **Between stages, merge; do not squash.** Under "Moving to the next stage", the help text for Review request ends with "Use a merge commit, not a squash, so the counts stay exact." Squashing a feature branch into the first stage is fine.
+- **Never delete a stage branch:** merged-branch cleanup leaves out every workflow stage, and Direct merge keeps its source branch.
+- **Unreleased:** commits on the last stage since the newest tag that matches the tag format. With no matching tag, count from the first commit and show "No release yet".
+- **Age:** days since the oldest waiting commit was committed. Flag it when it is greater than the stage's limit.
+- **No release tagging:** leave out the last stage's column and "Last release". Changes count as delivered when they reach the last stage.
+- **Next version:** suggest one only for conventional titles. A breaking change raises major, `feat` raises minor, anything else raises patch. The user can always change it.
+- **Review request:** opens the host's new-request page in the browser with both branches filled in. Say "merge request" for GitLab and "pull request" for GitHub, Azure DevOps and Bitbucket. For an unknown host, offer Copy list only.
+- **Direct merge:** confirm first, naming both branches and the commit count. Never push without that confirmation.
+- **Protected branches:** treat every stage of a "review request" workflow as protected. Repos with no workflow get no warning; if the remote refuses a push, show the refused-push state.
+- **Commit titles set to `any`:** hide the type picker and make no version suggestion.
+
+### Import and export
+- Export writes every workflow to one file in the format above, with no repo names, paths or credentials.
+- Import is data only and never runs anything. Validate the whole file first; if it fails, name the problem and change nothing.
+- If an imported name already exists, ask whether to replace it or keep both.
+
+---
+
+## 5. Behaviour
+
+- **Trust:** before running any Git command in a repo for the first time, show the trust prompt with folder, remote and hooks. Without trust, run nothing.
+- **Undo:** discarding, committing, switching branch, moving changes and deleting merged branches show a message with Undo. Save what is needed to restore before acting, and keep discarded work for the period set in Settings; if that is not possible, ask for confirmation instead and do not offer Undo.
+- **Bulk pull:** fast-forward only. Skip repos that have diverged, have uncommitted changes or need sign-in, and name each skipped repo with its reason. Show progress per repo, with Stop.
+- **Refused push:** stays under the header until resolved, says that nothing was lost, shows Git's message, and offers "Pull, then push again".
+- **Merge conflict:** replaces the file list. Per file: Keep mine, Take the other branch (by name), Open in editor. Finish merge is enabled only when every file is resolved.
+- **Search (Ctrl K / ⌘K):** repos, branches of the current repo, actions and views. Actions for the current repo come first. Arrow keys move, Enter runs, Esc closes.
+- **Tabs:** closing focuses the tab to the left. Restore open tabs on launch.
+- **Theme:** follows the OS until the user picks one, then remembers it.
+- **Refresh:** watch open repos for file changes (debounced about 300 ms). Fetching in the background is a setting, off by default, and covers open repos only.
+- **Long operations:** never block the UI thread. Disable the button that started the work and show progress in the status bar.
+- **Keyboard:** Ctrl Tab / Ctrl Shift Tab for tabs, Ctrl W to close, Ctrl Enter to commit (⌘ on macOS). Everything is reachable by Tab with a visible 2px focus ring.
+
+---
+
+## 6. Settings
+
+Opens as a closable tab from the title bar button or Ctrl , (⌘ , on macOS). Sections on the left, one column of settings (max 820 wide) on the right, and a link to Workflows below the sections.
+
+- Changes save as they are made; there is no Save button. A setting that differs from its default shows Reset.
+- Search covers every section and shows results grouped as "Section: group".
+- Removing a folder, identity, host or trusted entry offers Undo.
+- Store settings as JSON in the platform app-data folder. Unknown keys are kept, invalid values fall back to the default, and a damaged file is backed up before it is replaced.
+
+| Section | Setting | Options | Default |
+|---|---|---|---|
+| General | Repository folders | Add, remove | None |
+| General | Clone new repositories into | Folder | First repository folder |
+| General | When RepoLark opens | Restore my tabs, All repositories | Restore my tabs |
+| General | Open files and repositories in | System default, detected editors, Custom command | System default |
+| General | Open a terminal in | System default, detected terminals, Custom command | System default |
+| General | Notify: a fetch, pull, push or clone finishes | On, off | On |
+| General | Notify: a background fetch finds new commits | On, off | Off |
+| General | Notify: commits wait past a workflow's limit | On, off | Off |
+| Appearance | Theme | System, Light, Dark | System |
+| Appearance | Interface size | 90%, 100%, 110%, 125% | 100% |
+| Appearance | Code text size | 11, 12, 13, 14, 16 | 12 |
+| Appearance | Tab width | 2, 4, 8 | 4 |
+| Appearance | Wrap long lines | On, off | On |
+| Appearance | Show spaces and tabs | On, off | Off |
+| Appearance | Hide changes that only affect spacing | On, off | Off |
+| Git | Name, Email | Text | From global Git config |
+| Git | Different identity by folder | Folder, name, email | None |
+| Git | Fetch in the background | Off, every 5 or 15 minutes, every hour | Off |
+| Git | Forget branches deleted on the remote | On, off | On |
+| Git | When you and the remote both have new commits | Ask me, Merge, Rebase | Ask me |
+| Git | Titles in repositories without a workflow | Any text, Conventional | Any text |
+| Git | Count characters up to | Off, 50, 72, 100 | 72 |
+| Git | Sign commits | On, off | From global Git config |
+| Git | Git program | Choose another | Detected |
+| Hosts | Your own hosts | Address and type: GitHub, GitLab, Azure DevOps, Bitbucket, Other | Unknown hosts found in repos, with no type |
+| Safety | Trusted repositories and folders | Trust a folder, Stop trusting | None |
+| Safety | Keep discarded work for | 1, 7 or 30 days | 7 days |
+| Safety | Also ask before discarding | On, off | Off |
+| Safety | Allow replacing commits on the remote | Never, Ask each time | Never |
+| Shortcuts | One per action | Any free key combination | See the design |
+| About | Check for updates automatically | On, off | On |
+
+Folders, names, hosts and version numbers in the design are sample data.
+
+### Rules
+- **Git config:** name, email, identity by folder and signing are read from and written to the user's global Git config (`includeIf "gitdir:…"` for folders). Change only those keys. Everything else is passed as arguments and does not change Git config. A repo's own config always wins; when it overrides the identity, show the identity in use beside the commit box.
+- **Pull choice:** applies to one repo at a time. Bulk pull stays fast-forward only.
+- **Forget deleted branches:** prunes remote-tracking branches only, never local branches.
+- **Hosts:** the type decides link formats and "pull request" or "merge request". `Other` offers no links. Sign-in belongs to the Git credential manager; never ask for, store or log a password or token. Check sign-in runs a read-only request against one repo on that host.
+- **Trust a folder:** confirm first, saying that repositories added there later are trusted too. Compare resolved paths, so a link cannot place an outside folder inside a trusted one. Stop trusting takes effect on the next Git command.
+- **Force push:** always `--force-with-lease` against the last fetched commit, never plain `--force`, and never to a protected branch.
+- **Hooks:** there is no setting to skip hooks.
+- **Shortcuts:** refuse a combination that is already used and name the action that has it. Esc cancels. Block keys that the OS reserves.
+- **Export settings:** leave out trusted repositories, identities and custom commands. Import never adds trust and never sets a command to run.
+- **Restore all settings:** keeps folders, identities, hosts, trusted repositories and workflows.
+- **Diagnostic report:** let the user read it before saving. Remove credentials from remote addresses in it and in the logs.
+
+---
+
+## 7. Icons
+
+Line icons, 1.8 stroke, round caps, 14 to 16 px, colored by `Muted` / `Faint` unless selected. Use one icon set throughout (Lucide or Fluent System Icons as path geometry); never emoji. Needed: search, folder, branch, lock, plus, close, grid, side panel, sliders (settings), arrow-right, check, refresh (fetch), arrow-down (pull), arrow-up (push), chevron-down, sun, moon, menu.
+
+---
+
+## 8. Platform chrome
 
 All platforms: `ExtendClientAreaToDecorationsHint="True"`, custom 40px title bar, the tab strip directly below it. Mark the empty title bar area as the drag region.
 
@@ -146,6 +293,6 @@ Test early on each OS: drag, double-click to maximize, Windows snap layouts, res
 
 ---
 
-## 7. Out of scope for v1
+## 9. Out of scope for v2
 
-Merge conflict editor, interactive rebase, blame, pull requests, multiple windows. Do not add screens or settings that are not in this spec.
+A built-in conflict editor, interactive rebase, blame, pipeline and review-request status, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.
