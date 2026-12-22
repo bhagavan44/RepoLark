@@ -24,7 +24,7 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public async Task SavedValuesAreReadBack()
     {
-        var chosen = new AppSettings { Theme = ThemePreference.Dark, FilesAsTree = true, WhenDiverged = PullChoice.Rebase };
+        var chosen = new AppSettings { Theme = ThemePreference.Dark, FilesAsTree = true, WhenDiverged = PullChoice.Rebase, AskToReplaceCommits = true };
         Assert.Equal(new AppSettings(), new JsonSettingsStore(Settings).Load());
         await new JsonSettingsStore(Settings).SaveAsync(chosen);
         Assert.Equal(chosen, new JsonSettingsStore(Settings).Load());
@@ -180,6 +180,14 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AnImportNeverTurnsOnReplacingCommits()
+    {
+        var copy = Path.Combine(_root.FullName, "export.json");
+        Put(copy, """{ "TabWidth": 8, "AskToReplaceCommits": true }""");
+        Assert.False((await JsonSettingsStore.ImportAsync(copy, new())).AskToReplaceCommits);
+    }
+
+    [Fact]
     public async Task TheCloneFolderStaysOnThisComputer()
     {
         var store = new JsonSettingsStore(Settings);
@@ -196,7 +204,7 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public async Task ExportHoldsOnlyPortableValues()
     {
-        Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c" }""");
+        Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c", "AskToReplaceCommits": true }""");
         var copy = Path.Combine(_root.FullName, "export.json");
         await JsonSettingsStore.ExportAsync(copy, new JsonSettingsStore(Settings).Load());
         Assert.Equal(["Theme", "FilesAsTree", "SidebarCollapsed", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth", "WrapLines", "ShowSpaces", "HideSpacingChanges", "PruneOnFetch", "WhenDiverged", "KeepDiscardedDays", "AskBeforeDiscarding", "CommitTitles", "Hosts"], Saved(copy).Select(pair => pair.Key));

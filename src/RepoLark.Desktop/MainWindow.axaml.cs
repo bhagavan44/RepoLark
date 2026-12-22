@@ -164,6 +164,7 @@ public partial class MainWindow : Window
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.WhenDiverged = () => _state.Settings.WhenDiverged;
+        view.Workspace.MayReplace = () => _state.Settings.AskToReplaceCommits;
         view.Workspace.IgnoreSpacing = _state.Settings.HideSpacingChanges;
         view.Workspace.LocalView.Model.Titles = _state.Settings.CommitTitles;
         view.Workspace.Discards = _discards;
@@ -230,6 +231,7 @@ public partial class MainWindow : Window
         {
             view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;
             view.Workspace.LocalView.Model.Titles = settings.CommitTitles;
+            view.Workspace.ShowRefusal();
         }
         ShowSidebar(settings.SidebarCollapsed);
         UpdateMenu();

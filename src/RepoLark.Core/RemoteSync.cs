@@ -52,6 +52,12 @@ public interface IRemoteSync
     Task<bool?> IntegrateAsync(Repository trustedRoot, PullState state, bool rebase, CancellationToken token);
     // Pushes the current branch to its upstream. Never forces.
     Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
+    // Replaces the upstream branch with the current one, and only while the remote still has the commit the state
+    // saw: a lease, never a plain force. The replaced commits are kept here under refs/repolark/replaced. Refused
+    // on the remote's default branch, which the remote is asked about each time. Returns false, having changed
+    // nothing, when the repository no longer matches the state or has nothing to replace.
+    Task<bool> ReplaceAsync(Repository trustedRoot, PullState state, bool interactive, IProgress<string>? progress,
+        CancellationToken token);
     // Pushes a branch that follows nothing to origin, or to the only remote, and follows it from then on.
     Task PublishAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
     // Asks the remote for its branches and changes nothing, so the user can see whether sign-in works.

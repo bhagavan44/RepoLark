@@ -52,6 +52,92 @@ public sealed class RemoteSyncTests : IDisposable
 
     private async Task<PullOutcome> Pull() => Assert.Single(await BulkPull.RunAsync(_sync, [Local], false, null, null, Token));
 
+    // Both sides get commits on the branch, as last fetched.
+    private async Task<PullState> Diverge(string branch = "main")
+    {
+        if (branch != "main")
+        {
+            _local.Run("switch", "--quiet", "-c", branch);
+            _local.Run("push", "--quiet", "--set-upstream", "origin", branch);
+            _other.Run("fetch", "--quiet", "origin");
+            _other.Run("switch", "--quiet", "-c", branch, $"origin/{branch}");
+        }
+        Publish("theirs1.txt");
+        Publish("theirs2.txt");
+        Commit(_local, "mine.txt");
+        await _sync.FetchAsync(Local, false, false, null, Token);
+        return await _sync.ReadPullStateAsync(Local, Token);
+    }
+
+    private string Remote(string branch) => _remote.Run("rev-parse", $"refs/heads/{branch}").Trim();
+
+    [Fact]
+    public async Task AfterARefusedPushTheRemotesCommitsCanBeListed()
+    {
+        var state = await Diverge();
+        var ex = await Assert.ThrowsAsync<SyncException>(() => _sync.PushAsync(Local, false, null, Token));
+        Assert.Equal(SyncFailure.Refused, ex.Kind);
+        var incoming = await new GitReader(GitReader.Discover()!).IncomingAsync(Local, state.Head!, state.UpstreamHead!, Token);
+        Assert.Equal(["Change theirs2.txt", "Change theirs1.txt"], incoming.Select(commit => commit.Subject));
+    }
+
+    [Fact]
+    public async Task ReplacingOverwritesWhatWasSeenAndKeepsACopy()
+    {
+        var state = await Diverge("feature");
+        Assert.True(await _sync.ReplaceAsync(Local, state, false, null, Token));
+        Assert.Equal(Head(_local), Remote("feature"));
+        Assert.Equal(state.UpstreamHead, _local.Run("rev-parse", $"refs/repolark/replaced/{state.UpstreamHead}").Trim());
+        var after = await _sync.ReadPullStateAsync(Local, Token);
+        Assert.Equal((0, 0), (after.Ahead, after.Behind));
+    }
+
+    [Fact]
+    public async Task TheRemotesDefaultBranchIsNeverReplaced()
+    {
+        var state = await Diverge();
+        // The local record of the default branch can be missing or wrong. The remote is asked.
+        _local.Run("symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+        var before = Remote("main");
+        var ex = await Assert.ThrowsAsync<RefusedException>(() => _sync.ReplaceAsync(Local, state, false, null, Token));
+        Assert.Contains("default branch", ex.Message);
+        Assert.Equal(before, Remote("main"));
+    }
+
+    [Fact]
+    public async Task NothingIsReplacedWhenTheRemoteNamesNoDefaultBranch()
+    {
+        var state = await Diverge("feature");
+        _remote.Run("symbolic-ref", "HEAD", "refs/heads/missing");
+        var before = Remote("feature");
+        await Assert.ThrowsAsync<RefusedException>(() => _sync.ReplaceAsync(Local, state, false, null, Token));
+        Assert.Equal(before, Remote("feature"));
+    }
+
+    [Fact]
+    public async Task CommitsThatArrivedSinceAreNotReplaced()
+    {
+        var state = await Diverge("feature");
+        Publish("later.txt");
+        var before = Remote("feature");
+        var ex = await Assert.ThrowsAsync<SyncException>(() => _sync.ReplaceAsync(Local, state, false, null, Token));
+        Assert.Equal(SyncFailure.Refused, ex.Kind);
+        Assert.Equal(before, Remote("feature"));
+    }
+
+    [Fact]
+    public async Task ReplacingNeedsTheRepositoryAsItWasSeen()
+    {
+        var state = await Diverge("feature");
+        var before = Remote("feature");
+        Commit(_local, "more.txt");
+        Assert.False(await _sync.ReplaceAsync(Local, state, false, null, Token));
+        _local.Run("reset", "--quiet", "--hard", "@{upstream}");
+        var level = await _sync.ReadPullStateAsync(Local, Token);
+        Assert.False(await _sync.ReplaceAsync(Local, level, false, null, Token));
+        Assert.Equal(before, Remote("feature"));
+    }
+
     [Fact]
     public async Task FetchReadsTheRemoteAndLeavesTheBranchAlone()
     {

@@ -250,6 +250,7 @@ public class RemoteWorkTests
         public TaskCompletionSource? Wait;
         public List<(string Name, bool Prune, bool Interactive)> Fetches { get; } = [];
         public List<string> Pulled { get; } = [];
+        public Action? OnFetch;
 
         public async Task<FetchResult> FetchAsync(Repository r, bool prune, bool interactive, IProgress<string>? progress,
             CancellationToken token)
@@ -258,6 +259,7 @@ public class RemoteWorkTests
             if (Wait != null) await Wait.Task.WaitAsync(token);
             if (r.Name == SignIn) throw new SyncException(SyncFailure.SignIn, "fatal: Authentication failed");
             Fetches.Add((r.Name, prune, interactive));
+            OnFetch?.Invoke();
             return new("origin", false);
         }
 
@@ -282,10 +284,22 @@ public class RemoteWorkTests
             return Task.FromResult(Integrate());
         }
 
+        // What the next pushes fail with, and each replacement asked for.
+        public Queue<Exception> Refusals { get; } = [];
+        public List<PullState> Replaced { get; } = [];
+
         public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t)
         {
             Pushes++;
-            return Task.CompletedTask;
+            return Refusals.TryDequeue(out var refusal) ? Task.FromException(refusal) : Task.CompletedTask;
+        }
+
+        public Func<bool> Replace { get; set; } = () => true;
+
+        public Task<bool> ReplaceAsync(Repository r, PullState state, bool i, IProgress<string>? p, CancellationToken t)
+        {
+            Replaced.Add(state);
+            return Task.FromResult(Replace());
         }
 
         public Exception? PushError { get; set; }

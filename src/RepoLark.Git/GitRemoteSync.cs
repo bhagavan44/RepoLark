@@ -94,6 +94,37 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             return true;
         });
 
+    public Task<bool> ReplaceAsync(Repository trustedRoot, PullState state, bool interactive, IProgress<string>? progress,
+        CancellationToken token) =>
+        InRepositoryAsync(trustedRoot, token, async root =>
+        {
+            var now = await StateAsync(root, token);
+            if (now != state || now.InProgress || now is not { Head: not null, UpstreamHead: not null }
+                || now.Ahead == 0 || now.Behind == 0) return false;
+            var (_, merge, remote, local) = await UpstreamAsync(root, token);
+            if (merge == null || remote == null || local)
+                throw new SyncException(SyncFailure.Other, "This branch has no upstream to push to.");
+            // The remote says which branch is its default. This computer's record of it can be missing or old.
+            var heads = await NetworkAsync(root, interactive, progress, token, push: false,
+                "ls-remote", "--symref", "--", remote, "HEAD");
+            var target = Encoding.UTF8.GetString(heads).Split('\n').Select(line => line.TrimEnd('\r').Split('\t'))
+                .FirstOrDefault(parts => parts is [var symbolic, "HEAD"] && symbolic.StartsWith("ref: ", StringComparison.Ordinal))?[0][5..];
+            if (target == null)
+                throw new RefusedException($"Cannot tell which branch is the default on {remote}, so nothing was replaced.");
+            if (target == merge)
+                throw new RefusedException(
+                    $"{Short(merge)} is the default branch on {remote}. RepoLark never replaces commits there.");
+            // A way back: the replaced commits stay reachable after the remote-tracking branch moves.
+            await RunAsync(root, token, "update-ref", $"refs/repolark/replaced/{now.UpstreamHead}", now.UpstreamHead);
+            await NetworkAsync(root, interactive, progress, token, push: true,
+                "push", "--porcelain", "--progress", $"--force-with-lease={merge}:{now.UpstreamHead}", "--", remote,
+                $"{now.Head}:{merge}");
+            return true;
+        });
+
+    private static string Short(string reference) =>
+        reference.StartsWith("refs/heads/", StringComparison.Ordinal) ? reference[11..] : reference;
+
     public Task PublishAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token) =>
         InRepositoryAsync(trustedRoot, token, async root =>
         {
@@ -232,7 +263,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         return (result.Output, result.Exit);
     }
 
-    private async Task NetworkAsync(string directory, bool interactive, IProgress<string>? progress, CancellationToken token,
+    private async Task<byte[]> NetworkAsync(string directory, bool interactive, IProgress<string>? progress, CancellationToken token,
         bool push, params string[] arguments)
     {
         // Sign-in set up through these two keeps working. Without a window, only the SSH command is kept.
@@ -251,7 +282,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             start.Environment["SSH_ASKPASS"] = Executable;
         start.Environment["SSH_ASKPASS_REQUIRE"] = "force";
         var result = await StartAsync(directory, start, progress, token);
-        if (result.Exit == 0) return;
+        if (result.Exit == 0) return result.Output;
         // push --porcelain names each refused branch on a line starting with "!".
         var report = GitMessage.Sanitize(Encoding.UTF8.GetString(result.Output));
         var refused = push && report.Split('\n').Any(line => line.StartsWith('!'));
