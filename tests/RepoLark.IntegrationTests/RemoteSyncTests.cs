@@ -50,7 +50,7 @@ public sealed class RemoteSyncTests : IDisposable
 
     private static string Head(RepositoryFixture repository) => repository.Run("rev-parse", "HEAD").Trim();
 
-    private async Task<PullOutcome> Pull() => Assert.Single(await BulkPull.RunAsync(_sync, [Local], false, null, Token));
+    private async Task<PullOutcome> Pull() => Assert.Single(await BulkPull.RunAsync(_sync, [Local], false, null, null, Token));
 
     [Fact]
     public async Task FetchReadsTheRemoteAndLeavesTheBranchAlone()
@@ -171,7 +171,7 @@ public sealed class RemoteSyncTests : IDisposable
         _local.Run("fetch", "--quiet");
         _local.Run("checkout", "--quiet", "topic");
         _other.Run("push", "--quiet", "origin", ":topic");
-        var outcome = Assert.Single(await BulkPull.RunAsync(_sync, [Local], prune: true, null, Token));
+        var outcome = Assert.Single(await BulkPull.RunAsync(_sync, [Local], prune: true, null, null, Token));
         Assert.Equal(PullSkip.UpstreamGone, outcome.Skipped);
     }
 
@@ -301,6 +301,18 @@ public sealed class RemoteSyncTests : IDisposable
         Assert.Equal(SyncFailure.SignIn, ex.Kind);
         Assert.Contains("ask=force helper=", ex.Detail);
         Assert.Contains("git", ex.Detail[ex.Detail.IndexOf("helper=", StringComparison.Ordinal)..], StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task CheckingSignInChangesNothing()
+    {
+        var before = _local.Run("for-each-ref");
+        Publish("a.txt");
+        await _sync.CheckSignInAsync(Local, Token);
+        Assert.Equal(before, _local.Run("for-each-ref"));
+        _local.Run("remote", "set-url", "origin", "http://127.0.0.1:1/repository.git");
+        var ex = await Assert.ThrowsAsync<SyncException>(() => _sync.CheckSignInAsync(Local, Token));
+        Assert.Equal(SyncFailure.Offline, ex.Kind);
     }
 
     [Fact]

@@ -28,6 +28,35 @@
         </FocusAdornerTemplate>
       </Setter>
     </Style>
+    <Style Selector="Border.ticked">
+      <Setter Property="Background" Value="{DynamicResource Selection}" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="20" />
+    </Style>
+    <Style Selector="Border.scrim">
+      <Setter Property="Background" Value="{DynamicResource Scrim}" />
+    </Style>
+    <Style Selector="TextBlock.state">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Right" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="TextBlock.state.done">
+      <Setter Property="Foreground" Value="{DynamicResource Added}" />
+    </Style>
+    <Style Selector="TextBlock.state.skipped">
+      <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+    </Style>
+    <Style Selector="TextBlock.state.failed">
+      <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+    </Style>
     <Style Selector="Grid.columns TextBlock.cell">
       <Setter Property="Margin" Value="10,0" />
     </Style>
@@ -41,70 +70,75 @@
       </Style>
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,Auto,*" MaxWidth="1360" Margin="32" RowSpacing="20">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-      <StackPanel Spacing="6">
-        <TextBlock Text="Repositories" FontSize="26" FontWeight="Bold" LetterSpacing="-0.52" />
-        <TextBlock x:Name="Summary" Text="{Binding Summary}" IsVisible="{Binding HasRepositories}" FontSize="14"
-                   FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
-        <local:ErrorNote x:Name="Problem" HorizontalAlignment="Left" />
-      </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-        <Button x:Name="Scan" Classes="header" IsEnabled="False" ToolTip.Tip="Scanning a folder is not available yet">
-          <StackPanel>
-            <local:LineIcon Data="{x:Static local:Icons.Search}" />
-            <TextBlock Text="Scan a folder" />
-          </StackPanel>
-        </Button>
-        <Button x:Name="Clone" Classes="header" IsEnabled="False" ToolTip.Tip="Cloning is not available yet">
-          <StackPanel>
-            <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
-            <TextBlock Text="Clone" />
-          </StackPanel>
-        </Button>
-        <Button x:Name="Add" Classes="header primary" IsEnabled="False">
-          <StackPanel>
-            <local:LineIcon Data="{x:Static local:Icons.Plus}" />
-            <TextBlock Text="Add existing repository" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </Grid>
+  <Panel>
+  <Grid x:Name="Page" RowDefinitions="Auto,Auto,*,Auto" MaxWidth="1376" Margin="32,24,32,20" RowSpacing="18">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+        <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="0" AutomationProperties.Name="Page">
+          <ListBoxItem Content="Repositories" />
+          <ListBoxItem Content="Release flow" IsEnabled="False" ToolTip.ShowOnDisabled="True" ToolTip.Tip="Release flow is not available yet" />
+        </ListBox>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="FetchAll" Classes="header" IsEnabled="False">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
+              <TextBlock Text="Fetch all" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="Scan" Classes="header" IsEnabled="False" ToolTip.Tip="Scanning a folder is not available yet">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.Search}" />
+              <TextBlock Text="Scan a folder" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="Clone" Classes="header" IsEnabled="False">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
+              <TextBlock Text="Clone" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="Add" Classes="header primary" IsEnabled="False">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.Plus}" />
+              <TextBlock Text="Add existing repository" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+      <local:ErrorNote x:Name="Problem" HorizontalAlignment="Left" />
+    </StackPanel>
     <StackPanel Grid.Row="2" x:Name="Empty" IsVisible="{Binding !HasRepositories}" Spacing="8" VerticalAlignment="Center">
       <TextBlock Text="No repositories yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
       <TextBlock Text="Add a folder that contains .git to review its changes and history."
                  Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
     </StackPanel>
-    <Grid Grid.Row="1" IsVisible="{Binding HasRepositories}" ColumnSpacing="10">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="4*" MaxWidth="440" />
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" MinWidth="166" />
-      </Grid.ColumnDefinitions>
-      <TextBox x:Name="Search" Text="{Binding Query, Mode=TwoWay}" MinHeight="38"
-               PlaceholderText="Search by name, path, branch or remote" AutomationProperties.Name="Search repositories">
-        <TextBox.KeyBindings>
-          <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
-        </TextBox.KeyBindings>
-        <TextBox.InnerLeftContent>
-          <local:LineIcon Width="15" Height="15" Margin="11,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
-        </TextBox.InnerLeftContent>
-      </TextBox>
-      <ListBox Grid.Column="1" x:Name="Filters" Classes="chips" ItemsSource="{Binding Filters}" VerticalAlignment="Center"
-               SelectedItem="{Binding Filter, Mode=TwoWay}" AutomationProperties.Name="Filter repositories">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="local:RepositoryFilter">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Text="{Binding Label}" />
-              <TextBlock Classes="count" Text="{Binding Count}" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+    <Grid Grid.Row="1" IsVisible="{Binding HasRepositories}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <TextBox x:Name="Search" Width="340" Text="{Binding Query, Mode=TwoWay}" MinHeight="38"
+                 PlaceholderText="Search by name, branch or host" AutomationProperties.Name="Search repositories">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
+          </TextBox.KeyBindings>
+          <TextBox.InnerLeftContent>
+            <local:LineIcon Width="15" Height="15" Margin="11,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ListBox x:Name="Filters" Classes="chips" ItemsSource="{Binding Filters}" VerticalAlignment="Center"
+                 SelectedItem="{Binding Filter, Mode=TwoWay}" AutomationProperties.Name="Filter repositories">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:RepositoryFilter">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="{Binding Label}" />
+                <TextBlock Classes="count" Text="{Binding Count}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </WrapPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
         <TextBlock Text="Sort" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
-        <ComboBox x:Name="Sort" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort, Mode=TwoWay}" Width="130"
-                  AutomationProperties.Name="Sort repositories" />
+        <ComboBox x:Name="Sort" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort, Mode=TwoWay}" Width="190"
+                  MinHeight="34" AutomationProperties.Name="Sort repositories" />
       </StackPanel>
     </Grid>
     <!-- Aligned to the top, so a short table ends after its last row. -->
@@ -117,18 +151,20 @@
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="27*" />
               <ColumnDefinition Width="17*" />
-              <ColumnDefinition Width="12*" MinWidth="108" />
-              <ColumnDefinition Width="10*" MinWidth="98" />
-              <ColumnDefinition Width="12*" MinWidth="114" />
-              <ColumnDefinition Width="11*" MinWidth="112" />
+              <ColumnDefinition Width="13*" MinWidth="108" />
+              <ColumnDefinition Width="20*" MinWidth="150" />
+              <ColumnDefinition Width="11*" MinWidth="98" />
               <ColumnDefinition Width="148" />
             </Grid.ColumnDefinitions>
-            <TextBlock Classes="cell" Text="Repository" />
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="10,0">
+              <CheckBox x:Name="SelectAll" IsThreeState="True" IsChecked="{Binding AllShownSelected, Mode=OneWay}"
+                        Command="{Binding SelectShownCommand}" AutomationProperties.Name="Select every repository shown" />
+              <TextBlock Text="Repository" VerticalAlignment="Center" />
+            </StackPanel>
             <TextBlock Grid.Column="1" Classes="cell" Text="Branch" />
             <TextBlock Grid.Column="2" Classes="cell" Text="Local changes" />
-            <TextBlock Grid.Column="3" Classes="cell" Text="Sync" />
-            <TextBlock Grid.Column="4" Classes="cell" Text="Remote" />
-            <TextBlock Grid.Column="5" Classes="cell" Text="Last commit" />
+            <TextBlock Grid.Column="3" Classes="cell" Text="Remote" />
+            <TextBlock Grid.Column="4" Classes="cell" Text="Last commit" />
           </Grid>
         </Border>
         <TextBlock Grid.Row="1" x:Name="NoMatches" Text="{Binding EmptyText}" Margin="32" TextWrapping="Wrap" TextAlignment="Center"
@@ -144,57 +180,60 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="local:RepositoryItem">
-                <Border Height="60" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
-                        AutomationProperties.Name="{Binding Description}">
+                <Border Height="54" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
+                        Classes.ticked="{Binding IsSelected}" AutomationProperties.Name="{Binding Description}">
                   <Grid Classes="columns" Margin="4,0">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="27*" />
                       <ColumnDefinition Width="17*" />
-                      <ColumnDefinition Width="12*" MinWidth="108" />
-                      <ColumnDefinition Width="10*" MinWidth="98" />
-                      <ColumnDefinition Width="12*" MinWidth="114" />
-                      <ColumnDefinition Width="11*" MinWidth="112" />
+                      <ColumnDefinition Width="13*" MinWidth="108" />
+                      <ColumnDefinition Width="20*" MinWidth="150" />
+                      <ColumnDefinition Width="11*" MinWidth="98" />
                       <ColumnDefinition Width="148" />
                     </Grid.ColumnDefinitions>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="6,0,10,0">
-                      <ToggleButton Classes="iconButton pin" IsChecked="{Binding IsPinned, Mode=OneWay}" Click="PinItem"
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4" Margin="10,0">
+                      <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding Name, StringFormat='Select {0}'}" />
+                      <ToggleButton Grid.Column="1" Classes="iconButton pin" IsChecked="{Binding IsPinned, Mode=OneWay}" Click="PinItem"
                                     AutomationProperties.Name="{Binding Name, StringFormat='Pin {0}'}" ToolTip.Tip="Pin to the top">
                         <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Pin}" IsFilled="{Binding IsPinned}" />
                       </ToggleButton>
-                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" FontSize="14"
                                    Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontSize="11"
+                        <TextBlock Text="{Binding Folder}" ToolTip.Tip="{Binding Path}" FontSize="12"
                                    Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
                     </Grid>
                     <!-- A failed read keeps the last branch and says what went wrong under it. -->
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                      <TextBlock Classes="cell" Text="{Binding Branch}" ToolTip.Tip="{Binding Branch}" FontSize="12"
+                      <TextBlock Classes="cell" Text="{Binding Branch}" ToolTip.Tip="{Binding Branch}"
                                  Foreground="{DynamicResource Text}"
                                  IsVisible="{Binding Branch, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      <TextBlock Classes="cell" Text="{Binding Problem}" ToolTip.Tip="{Binding ProblemTip}" FontSize="11"
+                      <TextBlock Classes="cell" Text="{Binding Problem}" ToolTip.Tip="{Binding ProblemTip}" FontSize="12"
                                  Foreground="{DynamicResource Deleted}"
                                  IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
                     <Panel Grid.Column="2">
                       <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsClean}" />
-                      <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsDirty}" FontWeight="Medium"
+                      <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsDirty}" FontWeight="SemiBold"
                                  Foreground="{DynamicResource Modified}" />
                     </Panel>
-                    <Panel Grid.Column="3">
-                      <TextBlock Classes="cell" Text="{Binding SyncNote}" FontSize="12" />
-                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,0" VerticalAlignment="Center"
-                                  TextElement.FontSize="12" TextElement.FontFeatures="+tnum">
-                        <TextBlock Text="{Binding AheadText}" Foreground="{DynamicResource AccentFg}" ToolTip.Tip="Commits to push"
-                                   IsVisible="{Binding AheadText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <TextBlock Text="{Binding BehindText}" Foreground="{DynamicResource Deleted}" ToolTip.Tip="Commits to pull"
-                                   IsVisible="{Binding BehindText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                      </StackPanel>
-                    </Panel>
-                    <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Remote}" ToolTip.Tip="{Binding Remote}" />
-                    <TextBlock Grid.Column="5" Classes="cell" Text="{Binding LastCommitAge}" ToolTip.Tip="{Binding LastCommitTime}" />
-                    <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" Margin="10,0" HorizontalAlignment="Right"
+                    <StackPanel Grid.Column="3" Spacing="1" VerticalAlignment="Center">
+                      <Panel>
+                        <TextBlock Classes="cell" Text="{Binding RemoteState}" IsVisible="{Binding IsRemoteQuiet}" />
+                        <TextBlock Classes="cell" Text="{Binding RemoteState}" ToolTip.Tip="{Binding RemoteState}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Text}" IsVisible="{Binding IsRemoteWaiting}" />
+                        <TextBlock Classes="cell" Text="{Binding RemoteState}" ToolTip.Tip="{Binding RemoteState}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Modified}" IsVisible="{Binding IsDiverged}" />
+                        <TextBlock Classes="cell" Text="{Binding RemoteState}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Deleted}" IsVisible="{Binding IsRemoteFailed}" />
+                      </Panel>
+                      <TextBlock Classes="cell" Text="{Binding Remote}" ToolTip.Tip="{Binding Remote}" FontSize="12"
+                                 Foreground="{DynamicResource Faint}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="4" Classes="cell" Text="{Binding LastCommitAge}" ToolTip.Tip="{Binding LastCommitTime}" />
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" Margin="10,0" HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
                       <Button Classes="small open" Content="{Binding OpenText}" FontWeight="SemiBold" Click="OpenItem"
                               AutomationProperties.Name="{Binding OpenDescription}" />
@@ -217,5 +256,83 @@
         </ScrollViewer>
       </Grid>
     </Border>
+
+    <!-- Actions on the ticked repositories -->
+    <Border Grid.Row="3" x:Name="SelectionBar" Classes="message bulk" HorizontalAlignment="Center" Padding="18,8,8,8" IsVisible="{Binding SelectedCount}" AutomationProperties.Name="Actions for selected repositories">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" FontFeatures="+tnum" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <Button x:Name="Pull" Classes="primary" Content="Pull" MinHeight="34" />
+        <Button x:Name="Fetch" Classes="onMessage" Content="Fetch" MinHeight="34" />
+        <Button x:Name="OpenSelected" Classes="onMessage" Content="Open in tabs" MinHeight="34" />
+        <Button Classes="onMessage close" Command="{Binding ClearSelectionCommand}" AutomationProperties.Name="Clear selection">
+          <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Close}" />
+        </Button>
+      </StackPanel>
+    </Border>
   </Grid>
+
+  <!-- What a fetch or pull is doing. It lies over the corner, so the table stays usable. -->
+  <Border x:Name="Work" Classes="card" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,20" Width="400"
+          IsVisible="{Binding IsOpen}" x:DataType="local:RemoteWorkViewModel">
+    <StackPanel Spacing="14">
+      <TextBlock x:Name="WorkTitle" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+      <ScrollViewer MaxHeight="260">
+        <ItemsControl x:Name="WorkList" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:WorkRow">
+              <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" MinHeight="44" ToolTip.Tip="{Binding Detail}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,6">
+                  <TextBlock Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="state" Classes.done="{Binding IsDone}" Classes.skipped="{Binding IsSkipped}"
+                             Classes.failed="{Binding IsFailed}" Text="{Binding State}" MaxWidth="240" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <TextBlock Text="RepoLark never merges or overwrites work on its own." IsVisible="{Binding IsPull}" Foreground="{DynamicResource Muted}"
+                 FontSize="12" TextWrapping="Wrap" />
+      <Button x:Name="StopWork" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" HorizontalAlignment="Left" />
+      <Button x:Name="CloseWork" Content="Close" Command="{Binding CloseCommand}" IsVisible="{Binding IsIdle}" HorizontalAlignment="Left" />
+    </StackPanel>
+  </Border>
+
+  <!-- Clone -->
+  <Border x:Name="ClonePanel" Classes="scrim" IsVisible="{Binding IsOpen}" x:DataType="local:CloneViewModel">
+    <Border Classes="card" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+      <Border.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+      </Border.KeyBindings>
+      <StackPanel Spacing="14">
+        <TextBlock Text="Clone a repository" FontSize="16" FontWeight="SemiBold" />
+        <StackPanel Spacing="6">
+          <TextBlock Text="Address" FontWeight="SemiBold" />
+          <TextBox x:Name="CloneUrl" Text="{Binding Url, Mode=TwoWay}" IsEnabled="{Binding IsIdle}"
+                   PlaceholderText="https://example.com/team/project.git" AutomationProperties.Name="Address" />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Put it in" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="CloneParent" Text="{Binding Parent, Mode=TwoWay}" IsEnabled="{Binding IsIdle}"
+                     AutomationProperties.Name="Parent folder" />
+            <Button Grid.Column="1" Content="Choose…" Command="{Binding ChooseCommand}" IsEnabled="{Binding IsIdle}" />
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Folder name" FontWeight="SemiBold" />
+          <TextBox x:Name="CloneName" Text="{Binding Name, Mode=TwoWay}" IsEnabled="{Binding IsIdle}"
+                   AutomationProperties.Name="Folder name" />
+        </StackPanel>
+        <TextBlock Text="{Binding Step}" IsVisible="{Binding IsRunning}" Foreground="{DynamicResource Muted}" FontSize="12"
+                   FontFeatures="+tnum" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+        <local:ErrorNote x:Name="CloneError" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="CloneStart" Classes="primary" Content="Clone" Command="{Binding CloneCommand}" />
+          <Button x:Name="CloneCancel" Content="Cancel" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+  </Panel>
 </UserControl>

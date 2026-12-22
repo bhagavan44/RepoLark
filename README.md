@@ -4,9 +4,10 @@ RepoLark is a desktop Git client in early development for Windows, macOS and Lin
 Its first goal is to help developers see which repositories need attention and review
 exactly what they are about to commit.
 
-Today you can track several local repositories, review their changes and history,
-and stage and commit files. Fetch, pull, push, checkout, discard, amend, clone and
-folder scanning are not available yet.
+Today you can track several local repositories, clone new ones, fetch and
+fast-forward several at once, review their changes and history, and stage and commit
+files. Push, checkout, discard, amend and folder scanning are not available yet, and
+neither is fetching or pulling from inside a repository's tab.
 
 ## Inspect a repository
 
@@ -15,11 +16,20 @@ folder scanning are not available yet.
 2. Review the full path. Select **Trust and open** only for a trusted repository.
    Git configuration can run commands. RepoLark remembers trusted repositories and
    opens them without asking again. The home tab lists them all with their branch,
-   local changes, sync state, remote and last commit. Search there by name, path,
-   branch or remote, filter with the chips, or change the sort order. The pin keeps a
+   local changes, remote and last commit. Search there by name, path, branch or
+   host, filter with the chips, or change the sort order. The pin keeps a
    repository at the top. **Remove from RepoLark** in the **⋯** menu forgets a
-   repository and its trust, and leaves the folder on disk. Scanning a folder and
-   cloning are not available yet.
+   repository and its trust, and leaves the folder on disk. Scanning a folder is not
+   available yet.
+
+   **Fetch all** fetches every repository. Tick repositories to **Pull**, **Fetch**
+   or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a
+   repository that has diverged, has uncommitted changes to tracked files, needs you
+   to sign in, or has no remote branch to follow. Fetching a single ticked repository
+   may open your credential manager. Fetching all or several never does.
+
+   **Clone** copies a repository into a new folder and opens it in a tab, which asks
+   for trust like any other folder.
 3. Review the current branch, upstream and working changes. **Fetch**, **Pull** and
    **Push** are disabled for now, and **Pull** and **Push** show how many commits
    you are behind and ahead. The upstream counts use local tracking refs and can be

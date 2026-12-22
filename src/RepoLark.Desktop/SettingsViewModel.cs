@@ -118,7 +118,8 @@ internal sealed partial class IdentityFormRow(Func<IdentityFormRow, Task> add) :
 }
 
 // A host: its type, how many repositories use it, and Remove when the user added it.
-internal sealed class HostRow(string address, int repositories, HostType? type, Action<HostType?> choose, Action? remove)
+internal sealed class HostRow(string address, int repositories, HostType? type, Action<HostType?> choose, Action? remove,
+    Func<Task>? check)
     : SettingRow(address, repositories == 1 ? "1 repository" : $"{repositories:N0} repositories")
 {
     private static readonly HostType[] Types = Enum.GetValues<HostType>();
@@ -127,6 +128,10 @@ internal sealed class HostRow(string address, int repositories, HostType? type, 
     public string TypeName => $"Type of {Label}";
     public string RemoveName => $"Remove {Label}";
     public bool CanRemove => remove != null;
+    // Only a host that a repository uses can be checked.
+    public bool CanCheck => check != null;
+    public string CheckName => $"Check sign-in to {Label}";
+    public IAsyncRelayCommand Check { get; } = new AsyncRelayCommand(() => check?.Invoke() ?? Task.CompletedTask);
     public IRelayCommand Remove { get; } = new RelayCommand(() => remove?.Invoke());
 
     public int Selected

@@ -11,6 +11,7 @@ internal sealed partial class SettingsViewModel
     private SwitchRow _sign = null!;
     private IdentityFormRow _form = null!;
     private AddHostRow _addHost = null!;
+    private SwitchRow _prune = null!;
     private GitSettings? _git;
     private string? _gitProblem;
 
@@ -20,6 +21,7 @@ internal sealed partial class SettingsViewModel
     public Func<(string Path, string Version)?> GitProgram { get; set; } = () => null;
     // The version of a program, or null when it is not Git.
     public Func<string, Task<string?>> CheckGit { get; set; } = _ => Task.FromResult<string?>(null);
+    public Func<IRemoteSync?> RemoteSync { get; set; } = () => null;
     public Func<Task<string?>> PickGit { get; set; } = () => Task.FromResult<string?>(null);
 
     public Func<Task<string?>> PickFolder
@@ -34,6 +36,11 @@ internal sealed partial class SettingsViewModel
         _sign = new("Sign commits", "Uses the key in your Git settings.",
             sign => ChangeGitAsync(git => git.SetSigningAsync(sign, default)));
         _form = new(AddIdentityAsync);
+        _prune = new("Forget branches that were deleted on the remote", "Your local branches are never removed.", prune =>
+        {
+            _state.Settings = _state.Settings with { PruneOnFetch = prune };
+            return Task.CompletedTask;
+        });
     }
 
     // The program in use changed.
@@ -119,11 +126,14 @@ internal sealed partial class SettingsViewModel
                 return Task.CompletedTask;
             })];
         var programGroup = new SettingGroup("Git program", programRows);
+        _prune.Show(_state.Settings.PruneOnFetch);
+        var fetchGroup = new SettingGroup("Fetch and pull", [_prune]);
         if (_git == null)
             return
             [
                 new("Identity", [new TextRow(_gitProblem == null ? "Reading your Git settings…" : "Cannot read your Git settings",
                     help: _gitProblem)]),
+                fetchGroup,
                 programGroup
             ];
         SettingRow[] folders =
@@ -138,6 +148,7 @@ internal sealed partial class SettingsViewModel
             new("Identity", [_name, _email], "Shown on your commits. Saved to your global Git settings, so other Git tools use it too."),
             new("Different identity by folder", folders, "For example, a personal email for personal projects."),
             new("Commits", [_sign]),
+            fetchGroup,
             programGroup
         ];
     }
@@ -169,7 +180,8 @@ internal sealed partial class SettingsViewModel
                 {
                     var entry = own.FirstOrDefault(host => host.Address == address);
                     return new HostRow(address, used.GetValueOrDefault(address), entry?.Type,
-                        type => SetHost(address, type), entry == null ? null : () => RemoveHost(entry));
+                        type => SetHost(address, type), entry == null ? null : () => RemoveHost(entry),
+                        used.ContainsKey(address) ? () => CheckSignInAsync(address) : null);
                 }),
             _addHost
         ];
@@ -180,8 +192,37 @@ internal sealed partial class SettingsViewModel
                 "Addresses in your repositories that RepoLark cannot recognize by name appear here. " +
                 "RepoLark never asks for or stores passwords."),
             new("Recognized automatically",
-                recognized.Select(SettingRow (host) => new TextRow(host, RemoteHost.Name(RemoteHost.Recognize(host)!.Value))).ToArray())
+                recognized.Select(SettingRow (host) => used.ContainsKey(host)
+                    ? new ActionRow(host, RemoteHost.Name(RemoteHost.Recognize(host)!.Value), "Check sign-in", () => CheckSignInAsync(host))
+                    : new TextRow(host, RemoteHost.Name(RemoteHost.Recognize(host)!.Value))).ToArray())
         ];
+    }
+
+    // Asks one repository on the host for its branches. The user started it, so a sign-in window may appear.
+    private async Task CheckSignInAsync(string address)
+    {
+        if (RemoteSync() is not { } sync || _state.Repositories.FirstOrDefault(r => r.Host == address) is not { } item) return;
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        Say($"Checking sign-in to {address}…");
+        try
+        {
+            await sync.CheckSignInAsync(item.Repository, limit.Token);
+            foreach (var other in _state.Repositories.Where(r => r.Host == address)) other.SignInNeeded = false;
+            Say($"Signed in to {address}");
+        }
+        catch (OperationCanceledException)
+        {
+            Say($"{address} did not answer.");
+        }
+        catch (SyncException ex)
+        {
+            if (ex.Kind == SyncFailure.SignIn) item.SignInNeeded = true;
+            Say($"{ex.Message} {ex.Detail}");
+        }
+        catch (Exception ex) when (IsGitFailure(ex))
+        {
+            Say((ex as GitException)?.Detail ?? ex.Message);
+        }
     }
 
     private void SetHost(string address, HostType? type)

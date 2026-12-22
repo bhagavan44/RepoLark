@@ -20,34 +20,38 @@ internal sealed partial class RepositoryFilter(string label, string empty, Func<
 }
 
 // The known repositories, narrowed by a search and one filter. Pinned ones always come first.
+// The home table can also tick them, to act on several at once.
 internal sealed partial class RepositoryListViewModel : ObservableObject
 {
     private readonly AppState _state;
     private readonly bool _home;
 
-    // The home table also searches remotes, and has one more filter and a sort order.
+    // The home table also searches remotes, and has its own filters and sort orders.
     public RepositoryListViewModel(AppState state, bool home = false)
     {
         _state = state;
         _home = home;
         Sort = home ? Sorts[0] : "Name";
-        Filters =
-        [
-            new("All", "No repositories yet.", _ => true),
-            new("Pinned", "No pinned repositories.", r => r.IsPinned),
-            new(home ? "With changes" : "Changed", "No repositories with changes.", r => r.IsDirty),
-            .. home ? [new("Behind remote", "No repositories are behind their remote.", IsBehind)] : Array.Empty<RepositoryFilter>()
-        ];
+        RepositoryFilter all = new("All", "No repositories yet.", _ => true);
+        RepositoryFilter pinned = new("Pinned", "No pinned repositories.", r => r.IsPinned);
+        Filters = home
+            ?
+            [
+                all, pinned,
+                new("Uncommitted", "No repositories with uncommitted changes.", r => r.IsDirty),
+                new("To push", "No repositories have commits to push.", r => r.Status?.Ahead > 0),
+                new("To pull", "No repositories have commits to pull.", r => r.Status?.Behind > 0),
+                new("Problems", "No repositories have problems.", r => r.HasProblem)
+            ]
+            : [all, pinned, new("Changed", "No repositories with changes.", r => r.IsDirty)];
         Filter = Filters[0];
         foreach (var item in state.Repositories) item.PropertyChanged += ItemChanged;
         state.Repositories.CollectionChanged += RepositoriesChanged;
         Rebuild();
     }
 
-    private static bool IsBehind(RepositoryItem item) => item.Status?.Behind > 0;
-
     public IReadOnlyList<RepositoryFilter> Filters { get; }
-    public IReadOnlyList<string> Sorts { get; } = ["Recently used", "Name", "Most changes", "Last commit"];
+    public IReadOnlyList<string> Sorts { get; } = ["Needs attention first", "Name", "Last commit", "Recently used", "Most changes"];
 
     [ObservableProperty]
     public partial string Sort { get; set; }
@@ -56,7 +60,38 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
     public partial bool HasRepositories { get; private set; }
 
     [ObservableProperty]
-    public partial string Summary { get; private set; } = "";
+    public partial int SelectedCount { get; private set; }
+
+    public string SelectionText => $"{SelectedCount:N0} selected";
+
+    // The header check box: every repository shown is ticked, none is, or some are.
+    [ObservableProperty]
+    public partial bool? AllShownSelected { get; private set; } = false;
+
+    // Ticked repositories stay ticked while a filter or the search hides them.
+    public IReadOnlyList<RepositoryItem> Selected => _state.Repositories.Where(r => r.IsSelected).ToArray();
+
+    [RelayCommand]
+    private void SelectShown()
+    {
+        var select = !Items.All(item => item.IsSelected);
+        foreach (var item in Items) item.IsSelected = select;
+        CountSelected();
+    }
+
+    [RelayCommand]
+    private void ClearSelection()
+    {
+        foreach (var item in _state.Repositories) item.IsSelected = false;
+    }
+
+    private void CountSelected()
+    {
+        SelectedCount = _state.Repositories.Count(r => r.IsSelected);
+        OnPropertyChanged(nameof(SelectionText));
+        var shown = Items.Count(r => r.IsSelected);
+        AllShownSelected = shown == 0 ? false : shown == Items.Count ? true : null;
+    }
 
     [ObservableProperty]
     public partial string? Query { get; set; }
@@ -87,13 +122,17 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
 
     private void ItemChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(RepositoryItem.Status) or nameof(RepositoryItem.IsPinned) or nameof(RepositoryItem.LastUsed)
-            or nameof(RepositoryItem.LastCommit) or nameof(RepositoryItem.Remote)) Rebuild();
+        if (_home && e.PropertyName == nameof(RepositoryItem.IsSelected)) CountSelected();
+        else if (e.PropertyName is nameof(RepositoryItem.Status) or nameof(RepositoryItem.IsPinned) or nameof(RepositoryItem.LastUsed)
+            or nameof(RepositoryItem.LastCommit) or nameof(RepositoryItem.Remote) or nameof(RepositoryItem.Problem)
+            or nameof(RepositoryItem.SignInNeeded)) Rebuild();
     }
 
     // Larger comes first. Names settle the rest.
     private long Rank(RepositoryItem item) => Sort switch
     {
+        // Problems, then what there is to pull, to commit, and to push.
+        "Needs attention first" => item.HasProblem ? 4 : item.Status?.Behind > 0 ? 3 : item.IsDirty ? 2 : item.Status?.Ahead > 0 ? 1 : 0,
         "Recently used" => item.LastUsed.UtcTicks,
         "Most changes" => item.Status?.Files.Count ?? 0,
         "Last commit" => item.LastCommit?.UtcTicks ?? 0,
@@ -103,11 +142,7 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
     private void Rebuild()
     {
         if (Filter == null) return; // The constructor sets the sort order first.
-        var all = _state.Repositories;
-        var behind = all.Count(IsBehind);
-        HasRepositories = all.Count > 0;
-        Summary = $"{all.Count:N0} {(all.Count == 1 ? "repository" : "repositories")} · {all.Count(r => r.IsDirty):N0} with local changes · " +
-            $"{behind:N0} behind {(behind == 1 ? "its" : "their")} remote";
+        HasRepositories = _state.Repositories.Count > 0;
         foreach (var filter in Filters) filter.Count = _state.Repositories.Count(filter.Matches);
         var query = Query?.Trim() ?? "";
         bool Has(string? text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
@@ -118,5 +153,6 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
         // Startup reads change one repository at a time. Keep the rows, and the focus, when the list stays the same.
         if (!Items.SequenceEqual(items)) Items = items;
         EmptyText = items.Length > 0 ? "" : query.Length > 0 ? $"No repositories match \"{query}\"." : Filter.Empty;
+        if (_home) CountSelected();
     }
 }

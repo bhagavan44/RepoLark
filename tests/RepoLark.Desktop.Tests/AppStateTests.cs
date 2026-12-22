@@ -167,10 +167,16 @@ public class AppStateTests
         Read("Birch", 1, 0, 1, "github.com", 3);
         Read("Aspen", 0, 0, 0, "gitlab.com", 1);
         Read("Elder", 5, null, null, "example.org", null);
-        Assert.Equal("4 repositories · 2 with local changes · 1 behind its remote", list.Summary);
-        Assert.Equal(["Behind remote", "Up to date", "", "Upstream gone"],
-            [list.Filters[3].Label, .. new[] { "Aspen", "Birch", "Elder" }.Select(n => state.Get(Folder(n)).SyncNote)]);
-        Assert.Equal(["1 file", "Clean", "5 files", ""], new[] { "Birch", "Aspen", "Elder", "Cedar" }.Select(n => state.Get(Folder(n)).FilesText));
+        Assert.Equal(["All", "Pinned", "Uncommitted", "To push", "To pull", "Problems"], list.Filters.Select(f => f.Label));
+        Assert.Equal([4, 1, 2, 0, 1, 0], list.Filters.Select(f => f.Count));
+        Assert.Equal(["1 to pull", "Up to date", "Upstream gone"],
+            new[] { "Birch", "Aspen", "Elder" }.Select(n => state.Get(Folder(n)).RemoteState));
+        Assert.Equal(["Cedar", "Birch", "Elder", "Aspen"], Names()); // To pull, then uncommitted, then the rest.
+        state.Get(Folder("Aspen")).SignInNeeded = true;
+        Assert.Equal(["Cedar", "Aspen", "Birch", "Elder"], Names()); // A problem comes first.
+        Assert.Equal(("Sign-in needed", 1), (state.Get(Folder("Aspen")).RemoteState, list.Filters[5].Count));
+        state.Get(Folder("Aspen")).SignInNeeded = false;
+        Assert.Equal(["1 file", "None", "5 files", ""], new[] { "Birch", "Aspen", "Elder", "Cedar" }.Select(n => state.Get(Folder(n)).FilesText));
 
         list.Sort = "Name";
         Assert.Equal(["Cedar", "Aspen", "Birch", "Elder"], Names());
@@ -184,6 +190,27 @@ public class AppStateTests
         list.Query = "GITLAB";
         Assert.Equal(["Aspen"], Names());
         Assert.Empty(new RepositoryListViewModel(state) { Query = "gitlab" }.Items); // The sidebar does not show remotes.
+    }
+
+    [Fact]
+    public void TheHomeListTicksSeveralRepositories()
+    {
+        var state = new AppState(new Store
+        {
+            State = new() { Repositories = [new(Folder("Aspen"), false, default), new(Folder("Birch"), false, default)] }
+        });
+        var list = new RepositoryListViewModel(state, home: true);
+        Assert.Equal((0, false), (list.SelectedCount, list.AllShownSelected));
+        state.Get(Folder("Birch")).IsSelected = true;
+        Assert.Equal((1, null, "1 selected"), (list.SelectedCount, list.AllShownSelected, list.SelectionText));
+        list.Query = "aspen"; // The ticked one stays ticked while hidden.
+        Assert.Equal((1, false), (list.SelectedCount, list.AllShownSelected));
+        list.SelectShownCommand.Execute(null);
+        Assert.Equal((2, true), (list.SelectedCount, list.AllShownSelected));
+        list.SelectShownCommand.Execute(null);
+        Assert.Equal(["Birch"], list.Selected.Select(r => r.Name));
+        list.ClearSelectionCommand.Execute(null);
+        Assert.Empty(list.Selected);
     }
 
     [Fact]

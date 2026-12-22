@@ -1,0 +1,289 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using RepoLark.Core;
+
+namespace RepoLark.Desktop.Tests;
+
+public class RemoteWorkTests
+{
+    private static string Folder(string name) => Path.Combine(Path.GetTempPath(), "RepoLark-tests", name);
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    private static (MainWindow Window, Sync Sync, Store Store) Show(ThemePreference theme = ThemePreference.Light)
+    {
+        var store = new Store
+        {
+            State = new()
+            {
+                Repositories = [.. new[] { "api-gateway", "docs-site", "mobile-app" }.Select(n => new SavedRepository(Folder(n), false, default))]
+            }
+        };
+        var summary = new RepositorySummary(new("main", "", [], "00000000") { Upstream = "origin/main", Ahead = 0, Behind = 3 },
+            "github.com", DateTimeOffset.UtcNow);
+        var reader = new WindowTests.Reader
+        {
+            Files = [],
+            Known = new() { ["api-gateway"] = summary, ["docs-site"] = summary, ["mobile-app"] = summary }
+        };
+        var window = new MainWindow(reader, store, new SettingsStore { State = new() { Theme = theme } });
+        var sync = new Sync();
+        window.RemoteSync = sync;
+        window.Show();
+        window.UpdateLayout();
+        return (window, sync, store);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemePreference.Light)]
+    [InlineData(ThemePreference.Dark)]
+    public async Task PullsTheTickedRepositoriesAndSaysWhyItSkippedOne(ThemePreference theme)
+    {
+        var (window, sync, _) = Show(theme);
+        try
+        {
+            var home = window.Home;
+            var list = window.Shell.AllRepositories;
+            Assert.False(home.SelectionBar.IsVisible);
+            list.SelectShownCommand.Execute(null);
+            window.UpdateLayout();
+            Assert.True(home.SelectionBar.IsVisible);
+            Assert.Equal((true, "3 selected"), (home.SelectAll.IsChecked, list.SelectionText));
+            WindowTests.Capture(window, $"{theme}-home-selected");
+
+            sync.Diverged = "mobile-app";
+            sync.Wait = new();
+            Click(home.Pull);
+            window.UpdateLayout();
+            Assert.True(window.Work.IsRunning);
+            Assert.False(home.SelectionBar.IsVisible);
+            Assert.False(home.FetchAll.IsEnabled || home.Pull.IsEnabled || home.Fetch.IsEnabled);
+            await WindowTests.WaitFor(() => window.Work.Rows[0].State == "Pulling, 7 of 12");
+            Assert.Equal("Pulling 3 repositories", window.Work.Title);
+            WindowTests.Capture(window, $"{theme}-home-pulling");
+
+            sync.Wait.SetResult();
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.Equal(["3 commits pulled", "3 commits pulled", "Skipped, has diverged"], window.Work.Rows.Select(r => r.State));
+            Assert.Equal("Pulled 2 repositories, skipped 1", window.Work.Title);
+            Assert.True(home.FetchAll.IsEnabled);
+            window.UpdateLayout();
+            WindowTests.Capture(window, $"{theme}-home-pulled");
+            window.Work.CloseCommand.Execute(null);
+            Assert.False(window.Work.IsOpen);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task StopLeavesTheRestAlone()
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            window.Shell.AllRepositories.SelectShownCommand.Execute(null);
+            sync.Wait = new();
+            Click(window.Home.Pull);
+            window.Work.StopCommand.Execute(null);
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.All(window.Work.Rows, row => Assert.Equal("Not pulled", row.State));
+            Assert.Empty(sync.Pulled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ForgettingARepositoryStopsTheWorkThatIncludesIt()
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            sync.Wait = new();
+            Click(window.Home.FetchAll);
+            window.Shell.Forget(window.Shell.State.Get(Folder("docs-site")));
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.All(window.Work.Rows, row => Assert.Equal("Not fetched", row.State));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task FetchAllOpensNoSignInWindowAndMarksWhoNeedsOne()
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            sync.SignIn = "docs-site";
+            Click(window.Home.FetchAll);
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.Equal("Fetched 2 of 3 repositories", window.Work.Title);
+            Assert.All(sync.Fetches, fetch => Assert.False(fetch.Interactive));
+            Assert.All(sync.Fetches, fetch => Assert.True(fetch.Prune));
+            var docs = window.Shell.State.Get(Folder("docs-site"));
+            Assert.True(docs.SignInNeeded);
+            Assert.Equal("Sign-in needed", docs.RemoteState);
+            Assert.EndsWith("except docs-site", window.StatusBar.Message.Text);
+
+            // Fetching just that one may ask.
+            window.Work.CloseCommand.Execute(null);
+            (sync.SignIn, docs.IsSelected) = (null, true);
+            sync.Fetches.Clear();
+            Click(window.Home.Fetch);
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.True(Assert.Single(sync.Fetches).Interactive);
+            Assert.False(docs.SignInNeeded);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void OpensTheTickedRepositoriesInTabs()
+    {
+        var (window, _, _) = Show();
+        try
+        {
+            window.Shell.State.Get(Folder("docs-site")).IsSelected = true;
+            window.Shell.State.Get(Folder("mobile-app")).IsSelected = true;
+            Click(window.Home.OpenSelected);
+            Assert.Equal(["docs-site", "mobile-app"], window.Shell.Tabs.OfType<RepositoryTab>().Select(t => t.Item.Name));
+            Assert.Equal("docs-site", ((RepositoryTab)window.Shell.ActiveTab).Item.Name);
+            Assert.Equal(0, window.Shell.AllRepositories.SelectedCount);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemePreference.Light)]
+    [InlineData(ThemePreference.Dark)]
+    public async Task ClonesIntoANewFolderAndAsksBeforeTrustingIt(ThemePreference theme)
+    {
+        var (window, sync, store) = Show(theme);
+        try
+        {
+            var home = window.Home;
+            var clone = window.Cloning;
+            Click(home.Clone);
+            window.UpdateLayout();
+            Assert.True(home.ClonePanel.IsVisible);
+            Assert.False(home.Add.IsEffectivelyEnabled);
+            Assert.False(clone.CloneCommand.CanExecute(null));
+            clone.Url = "git@example.com:team/orchard.git";
+            clone.Parent = Folder("copies");
+            Assert.Equal("orchard", clone.Name);
+            foreach (var bad in new[] { "..", "a/b", "" })
+            {
+                clone.Name = bad;
+                Assert.False(clone.CloneCommand.CanExecute(null), bad);
+            }
+            clone.Url = "https://example.com/team/meadow/";
+            Assert.Equal("meadow", clone.Name); // An emptied name follows the address again.
+            WindowTests.Capture(window, $"{theme}-home-clone");
+
+            sync.CloneFails = true;
+            await clone.CloneCommand.ExecuteAsync(null);
+            Assert.True(clone.IsOpen);
+            Assert.Equal("The remote cannot be reached.", home.CloneError.Text);
+            Assert.Equal("fatal: unable to access", home.CloneError.Detail);
+            window.UpdateLayout();
+            WindowTests.Capture(window, $"{theme}-home-clone-failed");
+
+            sync.CloneFails = false;
+            await clone.CloneCommand.ExecuteAsync(null);
+            Assert.False(clone.IsOpen);
+            Assert.Equal(Path.Combine(Folder("copies"), "meadow"), sync.ClonedTo);
+            var tab = Assert.IsType<RepositoryTab>(window.Shell.ActiveTab);
+            Assert.False(window.Shell.State.IsTrusted(tab.Item));
+            Assert.Equal(3, store.State.Repositories.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ChecksSignInAndRemembersThePruningChoice()
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            window.Shell.OpenSettings();
+            var settings = (SettingsViewModel)window.Settings.DataContext!;
+            settings.Section = settings.Sections.Single(s => s.Name == "Hosts");
+            var github = settings.Groups.SelectMany(g => g.Rows).OfType<ActionRow>().Single(r => r.Label == "github.com");
+            await github.Run.ExecuteAsync(null);
+            Assert.Equal(("api-gateway", "Signed in to github.com"), (sync.Checked, settings.Message));
+
+            settings.Section = settings.Sections.Single(s => s.Name == "Git");
+            var prune = settings.Groups.SelectMany(g => g.Rows).OfType<SwitchRow>().Single(r => r.Label.StartsWith("Forget", StringComparison.Ordinal));
+            Assert.True(prune.On);
+            prune.On = false;
+            Assert.False(window.Shell.State.Settings.PruneOnFetch);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class Sync : IRemoteSync
+    {
+        public string? Diverged, SignIn, Checked, ClonedTo;
+        public bool CloneFails;
+        public TaskCompletionSource? Wait;
+        public List<(string Name, bool Prune, bool Interactive)> Fetches { get; } = [];
+        public List<string> Pulled { get; } = [];
+
+        public async Task<FetchResult> FetchAsync(Repository r, bool prune, bool interactive, IProgress<string>? progress,
+            CancellationToken token)
+        {
+            progress?.Report("Receiving objects:  58% (7/12)");
+            if (Wait != null) await Wait.Task.WaitAsync(token);
+            if (r.Name == SignIn) throw new SyncException(SyncFailure.SignIn, "fatal: Authentication failed");
+            Fetches.Add((r.Name, prune, interactive));
+            return new("origin", false);
+        }
+
+        public Task<PullState> ReadPullStateAsync(Repository r, CancellationToken token) =>
+            Task.FromResult(new PullState("refs/heads/main", "a", "origin")
+                { HasUpstream = true, UpstreamHead = "b", Behind = 3, Ahead = r.Name == Diverged ? 1 : 0 });
+
+        public Task<int?> FastForwardAsync(Repository r, PullState state, CancellationToken token)
+        {
+            Pulled.Add(r.Name);
+            return Task.FromResult<int?>(state.Behind);
+        }
+
+        public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
+
+        public Task CheckSignInAsync(Repository r, CancellationToken token)
+        {
+            Checked = r.Name;
+            return Task.CompletedTask;
+        }
+
+        public Task CloneAsync(string url, string folder, bool interactive, IProgress<string>? progress, CancellationToken token)
+        {
+            if (CloneFails) throw new SyncException(SyncFailure.Offline, "fatal: unable to access");
+            ClonedTo = folder;
+            return Task.CompletedTask;
+        }
+    }
+}
