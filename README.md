@@ -222,6 +222,16 @@ branch and files stay as they are and your Git hooks run. A conflict or a hook t
 it and nothing is pushed. A hook that needs files Git does not track, such as installed packages,
 will not find them there.
 
+**Missing commits** are changes made straight on a later stage, such as a hotfix on `main`, that the
+first stage lacks, so a later release could undo them. A repository that has any says so under its
+name. Select that to list them, then merge the later stage back (as a request or a direct merge,
+like any other move) or **Cherry-pick** them to a new branch from the first stage. Cherry-pick
+switches that repository to the new branch, needs a clean working tree and pushes nothing. **Not
+needed** hides a commit for that repository, with **Undo**. Each commit is tried on the first stage
+without touching your files, so changes that were cherry-picked or squashed across are not listed.
+A change that was reverted on the stage it was made on still is. Only the newest 500 candidates on
+each stage are tried, and the check needs Git 2.40 or later.
+
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging

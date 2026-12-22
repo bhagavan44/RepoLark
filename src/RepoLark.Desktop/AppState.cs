@@ -232,6 +232,16 @@ internal sealed class AppState
         };
     }
 
+    public bool IsNotNeeded(RepositoryItem item, string commit) =>
+        _settings.NotNeeded.Any(entry => entry.Commit == commit && SamePath(entry.Repository, item.Path));
+
+    // Hides a commit from one repository's missing commits, or shows it again.
+    public void SetNotNeeded(RepositoryItem item, string commit, bool notNeeded)
+    {
+        var others = _settings.NotNeeded.Where(entry => entry.Commit != commit || !SamePath(entry.Repository, item.Path));
+        Settings = _settings with { NotNeeded = new(notNeeded ? others.Append(new(item.Path, commit)) : others) };
+    }
+
     // The caller keeps out what cannot be used: the store refuses to write it.
     public async void SetWorkflows(IReadOnlyList<Workflow> workflows)
     {

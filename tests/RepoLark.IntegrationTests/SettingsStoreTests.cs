@@ -205,6 +205,28 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task CommitsMarkedNotNeededStayOnThisComputer()
+    {
+        var store = new JsonSettingsStore(Settings);
+        var folder = Path.Combine(_root.FullName, "orchard");
+        var mine = new AppSettings { NotNeeded = new([new(folder, new string('a', 40))]) };
+        await store.SaveAsync(mine);
+        Assert.Equal(mine, store.Load());
+        var copy = Path.Combine(_root.FullName, "export.json");
+        await JsonSettingsStore.ExportAsync(copy, store.Load());
+        Assert.False(Saved(copy).ContainsKey("NotNeeded"));
+        Put(copy, """{ "TabWidth": 8, "NotNeeded": [] }""");
+        Assert.Equal(mine.NotNeeded, (await JsonSettingsStore.ImportAsync(copy, store.Load())).NotNeeded);
+
+        var path = folder.Replace("\\", "\\\\");
+        Put(Settings, $$"""
+            { "NotNeeded": [ { "Repository": "relative", "Commit": "{{new string('b', 40)}}" }, { "Repository": "{{path}}" },
+              { "Repository": "{{path}}", "Commit": "main" }, { "Repository": "{{path}}", "Commit": "{{new string('c', 40)}}" } ] }
+            """);
+        Assert.Equal(new string('c', 40), Assert.Single(store.Load().NotNeeded).Commit);
+    }
+
+    [Fact]
     public async Task AnImportNeverTurnsOnReplacingCommits()
     {
         var copy = Path.Combine(_root.FullName, "export.json");

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 
 namespace RepoLark.Desktop;
@@ -72,6 +73,17 @@ public partial class ReleaseFlowView : UserControl
     private void CountClicked(object? sender, RoutedEventArgs e)
     {
         Model.Select((CountCell)((Control)sender!).DataContext!);
+        ShowAside();
+    }
+
+    private void FlagClicked(object? sender, RoutedEventArgs e)
+    {
+        Model.SelectMissing((NameCell)((Control)sender!).DataContext!);
+        ShowAside();
+    }
+
+    private void ShowAside()
+    {
         // Under the tables, the panel can be out of sight. It is laid out first, so all of it comes into view.
         if (Grid.GetRow(Aside) != 1) return;
         UpdateLayout();
@@ -86,4 +98,26 @@ public partial class ReleaseFlowView : UserControl
     private void CopyClicked(object? sender, RoutedEventArgs e) => Model.CopyCommand.Execute(null);
     private void ConfirmClicked(object? sender, RoutedEventArgs e) => Model.ConfirmCommand.Execute(null);
     private void CancelClicked(object? sender, RoutedEventArgs e) => Model.CancelMergeCommand.Execute(null);
+    private void SkipClicked(object? sender, RoutedEventArgs e) =>
+        Model.NotNeededCommand.Execute((PendingRow)((Control)sender!).DataContext!);
+    private void UndoSkipClicked(object? sender, RoutedEventArgs e) => Model.UndoNotNeededCommand.Execute(null);
+    private void CancelPickClicked(object? sender, RoutedEventArgs e) => Model.CancelPickCommand.Execute(null);
+    private void PickClicked(object? sender, RoutedEventArgs e) => Model.PickCommand.Execute(null);
+
+    private void StartPickClicked(object? sender, RoutedEventArgs e)
+    {
+        Model.StartPickCommand.Execute(null);
+        // The name is ready to be typed over.
+        UpdateLayout();
+        BranchName.SelectAll();
+        BranchName.Focus();
+    }
+
+    private void BranchNameKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) Model.PickCommand.Execute(null);
+        else if (e.Key == Key.Escape) Model.CancelPickCommand.Execute(null);
+        else return;
+        e.Handled = true;
+    }
 }

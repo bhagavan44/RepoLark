@@ -110,8 +110,41 @@ public sealed record ReleaseState(string? Remote, IReadOnlyList<StageWaiting> St
     public WebRemote? Web { get; init; }
 }
 
+// A change made on a later stage that the first one lacks. Stage is the earliest later stage that has it, as an
+// index into the workflow's stages.
+public sealed record MissingCommit(Commit Commit, int Stage);
+
+// Newest first within a stage. Complete is false when a stage had more candidates than are checked.
+public sealed record MissingCheck(IReadOnlyList<MissingCommit> Commits, bool Complete)
+{
+    // The newest candidates on each later stage that are tried.
+    public const int Checked = 500;
+
+    public static MissingCheck None { get; } = new([], true);
+}
+
+// The Git that can try a commit on a branch without touching any files.
+public static partial class GitVersions
+{
+    public static Version TriesCommits { get; } = new(2, 40);
+
+    // Such as "2.56.1.windows.2". A version that cannot be read counts as too old.
+    public static bool ChecksMissingCommits(string version, Version? since = null)
+    {
+        var match = Numbers().Match(version);
+        return match.Success && new Version(int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
+            int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)) >= (since ?? TriesCommits);
+    }
+
+    [GeneratedRegex(@"\A([0-9]{1,6})\.([0-9]{1,6})")]
+    private static partial Regex Numbers();
+}
+
 public interface IReleaseReader
 {
     // Compares what the last fetch brought. Nothing is changed.
     Task<ReleaseState> ReleaseStateAsync(Repository trustedRoot, Workflow workflow, CancellationToken token);
+    // What later stages have that the first lacks, between the commits that the state compared. Null when this Git
+    // cannot tell. No branch or file is changed.
+    Task<MissingCheck?> MissingCommitsAsync(Repository trustedRoot, ReleaseState state, CancellationToken token);
 }

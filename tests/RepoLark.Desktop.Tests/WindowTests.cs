@@ -2315,6 +2315,14 @@ public class WindowTests
         public async Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token) =>
             await WriteAsync($"create undone {created.Switched.To}", token);
 
+        public async Task<NewBranch> CherryPickToNewBranchAsync(Repository trustedRoot, IReadOnlyList<string> commits,
+            string name, string start, CancellationToken token)
+        {
+            await WriteAsync($"pick {string.Join(' ', commits.Select(id => id[..8]))} onto {name} from {start[..8]}", token);
+            if (SwitchError != null) throw SwitchError;
+            return new(new(name, "main", false), "1111");
+        }
+
         public async Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
             IReadOnlyList<LocalBranch> branches, CancellationToken token)
         {

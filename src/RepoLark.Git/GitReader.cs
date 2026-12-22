@@ -348,9 +348,9 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
 
     // When comparing, Git exits with 1 to say the two sides differ. A failure also exits with 1, but prints nothing.
     private async Task<byte[]> RunLimitedAsync(string directory, CancellationToken token, int limit, string[] arguments,
-        bool comparing = false)
+        bool comparing = false, byte[]? input = null)
     {
-        var (code, output, error) = await ExecuteAsync(directory, token, limit, arguments);
+        var (code, output, error) = await ExecuteAsync(directory, token, limit, arguments, input);
         var differs = comparing && code == 1 && output.Length > 0;
         if (code != 0 && !differs) throw new GitException("Git command failed.", error);
         return output;
@@ -364,7 +364,7 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
     }
 
     private async Task<(int Code, byte[] Output, string Error)> ExecuteAsync(string directory, CancellationToken token,
-        int limit, string[] arguments)
+        int limit, string[] arguments, byte[]? input = null)
     {
         token.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
@@ -374,11 +374,12 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         start.Environment["GIT_NO_LAZY_FETCH"] = "1";
 
         using var process = Process.Start(start) ?? throw new IOException("Cannot start Git.");
-        process.StandardInput.Close();
         void Stop() => GitProcess.Stop(process);
 
         using var registration = token.Register(Stop);
         var errors = GitMessage.ReadAsync(process.StandardError.BaseStream);
+        // Fed while the output is read, or a long input and a long answer would wait on each other.
+        var feeding = FeedAsync(process, input);
         using var output = new MemoryStream();
         var buffer = new byte[65536];
         int size;
@@ -388,13 +389,26 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
             {
                 Stop();
                 await process.WaitForExitAsync();
-                await errors;
+                await Task.WhenAll(errors, feeding);
                 throw new InvalidDataException($"Git output exceeded {limit / 1024 / 1024} MiB.");
             }
             output.Write(buffer, 0, size);
         }
-        await Task.WhenAll(errors, process.WaitForExitAsync());
+        await Task.WhenAll(errors, feeding, process.WaitForExitAsync());
         token.ThrowIfCancellationRequested();
         return (process.ExitCode, output.ToArray(), await errors);
+    }
+
+    private static async Task FeedAsync(Process process, byte[]? input)
+    {
+        try
+        {
+            if (input != null) await process.StandardInput.BaseStream.WriteAsync(input);
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // Git stopped reading, and its exit code says why.
+        }
     }
 }

@@ -25,6 +25,12 @@ public partial class MainWindow
             {
                 if (Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
             },
+            // In the repository's own tab, which shows progress, conflicts and Undo.
+            CherryPick = async (item, commits, name, start) =>
+            {
+                _shell.Open(item.Path);
+                if (ActiveView is { } view) await view.Workspace.PickToNewBranchAsync(commits, name, start);
+            },
             // Open tabs and the list show what the merge changed.
             Moved = item => AfterRemoteWork([item]),
             Lifetime = _lifetime.Token

@@ -112,6 +112,11 @@ public interface IRepositoryWriter
     Task<NewBranch> CreateBranchAsync(Repository trustedRoot, string name, CancellationToken token);
     // Switches back and deletes the new branch, if nothing was committed on it.
     Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token);
+    // Makes a branch at the start commit, switches to it and cherry-picks the commits in the order given. Needs a
+    // clean working tree. A conflict is left in place to be resolved; anything else puts everything back. A branch
+    // of that name which is still at the start commit is used again, as an aborted attempt leaves one behind.
+    Task<NewBranch> CherryPickToNewBranchAsync(Repository trustedRoot, IReadOnlyList<string> commits, string name,
+        string start, CancellationToken token);
     Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
         IReadOnlyList<LocalBranch> branches, CancellationToken token);
     Task<IReadOnlyList<string>> RestoreBranchesAsync(Repository trustedRoot, IReadOnlyList<DeletedBranch> branches,

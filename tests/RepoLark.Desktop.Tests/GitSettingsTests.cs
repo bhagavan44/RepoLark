@@ -128,6 +128,12 @@ public class GitSettingsTests
             Assert.Null(store.State.GitPath);
             Assert.Equal("That is not a Git program. Nothing was changed.", model.Message);
 
+            // A Git that cannot check for missing commits is said to be too old for it.
+            model.GitProgram = () => ("git", "2.39.5");
+            model.ShowGit();
+            var old = model.Groups.SelectMany(group => group.Rows).OfType<ActionRow>().Single(row => row.Button == "Choose another");
+            Assert.Equal("git\nOlder than Git 2.40, so Release flow does not check for missing commits.", old.Help);
+
             model.CheckGit = _ => Task.FromResult<string?>("2.50.0");
             await choose.Run.ExecuteAsync(null);
             Assert.Equal(program, store.State.GitPath);
