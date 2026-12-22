@@ -31,7 +31,7 @@
           <CheckBox x:Name="WrapLines" Content="Wrap lines" Click="ToggleWrap" FontSize="12"
                     Foreground="{DynamicResource Muted}" />
           <Button x:Name="DiscardButton" Classes="small danger" Content="Discard file" IsEnabled="False" IsVisible="False"
-                  ToolTip.Tip="Discarding is not available yet" ToolTip.ShowOnDisabled="True" />
+                  Click="Discard" />
         </WrapPanel>
       </Grid>
     </Border>
@@ -71,7 +71,10 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
           </Style>
         </Style>
-        <Style Selector="ListBox.readonly Button.hunkAction">
+        <Style Selector="Button.link.discard">
+          <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        </Style>
+        <Style Selector="ListBox.readonly Button.hunkAction, ListBox.readonly Button.discard">
           <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
         <Style Selector="Grid.line">
@@ -114,11 +117,13 @@
         <!-- First, as a hunk row is also a line. -->
         <DataTemplate x:DataType="local:HunkRow">
           <Border Classes="diffRow carded head" Classes.staged="{Binding Staged}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="36" Margin="12,0,6,0">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="36" Margin="12,0,6,0">
               <TextBlock Text="{Binding Code}" FontSize="{DynamicResource CodeFontSize}" FontFamily="{DynamicResource CodeFont}"
                          FontFeatures="-liga, -calt" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" />
-              <Button Grid.Column="1" Classes="small hunkAction" Content="{Binding Action}" IsEnabled="{Binding CanApply}"
+              <Button Grid.Column="1" Classes="link discard" Content="Discard" IsEnabled="{Binding CanApply}"
+                      AutomationProperties.Name="{Binding DiscardName}" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Classes="small hunkAction" Content="{Binding Action}" IsEnabled="{Binding CanApply}"
                       AutomationProperties.Name="{Binding ActionName}" ToolTip.Tip="{Binding Blocked}"
                       ToolTip.ShowOnDisabled="True" VerticalAlignment="Center" />
             </Grid>

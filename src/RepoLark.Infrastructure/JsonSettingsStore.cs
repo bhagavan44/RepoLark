@@ -137,6 +137,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             WrapLines = Flag(values, nameof(AppSettings.WrapLines), defaults.WrapLines),
             ShowSpaces = Flag(values, nameof(AppSettings.ShowSpaces), defaults.ShowSpaces),
             HideSpacingChanges = Flag(values, nameof(AppSettings.HideSpacingChanges), defaults.HideSpacingChanges),
+            KeepDiscardedDays = Number(values, nameof(AppSettings.KeepDiscardedDays), AppSettings.DiscardDays, defaults.KeepDiscardedDays),
+            AskBeforeDiscarding = Flag(values, nameof(AppSettings.AskBeforeDiscarding), defaults.AskBeforeDiscarding),
             Hosts = Hosts(values),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
             GitPath = FullPath(values, nameof(AppSettings.GitPath)),
@@ -160,6 +162,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         values[nameof(AppSettings.ShowSpaces)] = settings.ShowSpaces;
         values[nameof(AppSettings.HideSpacingChanges)] = settings.HideSpacingChanges;
         values[nameof(AppSettings.PruneOnFetch)] = settings.PruneOnFetch;
+        values[nameof(AppSettings.KeepDiscardedDays)] = settings.KeepDiscardedDays;
+        values[nameof(AppSettings.AskBeforeDiscarding)] = settings.AskBeforeDiscarding;
         values[nameof(AppSettings.Hosts)] = new JsonArray(settings.Hosts.Select(host =>
             (JsonNode)new JsonObject { ["Address"] = host.Address, ["Type"] = host.Type?.ToString() }).ToArray());
     }

@@ -29,9 +29,13 @@ public partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null, ISettingsStore? settings = null)
+    private readonly IDiscardStore? _discards;
+
+    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null, ISettingsStore? settings = null,
+        IDiscardStore? discards = null)
     {
         InitializeComponent();
+        _discards = discards;
         _state = new(store, settings);
         _shell = new(_state);
         TabStrip.DataContext = Sidebar.DataContext = _shell;
@@ -159,6 +163,8 @@ public partial class MainWindow : Window
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.IgnoreSpacing = _state.Settings.HideSpacingChanges;
+        view.Workspace.Discards = _discards;
+        view.Workspace.DiscardRules = () => (_state.Settings.AskBeforeDiscarding, _state.Settings.KeepDiscardedDays);
         view.Workspace.WrapChanged += wrap => _state.Settings = _state.Settings with { WrapLines = wrap };
         view.Workspace.ListFilesAsTree(_state.FilesAsTree);
         view.Workspace.FilesAsTreeChanged += tree =>
