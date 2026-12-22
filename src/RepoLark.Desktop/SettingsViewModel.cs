@@ -205,6 +205,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly ShellViewModel _shell;
     private readonly Dictionary<string, IReadOnlyList<SettingGroup>> _fixed = [];
     private readonly ChoiceRow _startup;
+    private readonly SettingGroup _discarding;
     private Action? _undo;
 
     public SettingsViewModel(ShellViewModel shell, bool mac)
@@ -262,6 +263,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 new ActionRow("Restore all settings", "Keeps your hosts, Git identities and trusted repositories.", "Restore", RestoreAsync)
             ])
         ];
+        _discarding = new("Discarding",
+        [
+            new ChoiceRow(_state, "Keep discarded work for", ["1 day", "7 days", "30 days"],
+                s => AppSettings.DiscardDays.ToList().IndexOf(s.KeepDiscardedDays),
+                (s, i) => s with { KeepDiscardedDays = AppSettings.DiscardDays[i] }),
+            new FlagRow(_state, "Also ask before discarding", s => s.AskBeforeDiscarding,
+                (s, v) => s with { AskBeforeDiscarding = v })
+        ], "A copy is saved on this computer before anything is discarded.");
         CreateGitRows();
         _addHost = new(AddHost);
         Sections = new[] { "General", "Appearance", "Git", "Hosts", "Safety", "Shortcuts", "About" }
@@ -270,7 +279,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 "General" => GeneralGroups(),
                 "Git" => GitGroups(),
                 "Hosts" => HostGroups(),
-                "Safety" => Trusted(),
+                "Safety" => [.. Trusted(), _discarding],
                 _ => _fixed[name]
             })).ToArray();
         Section = Sections[0];
@@ -284,7 +293,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 hosts = _state.Settings.Hosts;
                 ShowGroups();
             }
-            foreach (var row in _fixed.Values.SelectMany(groups => groups).SelectMany(group => group.Rows).Append(_startup)) row.Refresh();
+            foreach (var row in _fixed.Values.SelectMany(groups => groups).Append(_discarding).SelectMany(group => group.Rows)
+                         .Append(_startup)) row.Refresh();
             if (cloneFolder != _state.Settings.CloneFolder)
             {
                 cloneFolder = _state.Settings.CloneFolder;

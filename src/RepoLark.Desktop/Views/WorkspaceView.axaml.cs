@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -34,6 +35,7 @@ public partial class WorkspaceView : UserControl
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
+        LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
         LocalView.CommitRequested += async () => await CommitAsync();
         LocalView.FileSelected += async entry =>
         {
@@ -273,7 +275,11 @@ public partial class WorkspaceView : UserControl
             _refs.Update(repository.RootPath, refs);
             var reset = Repository != repository;
             Repository = repository;
-            if (reset) Watch(repository);
+            if (reset)
+            {
+                Watch(repository);
+                HideBar();
+            }
             _currentBranch = refs.CurrentBranch;
             Project.Text = repository.Name;
             RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
@@ -381,32 +387,49 @@ public partial class WorkspaceView : UserControl
     }
 
     // Stages or unstages whole files.
-    private Task MoveAsync(IReadOnlyList<FileChange> files, bool unstage) => files.Count == 0 ? Task.CompletedTask
-        : WriteIndexAsync(unstage, token => unstage ? Writer!.UnstageAsync(Repository!, files, token)
-            : Writer!.StageAsync(Repository!, files, token));
+    private async Task MoveAsync(IReadOnlyList<FileChange> files, bool unstage)
+    {
+        if (files.Count == 0) return;
+        await ChangeAsync(unstage ? "Unstaging…" : "Staging…",
+            token => unstage ? Writer!.UnstageAsync(Repository!, files, token) : Writer!.StageAsync(Repository!, files, token),
+            unstage ? "Cannot unstage. Check the files, then try again." : "Cannot stage. Check the files, then try again.",
+            unstage ? "Nothing was unstaged." : "Nothing was staged.");
+    }
 
     // Stages or unstages one hunk, and stays where the reader was in the diff.
     private async Task MoveHunkAsync(FileChange file, DiffHunk hunk, bool unstage)
     {
         var offset = LocalView.WorkingDiff.Offset;
-        await WriteIndexAsync(unstage, token => unstage ? Writer!.UnstageHunkAsync(Repository!, file, hunk, token)
-            : Writer!.StageHunkAsync(Repository!, file, hunk, token));
+        await ChangeAsync(unstage ? "Unstaging…" : "Staging…",
+            token => unstage ? Writer!.UnstageHunkAsync(Repository!, file, hunk, token)
+                : Writer!.StageHunkAsync(Repository!, file, hunk, token),
+            unstage ? "Cannot unstage. Check the files, then try again." : "Cannot stage. Check the files, then try again.",
+            unstage ? "Nothing was unstaged." : "Nothing was staged.");
+        await KeepPlaceAsync(file, offset);
+    }
+
+    private async Task KeepPlaceAsync(FileChange file, Vector offset)
+    {
         await _reading;
         if (LocalView.Open?.File.Path == file.Path) LocalView.WorkingDiff.Offset = offset;
     }
 
-    // Writes to the index once, then reads the status, since a failed or canceled command can still have changed it.
-    private async Task WriteIndexAsync(bool unstage, Func<CancellationToken, Task> write)
+    // Changes the working tree or the index once, then reads the status, since a failed or canceled command can still
+    // have changed them. Returns whether it worked.
+    private async Task<bool> ChangeAsync(string progress, Func<CancellationToken, Task> write, string failed,
+        string nothing)
     {
         var open = LocalView.Open;
-        if (!await ReadyToWriteAsync()) return;
-        using var operation = BeginWrite(unstage ? "Unstaging…" : "Staging…");
+        if (!await ReadyToWriteAsync()) return false;
+        using var operation = BeginWrite(progress);
         var repository = Repository!;
         Exception? failure = null;
+        var done = false;
         RepositoryStatus? status = null;
         try
         {
             await write(operation.Token);
+            done = true;
         }
         catch (OperationCanceledException)
         {
@@ -439,10 +462,9 @@ public partial class WorkspaceView : UserControl
         if (moved) await LoadAsync(repository);
         if (failure != null)
             ShowCommitProblem(failure is StaleDiffException
-                ? $"The file changed since its diff was read. Nothing was {(unstage ? "unstaged" : "staged")}."
-                : unstage ? "Cannot unstage. Check the files, then try again."
-                : "Cannot stage. Check the files, then try again.", failure);
+                ? $"The file changed since its diff was read. {nothing}" : failed, failure);
         Reopen(open);
+        return done;
     }
 
     private async Task CommitAsync()

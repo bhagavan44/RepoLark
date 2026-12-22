@@ -29,6 +29,7 @@ public sealed record AppSettings
     public static IReadOnlyList<int> InterfaceSizes { get; } = [90, 100, 110, 125];
     public static IReadOnlyList<int> CodeTextSizes { get; } = [11, 12, 13, 14, 16];
     public static IReadOnlyList<int> TabWidths { get; } = [2, 4, 8];
+    public static IReadOnlyList<int> DiscardDays { get; } = [1, 7, 30];
 
     public ThemePreference Theme { get; init; }
     // Whether lists of changed files group them by folder.
@@ -44,6 +45,9 @@ public sealed record AppSettings
     public bool WrapLines { get; init; } = true;
     public bool ShowSpaces { get; init; }
     public bool HideSpacingChanges { get; init; }
+    // How long copies of discarded work are kept.
+    public int KeepDiscardedDays { get; init; } = 7;
+    public bool AskBeforeDiscarding { get; init; }
     public HostList Hosts { get; init; } = new();
     // Whether a fetch removes remote-tracking branches that were deleted on the remote.
     public bool PruneOnFetch { get; init; } = true;

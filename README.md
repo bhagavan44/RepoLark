@@ -58,14 +58,23 @@ Merging, rebasing, checkout, discard and amend are not available yet.
    moves and the diff is read again. Binary files, mode changes, links and
    submodules are staged whole. Conflicted files and nested repositories have to
    be staged with Git.
+   **Discard file** above a diff puts the file back to the last commit, staged and
+   unstaged changes alike, and deletes a new file. **Discard** on a box takes back
+   only those lines. RepoLark saves a copy first and offers **Undo** until you
+   dismiss the message or open another repository. Undo does not overwrite a file
+   you have changed since: it writes the old version beside it, ending in
+   `.restored`. If no copy can be saved, RepoLark asks before discarding.
+   **Settings > Safety** can make it ask every time, and sets how long copies are
+   kept (7 days). They are in the `discarded` folder beside RepoLark's settings,
+   and you can take files back from there by hand.
 6. Write a summary, and a description if you like, then select the commit button
    or press **Ctrl+Enter** (**Cmd+Enter** on macOS). The commit takes every staged
    file, including files a filter hides. You cannot commit while there are
    conflicts. Git hooks and signing apply. If the commit
    fails, RepoLark shows the message and keeps your draft. If the staged files
    changed outside RepoLark, it shows the new list and waits for you to commit again.
-   **Cancel** in the status bar stops a slow hook. Discarding, amending and
-   commit and push are not available yet.
+   **Cancel** in the status bar stops a slow hook. Amending and commit and push are
+   not available yet.
 7. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** below the table for the next 200 commits. The graph follows parents
    across pages. Chips mark HEAD, local branches, remote-tracking branches and tags at
@@ -127,7 +136,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. Staging and committing are the only changes it makes to a repository. RepoLark
+a list. It changes a repository only when you clone, fetch, pull, push, stage, discard or commit. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

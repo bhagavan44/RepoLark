@@ -4,7 +4,7 @@ using RepoLark.Core;
 
 namespace RepoLark.Git;
 
-public sealed class GitWriter(string executable) : IRepositoryWriter
+public sealed partial class GitWriter(string executable) : IRepositoryWriter
 {
     // Settings can change the program. A command already running keeps the one it started with.
     public string Executable { get; set; } = executable;
@@ -76,6 +76,11 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
     }
 
     private Task RunAsync(Repository repository, byte[] input, CancellationToken token, params string[] arguments) =>
+        RunAsync(repository, input, token, result: null, arguments);
+
+    // With a result, what Git writes on standard output is kept there whole, for reading files back.
+    private Task RunAsync(Repository repository, byte[] input, CancellationToken token, MemoryStream? result,
+        string[] arguments) =>
         Task.Run(async () =>
         {
             token.ThrowIfCancellationRequested();
@@ -88,7 +93,14 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
             using var registration = token.Register(() => GitProcess.Stop(process));
             var errors = GitMessage.ReadAsync(process.StandardError.BaseStream);
             // Git says why on standard output when there is nothing to commit.
-            var output = GitMessage.ReadAsync(process.StandardOutput.BaseStream);
+            Task<string> output;
+            Task copied = Task.CompletedTask;
+            if (result == null) output = GitMessage.ReadAsync(process.StandardOutput.BaseStream);
+            else
+            {
+                output = Task.FromResult("");
+                copied = process.StandardOutput.BaseStream.CopyToAsync(result, token);
+            }
             try
             {
                 await process.StandardInput.BaseStream.WriteAsync(input);
@@ -98,6 +110,7 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
             {
                 // Git stopped reading. Its exit code and message say why.
             }
+            await copied;
             await process.WaitForExitAsync();
             await Task.WhenAny(Task.WhenAll(errors, output), Task.Delay(Drain));
             token.ThrowIfCancellationRequested();

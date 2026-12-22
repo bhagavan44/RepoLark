@@ -517,7 +517,7 @@ public class WindowTests
             Assert.False(view.WorkingEmpty.IsVisible);
             Assert.False(view.WorkingDiff.CloseButton.IsVisible);
             Assert.True(view.WorkingDiff.DiscardButton.IsVisible);
-            Assert.False(view.WorkingDiff.DiscardButton.IsEnabled);
+            Assert.True(view.WorkingDiff.DiscardButton.IsEnabled);
             Capture(window, $"{theme}-working-diff");
 
             view.FileList.SelectedIndex = 1;
@@ -2196,6 +2196,42 @@ public class WindowTests
         {
             Hunk = hunk;
             await WriteAsync($"unstage hunk {file.Path}", token);
+        }
+
+        public Exception? CopyError { get; set; }
+        public DiffShown? Shown { get; private set; }
+        public IReadOnlyList<string> Beside { get; set; } = [];
+        // What was listed before each discard, for Restore to bring back.
+        private readonly Stack<FileChange[]> _discarded = new();
+
+        public Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token) =>
+            CopyError != null ? Task.FromException<DiscardRecord>(CopyError)
+                : Task.FromResult(new DiscardRecord(file, [new(file.Path) { Content = [1] }]));
+
+        public async Task<DiscardRecord> DiscardFileAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+            CancellationToken token)
+        {
+            Shown = shown;
+            await WriteAsync($"discard {copy.File.Path}", token);
+            _discarded.Push([.. Files!]);
+            Files = Files!.Where(f => f.Path != copy.File.Path).ToArray();
+            return copy;
+        }
+
+        public async Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk,
+            bool staged, CancellationToken token)
+        {
+            Hunk = hunk;
+            await WriteAsync($"discard {(staged ? "staged " : "")}hunk {copy.File.Path}", token);
+            _discarded.Push([.. Files!]);
+            return copy;
+        }
+
+        public async Task<IReadOnlyList<string>> RestoreAsync(Repository trustedRoot, DiscardRecord record, CancellationToken token)
+        {
+            await WriteAsync($"restore {record.File.Path}", token);
+            Files = _discarded.Pop();
+            return Beside;
         }
 
         public async Task CommitAsync(Repository trustedRoot, string message, CancellationToken token)

@@ -36,6 +36,14 @@ public partial class ChangesView : UserControl
         {
             if (_open != null) HunkRequested?.Invoke(_open.File, row.Hunk, row.Staged);
         };
+        WorkingDiff.HunkDiscardRequested += row =>
+        {
+            if (_open != null) DiscardRequested?.Invoke(_open.File, row.Hunk, row.Staged);
+        };
+        WorkingDiff.DiscardRequested += () =>
+        {
+            if (_open != null) DiscardRequested?.Invoke(_open.File, null, false);
+        };
         var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
         Model.CommitShortcut = command == KeyModifiers.Meta ? "⌘Enter" : "Ctrl+Enter";
         // Tunnel, so the description does not take the key as a new line.
@@ -58,7 +66,14 @@ public partial class ChangesView : UserControl
 
     private void CommitClicked(object? sender, RoutedEventArgs e) => CommitRequested?.Invoke();
 
-    private void UpdateHunkButtons() => WorkingDiff.HunksEnabled = Model.CanWrite && !Model.Busy;
+    private void UpdateHunkButtons()
+    {
+        var ready = Model.CanWrite && !Model.Busy;
+        WorkingDiff.HunksEnabled = ready;
+        // A conflict is resolved first, and another repository's folder is not this one's to delete.
+        WorkingDiff.CanDiscard = ready && _open is { File: { Conflict: false } file }
+            && !(file.Untracked && file.Path.EndsWith('/'));
+    }
 
     // Shows the diff pane for a file.
     internal void BeginDiff(ChangeEntry entry)
@@ -101,6 +116,9 @@ public partial class ChangesView : UserControl
     // The file, the hunk, and whether it leaves the index.
     internal event Action<FileChange, DiffHunk, bool>? HunkRequested;
 
+    // The file to discard. With a hunk, only that, and whether it is a staged one.
+    internal event Action<FileChange, DiffHunk?, bool>? DiscardRequested;
+
     internal event Action? CommitRequested;
 
     internal bool IsSelected(ChangeEntry entry) => FileList.Open == entry.File;
@@ -120,6 +138,7 @@ public partial class ChangesView : UserControl
     internal void CloseDiff()
     {
         _open = null;
+        UpdateHunkButtons();
         WorkingDiff.Clear();
         ShowDiff(false);
     }

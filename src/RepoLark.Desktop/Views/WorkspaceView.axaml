@@ -117,6 +117,21 @@
     <local:HistoryView Grid.Row="2" x:Name="HistoryView" IsVisible="False" />
     <local:BranchesView Grid.Row="2" x:Name="Branches" IsVisible="False" />
     <local:StashesView Grid.Row="2" x:Name="Stashes" IsVisible="False" />
+    <!-- Offers to undo a discard, or asks before one that cannot be undone. -->
+    <Border Grid.Row="2" x:Name="Bar" Classes="message" IsVisible="False" HorizontalAlignment="Center"
+            VerticalAlignment="Bottom" Margin="16,0,16,16" KeyDown="BarKeyDown">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
+        <TextBlock x:Name="BarText" MaxWidth="520" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button Grid.Column="1" x:Name="BarAction" Classes="onMessage" VerticalAlignment="Center" Click="BarActed" />
+        <Button Grid.Column="2" x:Name="BarKeep" Classes="onMessage" Content="Keep" VerticalAlignment="Center"
+                Click="BarClosed" />
+        <Button Grid.Column="3" x:Name="BarDismiss" Classes="onMessage close" VerticalAlignment="Center" Click="BarClosed"
+                AutomationProperties.Name="Dismiss message">
+          <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+        </Button>
+      </Grid>
+    </Border>
   </Grid>
   </Panel>
 </UserControl>

@@ -85,4 +85,14 @@ public interface IRepositoryWriter
     Task StageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token);
     Task UnstageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token);
     Task CommitAsync(Repository trustedRoot, string message, CancellationToken token);
+    // Reads everything a discard of this file can change, to be saved before discarding.
+    Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token);
+    // Both discards throw StaleDiffException, and change nothing, when the file is no longer what was copied
+    // or shown. They return the copy with what they left behind.
+    Task<DiscardRecord> DiscardFileAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+        CancellationToken token);
+    Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk, bool staged,
+        CancellationToken token);
+    // Returns the names of copies written beside files that have changed since the discard.
+    Task<IReadOnlyList<string>> RestoreAsync(Repository trustedRoot, DiscardRecord record, CancellationToken token);
 }

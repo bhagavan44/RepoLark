@@ -48,6 +48,7 @@ internal sealed record HunkRow(DiffLine Line, DiffHunk Hunk) : DiffRow(Line)
 {
     public string Action => Staged ? "Staged. Unstage" : "Stage hunk";
     public string ActionName => $"{(Staged ? "Unstage" : "Stage")} hunk {Line.Text}";
+    public string DiscardName => $"Discard hunk {Line.Text}";
     // Why the button is off, or null when it is on.
     public string? Blocked { get; init; }
     public bool CanApply => Blocked == null;
@@ -55,6 +56,8 @@ internal sealed record HunkRow(DiffLine Line, DiffHunk Hunk) : DiffRow(Line)
 
 internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int Added, int Removed)
 {
+    // The diffs a working file's rows came from, which a discard checks again.
+    public DiffShown? Shown { get; init; }
     // What the pane says when there are no lines.
     public string Empty { get; init; } = "No text changes to show.";
 
@@ -105,6 +108,7 @@ internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int
         var all = plain.Concat(cards.OrderBy(card => card.At).SelectMany(card => card.Rows)).ToArray();
         return From(all) with
         {
+            Shown = new(staged, unstaged, ignoreSpacing),
             Empty = ignoreSpacing ? "No changes other than spacing." : "No text changes to show."
         };
     }
@@ -143,7 +147,9 @@ public partial class DiffView : UserControl
         SizeChanged += (_, _) => ArrangeHeader();
         DiffLines.AddHandler(Button.ClickEvent, (_, e) =>
         {
-            if (e.Source is Button { DataContext: HunkRow row }) HunkRequested?.Invoke(row);
+            if (e.Source is not Button { DataContext: HunkRow row } button) return;
+            if (button.Classes.Contains("discard")) HunkDiscardRequested?.Invoke(row);
+            else HunkRequested?.Invoke(row);
         });
     }
 
@@ -203,6 +209,19 @@ public partial class DiffView : UserControl
     // A hunk's button was pressed.
     internal event Action<HunkRow>? HunkRequested;
 
+    internal event Action<HunkRow>? HunkDiscardRequested;
+
+    internal event Action? DiscardRequested;
+
+    // What the working diff on screen was read from. Null for a commit, or while there is none.
+    internal DiffShown? Shown { get; private set; }
+
+    // Whether the file's Discard button takes a click now.
+    internal bool CanDiscard
+    {
+        set => DiscardButton.IsEnabled = value;
+    }
+
     internal event Action<bool>? WrapToggled;
 
     // Whether the hunk buttons take a click now.
@@ -241,6 +260,7 @@ public partial class DiffView : UserControl
         AddedCount.Text = $"+{diff.Added}";
         RemovedCount.Text = $"−{diff.Removed}";
         _rows = diff.Lines;
+        Shown = diff.Shown;
         ListRows();
         Notice.IsVisible = diff.Lines.Count == 0;
         Notice.Text = diff.Empty;
@@ -261,6 +281,7 @@ public partial class DiffView : UserControl
     {
         _hunks = [];
         _rows = [];
+        Shown = null;
         HasContent = false;
         DiffLines.ItemsSource = null;
         Notice.IsVisible = false;
@@ -310,6 +331,8 @@ public partial class DiffView : UserControl
         DiffLines.ScrollIntoView(Math.Min(row + 4, DiffLines.ItemCount - 1));
         DiffLines.ScrollIntoView(row);
     }
+
+    private void Discard(object? sender, RoutedEventArgs e) => DiscardRequested?.Invoke();
 
     private void Close(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }
