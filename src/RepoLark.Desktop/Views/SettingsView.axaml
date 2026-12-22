@@ -1,0 +1,174 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.SettingsView"
+             x:DataType="local:SettingsViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.sections ListBoxItem">
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem:selected">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.settings">
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <!-- The line above every row but the first is hidden under the card's own border. -->
+    <Style Selector="Border.row">
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Margin" Value="0,-1,0,0" />
+      <Setter Property="Padding" Value="18,13" />
+      <Setter Property="MinHeight" Value="56" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.help">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Grid.preview">
+      <Setter Property="Height" Value="{DynamicResource CodeLineHeight}" />
+      <Style Selector="^.added">
+        <Setter Property="Background" Value="{DynamicResource AddedBg}" />
+      </Style>
+      <Style Selector="^.removed">
+        <Setter Property="Background" Value="{DynamicResource DeletedBg}" />
+      </Style>
+      <Style Selector="^ TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="local:ChoiceRow">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+        <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Reset" IsVisible="{Binding IsChanged}" Command="{Binding ResetCommand}"
+                AutomationProperties.Name="{Binding ResetName}" VerticalAlignment="Center" />
+        <Panel Grid.Column="2" VerticalAlignment="Center">
+          <ListBox Classes="segmented" IsVisible="{Binding IsSegmented}" ItemsSource="{Binding Options}"
+                   SelectedIndex="{Binding Selected, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}" />
+          <ComboBox IsVisible="{Binding IsDropDown}" ItemsSource="{Binding Options}" MinWidth="170"
+                    SelectedIndex="{Binding Selected, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}" />
+        </Panel>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="local:ActionRow">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="{Binding Label}" />
+          <TextBlock Classes="help" Text="{Binding Help}" IsVisible="{Binding Help, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="{Binding Button}" Command="{Binding Run}" VerticalAlignment="Center"
+                AutomationProperties.Name="{Binding ButtonName}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="local:TextRow">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid ColumnDefinitions="232,*">
+    <Border Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,1,0" Padding="12,20">
+      <DockPanel>
+        <TextBox x:Name="Search" DockPanel.Dock="Top" Margin="0,0,0,12" PlaceholderText="Search settings"
+                 AutomationProperties.Name="Search settings" Text="{Binding Query, Mode=TwoWay}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
+          </TextBox.KeyBindings>
+          <TextBox.InnerLeftContent>
+            <local:LineIcon Width="14" Height="14" Margin="10,0,-2,0" Data="{x:Static local:Icons.Search}"
+                            Foreground="{DynamicResource Faint}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ListBox x:Name="SectionList" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section, Mode=TwoWay}"
+                 SelectionMode="Single" AutomationProperties.Name="Settings sections" />
+      </DockPanel>
+    </Border>
+    <Panel Grid.Column="1">
+      <ScrollViewer x:Name="Body" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="820" Margin="40,28,40,72" Spacing="24" HorizontalAlignment="Stretch">
+          <TextBlock x:Name="Title" Text="{Binding Title}" FontSize="22" FontWeight="Bold" />
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="24" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="local:SettingGroup">
+                <StackPanel Spacing="8">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Classes="help" Text="{Binding Help}" IsVisible="{Binding Help, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                  <Border Classes="settings">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="local:SettingRow">
+                          <Border Classes="row">
+                            <ContentControl Content="{Binding}" VerticalAlignment="Center" />
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Spacing="8" IsVisible="{Binding ShowsPreview}">
+            <TextBlock Text="Preview" FontSize="15" FontWeight="SemiBold" />
+            <Border Classes="settings" Padding="0,8">
+              <ItemsControl ItemsSource="{Binding Preview}" TextElement.FontSize="{DynamicResource CodeFontSize}"
+                            TextElement.FontFamily="{DynamicResource CodeFont}" TextElement.FontFeatures="-liga, -calt">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:DiffRow">
+                    <Grid Classes="preview" Classes.added="{Binding Line.Added}" Classes.removed="{Binding Line.Removed}"
+                          ColumnDefinitions="52,28,*">
+                      <TextBlock Text="{Binding Line.NewNumber}" TextAlignment="Right" Foreground="{DynamicResource Muted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Sign}" TextAlignment="Center"
+                                 Classes.added="{Binding Line.Added}" Classes.removed="{Binding Line.Removed}" />
+                      <TextBlock Grid.Column="2" Text="{Binding Code}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+          <TextBlock Classes="help" Text="{Binding Empty}" FontSize="14"
+                     IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ScrollViewer>
+      <Border x:Name="MessageBar" Classes="message" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,20"
+              IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <TextBlock x:Name="MessageText" Text="{Binding Message}" VerticalAlignment="Center" MaxWidth="520" TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="UndoButton" Classes="onMessage" Content="Undo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+          <Button Classes="onMessage close" Command="{Binding DismissCommand}" AutomationProperties.Name="Dismiss message">
+            <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Grid>
+</UserControl>

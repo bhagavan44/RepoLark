@@ -1936,7 +1936,7 @@ public class WindowTests
             Assert.True(bar.Jump.Bounds.Width >= 300, bar.Jump.Bounds.ToString());
             double Left(Control control) => control.TranslatePoint(default, window)!.Value.X;
             // Windows keeps Close in the corner. The others leave the design's margin.
-            Assert.Equal(style == ChromeStyle.Windows ? 960 : 942, Right(mac ? bar.ThemeToggle : bar.CloseWindow));
+            Assert.Equal(style == ChromeStyle.Windows ? 960 : 942, Right(mac ? bar.SettingsButton : bar.CloseWindow));
             // What a platform hides leaves no gap before what follows it.
             if (mac) Assert.Equal(84, Left(bar.Brand));
             else
@@ -2151,7 +2151,7 @@ public class WindowTests
             bitmap.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 
-    private sealed class Reader : IRepositoryReader, IRepositoryWriter
+    internal sealed class Reader : IRepositoryReader, IRepositoryWriter
     {
         // Writes change Files the way Git would, so the next status read shows them.
         public List<string> Writes { get; } = [];

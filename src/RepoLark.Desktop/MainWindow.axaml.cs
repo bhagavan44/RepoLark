@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using RepoLark.Core;
@@ -32,7 +33,9 @@ public partial class MainWindow : Window
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;
         WireTitleBar();
-        ApplyTheme(_state.Theme);
+        WireSettings();
+        _state.SettingsChanged += ApplySettings;
+        ApplySettings();
         _state.SaveFailed += () => StatusBar.Warn("Cannot save your settings. Changes apply until you close RepoLark.");
         _state.Repositories.CollectionChanged += (_, _) => ShowStatus();
         _shell.PropertyChanged += (_, e) =>
@@ -96,7 +99,8 @@ public partial class MainWindow : Window
     {
         if (_shell.ActiveTab is RepositoryTab tab && _reader != null && !_views.ContainsKey(tab)) AddView(tab);
         var active = ActiveView;
-        Home.IsVisible = active == null;
+        Settings.IsVisible = _shell.ActiveTab is SettingsTab;
+        Home.IsVisible = active == null && !Settings.IsVisible;
         Workspaces.IsVisible = active != null;
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
@@ -147,7 +151,8 @@ public partial class MainWindow : Window
         UpdateMenu();
         var workspace = ActiveView?.Workspace;
         StatusBar.ShowRepository((_shell.ActiveTab as RepositoryTab)?.Item);
-        StatusBar.ShowActivity(workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
+        StatusBar.ShowActivity(_shell.ActiveTab is SettingsTab ? "Changes are saved as you make them"
+            : workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
         StatusBar.ShowOpenCount(_state.Repositories.Count(r => r.IsOpen), _state.Repositories.Count);
     }
 
@@ -157,15 +162,24 @@ public partial class MainWindow : Window
         set => ApplyTheme(value);
     }
 
-    private void ApplyTheme(ThemePreference theme)
+    private void ApplyTheme(ThemePreference theme) => _state.Theme = theme;
+
+    private void ApplySettings()
     {
-        RequestedThemeVariant = theme switch
+        var settings = _state.Settings;
+        RequestedThemeVariant = settings.Theme switch
         {
             ThemePreference.Light => ThemeVariant.Light,
             ThemePreference.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        _state.Theme = theme;
+        var scale = settings.InterfaceSize / 100.0;
+        Scaled.LayoutTransform = scale == 1 ? null : new ScaleTransform(scale, scale);
+        // Diffs read these. The defaults in Tokens.axaml are for a text size of 12.
+        Resources["CodeFontSize"] = (double)settings.CodeTextSize;
+        Resources["CodeLineHeight"] = Math.Round(settings.CodeTextSize * 22 / 12.0);
+        Resources["CodeNumberWidth"] = Math.Round(settings.CodeTextSize * 3.0);
+        Resources["CodeTabWidth"] = settings.TabWidth;
         UpdateMenu();
     }
 
@@ -208,7 +222,7 @@ public partial class MainWindow : Window
 
     private void CloseActiveTab()
     {
-        if (_shell.ActiveTab is RepositoryTab tab) _shell.Close(tab);
+        _shell.Close(_shell.ActiveTab);
         TabStrip.FocusActiveTab();
     }
 
@@ -225,6 +239,7 @@ public partial class MainWindow : Window
             TabStrip.FocusActiveTab();
         }
         else if (e.Key == Key.W && e.KeyModifiers == command) CloseActiveTab();
+        else if (e.Key == Key.OemComma && e.KeyModifiers == command) _shell.OpenSettings();
         else if (e.Key == Key.K && e.KeyModifiers == command) TitleBar.OpenJump();
         else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None) Refresh();
         else return;

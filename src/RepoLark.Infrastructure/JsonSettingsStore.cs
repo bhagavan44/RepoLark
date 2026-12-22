@@ -11,6 +11,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
+    private const long ImportLimit = 1024 * 1024;
+
     private readonly SemaphoreSlim _writing = new(1, 1);
     private int _latest;
 
@@ -61,6 +63,34 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         JsonFile.Replace(file, Encoding.UTF8.GetBytes(copy.ToJsonString(Indented)));
     });
 
+    // Reads a file written by ExportAsync. The whole file is checked first, so a bad one changes nothing.
+    // Values the file does not mention stay as they are.
+    public static Task<AppSettings> ImportAsync(string file, AppSettings current) => Task.Run(() =>
+    {
+        if (new FileInfo(file).Length > ImportLimit) throw new InvalidDataException("The file is too large to hold settings.");
+        JsonObject? values = null;
+        try
+        {
+            values = JsonNode.Parse(File.ReadAllText(file), documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject;
+        }
+        catch (JsonException)
+        {
+        }
+        if (values == null) throw new InvalidDataException("The file is not a JSON object.");
+        var known = new JsonObject();
+        Set(known, current);
+        var found = values.Select(pair => pair.Key).Where(known.ContainsKey).ToArray();
+        if (found.Length == 0) throw new InvalidDataException("The file holds no RepoLark settings.");
+        foreach (var key in found) known[key] = values[key]?.DeepClone();
+        var imported = Parse(known);
+        var written = new JsonObject();
+        Set(written, imported);
+        // A value that did not survive reading is one this version cannot use.
+        if (found.FirstOrDefault(key => !JsonNode.DeepEquals(written[key], known[key])) is { } bad)
+            throw new InvalidDataException($"{bad} has a value RepoLark cannot use.");
+        return imported;
+    });
+
     // Reads the file again at each save, so what another version or a text editor added stays.
     private static void Write(string file, AppSettings settings)
     {
@@ -95,7 +125,11 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         return new()
         {
             Theme = Choice(values, nameof(AppSettings.Theme), defaults.Theme),
-            FilesAsTree = Flag(values, nameof(AppSettings.FilesAsTree), defaults.FilesAsTree)
+            FilesAsTree = Flag(values, nameof(AppSettings.FilesAsTree), defaults.FilesAsTree),
+            Startup = Choice(values, nameof(AppSettings.Startup), defaults.Startup),
+            InterfaceSize = Number(values, nameof(AppSettings.InterfaceSize), AppSettings.InterfaceSizes, defaults.InterfaceSize),
+            CodeTextSize = Number(values, nameof(AppSettings.CodeTextSize), AppSettings.CodeTextSizes, defaults.CodeTextSize),
+            TabWidth = Number(values, nameof(AppSettings.TabWidth), AppSettings.TabWidths, defaults.TabWidth)
         };
     }
 
@@ -103,6 +137,10 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     {
         values[nameof(AppSettings.Theme)] = settings.Theme.ToString();
         values[nameof(AppSettings.FilesAsTree)] = settings.FilesAsTree;
+        values[nameof(AppSettings.Startup)] = settings.Startup.ToString();
+        values[nameof(AppSettings.InterfaceSize)] = settings.InterfaceSize;
+        values[nameof(AppSettings.CodeTextSize)] = settings.CodeTextSize;
+        values[nameof(AppSettings.TabWidth)] = settings.TabWidth;
     }
 
     // Names only: Enum.TryParse would also accept numbers.
@@ -110,6 +148,9 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         values[key] is JsonValue value && value.TryGetValue(out string? name) && Enum.GetNames<T>().Contains(name)
             ? Enum.Parse<T>(name)
             : fallback;
+
+    private static int Number(JsonObject values, string key, IReadOnlyList<int> allowed, int fallback) =>
+        values[key] is JsonValue value && value.TryGetValue(out int number) && allowed.Contains(number) ? number : fallback;
 
     private static bool Flag(JsonObject values, string key, bool fallback) =>
         values[key] is JsonValue value && value.TryGetValue(out bool flag) ? flag : fallback;

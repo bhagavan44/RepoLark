@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
@@ -7,6 +8,9 @@ internal abstract class ShellTab : ObservableObject;
 
 // The grid icon. Always first, and it cannot be closed.
 internal sealed class HomeTab : ShellTab;
+
+// One at most. It is not restored on the next launch.
+internal sealed class SettingsTab : ShellTab;
 
 internal sealed class RepositoryTab(RepositoryItem item) : ShellTab
 {
@@ -39,6 +43,7 @@ internal sealed class ShellViewModel : ObservableObject
     public RepositoryListViewModel Repositories { get; }
     public RepositoryListViewModel AllRepositories { get; }
     public HomeTab Home { get; }
+    public SettingsTab Settings { get; } = new();
     public ObservableCollection<ShellTab> Tabs { get; }
 
     public ShellTab ActiveTab
@@ -65,10 +70,24 @@ internal sealed class ShellViewModel : ObservableObject
         return tab;
     }
 
-    public void Close(RepositoryTab tab)
+    public void OpenSettings()
+    {
+        if (!Tabs.Contains(Settings)) Tabs.Add(Settings);
+        ActiveTab = Settings;
+    }
+
+    // Puts a repository's tab back where it was, without leaving the current one.
+    public void Reopen(RepositoryItem item, int index)
+    {
+        if (Tabs.OfType<RepositoryTab>().Any(t => t.Item == item)) return;
+        Tabs.Insert(Math.Clamp(index, 1, Tabs.Count), new RepositoryTab(item));
+        Save();
+    }
+
+    public void Close(ShellTab tab)
     {
         var index = Tabs.IndexOf(tab);
-        if (index < 0) return;
+        if (index <= 0) return; // The home tab stays.
         if (ActiveTab == tab) ActiveTab = Tabs[index - 1]; // The home tab is always further left.
         Tabs.RemoveAt(index);
         Save();
@@ -86,6 +105,7 @@ internal sealed class ShellViewModel : ObservableObject
     // Brings back the tabs from the last run. Only trusted repositories are ever saved.
     public void Restore()
     {
+        if (State.Settings.Startup == StartupView.AllRepositories) return;
         _restoring = true;
         foreach (var path in State.OpenTabs)
         {

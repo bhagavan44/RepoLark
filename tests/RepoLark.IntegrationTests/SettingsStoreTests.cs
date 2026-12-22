@@ -117,11 +117,44 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyListedSizesAreAccepted()
+    {
+        Put(Settings, """{ "InterfaceSize": 300, "CodeTextSize": 14, "TabWidth": "4", "Startup": "AllRepositories" }""");
+        var store = new JsonSettingsStore(Settings);
+        Assert.Equal(new AppSettings { CodeTextSize = 14, Startup = StartupView.AllRepositories }, store.Load());
+        var chosen = new AppSettings { InterfaceSize = 125, CodeTextSize = 16, TabWidth = 8 };
+        await store.SaveAsync(chosen);
+        Assert.Equal(chosen, store.Load());
+    }
+
+    [Fact]
+    public async Task ImportChangesOnlyWhatTheFileHolds()
+    {
+        var file = Path.Combine(_root.FullName, "import.json");
+        Put(file, """{ "TabWidth": 8, "EditorCommand": "run.exe" }""");
+        var current = new AppSettings { Theme = ThemePreference.Dark };
+        Assert.Equal(current with { TabWidth = 8 }, await JsonSettingsStore.ImportAsync(file, current));
+    }
+
+    [Theory]
+    [InlineData("{ \"TabWidth\": ")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("{ \"Theme\": \"Dark\", \"TabWidth\": 3 }")]
+    [InlineData("{ \"Theme\": null }")]
+    public async Task ImportRefusesAFileItCannotUseWhole(string content)
+    {
+        var file = Path.Combine(_root.FullName, "import.json");
+        Put(file, content);
+        await Assert.ThrowsAsync<InvalidDataException>(() => JsonSettingsStore.ImportAsync(file, new()));
+    }
+
+    [Fact]
     public async Task ExportHoldsOnlyPortableValues()
     {
         Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c" }""");
         var copy = Path.Combine(_root.FullName, "export.json");
         await JsonSettingsStore.ExportAsync(copy, new JsonSettingsStore(Settings).Load());
-        Assert.Equal(["Theme", "FilesAsTree"], Saved(copy).Select(pair => pair.Key));
+        Assert.Equal(["Theme", "FilesAsTree", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth"], Saved(copy).Select(pair => pair.Key));
     }
 }

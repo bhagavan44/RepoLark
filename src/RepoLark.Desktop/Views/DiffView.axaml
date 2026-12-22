@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:RepoLark.Desktop"
-             x:Class="RepoLark.Desktop.DiffView">
+             x:Class="RepoLark.Desktop.DiffView"
+             TabWidth="{DynamicResource CodeTabWidth}">
   <Grid RowDefinitions="Auto,*">
     <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,0">
       <!-- The tools move under the path in a narrow pane. -->
@@ -42,7 +43,7 @@
         <Style Selector="ListBoxItem">
           <Setter Property="Padding" Value="0" />
           <Setter Property="MinHeight" Value="0" />
-          <Setter Property="Height" Value="22" />
+          <Setter Property="Height" Value="{DynamicResource CodeLineHeight}" />
           <Style Selector="^:pointerover:not(:selected) /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
           </Style>
@@ -66,6 +67,7 @@
           </Style>
           <Style Selector="^ TextBlock.number">
             <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Width" Value="{DynamicResource CodeNumberWidth}" />
             <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Foreground" Value="{DynamicResource Faint}" />
           </Style>
@@ -85,7 +87,7 @@
         <DataTemplate x:DataType="local:DiffRow">
           <!-- The last column has to be flexible. Otherwise Grid widens the fixed ones by a pixel on short rows. -->
           <Grid Classes="line" Classes.added="{Binding Line.Added}" Classes.removed="{Binding Line.Removed}"
-                Classes.hunk="{Binding Line.IsHunkHeader}" ColumnDefinitions="44,44,20,*" TextElement.FontSize="12"
+                Classes.hunk="{Binding Line.IsHunkHeader}" ColumnDefinitions="Auto,Auto,20,*" TextElement.FontSize="{DynamicResource CodeFontSize}"
                 TextElement.FontFamily="{DynamicResource CodeFont}" TextElement.FontFeatures="-liga, -calt">
             <Border Classes="current" Width="2" HorizontalAlignment="Left" />
             <TextBlock Classes="number" Text="{Binding Line.OldNumber}" AutomationProperties.Name="Old line" />

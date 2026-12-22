@@ -21,6 +21,9 @@ public partial class MainWindow
         TitleBar.SystemTheme.Click += (_, _) => ApplyTheme(ThemePreference.System);
         TitleBar.LightTheme.Click += (_, _) => ApplyTheme(ThemePreference.Light);
         TitleBar.DarkTheme.Click += (_, _) => ApplyTheme(ThemePreference.Dark);
+        TitleBar.SettingsButton.Click += (_, _) => _shell.OpenSettings();
+        TitleBar.SettingsItem.Click += (_, _) => _shell.OpenSettings();
+        TitleBar.SettingsItem.InputGesture = new(Key.OemComma, CommandModifiers);
         TitleBar.Quit.Click += (_, _) => Close();
         TitleBar.ThemeToggle.Click += (_, _) =>
             ApplyTheme(ActualThemeVariant == ThemeVariant.Dark ? ThemePreference.Light : ThemePreference.Dark);
@@ -74,7 +77,8 @@ public partial class MainWindow
                 Menu = new()
                 {
                     Item("Search", TitleBar.OpenJump, new(Key.K, CommandModifiers)),
-                    new NativeMenuItem("Theme") { Menu = themes }
+                    new NativeMenuItem("Theme") { Menu = themes },
+                    Item("Settings", _shell.OpenSettings, new(Key.OemComma, CommandModifiers))
                 }
             }
         };
@@ -83,7 +87,7 @@ public partial class MainWindow
     private void UpdateMenu()
     {
         var canAdd = _reader != null;
-        var canClose = _shell.ActiveTab is RepositoryTab;
+        var canClose = _shell.ActiveTab is not HomeTab;
         TitleBar.AddRepository.IsEnabled = canAdd;
         TitleBar.CloseTabItem.IsEnabled = canClose;
         if (_addNative != null) _addNative.IsEnabled = canAdd;
