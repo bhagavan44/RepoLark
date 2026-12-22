@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -9,6 +10,8 @@ namespace RepoLark.Desktop;
 internal sealed partial class RepositoryItem(string path) : ObservableObject
 {
     public Repository Repository { get; } = new(path);
+    // Listed because it is in a trusted folder, so it is trusted only while that holds.
+    public bool FromFolder { get; set; }
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
 
@@ -168,13 +171,23 @@ internal sealed class AppState
         // Settings first: reading them moves them out of the workspace file before anything saves it.
         _settings = settings?.Load() ?? new();
         var saved = store?.Load() ?? new();
-        Repositories = new(saved.Repositories.Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed }));
+        Folders = new(saved.Folders);
+        _excluded = [.. saved.Excluded];
+        Repositories = new(saved.Repositories
+            .Where(r => !r.FromFolder || Covers(r.Path))
+            .Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed, FromFolder = r.FromFolder }));
         OpenTabs = saved.OpenTabs;
         ActiveTab = saved.ActiveTab;
     }
 
-    // Every repository here was trusted by the user, so Git may run in it.
+    // Every repository here was trusted by the user, by itself or through its folder.
     public ObservableCollection<RepositoryItem> Repositories { get; }
+
+    // Trusted folders, with every repository in them now and later.
+    public ObservableCollection<string> Folders { get; }
+
+    // Repositories in those folders that are not trusted all the same.
+    private readonly List<string> _excluded;
 
     public IReadOnlyList<string> OpenTabs { get; private set; }
     public string? ActiveTab { get; private set; }
@@ -202,7 +215,19 @@ internal sealed class AppState
         set => Change(_settings with { FilesAsTree = value });
     }
 
-    public bool IsTrusted(RepositoryItem item) => Repositories.Contains(item);
+    // Asked again before Git runs: a link can have replaced a folder's repository since it was listed.
+    public bool IsTrusted(RepositoryItem item) =>
+        Repositories.Contains(item) ? !item.FromFolder || Covers(item.Path) : Covers(item.Path);
+
+    // Whether a trusted folder holds this path, after links are followed.
+    private bool Covers(string path) => InAFolder(path) && !_excluded.Any(excluded => SamePath(excluded, path));
+
+    private bool InAFolder(string path)
+    {
+        if (Folders.Count == 0) return false;
+        var resolved = RepositoryScanner.Resolve(path);
+        return Folders.Any(folder => TrustRule.Covers(RepositoryScanner.Resolve(folder), resolved, PathComparison));
+    }
 
     public static bool SamePath(string a, string b) => string.Equals(a, b, PathComparison);
 
@@ -210,13 +235,20 @@ internal sealed class AppState
     public RepositoryItem Get(string path)
     {
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        return Repositories.FirstOrDefault(r => SamePath(r.Path, path)) ?? new(path) { Problem = "Not trusted" };
+        return Repositories.FirstOrDefault(r => SamePath(r.Path, path))
+            ?? new(path) { Problem = Covers(path) ? null : "Not trusted" };
     }
 
     // Call only after the user has trusted the folder and Git could read it.
     public void Remember(RepositoryItem item, RepositoryStatus status)
     {
-        if (!IsTrusted(item)) Repositories.Add(item);
+        if (!Repositories.Contains(item))
+        {
+            // Trusting a repository again brings it back into its folder.
+            _excluded.RemoveAll(path => SamePath(path, item.Path));
+            item.FromFolder = Covers(item.Path);
+            Repositories.Add(item);
+        }
         item.Status = status;
         item.Problem = null;
         item.LastUsed = DateTimeOffset.UtcNow;
@@ -232,7 +264,8 @@ internal sealed class AppState
     // Puts back a repository that was forgotten a moment ago.
     public void Restore(RepositoryItem item)
     {
-        if (IsTrusted(item)) return;
+        if (Repositories.Contains(item)) return;
+        _excluded.RemoveAll(path => SamePath(path, item.Path));
         Repositories.Add(item);
         Save();
     }
@@ -240,7 +273,54 @@ internal sealed class AppState
     // The folder stays on disk. Opening it again asks for trust.
     public void Forget(RepositoryItem item)
     {
-        if (Repositories.Remove(item)) Save();
+        if (!Repositories.Remove(item)) return;
+        // Or the next scan of its folder would bring it straight back.
+        if (InAFolder(item.Path)) _excluded.Add(item.Path);
+        Save();
+    }
+
+    // Call only after the user has confirmed that the folder, and what is added to it later, is trusted.
+    public void AddFolder(string folder)
+    {
+        folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (Folders.Any(known => SamePath(known, folder))) return;
+        // Trusting the folder again includes what was removed from it before.
+        _excluded.RemoveAll(path => TrustRule.Covers(folder, path, PathComparison));
+        Folders.Add(folder);
+        Save();
+    }
+
+    // Stops trusting a folder. Returns the repositories that are no longer trusted, which leave the list.
+    public IReadOnlyList<RepositoryItem> RemoveFolder(string folder)
+    {
+        if (!Folders.Remove(folder)) return [];
+        var gone = Repositories.Where(item => item.FromFolder && !Covers(item.Path)).ToArray();
+        foreach (var item in gone) Repositories.Remove(item);
+        Save();
+        return gone;
+    }
+
+    public void RestoreFolder(string folder, IReadOnlyList<RepositoryItem> items)
+    {
+        if (!Folders.Any(known => SamePath(known, folder))) Folders.Add(folder);
+        foreach (var item in items.Where(item => !Repositories.Contains(item))) Repositories.Add(item);
+        Save();
+    }
+
+    // Brings the list in line with what a scan of the folders found. Returns the repositories added.
+    public IReadOnlyList<RepositoryItem> Found(IReadOnlyList<string> paths)
+    {
+        var added = paths.Where(path => Covers(path) && !Repositories.Any(r => SamePath(r.Path, path)))
+            .Select(path => new RepositoryItem(path) { FromFolder = true }).ToArray();
+        // Repositories that moved or were deleted leave too, unless pinned or open. A folder that cannot be
+        // reached, such as on an unplugged drive, keeps its list.
+        var gone = Repositories.Where(item => item.FromFolder && !item.IsPinned && !item.IsOpen
+            && !paths.Any(path => SamePath(path, item.Path))
+            && Folders.Any(folder => TrustRule.Covers(folder, item.Path, PathComparison) && Directory.Exists(folder))).ToArray();
+        foreach (var item in gone) Repositories.Remove(item);
+        foreach (var item in added) Repositories.Add(item);
+        if (added.Length > 0 || gone.Length > 0) Save();
+        return added;
     }
 
     public void SaveTabs(IReadOnlyList<string> open, string? active)
@@ -255,7 +335,7 @@ internal sealed class AppState
     public async Task RefreshAsync(IEnumerable<RepositoryItem> items, IRepositoryReader reader, CancellationToken token)
     {
         using var slots = new SemaphoreSlim(ParallelReads);
-        await Task.WhenAll(items.ToArray().Select(async item =>
+        await Task.WhenAll(items.Where(IsTrusted).ToArray().Select(async item =>
         {
             await slots.WaitAsync(token);
             try
@@ -298,7 +378,9 @@ internal sealed class AppState
         {
             await _store.SaveAsync(new()
             {
-                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed)).ToArray(),
+                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed, r.FromFolder)).ToArray(),
+                Folders = Folders.ToArray(),
+                Excluded = _excluded.ToArray(),
                 OpenTabs = OpenTabs,
                 ActiveTab = ActiveTab
             });

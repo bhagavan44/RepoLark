@@ -1,4 +1,3 @@
-using Avalonia.Platform.Storage;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -25,8 +24,8 @@ public partial class MainWindow
     private void WireRemote()
     {
         _clone.Sync = () => RemoteSync;
-        _clone.PickFolder = async () => (await StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose where to put the copy" }))
-            .FirstOrDefault()?.TryGetLocalPath();
+        _clone.PickFolder = () => PickOneFolderAsync("Choose where to put the copy");
+        _clone.DefaultParent = () => _state.Settings.CloneFolder ?? _state.Folders.FirstOrDefault() ?? "";
         // The new copy opens in a tab, which asks for trust like any other folder.
         _clone.Cloned = OpenFolder;
         Home.Attach(_work, _clone);

@@ -44,6 +44,9 @@ public sealed record AppSettings
     // The Git program the user chose. Null means the one found on this computer.
     // It is a program to run, so it is never exported or imported.
     public string? GitPath { get; init; }
+    // Where Clone puts new repositories. Null means the first trusted folder. A path on this computer,
+    // so it is never exported or imported.
+    public string? CloneFolder { get; init; }
 }
 
 public interface ISettingsStore

@@ -6,21 +6,26 @@ exactly what they are about to commit.
 
 Today you can track several local repositories, clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
-files. Push, checkout, discard, amend and folder scanning are not available yet, and
-neither is fetching or pulling from inside a repository's tab.
+files. Push, checkout, discard and amend are not available yet, and neither is
+fetching or pulling from inside a repository's tab.
 
 ## Inspect a repository
 
-1. On the home tab (the grid icon), select **Add existing repository** and choose a
-   folder containing a working tree's `.git` directory or file.
+1. On the home tab (the grid icon), select **Add folder** to list every repository
+   inside a folder, or **Add repository** to choose one working tree, a folder
+   containing a `.git` directory or file. Adding a folder trusts everything in it,
+   including repositories added later, so choose one that only holds your own
+   projects. RepoLark looks four levels down, and skips hidden folders, dependency
+   folders such as `node_modules` and linked folders. To stop, remove the folder under
+   **Settings**.
 2. Review the full path. Select **Trust and open** only for a trusted repository.
    Git configuration can run commands. RepoLark remembers trusted repositories and
    opens them without asking again. The home tab lists them all with their branch,
    local changes, remote and last commit. Search there by name, path, branch or
    host, filter with the chips, or change the sort order. The pin keeps a
    repository at the top. **Remove from RepoLark** in the **⋯** menu forgets a
-   repository and its trust, and leaves the folder on disk. Scanning a folder is not
-   available yet.
+   repository and its trust, and leaves the folder on disk. One inside a trusted
+   folder stays off the list until you add it again.
 
    **Fetch all** fetches every repository. Tick repositories to **Pull**, **Fetch**
    or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a

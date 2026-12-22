@@ -180,6 +180,20 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task TheCloneFolderStaysOnThisComputer()
+    {
+        var store = new JsonSettingsStore(Settings);
+        var folder = Path.Combine(_root.FullName, "code");
+        await store.SaveAsync(new() { CloneFolder = folder, TabWidth = 2 });
+        Assert.Equal(folder, store.Load().CloneFolder);
+        var copy = Path.Combine(_root.FullName, "export.json");
+        await JsonSettingsStore.ExportAsync(copy, store.Load());
+        Assert.False(Saved(copy).ContainsKey("CloneFolder"));
+        Put(copy, """{ "TabWidth": 8, "CloneFolder": "C:\\elsewhere" }""");
+        Assert.Equal(folder, (await JsonSettingsStore.ImportAsync(copy, store.Load())).CloneFolder);
+    }
+
+    [Fact]
     public async Task ExportHoldsOnlyPortableValues()
     {
         Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c" }""");

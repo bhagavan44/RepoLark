@@ -80,6 +80,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
     // Only a fetch of one chosen repository may show a sign-in window.
     public async Task FetchAsync(IReadOnlyList<RepositoryItem> items, bool interactive)
     {
+        items = items.Where(state.IsTrusted).ToArray();
         if (Start(items, $"Fetching {Count(items.Count)}", pull: false) is not { } sync) return;
         var token = _stop!.Token;
         var prune = state.Settings.PruneOnFetch;
@@ -118,6 +119,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
 
     public async Task PullAsync(IReadOnlyList<RepositoryItem> items)
     {
+        items = items.Where(state.IsTrusted).ToArray();
         if (Start(items, $"Pulling {Count(items.Count)}", pull: true) is not { } sync) return;
         var token = _stop!.Token;
         var current = 0;

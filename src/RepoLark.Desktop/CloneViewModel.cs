@@ -12,6 +12,8 @@ internal sealed partial class CloneViewModel : ObservableObject
     private bool _named;
 
     public Func<IRemoteSync?> Sync { get; set; } = () => null;
+    // Where the settings say new clones go.
+    public Func<string> DefaultParent { get; set; } = () => "";
     // Set by the window, which owns the picker. Null when the user cancels.
     public Func<Task<string?>> PickFolder { get; set; } = () => Task.FromResult<string?>(null);
     // The folder of a finished clone.
@@ -50,7 +52,7 @@ internal sealed partial class CloneViewModel : ObservableObject
 
     public void Open()
     {
-        if (!IsRunning) (Url, Name, Error, ErrorDetail, Step, _named) = ("", "", null, null, null, false);
+        if (!IsRunning) (Url, Parent, Name, Error, ErrorDetail, Step, _named) = ("", DefaultParent(), "", null, null, null, false);
         IsOpen = true;
     }
 

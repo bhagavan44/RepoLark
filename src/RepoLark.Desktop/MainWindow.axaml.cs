@@ -46,6 +46,7 @@ public partial class MainWindow : Window
             }
         };
         WireRemote();
+        WireFolders();
         WireSettings();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
@@ -94,11 +95,12 @@ public partial class MainWindow : Window
         _reader = reader;
         _writer = writer;
         _notice = "Ready";
-        Home.Add.IsEnabled = true;
+        Home.Add.IsEnabled = Home.AddFolder.IsEnabled = true;
         ShowRemoteActions();
         _shell.Restore();
         ShowActiveTab();
         RefreshRepositories(_state.Repositories);
+        ScanFolders();
     }
 
     private async void RefreshRepositories(IEnumerable<RepositoryItem> items)
@@ -126,7 +128,12 @@ public partial class MainWindow : Window
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
         if (active != null) await active.ShowAsync();
-        else foreach (var item in _state.Repositories) item.UpdateAge();
+        else
+        {
+            foreach (var item in _state.Repositories) item.UpdateAge();
+            // Coming back to the list picks up repositories added to the folders since.
+            if (Home.IsVisible) ScanFolders();
+        }
     }
 
     private void AddView(RepositoryTab tab)
@@ -227,7 +234,11 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         if (ActiveView is { } view) view.Workspace.Reload();
-        else RefreshRepositories(_state.Repositories);
+        else
+        {
+            RefreshRepositories(_state.Repositories);
+            ScanFolders();
+        }
     }
 
     private void CloseActiveTab()
