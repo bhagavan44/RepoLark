@@ -20,6 +20,7 @@ public partial class HistoryView : UserControl
     {
         Details.Hide();
         ResetComparison();
+        Problem.Text = null;
         History.SelectedIndex = -1;
         Browser.IsVisible = true;
         IsVisible = visible;

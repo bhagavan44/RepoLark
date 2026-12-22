@@ -109,6 +109,11 @@ public partial class WorkspaceView : UserControl
         SetBusy(true);
         var readingHistory = historyOnly;
         var details = HistoryView.Details;
+        // Where an error from this read shows. A full reload has no single area, so it clears them all.
+        var area = change != null ? LocalView.Problem : file != null ? details.Problem
+            : selected != null || historyOnly ? HistoryView.Problem : null;
+        if (area != null) area.Text = null;
+        else Problem.Text = PendingProblem.Text = LocalView.Problem.Text = HistoryView.Problem.Text = details.Problem.Text = null;
         Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
         try
         {
@@ -217,7 +222,10 @@ public partial class WorkspaceView : UserControl
                 InvalidDataException => "Cannot show the full status. Run git status in the repository.",
                 _ => "Cannot read status. Check folder access and ownership."
             };
-            Report(_lastRefresh == null ? error : $"{error} {_lastRefresh}");
+            // The status bar keeps saying how old the data on screen is. The error goes where the read failed.
+            Report(_lastRefresh);
+            if (Repository == null) PendingProblem.Text = error;
+            else (area ?? (readingHistory ? HistoryView.Problem : Problem)).Text = error;
         }
         finally
         {

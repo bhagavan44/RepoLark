@@ -36,8 +36,8 @@ public class WindowTests
             for (var i = 0; i < 200 && !window.Home.Add.IsEnabled; i++)
                 await Task.Delay(50, TestContext.Current.CancellationToken);
 
-            Assert.True(window.Home.Add.IsEnabled, window.Message.Text);
-            Assert.StartsWith("Git ", window.VersionLabel.Text);
+            Assert.True(window.Home.Add.IsEnabled, window.StatusBar.Message.Text);
+            Assert.StartsWith("Git ", window.StatusBar.VersionLabel.Text);
             window.TabStrip.ThemePicker.SelectedIndex = 2;
             Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
             window.TabStrip.ThemePicker.SelectedIndex = 1;
@@ -72,7 +72,7 @@ public class WindowTests
             Assert.Equal(2, store.Saves);
             store.Fail = true;
             toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.StartsWith("Cannot save your settings", window.Message.Text);
+            Assert.StartsWith("Cannot save your settings", window.StatusBar.Message.Text);
         }
         finally
         {
@@ -189,7 +189,10 @@ public class WindowTests
     [InlineData(2)]
     public async Task TrustStatusAndRefreshInEachTheme(int mode)
     {
-        var reader = new Reader();
+        // The background summary has to agree with the full read, as it does with Git.
+        var summary = new RepositoryStatus("feature/sidebar", "origin/feature/sidebar", [new("README.md", ".M")], "00000000")
+            { Upstream = "origin/feature/sidebar", Ahead = 2, Behind = 0 };
+        var reader = new Reader { Known = new() { ["Orchard"] = new(summary, null, null) } };
         var store = new Store();
         var window = new MainWindow(reader, store);
         window.Show();
@@ -206,6 +209,8 @@ public class WindowTests
             var view = window.ActiveView!;
             Assert.True(view.Trust.IsEffectivelyVisible);
             Assert.False(view.Workspace.IsVisible);
+            Assert.False(window.StatusBar.Head.IsVisible);
+            Assert.False(window.StatusBar.OpenCount.IsVisible);
             Assert.Empty(store.State.Repositories);
             Assert.Equal(0, reader.Calls);
             Capture(window, $"{theme.Key}-trust");
@@ -221,27 +226,36 @@ public class WindowTests
             Assert.Equal("Pull", window.ActiveView!.Workspace.PullText.Text);
             Assert.Equal("Push ↑2", window.ActiveView!.Workspace.PushText.Text);
             Assert.Equal("Orchard", Assert.Single(store.State.Repositories).Path.Split('/', '\\')[^1]);
+            Assert.True(window.StatusBar.Head.IsEffectivelyVisible);
+            Assert.Equal("feature/sidebar", window.StatusBar.Branch.Text);
+            Assert.Equal("↑2", window.StatusBar.Sync.Text);
+            Assert.Equal("1 of 1 repository open", window.StatusBar.OpenCount.Text);
+            Assert.NotEmpty(window.StatusBar.Platform.Text!);
             Capture(window, $"{theme.Key}-workspace");
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             Capture(window, $"{theme.Key}-small");
             Assert.True(window.ActiveView!.Workspace.LocalView.Unstaged.Bounds.Height >= 2 * 28, window.ActiveView!.Workspace.LocalView.Unstaged.Bounds.ToString());
             Assert.True(window.ActiveView!.Workspace.LocalView.Staged.Bounds.Height >= 28, window.ActiveView!.Workspace.LocalView.Staged.Bounds.ToString());
-            var lastRefresh = window.Message.Text;
+            var lastRefresh = window.StatusBar.Message.Text;
             Assert.StartsWith("Last refresh ", lastRefresh);
             var refresh = window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-            Assert.True(window.Cancel.IsVisible);
-            window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(window.StatusBar.Cancel.IsVisible);
+            window.StatusBar.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await refresh;
-            Assert.StartsWith("Canceled", window.Message.Text);
-            Assert.EndsWith(lastRefresh, window.Message.Text);
+            Assert.StartsWith("Canceled", window.StatusBar.Message.Text);
+            Assert.EndsWith(lastRefresh, window.StatusBar.Message.Text);
             Assert.True(window.ActiveView!.Workspace.Refresh.IsEnabled);
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
-            Assert.StartsWith("Cannot read status", window.Message.Text);
-            Assert.EndsWith(lastRefresh, window.Message.Text);
+            Assert.StartsWith("Cannot read status", window.ActiveView!.Workspace.Problem.Text);
+            Assert.True(window.ActiveView!.Workspace.Problem.IsEffectivelyVisible);
+            Assert.Equal(lastRefresh, window.StatusBar.Message.Text);
             Capture(window, $"{theme.Key}-refresh-error");
             Assert.Equal(3, window.ActiveView!.Workspace.LocalView.Unstaged.ItemCount);
             Assert.Equal(1, window.ActiveView!.Workspace.LocalView.Staged.ItemCount);
+            window.Shell.Close((RepositoryTab)window.Shell.ActiveTab);
+            Assert.False(window.StatusBar.Head.IsVisible);
+            Assert.Equal("0 of 1 repository open", window.StatusBar.OpenCount.Text);
         }
         finally
         {
@@ -318,11 +332,14 @@ public class WindowTests
             Toggle(window);
             window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
-            Assert.StartsWith("Cannot read changed files", window.Message.Text);
+            Assert.StartsWith("Cannot read changed files", window.ActiveView!.Workspace.HistoryView.Problem.Text);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Problem.IsEffectivelyVisible);
+            Capture(window, $"{mode}-files-error");
             Assert.Equal(-1, window.ActiveView!.Workspace.HistoryView.History.SelectedIndex);
             reader.FailFiles = false;
             window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 199;
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.IsVisible);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Problem.IsVisible);
             Assert.Equal(["main", "origin/main", "v1.0"], window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.Items.Cast<RefChip>().Select(chip => chip.Name));
             Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitLabels.IsVisible);
             Assert.Contains("first parent 000000c9", window.ActiveView!.Workspace.HistoryView.Details.Comparison.Text);
@@ -506,13 +523,16 @@ public class WindowTests
 
             reader.FailFiles = true;
             window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
-            Assert.StartsWith("Cannot read diff", window.Message.Text);
+            Assert.StartsWith("Cannot read diff", window.ActiveView!.Workspace.LocalView.Problem.Text);
+            Assert.True(window.ActiveView!.Workspace.LocalView.Problem.IsEffectivelyVisible);
+            Capture(window, $"{theme}-diff-error");
             Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
             reader.FailFiles = false;
 
             window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex = 0;
             await WaitForWorkingDiff(window);
+            Assert.False(window.ActiveView!.Workspace.LocalView.Problem.IsVisible);
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!);
             Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Unstaged.SelectedIndex);
             Assert.True(window.ActiveView!.Workspace.LocalView.WorkingEmpty.IsVisible);
@@ -731,18 +751,19 @@ public class WindowTests
             reader.DelayHistory = true;
             var loading = window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!, historyOnly: true);
             Assert.False(window.ActiveView!.Workspace.Refresh.IsEnabled);
-            window.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.StatusBar.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await loading;
-            Assert.StartsWith("Canceled", window.Message.Text);
+            Assert.StartsWith("Canceled", window.StatusBar.Message.Text);
             Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             reader.DelayHistory = false;
             reader.FailHistory = true;
             await window.ActiveView!.Workspace.LoadAsync(window.ActiveView!.Workspace.Repository!, historyOnly: true);
-            Assert.StartsWith("Cannot read history", window.Message.Text);
+            Assert.StartsWith("Cannot read history", window.ActiveView!.Workspace.HistoryView.Problem.Text);
             Assert.Equal(200, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
             reader.FailHistory = false;
             window.ActiveView!.Workspace.HistoryView.More.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(203, window.ActiveView!.Workspace.HistoryView.History.ItemCount);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Problem.IsVisible);
         }
         finally
         {
@@ -972,11 +993,14 @@ public class WindowTests
             window.Height = window.MinHeight;
             reader.FailFiles = true;
             window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
-            Assert.Contains("Cannot read diff", window.Message.Text);
+            Assert.Contains("Cannot read diff", window.ActiveView!.Workspace.HistoryView.Details.Problem.Text);
+            Assert.True(window.ActiveView!.Workspace.HistoryView.Details.Problem.IsEffectivelyVisible);
+            Capture(window, $"{theme}-commit-diff-error");
             Assert.Equal(-1, window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex);
             reader.FailFiles = false;
             window.ActiveView!.Workspace.HistoryView.Details.CommitFiles.SelectedIndex = 0;
             await WaitForDiff(window);
+            Assert.False(window.ActiveView!.Workspace.HistoryView.Details.Problem.IsVisible);
             Assert.Null(reader.DiffBaseId);
             var lines = window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Items.Cast<DiffRow>().Select(row => row.Line).ToArray();
             Assert.False(lines[1].Removed);
@@ -1385,7 +1409,9 @@ public class WindowTests
             window.KeyPress(Key.Tab, RawInputModifiers.Control, PhysicalKey.Tab, null);
             Assert.True(window.Home.IsVisible);
             Assert.Null(window.ActiveView);
-            Assert.Equal("Ready", window.Message.Text);
+            Assert.Equal("Ready", window.StatusBar.Message.Text);
+            Assert.False(window.StatusBar.Head.IsVisible);
+            Assert.Equal("2 of 2 repositories open", window.StatusBar.OpenCount.Text);
             Capture(window, "tabs-home");
             window.KeyPress(Key.W, RawInputModifiers.Control, PhysicalKey.W, null);
             Assert.Equal(3, window.Shell.Tabs.Count); // The home tab stays.
@@ -1539,7 +1565,8 @@ public class WindowTests
             await window.OpenAsync(new("Projects/Orchard"));
             var workspace = window.ActiveView!.Workspace;
             Assert.False(workspace.Body.IsVisible);
-            Assert.StartsWith("Cannot read status", workspace.PendingText.Text);
+            Assert.StartsWith("Cannot read status", workspace.PendingProblem.Text);
+            Assert.True(workspace.PendingProblem.IsEffectivelyVisible);
             Assert.True(workspace.Retry.IsEffectivelyVisible);
             Assert.Equal("", ((RepositoryTab)window.Shell.ActiveTab).Item.Subtitle);
             Assert.Empty(store.State.Repositories);
@@ -1547,7 +1574,15 @@ public class WindowTests
             reader.FailStatus = false;
             workspace.Retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(workspace.Body.IsEffectivelyVisible);
+            Assert.False(workspace.PendingProblem.IsVisible);
             Assert.Single(store.State.Repositories);
+            // A later failure shows under the header, and the next good read takes it away.
+            reader.FailStatus = true;
+            await workspace.LoadAsync(workspace.Repository!);
+            Assert.True(workspace.Problem.IsEffectivelyVisible);
+            reader.FailStatus = false;
+            await workspace.LoadAsync(workspace.Repository!);
+            Assert.False(workspace.Problem.IsVisible);
         }
         finally
         {
@@ -1581,19 +1616,19 @@ public class WindowTests
 
     private static async Task WaitForWorkingDiff(MainWindow window)
     {
-        for (var i = 0; i < 100 && window.Cancel.IsVisible; i++)
+        for (var i = 0; i < 100 && window.StatusBar.Cancel.IsVisible; i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         window.UpdateLayout();
-        Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsEffectivelyVisible, window.Message.Text);
+        Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.IsEffectivelyVisible, window.StatusBar.Message.Text);
         Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.HasContent);
     }
 
     private static async Task WaitForDiff(MainWindow window, bool split = false)
     {
-        for (var i = 0; i < 100 && window.Cancel.IsVisible; i++)
+        for (var i = 0; i < 100 && window.StatusBar.Cancel.IsVisible; i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         window.UpdateLayout();
-        Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsEffectivelyVisible, window.Message.Text);
+        Assert.True(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.IsEffectivelyVisible, window.StatusBar.Message.Text);
         Assert.Equal(split, window.ActiveView!.Workspace.HistoryView.Details.CommitFilePanel.IsVisible);
         Assert.NotEmpty(window.ActiveView!.Workspace.HistoryView.Details.CommitDiff.DiffLines.Items);
     }
