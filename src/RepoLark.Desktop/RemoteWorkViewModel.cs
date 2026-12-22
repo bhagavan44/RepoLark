@@ -94,7 +94,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
                 {
                     row.Working("Fetching");
                     var result = await sync.FetchAsync(row.Item.Repository, prune, interactive, Progress(row, "Fetching"), token);
-                    row.Item.SignInNeeded = false;
+                    (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, DateTimeOffset.Now);
                     row.Done(result.PruneSkipped ? "Fetched, kept deleted branches" : "Fetched");
                 }
                 finally

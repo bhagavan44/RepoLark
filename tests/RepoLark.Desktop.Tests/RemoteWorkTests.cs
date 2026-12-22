@@ -243,7 +243,7 @@ public class RemoteWorkTests
         }
     }
 
-    private sealed class Sync : IRemoteSync
+    internal sealed class Sync : IRemoteSync
     {
         public string? Diverged, SignIn, Checked, ClonedTo;
         public bool CloneFails;
@@ -265,13 +265,15 @@ public class RemoteWorkTests
             Task.FromResult(new PullState("refs/heads/main", "a", "origin")
                 { HasUpstream = true, UpstreamHead = "b", Behind = 3, Ahead = r.Name == Diverged ? 1 : 0 });
 
-        public Task<int?> FastForwardAsync(Repository r, PullState state, CancellationToken token)
+        public Task<int?> FastForwardAsync(Repository r, PullState state, bool allow, CancellationToken token)
         {
             Pulled.Add(r.Name);
             return Task.FromResult<int?>(state.Behind);
         }
 
         public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
+
+        public Task PublishAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
 
         public Task CheckSignInAsync(Repository r, CancellationToken token)
         {

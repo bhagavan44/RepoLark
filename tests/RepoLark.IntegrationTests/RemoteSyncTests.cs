@@ -183,7 +183,7 @@ public sealed class RemoteSyncTests : IDisposable
         var state = await _sync.ReadPullStateAsync(Local, Token);
         _local.Run("checkout", "--quiet", "-b", "moved");
         var before = Head(_local);
-        Assert.Null(await _sync.FastForwardAsync(Local, state, Token));
+        Assert.Null(await _sync.FastForwardAsync(Local, state, false, Token));
         Assert.Equal(before, Head(_local));
     }
 
@@ -301,6 +301,39 @@ public sealed class RemoteSyncTests : IDisposable
         Assert.Equal(SyncFailure.SignIn, ex.Kind);
         Assert.Contains("ask=force helper=", ex.Detail);
         Assert.Contains("git", ex.Detail[ex.Detail.IndexOf("helper=", StringComparison.Ordinal)..], StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task APullWithLocalChangesKeepsThemOrDoesNothing()
+    {
+        Publish("a.txt");
+        var edited = Path.Combine(_local.Root, "hello world.txt");
+        File.WriteAllText(edited, "mine\n");
+        await _sync.FetchAsync(Local, false, false, null, Token);
+        var state = await _sync.ReadPullStateAsync(Local, Token);
+        Assert.Null(await _sync.FastForwardAsync(Local, state, allowUncommitted: false, Token));
+        Assert.Equal(1, await _sync.FastForwardAsync(Local, state, allowUncommitted: true, Token));
+        Assert.Equal("mine\n", File.ReadAllText(edited));
+
+        Publish("hello world.txt", "theirs\n");
+        await _sync.FetchAsync(Local, false, false, null, Token);
+        state = await _sync.ReadPullStateAsync(Local, Token);
+        var before = Head(_local);
+        await Assert.ThrowsAsync<GitException>(() => _sync.FastForwardAsync(Local, state, allowUncommitted: true, Token));
+        Assert.Equal(before, Head(_local));
+        Assert.Equal("mine\n", File.ReadAllText(edited));
+    }
+
+    [Fact]
+    public async Task PublishingSendsANewBranchAndFollowsIt()
+    {
+        _local.Run("checkout", "--quiet", "-b", "feature/new");
+        Commit(_local, "new.txt");
+        await _sync.PublishAsync(Local, false, null, Token);
+        Assert.Equal(Head(_local), _remote.Run("rev-parse", "feature/new").Trim());
+        Assert.Equal("origin/feature/new", _local.Run("rev-parse", "--abbrev-ref", "@{upstream}").Trim());
+        var ex = await Assert.ThrowsAsync<SyncException>(() => _sync.PublishAsync(Local, false, null, Token));
+        Assert.Contains("follows nothing", ex.Detail);
     }
 
     [Fact]

@@ -21,6 +21,16 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     [ObservableProperty]
     public partial bool IsPinned { get; set; }
 
+    // Said above the first repository of its folder in the sidebar.
+    [ObservableProperty]
+    public partial string? GroupHeader { get; set; }
+
+    // The last fetch RepoLark ran here since it started.
+    public DateTimeOffset? FetchedAt { get; set; }
+
+    // The sidebar's mark for local changes.
+    public string DirtyMark => IsDirty ? $"●{Status!.Files.Count:N0}" : "";
+
     // True while the repository's tab is the active one.
     [ObservableProperty]
     public partial bool IsActive { get; set; }
@@ -33,7 +43,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // Null until the first successful read. A failed read keeps the last status and sets Problem.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty), nameof(ChangesText), nameof(SyncText), nameof(Description),
-        nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(AheadText), nameof(BehindText), nameof(SyncNote), nameof(SyncState))]
+        nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(DirtyMark), nameof(AheadText), nameof(BehindText), nameof(SyncNote), nameof(SyncState))]
     [NotifyPropertyChangedFor(nameof(RemoteState), nameof(IsRemoteFailed), nameof(IsDiverged), nameof(IsRemoteQuiet),
         nameof(IsRemoteWaiting), nameof(HasProblem))]
     public partial RepositoryStatus? Status { get; set; }
@@ -104,17 +114,16 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // What the Problems filter shows.
     public bool HasProblem => SignInNeeded || Problem != null || Status is { Ahead: > 0, Behind: > 0 };
 
-    // The folder that holds the repository, with the home folder shortened.
-    public string Folder
+    // The folder that holds the repository, and the repository's own path, with the home folder shortened.
+    public string Folder => Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
+    public string ShortPath => Shorten(Path);
+
+    private static string Shorten(string path)
     {
-        get
-        {
-            var parent = System.IO.Path.GetDirectoryName(Path) ?? Path;
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var inside = home.Length > 0 && (parent + System.IO.Path.DirectorySeparatorChar)
-                .StartsWith(home + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-            return inside ? "~" + parent[home.Length..].Replace('\\', '/') : parent;
-        }
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var inside = home.Length > 0 && (path + System.IO.Path.DirectorySeparatorChar)
+            .StartsWith(home + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return inside ? "~" + path[home.Length..].Replace('\\', '/') : path;
     }
 
     // For the status bar: the arrows, or why there are none.

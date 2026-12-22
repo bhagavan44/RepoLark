@@ -19,7 +19,7 @@
         <Grid Grid.Row="1" x:Name="Workspaces" IsVisible="False">
           <Grid.ColumnDefinitions>
             <!-- 320 leaves room for the workspace header in the smallest window. -->
-            <ColumnDefinition Width="280" MinWidth="220" MaxWidth="320" />
+            <ColumnDefinition Width="264" MinWidth="220" MaxWidth="320" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
@@ -28,7 +28,7 @@
           <!-- One view per open tab. Only the active one is visible, so switching tabs reloads nothing. -->
           <Panel Grid.Column="2" x:Name="Views" />
           <!-- Lies over the line between the panes, so it takes no space of its own. -->
-          <GridSplitter Grid.Column="1" Width="5" Margin="-2,0" Background="Transparent" ResizeDirection="Columns"
+          <GridSplitter Grid.Column="1" x:Name="SidebarSplitter" Width="5" Margin="-2,0" Background="Transparent" ResizeDirection="Columns"
                         AutomationProperties.Name="Resize repository list" />
         </Grid>
         <local:SettingsView Grid.Row="1" x:Name="Settings" IsVisible="False" />

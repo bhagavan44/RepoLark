@@ -33,6 +33,8 @@ public sealed record AppSettings
     public ThemePreference Theme { get; init; }
     // Whether lists of changed files group them by folder.
     public bool FilesAsTree { get; init; }
+    // Whether the repository list beside a workspace is folded to a narrow strip.
+    public bool SidebarCollapsed { get; init; }
     public StartupView Startup { get; init; }
     // In percent.
     public int InterfaceSize { get; init; } = 100;

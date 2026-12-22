@@ -199,6 +199,6 @@ public sealed class SettingsStoreTests : IDisposable
         Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c" }""");
         var copy = Path.Combine(_root.FullName, "export.json");
         await JsonSettingsStore.ExportAsync(copy, new JsonSettingsStore(Settings).Load());
-        Assert.Equal(["Theme", "FilesAsTree", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth", "PruneOnFetch", "Hosts"], Saved(copy).Select(pair => pair.Key));
+        Assert.Equal(["Theme", "FilesAsTree", "SidebarCollapsed", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth", "PruneOnFetch", "Hosts"], Saved(copy).Select(pair => pair.Key));
     }
 }

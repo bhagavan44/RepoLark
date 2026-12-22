@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -97,7 +98,11 @@ public partial class WorkspaceView : UserControl
         HistoryView.History.SelectedItem = row;
     }
 
-    internal void Close() => _lifetime.Cancel();
+    internal void Close()
+    {
+        _watcher?.Dispose();
+        _lifetime.Cancel();
+    }
 
     private void Report(string? message)
     {
@@ -142,6 +147,8 @@ public partial class WorkspaceView : UserControl
         if (!busy) LocalView.Model.Busy = false;
         HistoryView.SetBusy(busy);
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
+        Fetch.IsEnabled = !busy && Sync() != null;
+        SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
         StatusChanged?.Invoke();
     }
@@ -235,12 +242,14 @@ public partial class WorkspaceView : UserControl
             _refs.Update(repository.RootPath, refs);
             var reset = Repository != repository;
             Repository = repository;
+            if (reset) Watch(repository);
             _currentBranch = refs.CurrentBranch;
             Project.Text = repository.Name;
-            RepositoryPath.Text = repository.RootPath;
+            RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
             ShowFiles(status, reset);
             Pending.IsVisible = false;
             Body.IsVisible = true;
+            ShowFetched();
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);
         }
@@ -286,6 +295,7 @@ public partial class WorkspaceView : UserControl
             if (selected != null && !details.IsVisible) HistoryView.History.SelectedIndex = -1;
             SetBusy(false);
             finished.SetResult();
+            if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
         }
     }
 
@@ -305,9 +315,7 @@ public partial class WorkspaceView : UserControl
         ToolTip.SetTip(LocalNav, status.Summary);
         LocalView.WorkingHint.Text = status.Files.Count == 0
             ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
-        PullText.Text = status.Behind > 0 ? $"Pull ↓{status.Behind}" : "Pull";
-        PushText.Text = status.Ahead > 0 ? $"Push ↑{status.Ahead}" : "Push";
-        Push.Classes.Set("primary", status.Ahead > 0);
+        ShowSync(status);
         RepositoryOpened?.Invoke(status);
     }
 
@@ -338,6 +346,7 @@ public partial class WorkspaceView : UserControl
     {
         _operation = null;
         SetBusy(false);
+        if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
     }
 
     // Stages or unstages once, then reads the status, since a failed or canceled command can still have changed it.

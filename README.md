@@ -6,8 +6,8 @@ exactly what they are about to commit.
 
 Today you can track several local repositories, clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
-files. Push, checkout, discard and amend are not available yet, and neither is
-fetching or pulling from inside a repository's tab.
+files. You can fetch, fast-forward pull, push and publish a branch from its tab.
+Merging, rebasing, checkout, discard and amend are not available yet.
 
 ## Inspect a repository
 
@@ -35,10 +35,12 @@ fetching or pulling from inside a repository's tab.
 
    **Clone** copies a repository into a new folder and opens it in a tab, which asks
    for trust like any other folder.
-3. Review the current branch, upstream and working changes. **Fetch**, **Pull** and
-   **Push** are disabled for now, and **Pull** and **Push** show how many commits
-   you are behind and ahead. The upstream counts use local tracking refs and can be
-   stale. A file edited again after staging
+3. Review the current branch, upstream and working changes. **Fetch** shows when
+   the repository was last fetched. The button beside it names the next step:
+   **Pull**, **Push** or **Publish branch**. A pull only fast-forwards, and Git
+   refuses one that would touch your uncommitted changes. When both sides have new
+   commits the button is off. The counts are as of the last fetch. A file edited
+   again after staging
    appears in both the staged and the unstaged list. Hover over **Changes** for
    the totals, including untracked files and conflicts.
 4. Select **Changes** for the staged and unstaged files. Type part of a path to
@@ -96,15 +98,16 @@ fetching or pulling from inside a repository's tab.
    submodules, with names such as `feat/login` grouped into folders. The current
    branch's folders start open. **Stashes** lists stashes. Both have a filter.
    Checkout is not available yet.
-8. Select **Refresh** or press **F5** after external changes. Canceling or failing a refresh keeps
+8. Changes made by other programs show by themselves. Select **Refresh** or press
+   **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
-9. Use the sidebar beside an open repository to move to another one. Search by
-   name, path or branch, or narrow the list to pinned or changed repositories.
-   **Esc** clears any search box. Each row shows changed files and commits ahead (↑)
-   and behind (↓). Counts are read at launch and when you refresh that repository.
-   Select **Manage** for the home tab, where **F5** reads every repository again.
+9. Use the sidebar beside an open repository to move to another one. Repositories
+   are grouped by folder. Search by name, path or branch, or narrow the list to
+   pinned or changed repositories. **Esc** clears any search box. Each row shows
+   changed files (●) and commits ahead (↑) and behind (↓). The panel button folds
+   the sidebar away. On the home tab, **F5** reads every repository again.
 
 RepoLark draws its own title bar. Drag it to move the window and double-click it to
 maximize. **Search repos, branches and commits** (**Ctrl+K**, **Cmd+K** on macOS) searches
