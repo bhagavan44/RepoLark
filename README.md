@@ -92,7 +92,7 @@ folder scanning are not available yet.
    Select **Manage** for the home tab, where **F5** reads every repository again.
 
 RepoLark draws its own title bar. Drag it to move the window and double-click it to
-maximize. **Jump to repo, branch or commit** (**Ctrl+K**, **Cmd+K** on macOS) searches
+maximize. **Search repos, branches and commits** (**Ctrl+K**, **Cmd+K** on macOS) searches
 every known repository and, for the open tab, its branches and the commits already
 loaded in **History**. A repository opens in its tab, a branch opens **Branches**
 filtered to it and a commit opens its details. The arrow keys choose a result and

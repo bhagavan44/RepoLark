@@ -26,8 +26,8 @@
     </Style>
   </UserControl.Styles>
   <StackPanel Spacing="8">
-    <TextBox x:Name="Input" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Jump to repo, branch or commit…"
-             AutomationProperties.Name="Jump to repository, branch or commit" />
+    <TextBox x:Name="Input" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Search repos, branches and commits"
+             AutomationProperties.Name="Search repositories, branches and commits" />
     <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="4,4,4,8" />
     <ListBox x:Name="List" MaxHeight="360" ItemsSource="{Binding Results}" SelectedItem="{Binding Selected, Mode=TwoWay}"

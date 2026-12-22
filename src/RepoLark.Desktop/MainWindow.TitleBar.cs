@@ -73,7 +73,7 @@ public partial class MainWindow
             {
                 Menu = new()
                 {
-                    Item("Quick jump", TitleBar.OpenJump, new(Key.K, CommandModifiers)),
+                    Item("Search", TitleBar.OpenJump, new(Key.K, CommandModifiers)),
                     new NativeMenuItem("Theme") { Menu = themes }
                 }
             }
