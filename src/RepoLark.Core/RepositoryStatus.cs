@@ -63,11 +63,12 @@ public interface IRepositoryReader
 {
     Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token);
     // An untracked file is all added lines. Otherwise staged compares the index with HEAD, and unstaged the worktree
-    // with the index.
-    Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token);
+    // with the index. A diff that ignores spacing is for reading only: it cannot be applied.
+    Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token,
+        bool ignoreSpacing = false);
     Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token);
     Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,
-        string? baseId = null);
+        string? baseId = null, bool ignoreSpacing = false);
     Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
         string? baseId = null);
     Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token);
@@ -79,5 +80,9 @@ public interface IRepositoryWriter
 {
     Task StageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token);
     Task UnstageAsync(Repository trustedRoot, IReadOnlyList<FileChange> files, CancellationToken token);
+    // Move one hunk of the unstaged diff into the index, or one of the staged diff out of it. Throws
+    // StaleDiffException when the file no longer has that hunk, and changes nothing.
+    Task StageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token);
+    Task UnstageHunkAsync(Repository trustedRoot, FileChange file, DiffHunk hunk, CancellationToken token);
     Task CommitAsync(Repository trustedRoot, string message, CancellationToken token);
 }

@@ -39,22 +39,25 @@ Merging, rebasing, checkout, discard and amend are not available yet.
    the repository was last fetched. The button beside it names the next step:
    **Pull**, **Push** or **Publish branch**. A pull only fast-forwards, and Git
    refuses one that would touch your uncommitted changes. When both sides have new
-   commits the button is off. The counts are as of the last fetch. A file edited
-   again after staging
-   appears in both the staged and the unstaged list. Hover over **Changes** for
-   the totals, including untracked files and conflicts.
-4. Select **Changes** for the staged and unstaged files. Type part of a path to
-   narrow both lists. Search ignores case and matches either name of a renamed
-   file. The count beside each heading shows how many files match, such as
-   "3 of 4". **Esc** clears the search. The eye button hides untracked files.
+   commits the button is off. The counts are as of the last fetch. Hover over
+   **Changes** for the totals, including untracked files and conflicts.
+4. Select **Changes** for one list of changed files. A file's check box shows what
+   is in the index: ticked when all of it is staged, a dash when part of it is, and
+   empty when none is. The line above the list counts the staged files. Type part
+   of a path to narrow the list. Search ignores case and matches either name of a
+   renamed file. **Esc** clears the search. The eye button hides untracked files.
    Both settings survive refresh and history navigation. The tree button groups
    files by folder, here and in commit details, and RepoLark remembers the choice.
    Select a folder to close or open it, or use the arrow keys. Select a file to
    read its diff.
-5. Select **Stage** or **Unstage** above a diff to move that file, or use
-   **Stage all** and **Unstage all**. While a filter or the eye button hides files,
-   these read **Stage shown** and **Unstage shown** and leave the hidden ones alone.
-   Conflicted files and nested repositories have to be staged with Git.
+5. Tick a file, or press **Space** on it, to stage it, and clear the tick to
+   unstage it. The box above the list does the same for every file. While a filter
+   or the eye button hides files, it moves only the files shown. A file's diff shows
+   each change in a box of its own, with **Stage hunk** or **Staged. Unstage** to
+   move only those lines. If the file changed since the diff was read, nothing
+   moves and the diff is read again. Binary files, mode changes, links and
+   submodules are staged whole. Conflicted files and nested repositories have to
+   be staged with Git.
 6. Write a summary, and a description if you like, then select the commit button
    or press **Ctrl+Enter** (**Cmd+Enter** on macOS). The commit takes every staged
    file, including files a filter hides. You cannot commit while there are
@@ -90,7 +93,9 @@ Merging, rebasing, checkout, discard and amend are not available yet.
    start with `+` and removed lines with `−`. Git reports binary changes without
    showing file contents. For text changes, the **+** and **−** counts above the
    diff total added and removed lines across all hunks. Use the arrow buttons to
-   jump between hunks. Select a line to navigate from its hunk.
+   jump between hunks. Select a line to navigate from its hunk. **Wrap lines** is on
+   at first. **Settings > Appearance** can also show spaces and tabs, and hide
+   changes that only affect spacing. Hunks cannot be staged while those are hidden.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
@@ -126,7 +131,7 @@ a list. Staging and committing are the only changes it makes to a repository. Re
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what
-RepoLark shows when it starts, theme, interface size, diff text size and tab width, the
+RepoLark shows when it starts, theme, interface size, how diffs are drawn, the
 repositories you trust, and the shortcuts. Changes are saved as you make them. Under **About**
 you can export, import or restore your settings. An export holds preferences only, never your
 trusted repositories.

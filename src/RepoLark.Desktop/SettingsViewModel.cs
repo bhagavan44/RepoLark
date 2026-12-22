@@ -75,6 +75,28 @@ internal sealed partial class SwitchRow(string label, string? help, Func<bool, T
     public void Show(bool on) => SetProperty(ref _on, on, nameof(On));
 }
 
+// An on/off setting that is kept in the settings file.
+internal sealed partial class FlagRow(AppState state, string label, Func<AppSettings, bool> read,
+    Func<AppSettings, bool, AppSettings> write) : SettingRow(label)
+{
+    public bool On
+    {
+        get => read(state.Settings);
+        set => state.Settings = write(state.Settings, value);
+    }
+
+    public override bool IsChanged => On != read(new());
+
+    [RelayCommand]
+    private void Reset() => On = read(new());
+
+    public override void Refresh()
+    {
+        OnPropertyChanged(nameof(On));
+        OnPropertyChanged(nameof(IsChanged));
+    }
+}
+
 // A line of text that is saved when the user leaves it or presses Enter.
 internal sealed partial class InputRow(string label, Func<Task> save) : SettingRow(label)
 {
@@ -205,7 +227,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 Size("Code text size", AppSettings.CodeTextSizes, "", s => s.CodeTextSize, (s, v) => s with { CodeTextSize = v }),
                 new ChoiceRow(_state, "Tab width", AppSettings.TabWidths.Select(w => w.ToString()).ToArray(),
                     s => AppSettings.TabWidths.ToList().IndexOf(s.TabWidth),
-                    (s, i) => s with { TabWidth = AppSettings.TabWidths[i] })
+                    (s, i) => s with { TabWidth = AppSettings.TabWidths[i] }),
+                new FlagRow(_state, "Wrap long lines", s => s.WrapLines, (s, v) => s with { WrapLines = v }),
+                new FlagRow(_state, "Show spaces and tabs", s => s.ShowSpaces, (s, v) => s with { ShowSpaces = v }),
+                new FlagRow(_state, "Hide changes that only affect spacing", s => s.HideSpacingChanges,
+                    (s, v) => s with { HideSpacingChanges = v })
             ])
         ];
         _fixed["Shortcuts"] =
@@ -303,7 +329,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     // A few lines of code with a tab, drawn with the chosen size and width.
     public IReadOnlyList<DiffRow> Preview => DiffLine.Parse(
             "@@ -1,4 +1,4 @@\n if (session.IsValid)\n {\n-\treturn session;\n+\treturn session.Refresh();\n }\n", default)
-        .Skip(1).Select(line => new DiffRow(line, _state.Settings.TabWidth)).ToArray();
+        .Skip(1).Select(line => new DiffRow(line, _state.Settings.TabWidth, _state.Settings.ShowSpaces)).ToArray();
 
     partial void OnSectionChanged(SettingSection? value)
     {

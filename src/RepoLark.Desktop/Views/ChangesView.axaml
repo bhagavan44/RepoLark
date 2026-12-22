@@ -3,17 +3,10 @@
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.ChangesView">
   <UserControl.Styles>
-    <Style Selector="TextBlock.section">
-      <Setter Property="FontSize" Value="10" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontFeatures" Value="+tnum" />
-      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
     <Style Selector="TextBlock.empty">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="11" />
       <Setter Property="Foreground" Value="{DynamicResource Faint}" />
-      <Setter Property="Margin" Value="8,2" />
+      <Setter Property="Margin" Value="16,8" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <!-- The side panel reads one size smaller than the rest of the window. -->
@@ -38,13 +31,12 @@
     <Style Selector="StackPanel#CommitFields">
       <Setter Property="Spacing" Value="6" />
     </Style>
-    <!-- Tighter rows than a commit's files, so more of the working tree fits. -->
     <Style Selector="ListBox.changes">
-      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="Padding" Value="8,6" />
       <Style Selector="^ ListBoxItem">
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Height" Value="28" />
-        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="8,0" />
       </Style>
     </Style>
     <!-- A short window gives the space to the file lists. -->
@@ -58,6 +50,9 @@
       <Style Selector="^ StackPanel#CommitFields">
         <Setter Property="Spacing" Value="4" />
       </Style>
+      <Style Selector="^ ListBox.changes ListBoxItem">
+        <Setter Property="Height" Value="28" />
+      </Style>
       <Style Selector="^ CheckBox#Amend">
         <Setter Property="MinHeight" Value="24" />
       </Style>
@@ -65,11 +60,11 @@
   </UserControl.Styles>
   <Grid x:Name="Panes">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="320" MinWidth="320" MaxWidth="560" />
+      <ColumnDefinition Width="370" MinWidth="320" MaxWidth="560" />
       <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
-    <Grid x:Name="ChangePanel" x:DataType="local:WorkingChangesViewModel" RowDefinitions="Auto,*,Auto">
+    <Grid x:Name="ChangePanel" x:DataType="local:WorkingChangesViewModel" RowDefinitions="Auto,Auto,*,Auto">
       <Grid x:Name="Filters" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
         <TextBox x:Name="PathFilter" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="Filter files"
                  AutomationProperties.Name="Filter by path">
@@ -94,38 +89,40 @@
           <local:LineIcon Data="{x:Static local:Icons.Eye}" />
         </ToggleButton>
       </Grid>
-      <!-- Clipped, so a short window cuts the lists off instead of drawing them over the commit box. -->
-      <Grid Grid.Row="1" x:Name="Lists" ClipToBounds="True">
-        <Grid.RowDefinitions>
-          <!-- Sized to its files in code until the splitter is moved. -->
-          <RowDefinition Height="56" MinHeight="56" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" MinHeight="56" />
-        </Grid.RowDefinitions>
-        <Grid RowDefinitions="28,*">
-          <Grid ColumnDefinitions="*,Auto" Margin="8,0">
-            <TextBlock x:Name="StagedCount" Classes="section" Text="{Binding StagedCount, StringFormat='Staged · {0}'}" />
-            <Button Grid.Column="1" x:Name="UnstageAll" Classes="link" Content="{Binding UnstageAllText}"
-                    IsEnabled="{Binding CanUnstageAll}" Click="UnstageListed" />
-          </Grid>
-          <TextBlock Grid.Row="1" x:Name="NoStaged" Classes="empty" Text="{Binding StagedEmpty}"
-                     IsVisible="{Binding StagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <local:FileListBox Grid.Row="1" x:Name="Staged" Classes="changes" AutomationProperties.Name="Staged changes" />
+      <Border Grid.Row="1" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,0" MinHeight="40">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <CheckBox x:Name="CheckAll" IsChecked="{Binding AllChecked, Mode=OneWay}" IsEnabled="{Binding CanCheckAll}"
+                    Click="CheckAllClicked" AutomationProperties.Name="{Binding CheckAllText}" ToolTip.Tip="{Binding CheckAllText}" />
+          <TextBlock Grid.Column="1" x:Name="StagedHeader" Text="{Binding Header}" FontSize="12" FontWeight="SemiBold"
+                     FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </Grid>
-        <GridSplitter Grid.Row="1" Height="6" Background="Transparent" ResizeDirection="Rows"
-                      HorizontalAlignment="Stretch" AutomationProperties.Name="Resize file lists" />
-        <Grid Grid.Row="2" RowDefinitions="28,*">
-          <Grid ColumnDefinitions="*,Auto" Margin="8,0">
-            <TextBlock x:Name="UnstagedCount" Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged · {0}'}" />
-            <Button Grid.Column="1" x:Name="StageAll" Classes="link" Content="{Binding StageAllText}"
-                    IsEnabled="{Binding CanStageAll}" Click="StageListed" />
-          </Grid>
-          <TextBlock Grid.Row="1" x:Name="NoUnstaged" Classes="empty" Text="{Binding UnstagedEmpty}"
-                     IsVisible="{Binding UnstagedEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <local:FileListBox Grid.Row="1" x:Name="Unstaged" Classes="changes" AutomationProperties.Name="Unstaged changes" />
-        </Grid>
-      </Grid>
-      <Border Grid.Row="2" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+      </Border>
+      <Panel Grid.Row="2" x:Name="Lists" ClipToBounds="True">
+        <TextBlock x:Name="NoFiles" Classes="empty" Text="{Binding Empty}"
+                   IsVisible="{Binding Empty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <local:FileListBox x:Name="FileList" Classes="changes" AutomationProperties.Name="Changed files">
+          <local:FileListBox.DataTemplates>
+            <DataTemplate x:DataType="local:ChangeEntry">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="{Binding Indent}" Background="Transparent"
+                    ToolTip.Tip="{Binding Description}" AutomationProperties.Name="{Binding Description}">
+                <!-- Not a tab stop: the row takes Space, so arrow keys and Tab stay as they are in any list. -->
+                <CheckBox IsChecked="{Binding Checked, Mode=OneWay}" IsEnabled="{Binding CanCheck}" Focusable="False"
+                          AutomationProperties.Name="{Binding CheckName}" ToolTip.Tip="{Binding Blocked}"
+                          ToolTip.ShowOnDisabled="True" />
+                <TextBlock Grid.Column="1" Classes="file" FontSize="12" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center">
+                  <Run Text="{Binding File.FileName}" Foreground="{DynamicResource Text}" FontWeight="Medium" />
+                  <Run Text="{Binding Folder}" FontSize="11" />
+                </TextBlock>
+                <TextBlock Grid.Column="2" Text="{Binding Kind}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"
+                           Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
+                           Classes.modified="{Binding IsModified}" Classes.renamed="{Binding IsRenamed}" />
+              </Grid>
+            </DataTemplate>
+          </local:FileListBox.DataTemplates>
+        </local:FileListBox>
+      </Panel>
+      <Border Grid.Row="3" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
         <StackPanel x:Name="CommitFields">
           <TextBox x:Name="CommitSubject" PlaceholderText="Summary (required)" MinHeight="34" Text="{Binding Summary, Mode=TwoWay}"
                    IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}" AutomationProperties.Name="Commit summary" />

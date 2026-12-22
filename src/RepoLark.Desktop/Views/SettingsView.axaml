@@ -88,6 +88,15 @@
                       AutomationProperties.Name="{Binding Label}" />
       </Grid>
     </DataTemplate>
+    <DataTemplate DataType="local:FlagRow">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+        <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <Button Grid.Column="1" Classes="link" Content="Reset" IsVisible="{Binding IsChanged}" Command="{Binding ResetCommand}"
+                AutomationProperties.Name="{Binding ResetName}" VerticalAlignment="Center" />
+        <ToggleButton Grid.Column="2" Classes="switch" IsChecked="{Binding On, Mode=TwoWay}" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding Label}" />
+      </Grid>
+    </DataTemplate>
     <DataTemplate DataType="local:InputRow">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" />

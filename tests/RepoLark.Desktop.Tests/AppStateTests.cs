@@ -244,9 +244,9 @@ public class AppStateTests
             return new(new("main", "origin/main  +2 -0", []) { Upstream = "origin/main", Ahead = 2, Behind = 0 }, "github.com", null);
         }
 
-        public Task<string> WorkingDiffAsync(Repository r, FileChange f, bool s, CancellationToken t) => throw new NotSupportedException();
+        public Task<string> WorkingDiffAsync(Repository r, FileChange f, bool s, CancellationToken t, bool i = false) => throw new NotSupportedException();
         public Task<RepositoryRefs> RefsAsync(Repository r, CancellationToken t) => throw new NotSupportedException();
-        public Task<string> CommitDiffAsync(Repository r, Commit c, FileChange f, CancellationToken t, string? b = null) => throw new NotSupportedException();
+        public Task<string> CommitDiffAsync(Repository r, Commit c, FileChange f, CancellationToken t, string? b = null, bool i = false) => throw new NotSupportedException();
         public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository r, Commit c, CancellationToken t, string? b = null) => throw new NotSupportedException();
         public Task<HistoryPage> HistoryAsync(Repository r, string h, int s, CancellationToken t) => throw new NotSupportedException();
         public Task<RepositoryStatus> ReadAsync(Repository r, CancellationToken t) => throw new NotSupportedException();

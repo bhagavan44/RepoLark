@@ -1,50 +1,125 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
 // One line as the diff shows it, with the sign in its own column.
-internal sealed record DiffRow(DiffLine Line, int TabWidth = 4)
+internal record DiffRow(DiffLine Line, int TabWidth = 4, bool ShowSpaces = false)
 {
+    // Lines of a hunk card carry its border.
+    public bool InCard { get; init; }
+    public bool EndsCard { get; init; }
+    public bool Staged { get; init; }
+
     // File headers, hunk headers and Git's own notes have no line numbers and no sign.
     public bool IsCode => Line.OldNumber != null || Line.NewNumber != null;
     public string Sign => Line.Added ? "+" : Line.Removed ? "−" : "";
-    public string Code => Expand(IsCode ? Line.Text[1..] : Line.Text, TabWidth);
+    public string Code => IsCode ? Draw(Line.Text[1..], TabWidth, ShowSpaces) : Draw(Line.Text, TabWidth, false);
 
     // Spaces up to the next tab stop, which the text control cannot be told about.
-    private static string Expand(string text, int width)
+    private static string Draw(string text, int width, bool marks)
     {
-        if (!text.Contains('\t')) return text;
-        var expanded = new System.Text.StringBuilder();
+        if (!text.Contains('\t') && !(marks && text.Contains(' '))) return text;
+        var drawn = new System.Text.StringBuilder();
         foreach (var character in text)
-            if (character == '\t') expanded.Append(' ', width - expanded.Length % width);
-            else expanded.Append(character);
-        return expanded.ToString();
+            if (character == '\t')
+            {
+                var spaces = width - drawn.Length % width;
+                if (marks) drawn.Append('→').Append(' ', spaces - 1);
+                else drawn.Append(' ', spaces);
+            }
+            else drawn.Append(marks && character == ' ' ? '·' : character);
+        return drawn.ToString();
     }
 
-    // Read aloud for the row.
-    public override string ToString() => Line.Added ? $"Added, line {Line.NewNumber}: {Code}"
+    // Read aloud for the row. A record would otherwise print its properties, also in the derived type.
+    public sealed override string ToString() => Line.Added ? $"Added, line {Line.NewNumber}: {Code}"
         : Line.Removed ? $"Removed, line {Line.OldNumber}: {Code}"
         : IsCode ? $"Line {Line.NewNumber}: {Code}"
         : Code;
 }
 
+// The "@@" line that starts a hunk card, with the button that moves the hunk into or out of the index.
+internal sealed record HunkRow(DiffLine Line, DiffHunk Hunk) : DiffRow(Line)
+{
+    public string Action => Staged ? "Staged. Unstage" : "Stage hunk";
+    public string ActionName => $"{(Staged ? "Unstage" : "Stage")} hunk {Line.Text}";
+    // Why the button is off, or null when it is on.
+    public string? Blocked { get; init; }
+    public bool CanApply => Blocked == null;
+}
+
 internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int Added, int Removed)
 {
-    public static ParsedDiff Parse(string patch, CancellationToken token)
+    // What the pane says when there are no lines.
+    public string Empty { get; init; } = "No text changes to show.";
+
+    public static ParsedDiff Parse(string patch, CancellationToken token) =>
+        From(DiffLine.Parse(patch, token).Select(line => new DiffRow(line)).ToArray());
+
+    // The working diff of one file: a card for each staged and each unstaged hunk, in the order of the file.
+    // A side that can only be moved whole is listed as Git wrote it.
+    public static ParsedDiff Working(string? staged, string? unstaged, bool ignoreSpacing, CancellationToken token)
     {
-        var parsed = DiffLine.Parse(patch, token);
+        var plain = new List<DiffRow>();
+        var cards = new List<(int At, List<DiffRow> Rows)>();
+        foreach (var (patch, isStaged) in new[] { (staged, true), (unstaged, false) })
+        {
+            if (string.IsNullOrEmpty(patch)) continue;
+            var hunks = PatchBuilder.Hunks(patch);
+            var lines = DiffLine.Parse(patch, token);
+            if (hunks.Count == 0)
+            {
+                // A diff that ignores spacing still names a file in which nothing else changed.
+                if (ignoreSpacing && !lines.Any(line => line.IsHunkHeader || line.Text.StartsWith("Binary ", StringComparison.Ordinal)
+                        || line.Text.StartsWith("rename ", StringComparison.Ordinal)
+                        || line.Text.StartsWith("old mode ", StringComparison.Ordinal)))
+                    continue;
+                plain.AddRange(lines.Select(line => new DiffRow(line)));
+                continue;
+            }
+            plain.AddRange(lines.Where(line => line.Text.StartsWith("old mode ", StringComparison.Ordinal)
+                || line.Text.StartsWith("new mode ", StringComparison.Ordinal)).Select(line => new DiffRow(line)));
+            foreach (var hunk in hunks)
+            {
+                var body = DiffLine.Parse(hunk.Text, token);
+                var rows = new List<DiffRow>
+                {
+                    new HunkRow(body[0], hunk)
+                    {
+                        InCard = true, Staged = isStaged,
+                        Blocked = ignoreSpacing ? "Show changes that only affect spacing to stage or unstage a hunk" : null
+                    }
+                };
+                rows.AddRange(body.Skip(1).Select(line => new DiffRow(line) { InCard = true, Staged = isStaged }));
+                rows[^1] = rows[^1] with { EndsCard = true };
+                // Both sides are placed by the line numbers of the index, which they share.
+                var at = body.Select(line => isStaged ? line.NewNumber : line.OldNumber).FirstOrDefault(n => n != null) ?? 0;
+                cards.Add((at, rows));
+            }
+        }
+        var all = plain.Concat(cards.OrderBy(card => card.At).SelectMany(card => card.Rows)).ToArray();
+        return From(all) with
+        {
+            Empty = ignoreSpacing ? "No changes other than spacing." : "No text changes to show."
+        };
+    }
+
+    private static ParsedDiff From(IReadOnlyList<DiffRow> rows)
+    {
         var headers = new List<int>();
         int additions = 0, deletions = 0;
-        foreach (var (index, line) in parsed.Index())
+        foreach (var (index, row) in rows.Index())
         {
-            if (line.IsHunkHeader) headers.Add(index);
-            else if (line.Added) additions++;
-            else if (line.Removed) deletions++;
+            if (row.Line.IsHunkHeader) headers.Add(index);
+            else if (row.Line.Added) additions++;
+            else if (row.Line.Removed) deletions++;
         }
-        return new(parsed.Select(line => new DiffRow(line)).ToArray(), headers.ToArray(), additions, deletions);
+        return new(rows, headers.ToArray(), additions, deletions);
     }
 }
 
@@ -52,6 +127,10 @@ public partial class DiffView : UserControl
 {
     public static readonly StyledProperty<int> TabWidthProperty =
         AvaloniaProperty.Register<DiffView, int>(nameof(TabWidth), 4);
+    public static readonly StyledProperty<bool> WrapProperty =
+        AvaloniaProperty.Register<DiffView, bool>(nameof(Wrap), true);
+    public static readonly StyledProperty<bool> ShowSpacesProperty =
+        AvaloniaProperty.Register<DiffView, bool>(nameof(ShowSpaces));
 
     private int[] _hunks = [];
     private IReadOnlyList<DiffRow> _rows = [];
@@ -60,7 +139,12 @@ public partial class DiffView : UserControl
     {
         InitializeComponent();
         Clear();
+        ShowWrap();
         SizeChanged += (_, _) => ArrangeHeader();
+        DiffLines.AddHandler(Button.ClickEvent, (_, e) =>
+        {
+            if (e.Source is Button { DataContext: HunkRow row }) HunkRequested?.Invoke(row);
+        });
     }
 
     // Shows a button that raises CloseRequested. Leave it unset when the diff has nothing to return to.
@@ -82,38 +166,73 @@ public partial class DiffView : UserControl
         set => SetValue(TabWidthProperty, value);
     }
 
+    public bool Wrap
+    {
+        get => GetValue(WrapProperty);
+        set => SetValue(WrapProperty, value);
+    }
+
+    public bool ShowSpaces
+    {
+        get => GetValue(ShowSpacesProperty);
+        set => SetValue(ShowSpacesProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != TabWidthProperty || _rows.Count == 0) return;
+        if (change.Property == WrapProperty) ShowWrap();
+        if (change.Property != TabWidthProperty && change.Property != ShowSpacesProperty || _rows.Count == 0) return;
         var selected = DiffLines.SelectedIndex;
         ListRows();
         DiffLines.SelectedIndex = selected;
     }
 
-    private void ListRows() =>
-        DiffLines.ItemsSource = _rows.Select(row => row with { TabWidth = TabWidth }).ToArray();
+    private void ShowWrap()
+    {
+        WrapLines.IsChecked = Wrap;
+        DiffLines.Classes.Set("wrap", Wrap);
+        ScrollViewer.SetHorizontalScrollBarVisibility(DiffLines, Wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
+    }
 
-    // Stage or Unstage was pressed for the file on screen.
-    internal event Action? StageRequested;
+    private void ToggleWrap(object? sender, RoutedEventArgs e) => WrapToggled?.Invoke(WrapLines.IsChecked == true);
+
+    private void ListRows() =>
+        DiffLines.ItemsSource = _rows.Select(row => row with { TabWidth = TabWidth, ShowSpaces = ShowSpaces }).ToArray();
+
+    // A hunk's button was pressed.
+    internal event Action<HunkRow>? HunkRequested;
+
+    internal event Action<bool>? WrapToggled;
+
+    // Whether the hunk buttons take a click now.
+    internal bool HunksEnabled
+    {
+        set => DiffLines.Classes.Set("readonly", !value);
+    }
+
+    // How far down the reader is.
+    internal Vector Offset
+    {
+        get => Scroller?.Offset ?? default;
+        set
+        {
+            UpdateLayout();
+            if (Scroller is { } scroller) scroller.Offset = value;
+        }
+    }
+
+    private ScrollViewer? Scroller => DiffLines.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
 
     internal bool HasContent { get; private set; }
 
-    // Leave staged unset for a commit, which has nothing to stage or discard.
-    internal void Begin(string path, bool? staged = null)
+    // Only the working diff has a file to discard.
+    internal void Begin(string path, bool working = false)
     {
         Clear();
-        WorkingActions.IsVisible = staged != null;
-        StageButton.Content = staged == true ? "Unstage" : "Stage";
-        SetStage(false, null);
+        DiscardButton.IsVisible = working;
         DiffPath.Text = path;
         ToolTip.SetTip(DiffPath, path);
-    }
-
-    internal void SetStage(bool enabled, string? tip)
-    {
-        StageButton.IsEnabled = enabled;
-        ToolTip.SetTip(StageButton, tip);
     }
 
     internal void Show(ParsedDiff diff)
@@ -124,7 +243,7 @@ public partial class DiffView : UserControl
         _rows = diff.Lines;
         ListRows();
         Notice.IsVisible = diff.Lines.Count == 0;
-        Notice.Text = "No text changes to show.";
+        Notice.Text = diff.Empty;
         HasContent = true;
         UpdateHunks();
         DiffLines.ScrollIntoView(0);
@@ -191,8 +310,6 @@ public partial class DiffView : UserControl
         DiffLines.ScrollIntoView(Math.Min(row + 4, DiffLines.ItemCount - 1));
         DiffLines.ScrollIntoView(row);
     }
-
-    private void Stage(object? sender, RoutedEventArgs e) => StageRequested?.Invoke();
 
     private void Close(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }
