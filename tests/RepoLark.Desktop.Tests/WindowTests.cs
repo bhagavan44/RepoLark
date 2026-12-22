@@ -225,8 +225,7 @@ public class WindowTests
             Assert.Equal("3", window.ActiveView!.Workspace.LocalCount.Text);
             Assert.Equal("feature/sidebar", window.ActiveView!.Workspace.Branch.Text);
             Assert.Equal("Orchard", window.ActiveView!.Workspace.Project.Text);
-            Assert.Equal("Pull", window.ActiveView!.Workspace.PullText.Text);
-            Assert.Equal("Push ↑2", window.ActiveView!.Workspace.PushText.Text);
+            Assert.Equal("Push 2 commits", window.ActiveView!.Workspace.SyncText.Text);
             Assert.Equal("Orchard", Assert.Single(store.State.Repositories).Path.Split('/', '\\')[^1]);
             Assert.True(window.StatusBar.Head.IsEffectivelyVisible);
             Assert.Equal("feature/sidebar", window.StatusBar.Branch.Text);
@@ -1766,15 +1765,16 @@ public class WindowTests
             var state = window.Shell.State;
             window.UpdateLayout();
             Button[] Rows() => sidebar.List.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.Single(state.Repositories, r => r.GroupHeader == "RepoLark-tests"); // One heading for the folder.
             string[] Names() => Rows().Select(row => ((RepositoryItem)row.DataContext!).Name).ToArray();
             string Active() => ((RepositoryItem)Assert.Single(Rows(), row => row.Classes.Contains("active")).DataContext!).Name;
-            Assert.Equal(280, sidebar.Bounds.Width);
+            Assert.Equal(264, sidebar.Bounds.Width);
             Assert.Equal(["Meadow", "a-repository-with-a-very-long-name-that-has-to-be-shortened", "Orchard"], Names());
             Assert.Equal("Orchard", Active());
             state.Get(Folder("Meadow")).Status = new("main", "", []) { Upstream = "origin/main", Ahead = 0, Behind = 3 };
             state.Get(Folder("Orchard")).Status = new("feature/sidebar", "", [new("a", ".M"), new("b", "M.")]) { Ahead = 2, Behind = 1 };
             window.UpdateLayout();
-            Assert.All(Rows(), row => Assert.InRange(row.Bounds.Width, 1, 256));
+            Assert.All(Rows(), row => Assert.InRange(row.Bounds.Width, 1, 240));
             Capture(window, $"{theme}-sidebar");
 
             // Opens a tab once, then focuses it.
@@ -1788,6 +1788,8 @@ public class WindowTests
 
             // The filters are one tab stop and so are the rows. The arrow keys move between rows without opening them.
             Assert.True(sidebar.Search.Focus());
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            Assert.True(sidebar.Collapse.IsFocused);
             window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
             Assert.True(sidebar.Filters.IsKeyboardFocusWithin);
             window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
@@ -1816,7 +1818,7 @@ public class WindowTests
             Assert.Equal(["Meadow"], Names());
 
             // The search and filter stay while the home tab is open.
-            sidebar.Manage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.Shell.ActiveTab = window.Shell.Home;
             Assert.True(window.Home.IsVisible);
             Assert.False(sidebar.IsEffectivelyVisible);
             Assert.All(state.Repositories, r => Assert.False(r.IsActive));

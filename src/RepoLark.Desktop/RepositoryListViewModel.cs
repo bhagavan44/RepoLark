@@ -148,10 +148,23 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
         bool Has(string? text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
         var items = _state.Repositories.Where(Filter.Matches)
             .Where(r => Has(r.Name) || Has(r.Path) || Has(r.Status?.Branch) || _home && Has(r.Remote))
-            .OrderByDescending(r => r.IsPinned).ThenByDescending(Rank).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            // The sidebar lists by folder, with pinned repositories first in each.
+            .OrderBy(r => _home ? "" : System.IO.Path.GetDirectoryName(r.Path), StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(r => r.IsPinned).ThenByDescending(Rank).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(r => r.Path, StringComparer.Ordinal).ToArray();
         // Startup reads change one repository at a time. Keep the rows, and the focus, when the list stays the same.
         if (!Items.SequenceEqual(items)) Items = items;
+        if (!_home)
+        {
+            string? group = null;
+            foreach (var item in items)
+            {
+                var parent = System.IO.Path.GetDirectoryName(item.Path) ?? item.Path;
+                item.GroupHeader = string.Equals(parent, group, StringComparison.OrdinalIgnoreCase) ? null
+                    : System.IO.Path.GetFileName(parent) is { Length: > 0 } name ? name : parent;
+                group = parent;
+            }
+        }
         EmptyText = items.Length > 0 ? "" : query.Length > 0 ? $"No repositories match \"{query}\"." : Filter.Empty;
         if (_home) CountSelected();
     }

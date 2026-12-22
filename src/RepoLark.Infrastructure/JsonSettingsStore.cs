@@ -129,6 +129,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         {
             Theme = Choice(values, nameof(AppSettings.Theme), defaults.Theme),
             FilesAsTree = Flag(values, nameof(AppSettings.FilesAsTree), defaults.FilesAsTree),
+            SidebarCollapsed = Flag(values, nameof(AppSettings.SidebarCollapsed), defaults.SidebarCollapsed),
             Startup = Choice(values, nameof(AppSettings.Startup), defaults.Startup),
             InterfaceSize = Number(values, nameof(AppSettings.InterfaceSize), AppSettings.InterfaceSizes, defaults.InterfaceSize),
             CodeTextSize = Number(values, nameof(AppSettings.CodeTextSize), AppSettings.CodeTextSizes, defaults.CodeTextSize),
@@ -147,6 +148,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     {
         values[nameof(AppSettings.Theme)] = settings.Theme.ToString();
         values[nameof(AppSettings.FilesAsTree)] = settings.FilesAsTree;
+        values[nameof(AppSettings.SidebarCollapsed)] = settings.SidebarCollapsed;
         values[nameof(AppSettings.Startup)] = settings.Startup.ToString();
         values[nameof(AppSettings.InterfaceSize)] = settings.InterfaceSize;
         values[nameof(AppSettings.CodeTextSize)] = settings.CodeTextSize;

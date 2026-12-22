@@ -73,7 +73,7 @@ public static class BulkPull
         if (Check(state) is { } reason) return outcome with { Skipped = reason };
         if (state.Behind == 0) return outcome with { Pulled = 0 };
         token.ThrowIfCancellationRequested();
-        return await sync.FastForwardAsync(outcome.Repository, state, token) is { } count
+        return await sync.FastForwardAsync(outcome.Repository, state, allowUncommitted: false, token) is { } count
             ? outcome with { Pulled = count }
             : outcome with { Skipped = PullSkip.Changed };
     }

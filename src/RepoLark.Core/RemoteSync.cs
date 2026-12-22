@@ -43,10 +43,13 @@ public interface IRemoteSync
         CancellationToken token);
     Task<PullState> ReadPullStateAsync(Repository trustedRoot, CancellationToken token);
     // Moves the branch forward to what the state saw, and returns how many commits arrived. Returns null,
-    // having changed nothing, when the repository no longer matches the state. Once started it is not stopped.
-    Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, CancellationToken token);
+    // having changed nothing, when the repository no longer matches the state. With uncommitted changes
+    // allowed, Git still refuses a pull that would touch them. Once started it is not stopped.
+    Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, bool allowUncommitted, CancellationToken token);
     // Pushes the current branch to its upstream. Never forces.
     Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
+    // Pushes a branch that follows nothing to origin, or to the only remote, and follows it from then on.
+    Task PublishAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
     // Asks the remote for its branches and changes nothing, so the user can see whether sign-in works.
     Task CheckSignInAsync(Repository trustedRoot, CancellationToken token);
     // The folder must not exist yet. A clone that fails or is stopped leaves nothing behind.

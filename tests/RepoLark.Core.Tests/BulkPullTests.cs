@@ -58,13 +58,14 @@ public class BulkPullTests
 
         public Task<PullState> ReadPullStateAsync(Repository r, CancellationToken t) => Task.FromResult(Ready);
 
-        public Task<int?> FastForwardAsync(Repository r, PullState state, CancellationToken t)
+        public Task<int?> FastForwardAsync(Repository r, PullState state, bool allow, CancellationToken t)
         {
             AfterPull?.Invoke();
             return Task.FromResult<int?>(state.Behind);
         }
 
         public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
+        public Task PublishAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
         public Task CheckSignInAsync(Repository r, CancellationToken t) => throw new NotSupportedException();
         public Task CloneAsync(string u, string f, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
     }

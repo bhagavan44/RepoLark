@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly RemoteWorkViewModel _work;
     private readonly CloneViewModel _clone = new();
     private string _notice = "Checking Git version…";
+    // The sidebar's width while it is folded away.
+    private double _sidebarWidth = 264;
 
     public MainWindow() : this(null)
     {
@@ -153,6 +155,9 @@ public partial class MainWindow : Window
             if (added) _shell.Save(); // A tab is saved once its repository is trusted.
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
+        view.Workspace.Item = tab.Item;
+        view.Workspace.Sync = () => RemoteSync;
+        view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.ListFilesAsTree(_state.FilesAsTree);
         view.Workspace.FilesAsTreeChanged += tree =>
         {
@@ -208,7 +213,23 @@ public partial class MainWindow : Window
         Resources["CodeLineHeight"] = Math.Round(settings.CodeTextSize * 22 / 12.0);
         Resources["CodeNumberWidth"] = Math.Round(settings.CodeTextSize * 3.0);
         Resources["CodeTabWidth"] = settings.TabWidth;
+        ShowSidebar(settings.SidebarCollapsed);
         UpdateMenu();
+    }
+
+    private void ShowSidebar(bool collapsed)
+    {
+        var column = Workspaces.ColumnDefinitions[0];
+        var was = column.MaxWidth == 48;
+        Sidebar.ShowCollapsed(collapsed);
+        SidebarSplitter.IsVisible = !collapsed;
+        if (collapsed == was) return;
+        if (collapsed)
+        {
+            _sidebarWidth = column.Width.Value;
+            (column.MinWidth, column.MaxWidth, column.Width) = (48, 48, new(48));
+        }
+        else (column.MaxWidth, column.MinWidth, column.Width) = (320, 220, new(_sidebarWidth));
     }
 
     private async void DetectGit(object? sender, EventArgs e)

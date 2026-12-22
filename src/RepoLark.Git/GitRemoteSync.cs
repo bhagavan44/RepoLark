@@ -34,11 +34,12 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     public Task<PullState> ReadPullStateAsync(Repository trustedRoot, CancellationToken token) =>
         InRepositoryAsync(trustedRoot, token, root => StateAsync(root, token));
 
-    public Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, CancellationToken token) =>
+    public Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, bool allowUncommitted,
+        CancellationToken token) =>
         InRepositoryAsync(trustedRoot, token, async root =>
         {
             var now = await StateAsync(root, token);
-            if (now != state || BulkPull.Check(now) != null) return (int?)null;
+            if (now != state || BulkPull.Check(allowUncommitted ? now with { Dirty = false } : now) != null) return (int?)null;
             if (now.Behind == 0) return 0;
             // No token from here: stopping a merge part way would leave the working tree half changed.
             await RunAsync(root, CancellationToken.None,
@@ -56,6 +57,18 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             // Both sides are named, so no push setting can widen what is sent or force it.
             await NetworkAsync(root, interactive, progress, token, push: true,
                 "push", "--porcelain", "--progress", "--", remote, $"{branch}:{merge}");
+            return true;
+        });
+
+    public Task PublishAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token) =>
+        InRepositoryAsync(trustedRoot, token, async root =>
+        {
+            var (branch, merge, remote, _) = await UpstreamAsync(root, token);
+            if (branch == null || merge != null)
+                throw new SyncException(SyncFailure.Other, "Only a branch that follows nothing can be published.");
+            if (remote == null) throw new SyncException(SyncFailure.Other, "There is no remote to publish to.");
+            await NetworkAsync(root, interactive, progress, token, push: true,
+                "push", "--porcelain", "--progress", "--set-upstream", "--", remote, $"{branch}:{branch}");
             return true;
         });
 
