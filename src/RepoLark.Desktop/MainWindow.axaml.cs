@@ -24,10 +24,10 @@ public partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null)
+    internal MainWindow(IRepositoryReader? reader = null, IWorkspaceStore? store = null, ISettingsStore? settings = null)
     {
         InitializeComponent();
-        _state = new(store);
+        _state = new(store, settings);
         _shell = new(_state);
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;

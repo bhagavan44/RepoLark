@@ -1,16 +1,11 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using RepoLark.Core;
 
 namespace RepoLark.Infrastructure;
 
 public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
-    };
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     private readonly SemaphoreSlim _writing = new(1, 1);
     private int _latest;
@@ -33,24 +28,12 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
         }
         catch (JsonException)
         {
-            KeepDamagedFile();
+            JsonFile.KeepDamaged(path);
             return new();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new();
-        }
-    }
-
-    // The next save replaces the file, so leave a copy the user can recover their list from.
-    private void KeepDamagedFile()
-    {
-        try
-        {
-            File.Copy(path, path + ".damaged", overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
         }
     }
 
@@ -63,11 +46,7 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
             try
             {
                 if (request != Volatile.Read(ref _latest)) return; // A newer state is waiting to be written.
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                // Replace the file in one move, so a crash cannot leave half of it behind.
-                var pending = path + ".tmp";
-                await File.WriteAllBytesAsync(pending, JsonSerializer.SerializeToUtf8Bytes(state, Options));
-                File.Move(pending, path, overwrite: true);
+                JsonFile.Replace(path, JsonSerializer.SerializeToUtf8Bytes(state, Options));
             }
             finally
             {

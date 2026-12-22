@@ -56,8 +56,8 @@ public class WindowTests
     [AvaloniaFact]
     public void ThemeIsRestoredAndToggleSavesTheChoice()
     {
-        var store = new Store { State = new() { Theme = ThemePreference.Dark } };
-        var window = new MainWindow(new Reader(), store);
+        var store = new SettingsStore { State = new() { Theme = ThemePreference.Dark } };
+        var window = new MainWindow(new Reader(), settings: store);
         window.Show();
         try
         {
@@ -780,8 +780,8 @@ public class WindowTests
             Files = [new("src/app/Views/Sidebar.cs", "M."), new("README.md", ".M"), new("src/app/Views/Tree.cs", ".M"),
                 new("src/app/App.cs", ".M"), new("docs/plan/notes.md", "??")]
         };
-        var store = new Store();
-        var window = new MainWindow(reader, store) { Height = 900 };
+        var store = new SettingsStore();
+        var window = new MainWindow(reader, settings: store) { Height = 900 };
         window.Show();
         try
         {
@@ -1526,7 +1526,6 @@ public class WindowTests
         {
             State = new()
             {
-                Theme = (ThemePreference)mode,
                 Repositories = [.. names.Select((name, i) => new SavedRepository(Folder(name), name == "Meadow", now.AddDays(-i)))],
                 OpenTabs = [Folder("Orchard")]
             }
@@ -1545,7 +1544,7 @@ public class WindowTests
                 [names[4]] = new(Status(0, null, null, null, "feature/a-rather-long-branch-name"), null, null)
             }
         };
-        var window = new MainWindow(reader, store);
+        var window = new MainWindow(reader, store, new SettingsStore { State = new() { Theme = (ThemePreference)mode } });
         window.Show();
         try
         {
@@ -1749,7 +1748,6 @@ public class WindowTests
         {
             State = new()
             {
-                Theme = (ThemePreference)mode,
                 Repositories = [.. new[] { "Orchard", "Meadow", "a-repository-with-a-very-long-name-that-has-to-be-shortened" }
                     .Select(name => new SavedRepository(Folder(name), name == "Meadow", default))],
                 OpenTabs = [Folder("Orchard")],
@@ -1757,7 +1755,7 @@ public class WindowTests
             }
         };
         var reader = new Reader { Files = [new("src/Sidebar.cs", ".M")] };
-        var window = new MainWindow(reader, store);
+        var window = new MainWindow(reader, store, new SettingsStore { State = new() { Theme = (ThemePreference)mode } });
         window.Show();
         try
         {

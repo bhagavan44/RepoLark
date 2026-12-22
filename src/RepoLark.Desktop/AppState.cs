@@ -107,15 +107,16 @@ internal sealed class AppState
         OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
     private readonly IWorkspaceStore? _store;
-    private ThemePreference _theme;
-    private bool _filesAsTree;
+    private readonly ISettingsStore? _settingsStore;
+    private AppSettings _settings;
 
-    public AppState(IWorkspaceStore? store = null)
+    public AppState(IWorkspaceStore? store = null, ISettingsStore? settings = null)
     {
         _store = store;
+        _settingsStore = settings;
+        // Settings first: reading them moves them out of the workspace file before anything saves it.
+        _settings = settings?.Load() ?? new();
         var saved = store?.Load() ?? new();
-        _theme = saved.Theme;
-        _filesAsTree = saved.FilesAsTree;
         Repositories = new(saved.Repositories.Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed }));
         OpenTabs = saved.OpenTabs;
         ActiveTab = saved.ActiveTab;
@@ -131,25 +132,15 @@ internal sealed class AppState
 
     public ThemePreference Theme
     {
-        get => _theme;
-        set
-        {
-            if (_theme == value) return;
-            _theme = value;
-            Save();
-        }
+        get => _settings.Theme;
+        set => Change(_settings with { Theme = value });
     }
 
     // Whether lists of changed files group them by folder.
     public bool FilesAsTree
     {
-        get => _filesAsTree;
-        set
-        {
-            if (_filesAsTree == value) return;
-            _filesAsTree = value;
-            Save();
-        }
+        get => _settings.FilesAsTree;
+        set => Change(_settings with { FilesAsTree = value });
     }
 
     public bool IsTrusted(RepositoryItem item) => Repositories.Contains(item);
@@ -216,6 +207,21 @@ internal sealed class AppState
         }));
     }
 
+    private async void Change(AppSettings settings)
+    {
+        if (settings == _settings) return;
+        _settings = settings;
+        if (_settingsStore == null) return;
+        try
+        {
+            await _settingsStore.SaveAsync(settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SaveFailed?.Invoke();
+        }
+    }
+
     private async void Save()
     {
         if (_store == null) return;
@@ -223,8 +229,6 @@ internal sealed class AppState
         {
             await _store.SaveAsync(new()
             {
-                Theme = _theme,
-                FilesAsTree = _filesAsTree,
                 Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed)).ToArray(),
                 OpenTabs = OpenTabs,
                 ActiveTab = ActiveTab

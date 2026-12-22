@@ -12,11 +12,11 @@ public sealed class WorkspaceStoreTests : IDisposable
     public void Dispose() => _root.Delete(recursive: true);
 
     [Fact]
-    public async Task SavedThemeIsReadBack()
+    public async Task SavedTabIsReadBack()
     {
-        Assert.Equal(ThemePreference.System, new JsonWorkspaceStore(File).Load().Theme);
-        await new JsonWorkspaceStore(File).SaveAsync(new() { Theme = ThemePreference.Dark });
-        Assert.Equal(ThemePreference.Dark, new JsonWorkspaceStore(File).Load().Theme);
+        Assert.Null(new JsonWorkspaceStore(File).Load().ActiveTab);
+        await new JsonWorkspaceStore(File).SaveAsync(new() { ActiveTab = _root.FullName });
+        Assert.Equal(_root.FullName, new JsonWorkspaceStore(File).Load().ActiveTab);
         Assert.Equal([File], Directory.GetFiles(Path.GetDirectoryName(File)!));
     }
 
@@ -24,8 +24,8 @@ public sealed class WorkspaceStoreTests : IDisposable
     public async Task LastOfSeveralSavesWins()
     {
         var store = new JsonWorkspaceStore(File);
-        await Task.WhenAll(Enumerable.Range(0, 30).Select(i => store.SaveAsync(new() { Theme = (ThemePreference)(i % 3) })));
-        Assert.Equal(ThemePreference.Dark, store.Load().Theme);
+        await Task.WhenAll(Enumerable.Range(0, 30).Select(i => store.SaveAsync(new() { ActiveTab = $"{i}" })));
+        Assert.Equal("29", store.Load().ActiveTab);
     }
 
     [Fact]
@@ -34,26 +34,22 @@ public sealed class WorkspaceStoreTests : IDisposable
         var kept = new SavedRepository(_root.FullName, true, new(2026, 12, 21, 9, 30, 0, TimeSpan.FromHours(5.5)));
         await new JsonWorkspaceStore(File).SaveAsync(new() { Repositories = [kept, new("relative/path", false, default)] });
         Assert.Equal([kept], new JsonWorkspaceStore(File).Load().Repositories);
-        System.IO.File.WriteAllText(File, "{ \"Theme\": \"Dark\", \"Repositories\": [null, { \"Path\": null }] }");
-        var state = new JsonWorkspaceStore(File).Load();
-        Assert.Equal(ThemePreference.Dark, state.Theme);
-        Assert.Empty(state.Repositories);
+        System.IO.File.WriteAllText(File, "{ \"Repositories\": [null, { \"Path\": null }] }");
+        Assert.Empty(new JsonWorkspaceStore(File).Load().Repositories);
         System.IO.File.WriteAllText(File, "{ \"Repositories\": null }");
         Assert.Empty(new JsonWorkspaceStore(File).Load().Repositories);
     }
 
     [Theory]
     [InlineData("")]
-    [InlineData("{ \"Theme\": ")]
-    [InlineData("{ \"Theme\": \"Sepia\" }")]
+    [InlineData("{ \"Repositories\": ")]
+    [InlineData("{ \"Repositories\": 5 }")]
     [InlineData("null")]
     public void DamagedFileFallsBackToDefaults(string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(File)!);
         System.IO.File.WriteAllText(File, content);
-        var state = new JsonWorkspaceStore(File).Load();
-        Assert.Equal(ThemePreference.System, state.Theme);
-        Assert.Empty(state.Repositories);
+        Assert.Empty(new JsonWorkspaceStore(File).Load().Repositories);
         // "null" is valid JSON, so there is nothing to recover from it.
         if (content != "null") Assert.Equal(content, System.IO.File.ReadAllText(File + ".damaged"));
     }
