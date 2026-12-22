@@ -31,11 +31,7 @@ public sealed partial class GitWriter
     // Moves the branch back and leaves the index and the files alone, so what was committed is staged again.
     public async Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token)
     {
-        if (await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "HEAD") != undo.Branch
-            || await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "HEAD") != undo.Commit)
-            throw new UndoRefusedException("The branch has moved since this commit, so it was left as it is.");
-        if (await LineAsync(trustedRoot, token, "for-each-ref", "--count=1", "--contains", undo.Commit, "refs/remotes") != null)
-            throw new UndoRefusedException("The commit has already been pushed, so it was left as it is.");
+        await StillUndoableAsync(trustedRoot, undo, token);
         // Git moves the ref only if it still points at the commit.
         await RunAsync(trustedRoot, [], token, undo switch
         {
@@ -43,6 +39,15 @@ public sealed partial class GitWriter
             { Branch: { } branch } => ["update-ref", "-m", "undo commit", branch, undo.Parent!, undo.Commit],
             _ => ["update-ref", "--no-deref", "-m", "undo commit", "HEAD", undo.Parent!, undo.Commit]
         });
+    }
+
+    private async Task StillUndoableAsync(Repository repository, CommitUndo undo, CancellationToken token)
+    {
+        if (await LineAsync(repository, token, "symbolic-ref", "--quiet", "HEAD") != undo.Branch
+            || await LineAsync(repository, token, "rev-parse", "--quiet", "--verify", "HEAD") != undo.Commit)
+            throw new UndoRefusedException("The branch has moved since this commit, so it was left as it is.");
+        if (await LineAsync(repository, token, "for-each-ref", "--count=1", "--contains", undo.Commit, "refs/remotes") != null)
+            throw new UndoRefusedException("The commit has already been pushed, so it was left as it is.");
     }
 
     // What a command that only reads prints, or null when it prints nothing or says there is nothing.

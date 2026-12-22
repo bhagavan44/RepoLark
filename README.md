@@ -94,7 +94,14 @@ Merging, rebasing, checkout, discard and amend are not available yet.
    another page. **Esc** clears the search. **Clear** resets both filters and restores
    the full graph.
    Refresh keeps the filters and reloads the first page.
-   Select a commit to see its full ID and changed files. Merge commits show
+   Select a commit to see its details beside the list: its full ID, and its
+   changed files with the lines added and removed. Opening a file gives its diff
+   the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
+   to the local branch you choose and commits the change there; **Undo** takes it
+   back and switches you back. **Revert** stages the opposite change with Git's
+   message, for you to review and commit. Both need a working tree without
+   uncommitted changes to tracked files. If the change would conflict, nothing is
+   changed. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Filter files by path or change type. Path searches ignore case and include
    both names of a rename. The count covers the entire commit. Opening another
@@ -143,7 +150,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you clone, fetch, pull, push, stage, discard or commit. RepoLark
+a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick or revert. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

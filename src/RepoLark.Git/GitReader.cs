@@ -303,8 +303,28 @@ public sealed class GitReader(string executable) : IRepositoryReader
                 var original = action is 'R' or 'C' ? Next() : null;
                 files.Add(new(Next(), $"{action}.", original));
             }
-            return files;
+            var counts = LineCounts(await RunAsync(root, token, ["diff-tree", "--root", "-r", "--no-commit-id",
+                "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv", .. revisions, "--"]));
+            return files.Select(file => counts.TryGetValue(file.Path, out var count)
+                ? file with { Added = count.Added, Removed = count.Removed } : file).ToArray();
         }, token);
+
+    // "added TAB removed TAB path", or for a rename an empty path and then both names. A binary file has dashes.
+    private static Dictionary<string, (int Added, int Removed)> LineCounts(byte[] output)
+    {
+        var fields = Encoding.UTF8.GetString(output).Split('\0');
+        var counts = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
+        for (var i = 0; i < fields.Length - 1; i++)
+        {
+            var parts = fields[i].Split('\t', 3);
+            if (parts.Length != 3) throw new InvalidDataException();
+            var path = parts[2];
+            if (path.Length == 0 && (i += 2) < fields.Length) path = fields[i];
+            if (int.TryParse(parts[0], out var added) && int.TryParse(parts[1], out var removed))
+                counts[path] = (added, removed);
+        }
+        return counts;
+    }
 
     private static bool IsId(string value) => value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 

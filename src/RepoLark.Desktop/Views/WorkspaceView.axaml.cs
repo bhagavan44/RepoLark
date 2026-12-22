@@ -50,6 +50,9 @@ public partial class WorkspaceView : UserControl
         HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         LocalView.WorkingDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
         HistoryView.Details.CommitDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
+        HistoryView.Details.CopyRequested += async commit => await CopyHashAsync(commit);
+        HistoryView.Details.CherryPickRequested += async (commit, branch) => await CherryPickAsync(commit, branch);
+        HistoryView.Details.RevertRequested += async commit => await RevertAsync(commit);
         HistoryView.Details.FileSelected += async file =>
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
@@ -166,10 +169,10 @@ public partial class WorkspaceView : UserControl
             await LoadAsync(Repository, historyOnly: true);
     }
 
-    private void SetBusy(bool busy)
+    private void SetBusy(bool busy, bool listStays = false)
     {
         if (!busy) LocalView.Model.Busy = false;
-        HistoryView.SetBusy(busy);
+        HistoryView.SetBusy(busy, listStays);
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         Fetch.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
@@ -188,7 +191,7 @@ public partial class WorkspaceView : UserControl
         _requested = repository;
         PendingName.Text = repository.Name;
         Retry.IsVisible = false;
-        SetBusy(true);
+        SetBusy(true, listStays: selected != null || file != null);
         // Reading one file or page leaves the write buttons alone, so they do not blink on every click.
         LocalView.Model.Busy = change == null && file == null && selected == null && !historyOnly;
         var readingHistory = historyOnly;
@@ -242,6 +245,7 @@ public partial class WorkspaceView : UserControl
                 var files = await Reader.CommitFilesAsync(repository, selected, operation.Token, HistoryView.ComparisonBase?.Id);
                 operation.Token.ThrowIfCancellationRequested();
                 HistoryView.ShowCommit(selected, files);
+                details.SetTargets(_refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null);
                 Report(_lastRefresh);
                 return;
             }
@@ -329,9 +333,17 @@ public partial class WorkspaceView : UserControl
                 LocalView.ClearSelection();
                 LocalView.CloseDiff();
             }
-            if (selected != null && !details.IsVisible) HistoryView.History.SelectedIndex = -1;
+            var failed = selected != null && !(details.IsVisible && Equals(details.DataContext, selected));
+            // The list stayed usable, so the selection can have moved on while this was read.
+            var next = selected != null && HistoryView.Unread is { } other && !Equals(other, selected) ? other : null;
+            if (failed && next == null)
+            {
+                details.Hide();
+                HistoryView.History.SelectedIndex = -1;
+            }
             SetBusy(false);
             finished.SetResult();
+            if (next != null) Dispatcher.UIThread.Post(async () => await LoadAsync(repository, selected: next));
             if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
         }
     }
@@ -417,7 +429,7 @@ public partial class WorkspaceView : UserControl
     // Changes the working tree or the index once, then reads the status, since a failed or canceled command can still
     // have changed them. Returns whether it worked.
     private async Task<bool> ChangeAsync(string progress, Func<CancellationToken, Task> write, string failed,
-        string nothing)
+        string nothing, ErrorNote? note = null)
     {
         var open = LocalView.Open;
         if (!await ReadyToWriteAsync()) return false;
@@ -461,16 +473,19 @@ public partial class WorkspaceView : UserControl
         EndWrite();
         if (moved) await LoadAsync(repository);
         if (failure != null)
-            ShowCommitProblem(failure is StaleDiffException ? $"The file changed since its diff was read. {nothing}"
-                : failure is UndoRefusedException ? failure.Message : failed, failure);
+            ShowProblem(note ?? LocalView.CommitProblem, failure is StaleDiffException
+                ? $"The file changed since its diff was read. {nothing}"
+                : failure is RefusedException ? failure.Message : failed, failure);
         Reopen(open);
         return done;
     }
 
-    private void ShowCommitProblem(string text, Exception failure)
+    private void ShowCommitProblem(string text, Exception failure) => ShowProblem(LocalView.CommitProblem, text, failure);
+
+    private static void ShowProblem(ErrorNote note, string text, Exception failure)
     {
-        LocalView.CommitProblem.Text = text;
-        LocalView.CommitProblem.Detail = (failure as GitException)?.Detail;
+        note.Text = text;
+        note.Detail = (failure as GitException)?.Detail;
     }
 
     // Opens the file that was being read.

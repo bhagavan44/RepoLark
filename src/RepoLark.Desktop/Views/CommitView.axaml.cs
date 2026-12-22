@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -11,7 +12,11 @@ public partial class CommitView : UserControl
     public CommitView()
     {
         InitializeComponent();
-        SizeChanged += (_, _) => UpdateReviewLayout();
+        SizeChanged += (_, _) =>
+        {
+            Header.MaxHeight = Math.Max(120, Bounds.Height - 150);
+            UpdateReviewLayout();
+        };
         CommitFiles.FileOpened += entry => FileSelected?.Invoke(entry.File);
         CommitFiles.FileClosed += () =>
         {
@@ -36,6 +41,48 @@ public partial class CommitView : UserControl
     internal string? BaseId { get; private set; }
 
     internal event Action<FileChange>? FileSelected;
+    // A diff opened or closed, so the panel needs more room or less.
+    internal event Action? ReviewChanged;
+
+    // The actions on one commit. Null writes nothing.
+    internal event Action<Commit>? CopyRequested;
+    internal event Action<Commit, string>? CherryPickRequested;
+    internal event Action<Commit>? RevertRequested;
+    internal event Action? CompareRequested;
+
+    private void CompareClicked(object? sender, RoutedEventArgs e) => CompareRequested?.Invoke();
+
+    // The local branches a commit can be copied to, and whether anything can be written at all.
+    internal void SetTargets(IReadOnlyList<string> branches, bool canWrite)
+    {
+        CherryPickButton.IsVisible &= canWrite;
+        RevertButton.IsVisible &= canWrite;
+        var menu = new MenuFlyout();
+        foreach (var branch in branches)
+        {
+            // A TextBlock keeps an underscore in a branch name from becoming an access key.
+            var item = new MenuItem { Header = new TextBlock { Text = branch } };
+            item.Click += (_, _) =>
+            {
+                if (DataContext is Commit commit) CherryPickRequested?.Invoke(commit, branch);
+            };
+            menu.Items.Add(item);
+        }
+        CherryPickButton.Flyout = menu;
+        CherryPickButton.IsEnabled = branches.Count > 0;
+        ToolTip.SetTip(CherryPickButton, branches.Count > 0 ? "Copy this commit onto another branch"
+            : "There is no other local branch");
+    }
+
+    private void CopyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Commit commit) CopyRequested?.Invoke(commit);
+    }
+
+    private void RevertClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Commit commit) RevertRequested?.Invoke(commit);
+    }
 
     internal void Show(Commit commit, IReadOnlyList<FileChange> files, Commit? from, IReadOnlyList<RefChip> refs)
     {
@@ -53,6 +100,9 @@ public partial class CommitView : UserControl
         CommitLabels.ItemsSource = refs;
         CommitLabels.IsVisible = refs.Count > 0;
         ToolTip.SetTip(Attribution, commit.When?.LocalDateTime.ToString("f") ?? commit.Date);
+        Attribution.Text = $"{commit.Author}, {RelativeTime.Format(commit.When, DateTimeOffset.Now) ?? commit.Date} · {commit.ShortId}";
+        // A comparison is of two commits, so there is no one commit to act on.
+        CherryPickButton.IsVisible = RevertButton.IsVisible = from == null;
         var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
         ToolTip.SetTip(Comparison, from == null ? commit.ParentIds : $"From {from.Id}\n{from.Subject}\nTo {commit.Id}");
         Comparison.Text = from != null ? $"{count} · {from.ShortId} → {commit.ShortId}" : commit.Parents.Length switch
@@ -98,6 +148,7 @@ public partial class CommitView : UserControl
         Divider.IsVisible = split;
         CommitFilePanel.IsVisible = split || !CommitDiff.IsVisible;
         CommitDiff.CloseText = split ? "Close diff" : "← Files";
+        ReviewChanged?.Invoke();
     }
 
     private void CloseDiff(object? sender, EventArgs e)

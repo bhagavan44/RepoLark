@@ -6,7 +6,27 @@ namespace RepoLark.Desktop;
 
 public partial class HistoryView : UserControl
 {
-    public HistoryView() => InitializeComponent();
+    private const double PaneWidth = 340;
+
+    public HistoryView()
+    {
+        InitializeComponent();
+        Details.ReviewChanged += FitPanes;
+        Details.CompareRequested += BeginComparison;
+        SizeChanged += (_, _) => FitPanes();
+    }
+
+    // The diff takes the whole view. Otherwise the list and the details sit side by side.
+    private void FitPanes()
+    {
+        var reading = Details.IsVisible && Details.CommitDiff.IsVisible;
+        Browser.IsVisible = !reading;
+        Back.IsVisible = reading;
+        Grid.SetColumn(DetailPane, reading ? 0 : 1);
+        Grid.SetColumnSpan(DetailPane, reading ? 2 : 1);
+        DetailPane.BorderThickness = new(reading ? 0 : 1, 0, 0, 0);
+        DetailPane.Width = reading ? double.NaN : Math.Clamp(Bounds.Width * 0.34, 240, PaneWidth);
+    }
 
     internal Commit? ComparisonBase { get; private set; }
 
@@ -22,7 +42,7 @@ public partial class HistoryView : UserControl
         ResetComparison();
         Problem.Text = null;
         History.SelectedIndex = -1;
-        Browser.IsVisible = true;
+        FitPanes();
         IsVisible = visible;
     }
 
@@ -30,13 +50,19 @@ public partial class HistoryView : UserControl
     {
         Details.Show(commit, files, ComparisonBase, (History.SelectedItem as HistoryRow)?.Refs ?? []);
         ResetComparison();
-        Browser.IsVisible = false;
+        FitPanes();
     }
 
-    internal void SetBusy(bool busy)
+    // The commit whose details are on screen, when the selection has not moved on.
+    internal Commit? Unread => History.SelectedItem is HistoryRow row
+        && !(Details.IsVisible && Equals(Details.DataContext, row.Commit)) ? row.Commit : null;
+
+    // While one commit or file is read, the list stays usable, so the arrow keys keep working.
+    internal void SetBusy(bool busy, bool listStays = false)
     {
-        Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = !busy;
-        Browser.IsEnabled = Back.IsEnabled = CompareFrom.IsEnabled = !busy;
+        Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = Details.Actions.IsEnabled = !busy;
+        Back.IsEnabled = !busy;
+        Browser.IsEnabled = !busy || listStays;
     }
 
     private void ResetComparison()
@@ -53,10 +79,12 @@ public partial class HistoryView : UserControl
         History.Focus();
     }
 
-    private void BeginComparison(object? sender, RoutedEventArgs e)
+    internal Button CompareFrom => Details.CompareFrom;
+
+    private void BeginComparison()
     {
         if (Details.DataContext is not Commit commit) return;
-        BackToHistory(sender, e);
+        BackToHistory(this, new());
         ComparisonBase = commit;
         CompareHint.Text = $"Comparing from {commit.ShortId} · Select a second commit";
         ToolTip.SetTip(CompareHint, $"{commit.Id}\n{commit.Subject}");
