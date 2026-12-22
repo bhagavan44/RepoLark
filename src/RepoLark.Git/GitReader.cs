@@ -78,6 +78,33 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         return root;
     }
 
+    public Task<IReadOnlyList<Commit>> IncomingAsync(Repository trustedRoot, string head, string upstream,
+        CancellationToken token) =>
+        Task.Run<IReadOnlyList<Commit>>(async () =>
+        {
+            var root = ValidateRoot(trustedRoot);
+            if (!IsId(head) || !IsId(upstream)) throw new InvalidDataException();
+            return await LogAsync(root, token, $"--max-count={IRepositoryReader.IncomingLimit}", $"{head}..{upstream}");
+        }, token);
+
+    private async Task<List<Commit>> LogAsync(string root, CancellationToken token, params string[] range)
+    {
+        var output = await RunAsync(root, token, ["--no-pager", "log", "--topo-order", "--no-color",
+            "--no-show-signature", "--no-notes", "--no-patch", "--encoding=UTF-8", "-z",
+            "--format=%H%x00%P%x00%an%x00%as%x00%aI%x00%s", .. range, "--"]);
+        var fields = Encoding.UTF8.GetString(output).Split('\0');
+        if (fields[^1] != "" || (fields.Length - 1) % 6 != 0) throw new InvalidDataException();
+        var commits = new List<Commit>();
+        for (int i = 0; i < fields.Length - 1; i += 6)
+        {
+            token.ThrowIfCancellationRequested();
+            var parents = fields[i + 1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (!IsId(fields[i]) || !parents.All(IsId)) throw new InvalidDataException();
+            commits.Add(new(fields[i], parents, fields[i + 2], fields[i + 3], fields[i + 5]) { When = ParseTime(fields[i + 4]) });
+        }
+        return commits;
+    }
+
     public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token) =>
         Task.Run(async () =>
         {
@@ -88,22 +115,10 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
             if (Encoding.ASCII.GetString(current).Trim() != head)
                 throw new IOException("HEAD changed.");
 
-            var output = await RunAsync(root, token, "--no-pager", "log", "--topo-order", "--no-color",
-                "--no-show-signature", "--no-notes", "--no-patch", "--encoding=UTF-8", "-z",
-                "--format=%H%x00%P%x00%an%x00%as%x00%aI%x00%s", $"--skip={skip}",
-                $"--max-count={HistoryPage.Size + 1}", head, "--");
-            var fields = Encoding.UTF8.GetString(output).Split('\0');
-            if (fields[^1] != "" || (fields.Length - 1) % 6 != 0) throw new InvalidDataException();
-            var commits = new List<Commit>();
-            for (int i = 0; i < fields.Length - 1; i += 6)
-            {
-                token.ThrowIfCancellationRequested();
-                if (commits.Count == HistoryPage.Size) break;
-                var parents = fields[i + 1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (!IsId(fields[i]) || !parents.All(IsId)) throw new InvalidDataException();
-                commits.Add(new(fields[i], parents, fields[i + 2], fields[i + 3], fields[i + 5]) { When = ParseTime(fields[i + 4]) });
-            }
-            return new HistoryPage(commits, fields.Length - 1 > HistoryPage.Size * 6)
+            var commits = await LogAsync(root, token, $"--skip={skip}", $"--max-count={HistoryPage.Size + 1}", head);
+            var more = commits.Count > HistoryPage.Size;
+            if (more) commits.RemoveAt(HistoryPage.Size);
+            return new HistoryPage(commits, more)
             {
                 LabelsById = skip == 0 ? await ReadLabelsAsync(root, token) : null
             };

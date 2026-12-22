@@ -50,6 +50,7 @@ public partial class WorkspaceView
         SyncButton.IsEnabled = _step.Enabled && !IsBusy && Sync() != null;
         SyncButton.Classes.Set("primary", _step.Enabled);
         ToolTip.SetTip(SyncButton, _step.Why);
+        ShowRefusal(status);
     }
 
     private async void FetchNow(object? sender, RoutedEventArgs e) =>
@@ -61,8 +62,8 @@ public partial class WorkspaceView
 
     private async void SyncNow(object? sender, RoutedEventArgs e) => await SyncAsync();
 
-    // Does what the sync button says. Returns whether it worked.
-    private async Task<bool> SyncAsync()
+    // Does what the sync button says. Returns whether it worked. The menu of ways to pull opens at the anchor.
+    private async Task<bool> SyncAsync(Control? anchor = null)
     {
         switch (_step?.Kind)
         {
@@ -82,7 +83,7 @@ public partial class WorkspaceView
                 });
             case SyncKind.Integrate:
                 if (WhenDiverged() is var choice && choice != PullChoice.Ask) return await IntegrateAsync(choice == PullChoice.Rebase);
-                AskHowToPull();
+                AskHowToPull(anchor ?? SyncButton);
                 return false;
             default:
                 return false;
@@ -92,7 +93,7 @@ public partial class WorkspaceView
     // The two ways to bring the branches together, for a user who has not picked one in Settings.
     internal MenuFlyout? PullMenu { get; private set; }
 
-    private void AskHowToPull()
+    private void AskHowToPull(Control anchor)
     {
         MenuItem Item(string header, bool rebase)
         {
@@ -104,7 +105,7 @@ public partial class WorkspaceView
         PullMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         PullMenu.Items.Add(Item("Merge their commits into mine, then push", rebase: false));
         PullMenu.Items.Add(Item("Rebase my commits on top of theirs, then push", rebase: true));
-        PullMenu.ShowAt(SyncButton);
+        PullMenu.ShowAt(anchor);
     }
 
     // Fetches, merges or rebases, and pushes the result. Conflicts stop it before the push.
@@ -182,6 +183,8 @@ public partial class WorkspaceView
                 failure = ex;
                 if (ex is SyncException { Kind: SyncFailure.SignIn } && Item != null) Item.SignInNeeded = true;
             }
+            if (failure is SyncException { Kind: SyncFailure.Refused } refused)
+                await NoteRefusalAsync(sync, repository, refused.Detail ?? "", progress, operation.Token);
             EndWrite();
         }
 
@@ -193,8 +196,9 @@ public partial class WorkspaceView
             Report(done == null ? $"Canceled. {_lastRefresh}" : $"{done}. {_lastRefresh}");
             return done != null;
         }
-        Problem.Text = failure is SyncException { Kind: SyncFailure.Refused } ? "The push was refused. Nothing was lost."
-            : failure is SyncException sorted && sorted.Kind != SyncFailure.Other ? $"{failed} {sorted.Message}"
+        // A refused push has its own notice.
+        if (failure is SyncException { Kind: SyncFailure.Refused }) return false;
+        Problem.Text = failure is SyncException sorted && sorted.Kind != SyncFailure.Other ? $"{failed} {sorted.Message}"
             : failure is GitException ? failed : $"{failed} {failure.Message}";
         Problem.Detail = (failure as GitException)?.Detail;
         return false;

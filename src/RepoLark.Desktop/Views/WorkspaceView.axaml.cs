@@ -34,9 +34,11 @@ public partial class WorkspaceView : UserControl
         Branches.DataContext = Stashes.DataContext = _refs;
         // The header note takes its height from the view below, so it shows three to eight lines of Git's message.
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
+        SizeChanged += (_, _) => Refused.Fit(Bounds.Height);
         Branches.SwitchRequested += async name => await SwitchAsync(name);
         Branches.CleanupRequested += async () => await DeleteMergedAsync();
         WireConflicts();
+        WireRefusal();
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
@@ -180,6 +182,7 @@ public partial class WorkspaceView : UserControl
         _refs.CanAct = !busy && Writer != null;
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
+        Refused.Ready = !busy;
         Fetch.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -291,8 +294,10 @@ public partial class WorkspaceView : UserControl
             {
                 Watch(repository);
                 HideBar();
+                ForgetRefusal();
             }
             _currentBranch = refs.CurrentBranch;
+            _defaultBranch = branches.Base?["refs/remotes/".Length..];
             Project.Text = repository.Name;
             RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
             ShowFiles(status, reset);

@@ -49,6 +49,15 @@ available yet.
    tree without uncommitted changes to tracked files. The counts are as of the
    last fetch. Hover over **Changes** for the totals, including untracked files
    and conflicts.
+
+   When the remote refuses a push, a notice under the header says so, shows Git's
+   message and stays until you deal with it. If the remote has commits you do not,
+   which RepoLark fetches to find out, **See the commits** lists them and **Pull,
+   then push again** brings them in first. With **Settings > Safety > Allow
+   replacing commits on the remote** set to **Ask each time**, **Replace commits**
+   overwrites them with yours instead: it lists what will be removed, stops if
+   anything new has arrived since, never touches the remote's default branch and
+   keeps the removed commits on this computer under `refs/repolark/replaced`.
 4. Select **Changes** for one list of changed files. A file's check box shows what
    is in the index: ticked when all of it is staged, a dash when part of it is, and
    empty when none is. The line above the list counts the staged files. Type part
@@ -172,7 +181,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, or switch or delete branches. RepoLark
+a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or switch or delete branches. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

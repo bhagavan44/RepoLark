@@ -76,6 +76,9 @@ public interface IRepositoryReader
     Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
         string? baseId = null);
     Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token);
+    // The commits reachable from upstream and not from head, newest first, up to IncomingLimit.
+    Task<IReadOnlyList<Commit>> IncomingAsync(Repository trustedRoot, string head, string upstream, CancellationToken token);
+    const int IncomingLimit = 100;
     Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token);
     // Null when nothing is stopped part way and no file has a conflict.
     Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token);
@@ -96,7 +99,8 @@ public interface IRepositoryWriter
     // when the branch has moved or the commit was pushed.
     Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token);
     // Switches to the local branch and commits a copy of the commit there. Throws RefusedException, and leaves
-    // the repository as it was, when the tree is not clean, the change conflicts or the branch has it already.
+    // the repository as it was, when the tree is not clean or the branch has it already. Throws ConflictsException,
+    // and leaves the conflicts to be resolved, when the change conflicts.
     Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token);
     Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token);
     // Stages the opposite of the commit on the current branch, to be reviewed and committed.

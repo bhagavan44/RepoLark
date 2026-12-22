@@ -118,7 +118,9 @@ public class CommitTests
             if (refused)
             {
                 Assert.Equal("Committed 1 file to feat/small-windows, but did not push.", workspace.BarText.Text);
-                Assert.Equal("The push was refused. Nothing was lost.", workspace.Problem.Text);
+                Assert.Equal("origin refused the push", workspace.Refused.Title.Text);
+                Assert.True(workspace.Refused.IsVisible);
+                Assert.Null(workspace.Problem.Text);
                 Assert.True(workspace.BarAction.IsVisible);
             }
             else

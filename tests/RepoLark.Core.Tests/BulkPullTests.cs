@@ -66,6 +66,8 @@ public class BulkPullTests
 
         public Task<bool?> IntegrateAsync(Repository trustedRoot, PullState state, bool rebase, CancellationToken token) =>
             throw new NotSupportedException();
+        public Task<bool> ReplaceAsync(Repository r, PullState s, bool i, IProgress<string>? p, CancellationToken t) =>
+            throw new NotSupportedException();
         public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
         public Task PublishAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
         public Task CheckSignInAsync(Repository r, CancellationToken t) => throw new NotSupportedException();

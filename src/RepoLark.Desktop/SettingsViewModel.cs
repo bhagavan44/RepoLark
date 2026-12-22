@@ -206,6 +206,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly Dictionary<string, IReadOnlyList<SettingGroup>> _fixed = [];
     private readonly ChoiceRow _startup;
     private readonly SettingGroup _discarding;
+    private readonly SettingGroup _pushing;
     private Action? _undo;
 
     public SettingsViewModel(ShellViewModel shell, bool mac)
@@ -271,6 +272,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
             new FlagRow(_state, "Also ask before discarding", s => s.AskBeforeDiscarding,
                 (s, v) => s with { AskBeforeDiscarding = v })
         ], "A copy is saved on this computer before anything is discarded.");
+        _pushing = new("Pushing",
+        [
+            new ChoiceRow(_state, "Allow replacing commits on the remote", ["Never", "Ask each time"],
+                s => s.AskToReplaceCommits ? 1 : 0, (s, i) => s with { AskToReplaceCommits = i == 1 })
+        ], "Never on the default branch. RepoLark lists the commits before it replaces them.");
         CreateGitRows();
         _addHost = new(AddHost);
         Sections = new[] { "General", "Appearance", "Git", "Hosts", "Safety", "Shortcuts", "About" }
@@ -279,7 +285,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 "General" => GeneralGroups(),
                 "Git" => GitGroups(),
                 "Hosts" => HostGroups(),
-                "Safety" => [.. Trusted(), _discarding],
+                "Safety" => [.. Trusted(), _discarding, _pushing],
                 _ => _fixed[name]
             })).ToArray();
         Section = Sections[0];
@@ -293,7 +299,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 hosts = _state.Settings.Hosts;
                 ShowGroups();
             }
-            foreach (var row in _fixed.Values.SelectMany(groups => groups).Append(_discarding).SelectMany(group => group.Rows)
+            foreach (var row in _fixed.Values.SelectMany(groups => groups).Append(_discarding).Append(_pushing).SelectMany(group => group.Rows)
                          .Append(_startup)) row.Refresh();
             if (cloneFolder != _state.Settings.CloneFolder)
             {

@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.RefusedPushView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                 AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+      <Border x:Name="Said" Background="{DynamicResource Bg}" CornerRadius="8" Padding="12,8">
+        <ScrollViewer x:Name="MessageScroll" MaxHeight="60">
+          <SelectableTextBlock x:Name="Message" FontSize="12" LineHeight="15" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                               AutomationProperties.Name="Message from Git" />
+        </ScrollViewer>
+      </Border>
+      <TextBlock x:Name="Question" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="False" />
+      <ScrollViewer x:Name="List" MaxHeight="110" IsVisible="False">
+        <ItemsControl x:Name="Commits" AutomationProperties.Name="Commits on the remote">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:IncomingRow">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinHeight="22" Background="Transparent"
+                    ToolTip.Tip="{Binding Subject}">
+                <TextBlock Text="{Binding Id}" Foreground="{DynamicResource Faint}" FontFeatures="+tnum"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Subject}" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding By}" FontSize="12" Foreground="{DynamicResource Muted}"
+                           VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel x:Name="Buttons" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Pull" Classes="primary" Content="Pull, then push again" Click="PullClicked" />
+        <Button x:Name="See" Click="SeeClicked" />
+        <Button x:Name="Replace" Classes="danger" Click="ReplaceClicked" />
+        <Button x:Name="Confirm" Classes="danger" IsVisible="False" Click="ConfirmClicked" />
+        <Button x:Name="Cancel" Content="Cancel" IsVisible="False" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

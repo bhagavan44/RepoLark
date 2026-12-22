@@ -2423,6 +2423,11 @@ public class WindowTests
         // How many parents the first commit has.
         public int Lanes { get; set; } = 1;
 
+        public IReadOnlyList<Commit> Incoming { get; set; } = [];
+
+        public Task<IReadOnlyList<Commit>> IncomingAsync(Repository trustedRoot, string head, string upstream,
+            CancellationToken token) => Task.FromResult(Incoming);
+
         public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token)
         {
             HistoryCalls++;

@@ -252,6 +252,8 @@ public class AppStateTests
         public Task<string> CommitDiffAsync(Repository r, Commit c, FileChange f, CancellationToken t, string? b = null, bool i = false) => throw new NotSupportedException();
         public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository r, Commit c, CancellationToken t, string? b = null) => throw new NotSupportedException();
         public Task<HistoryPage> HistoryAsync(Repository r, string h, int s, CancellationToken t) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Commit>> IncomingAsync(Repository r, string h, string u, CancellationToken t) =>
+            throw new NotSupportedException();
         public Task<RepositoryStatus> ReadAsync(Repository r, CancellationToken t) => throw new NotSupportedException();
     }
 }

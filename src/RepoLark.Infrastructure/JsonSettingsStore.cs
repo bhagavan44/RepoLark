@@ -82,7 +82,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         var found = values.Select(pair => pair.Key).Where(known.ContainsKey).ToArray();
         if (found.Length == 0) throw new InvalidDataException("The file holds no RepoLark settings.");
         foreach (var key in found) known[key] = values[key]?.DeepClone();
-        var imported = Parse(known) with { GitPath = current.GitPath, CloneFolder = current.CloneFolder };
+        var imported = Parse(known) with { GitPath = current.GitPath, CloneFolder = current.CloneFolder,
+            AskToReplaceCommits = current.AskToReplaceCommits };
         var written = new JsonObject();
         Set(written, imported);
         // A value that did not survive reading is one this version cannot use.
@@ -96,7 +97,9 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     {
         var values = File.Exists(file) ? Read(file) : new();
         Set(values, settings);
-        // Only here: exports and imports never carry a program to run, or a folder on this computer.
+        // Only here: exports and imports never carry a program to run, a folder on this computer, or leave to
+        // overwrite work on a remote.
+        values[nameof(AppSettings.AskToReplaceCommits)] = settings.AskToReplaceCommits;
         values[nameof(AppSettings.GitPath)] = settings.GitPath;
         values[nameof(AppSettings.CloneFolder)] = settings.CloneFolder;
         JsonFile.Replace(file, Encoding.UTF8.GetBytes(values.ToJsonString(Indented)));
@@ -142,6 +145,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             CommitTitles = Choice(values, nameof(AppSettings.CommitTitles), defaults.CommitTitles),
             Hosts = Hosts(values),
             WhenDiverged = Choice(values, nameof(AppSettings.WhenDiverged), defaults.WhenDiverged),
+            AskToReplaceCommits = Flag(values, nameof(AppSettings.AskToReplaceCommits), defaults.AskToReplaceCommits),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
             GitPath = FullPath(values, nameof(AppSettings.GitPath)),
             CloneFolder = FullPath(values, nameof(AppSettings.CloneFolder))
