@@ -1,0 +1,52 @@
+namespace RepoLark.Core;
+
+public enum SyncFailure { SignIn, Refused, Offline, Other }
+
+// A network command that failed, sorted by what the user can do about it.
+public sealed class SyncException(SyncFailure kind, string detail) : GitException(Describe(kind), detail)
+{
+    public SyncFailure Kind { get; } = kind;
+
+    private static string Describe(SyncFailure kind) => kind switch
+    {
+        SyncFailure.SignIn => "Sign-in is needed.",
+        SyncFailure.Refused => "The remote refused the push.",
+        SyncFailure.Offline => "The remote cannot be reached.",
+        _ => "Git command failed."
+    };
+}
+
+// PruneSkipped says the remote's settings would have let pruning delete something other than
+// remote-tracking branches, so nothing was pruned.
+public sealed record FetchResult(string Remote, bool PruneSkipped);
+
+// What decides whether a repository can be fast-forwarded. Counts use the tracking branch, as last fetched.
+public sealed record PullState(string? Branch, string? Head, string? Remote)
+{
+    public bool HasUpstream { get; init; }
+    // The upstream is another local branch, so there is nothing to fetch.
+    public bool LocalUpstream { get; init; }
+    // The commit the upstream points to. Null when that branch is gone.
+    public string? UpstreamHead { get; init; }
+    // Uncommitted changes to tracked files. Untracked files do not count: Git refuses to overwrite them.
+    public bool Dirty { get; init; }
+    // A merge, rebase, cherry-pick or revert is waiting to be finished.
+    public bool InProgress { get; init; }
+    public int Ahead { get; init; }
+    public int Behind { get; init; }
+}
+
+public interface IRemoteSync
+{
+    // Interactive lets a credential window appear. Background and bulk work leaves it off.
+    Task<FetchResult> FetchAsync(Repository trustedRoot, bool prune, bool interactive, IProgress<string>? progress,
+        CancellationToken token);
+    Task<PullState> ReadPullStateAsync(Repository trustedRoot, CancellationToken token);
+    // Moves the branch forward to what the state saw, and returns how many commits arrived. Returns null,
+    // having changed nothing, when the repository no longer matches the state. Once started it is not stopped.
+    Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, CancellationToken token);
+    // Pushes the current branch to its upstream. Never forces.
+    Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
+    // The folder must not exist yet. A clone that fails or is stopped leaves nothing behind.
+    Task CloneAsync(string url, string folder, bool interactive, IProgress<string>? progress, CancellationToken token);
+}
