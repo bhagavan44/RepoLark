@@ -4,6 +4,25 @@ public enum ThemePreference { System, Light, Dark }
 
 public enum StartupView { RestoreTabs, AllRepositories }
 
+public enum HostType { GitHub, GitLab, AzureDevOps, Bitbucket, Other }
+
+// A host the user added or typed. A null type is still to be chosen.
+public sealed record HostSetting(string Address, HostType? Type);
+
+// Equal when the entries are, so two readings of the same settings are equal.
+public sealed class HostList(IEnumerable<HostSetting>? hosts = null) : IReadOnlyList<HostSetting>, IEquatable<HostList>
+{
+    private readonly HostSetting[] _hosts = hosts?.ToArray() ?? [];
+
+    public int Count => _hosts.Length;
+    public HostSetting this[int index] => _hosts[index];
+    public IEnumerator<HostSetting> GetEnumerator() => ((IEnumerable<HostSetting>)_hosts).GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _hosts.GetEnumerator();
+    public bool Equals(HostList? other) => other != null && _hosts.SequenceEqual(other._hosts);
+    public override bool Equals(object? obj) => Equals(obj as HostList);
+    public override int GetHashCode() => _hosts.Length;
+}
+
 // The user's preferences. Trust, tabs and the repository list are in WorkspaceState.
 public sealed record AppSettings
 {
@@ -19,6 +38,10 @@ public sealed record AppSettings
     public int InterfaceSize { get; init; } = 100;
     public int CodeTextSize { get; init; } = 12;
     public int TabWidth { get; init; } = 4;
+    public HostList Hosts { get; init; } = new();
+    // The Git program the user chose. Null means the one found on this computer.
+    // It is a program to run, so it is never exported or imported.
+    public string? GitPath { get; init; }
 }
 
 public interface ISettingsStore

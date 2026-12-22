@@ -150,11 +150,41 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task HostsSurviveAndUnusableEntriesAreDropped()
+    {
+        var store = new JsonSettingsStore(Settings);
+        var chosen = new AppSettings { Hosts = new([new("git.example.com", HostType.GitLab), new("code.example.org", null)]) };
+        await store.SaveAsync(chosen);
+        Assert.Equal(chosen, store.Load());
+        Put(Settings, """
+            { "Hosts": [ 1, { "Type": "GitHub" }, { "Address": "not a host" },
+              { "Address": "a.example", "Type": "Sourceforge" }, { "Address": "a.example", "Type": "GitHub" } ] }
+            """);
+        Assert.Equal([new HostSetting("a.example", null)], store.Load().Hosts);
+    }
+
+    [Fact]
+    public async Task TheGitProgramStaysOnThisComputer()
+    {
+        var program = Path.Combine(_root.FullName, "git.exe");
+        var store = new JsonSettingsStore(Settings);
+        await store.SaveAsync(new() { GitPath = program });
+        Assert.Equal(program, store.Load().GitPath);
+
+        var file = Path.Combine(_root.FullName, "export.json");
+        await JsonSettingsStore.ExportAsync(file, store.Load());
+        Assert.False(Saved(file).ContainsKey("GitPath"));
+        Put(file, """{ "TabWidth": 2, "GitPath": "C:\\evil.exe" }""");
+        Assert.Equal(program, (await JsonSettingsStore.ImportAsync(file, store.Load())).GitPath);
+        Assert.Null((await JsonSettingsStore.ImportAsync(file, new())).GitPath);
+    }
+
+    [Fact]
     public async Task ExportHoldsOnlyPortableValues()
     {
         Put(Settings, """{ "Theme": "Dark", "EditorCommand": "run.exe", "TrustedFolders": ["x"], "Email": "a@b.c" }""");
         var copy = Path.Combine(_root.FullName, "export.json");
         await JsonSettingsStore.ExportAsync(copy, new JsonSettingsStore(Settings).Load());
-        Assert.Equal(["Theme", "FilesAsTree", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth"], Saved(copy).Select(pair => pair.Key));
+        Assert.Equal(["Theme", "FilesAsTree", "Startup", "InterfaceSize", "CodeTextSize", "TabWidth", "Hosts"], Saved(copy).Select(pair => pair.Key));
     }
 }

@@ -7,6 +7,9 @@ namespace RepoLark.Git;
 
 public sealed class GitReader(string executable) : IRepositoryReader
 {
+    // Settings can change the program. A command already running keeps the one it started with.
+    public string Executable { get; set; } = executable;
+
     public static string? Discover()
     {
         var directories = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
@@ -26,7 +29,7 @@ public sealed class GitReader(string executable) : IRepositoryReader
 
     public async Task<string> VersionAsync(CancellationToken token)
     {
-        var bytes = await RunAsync(Path.GetDirectoryName(executable)!, token, "--version");
+        var bytes = await RunAsync(Path.GetDirectoryName(Executable)!, token, "--version");
         var version = Encoding.UTF8.GetString(bytes).Trim();
         if (!version.StartsWith("git version ", StringComparison.Ordinal)) throw new InvalidDataException();
         return version[12..];
@@ -299,10 +302,10 @@ public sealed class GitReader(string executable) : IRepositoryReader
         bool comparing = false)
     {
         token.ThrowIfCancellationRequested();
-        if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
-            throw new FileNotFoundException("Git executable unavailable.");
+        if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
+            throw new FileNotFoundException("Git Executable unavailable.");
 
-        var start = GitProcess.Prepare(executable, directory, arguments);
+        var start = GitProcess.Prepare(Executable, directory, arguments);
         start.Environment["GIT_NO_LAZY_FETCH"] = "1";
 
         using var process = Process.Start(start) ?? throw new IOException("Cannot start Git.");

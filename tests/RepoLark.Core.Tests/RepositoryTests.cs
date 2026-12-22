@@ -64,4 +64,22 @@ public class RepositoryTests
         Assert.Equal("Unmerged", new FileChange("a.txt", "UU").UnstagedAction);
         Assert.False(new FileChange("a.txt", "M.").Untracked);
     }
+
+    [Fact]
+    public void TheUsersHostTypeWins()
+    {
+        HostSetting[] own = [new("git.example.com", HostType.AzureDevOps), new("github.example.com", HostType.Other)];
+        Assert.Equal("Azure DevOps", RemoteHost.Describe("git.example.com", own));
+        Assert.Equal("GitHub", RemoteHost.Describe("github.example.com", own));
+        Assert.Equal("Bitbucket", RemoteHost.Describe("bitbucket.org"));
+        Assert.Equal("code.example.org", RemoteHost.Describe("code.example.org", own));
+    }
+
+    [Theory]
+    [InlineData(" Git.Example.com ", "git.example.com")]
+    [InlineData("https://user:token@git.example.com/a/b.git", "git.example.com")]
+    [InlineData("git@git.example.com:a/b.git", "git.example.com")]
+    [InlineData("not a host", null)]
+    [InlineData("", null)]
+    public void ReadsAHostAsTyped(string address, string? host) => Assert.Equal(host, RemoteHost.FromAddress(address));
 }

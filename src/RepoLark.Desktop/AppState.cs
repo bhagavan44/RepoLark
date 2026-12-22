@@ -89,10 +89,20 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 
     private static string JoinFilled(string separator, params string[] parts) => string.Join(separator, parts.Where(p => p.Length > 0));
 
-    public void Apply(RepositorySummary summary)
+    // The address of the remote's host, or null for none. The label for it follows the user's host types.
+    public string? Host { get; private set; }
+    private bool _read;
+
+    public void Describe(IReadOnlyList<HostSetting>? hosts)
+    {
+        if (_read) Remote = RemoteHost.Describe(Host, hosts);
+    }
+
+    public void Apply(RepositorySummary summary, IReadOnlyList<HostSetting>? hosts = null)
     {
         Status = summary.Status;
-        Remote = RemoteHost.Describe(summary.RemoteHost);
+        (Host, _read) = (summary.RemoteHost, true);
+        Describe(hosts);
         LastCommit = summary.LastCommit;
         UpdateAge();
         Problem = null;
@@ -209,7 +219,7 @@ internal sealed class AppState
             await slots.WaitAsync(token);
             try
             {
-                item.Apply(await reader.SummaryAsync(item.Repository, token));
+                item.Apply(await reader.SummaryAsync(item.Repository, token), _settings.Hosts);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
             {
@@ -227,6 +237,7 @@ internal sealed class AppState
     {
         if (settings == _settings) return;
         _settings = settings;
+        foreach (var item in Repositories) item.Describe(settings.Hosts);
         SettingsChanged?.Invoke();
         if (_settingsStore == null) return;
         try

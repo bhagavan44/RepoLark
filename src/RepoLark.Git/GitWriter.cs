@@ -6,6 +6,9 @@ namespace RepoLark.Git;
 
 public sealed class GitWriter(string executable) : IRepositoryWriter
 {
+    // Settings can change the program. A command already running keeps the one it started with.
+    public string Executable { get; set; } = executable;
+
     // A hook can leave a process running that still holds Git's pipes. Its output is not worth waiting for.
     private static readonly TimeSpan Drain = TimeSpan.FromSeconds(2);
 
@@ -46,10 +49,10 @@ public sealed class GitWriter(string executable) : IRepositoryWriter
             var root = repository.RootPath;
             if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
                 throw new DirectoryNotFoundException("Select a Git working tree root.");
-            if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
-                throw new FileNotFoundException("Git executable unavailable.");
+            if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
+                throw new FileNotFoundException("Git Executable unavailable.");
 
-            using var process = Process.Start(GitProcess.Prepare(executable, root, arguments))
+            using var process = Process.Start(GitProcess.Prepare(Executable, root, arguments))
                 ?? throw new IOException("Cannot start Git.");
             using var registration = token.Register(() => GitProcess.Stop(process));
             var errors = GitMessage.ReadAsync(process.StandardError.BaseStream);

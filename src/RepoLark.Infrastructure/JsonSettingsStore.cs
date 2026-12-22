@@ -82,7 +82,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         var found = values.Select(pair => pair.Key).Where(known.ContainsKey).ToArray();
         if (found.Length == 0) throw new InvalidDataException("The file holds no RepoLark settings.");
         foreach (var key in found) known[key] = values[key]?.DeepClone();
-        var imported = Parse(known);
+        var imported = Parse(known) with { GitPath = current.GitPath };
         var written = new JsonObject();
         Set(written, imported);
         // A value that did not survive reading is one this version cannot use.
@@ -96,6 +96,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     {
         var values = File.Exists(file) ? Read(file) : new();
         Set(values, settings);
+        // Only here: exports and imports never carry a program to run.
+        values[nameof(AppSettings.GitPath)] = settings.GitPath;
         JsonFile.Replace(file, Encoding.UTF8.GetBytes(values.ToJsonString(Indented)));
     }
 
@@ -129,7 +131,10 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             Startup = Choice(values, nameof(AppSettings.Startup), defaults.Startup),
             InterfaceSize = Number(values, nameof(AppSettings.InterfaceSize), AppSettings.InterfaceSizes, defaults.InterfaceSize),
             CodeTextSize = Number(values, nameof(AppSettings.CodeTextSize), AppSettings.CodeTextSizes, defaults.CodeTextSize),
-            TabWidth = Number(values, nameof(AppSettings.TabWidth), AppSettings.TabWidths, defaults.TabWidth)
+            TabWidth = Number(values, nameof(AppSettings.TabWidth), AppSettings.TabWidths, defaults.TabWidth),
+            Hosts = Hosts(values),
+            GitPath = values[nameof(AppSettings.GitPath)] is JsonValue git && git.TryGetValue(out string? path)
+                && Path.IsPathFullyQualified(path) ? path : null
         };
     }
 
@@ -141,7 +146,20 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         values[nameof(AppSettings.InterfaceSize)] = settings.InterfaceSize;
         values[nameof(AppSettings.CodeTextSize)] = settings.CodeTextSize;
         values[nameof(AppSettings.TabWidth)] = settings.TabWidth;
+        values[nameof(AppSettings.Hosts)] = new JsonArray(settings.Hosts.Select(host =>
+            (JsonNode)new JsonObject { ["Address"] = host.Address, ["Type"] = host.Type?.ToString() }).ToArray());
     }
+
+    // An entry without a usable address is left out, and an unknown type is still to be chosen.
+    private static HostList Hosts(JsonObject values) => new(
+        (values[nameof(AppSettings.Hosts)] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(entry => entry["Address"] is JsonValue value && value.TryGetValue(out string? address)
+                ? new HostSetting(address, entry["Type"] is JsonValue type && type.TryGetValue(out string? name)
+                    && Enum.GetNames<HostType>().Contains(name) ? Enum.Parse<HostType>(name) : null)
+                : null)
+            .OfType<HostSetting>()
+            .Where(host => RemoteHost.FromAddress(host.Address) == host.Address)
+            .DistinctBy(host => host.Address));
 
     // Names only: Enum.TryParse would also accept numbers.
     private static T Choice<T>(JsonObject values, string key, T fallback) where T : struct, Enum =>
