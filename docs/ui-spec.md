@@ -93,12 +93,13 @@ Minimum window size: 960 × 600. Body below ~900 px wide: the sidebar collapses 
   - Header (padding 16/20): repo name + path, branch picker button, Fetch, Pull (shows ↓n when behind), Push (shows ↑n when ahead; becomes the Accent primary button only when ahead > 0).
   - View switcher: Changes (with count pill) / History / Branches / Stashes. 44 high, active one has a 2px `Accent` underline.
   - **Changes view:** left column 320 min (Staged list, Unstaged list, commit box pinned to the bottom); right column is the diff.
-    - File row: 36 high, status badge (M / A / D in a 18px outlined square, colored by kind, with a tooltip "Modified" etc.), file name, folder in `Faint`.
+    - File row: 28 high in the Changes view and 36 in a commit, status badge (M / A / D in a 15px outlined square, colored by kind, with a tooltip "Modified" etc.), file name, folder in `Faint`.
     - "Unstage all" / "Stage all" links per section.
+    - A "Tree view" toggle beside the filter lists files under their folders. Commit details have the same toggle. The choice is shared by both and remembered; the flat list is the default. Folders come first and start open, and a folder holding only another folder shares its line.
     - Commit box: Summary (required), Description (multi-line), button "Commit n files to <branch>" (disabled, text "Stage files to commit", when nothing is staged).
     - Diff: header with path, +n −n, Stage/Unstage and Discard buttons; body with old/new line numbers (44 wide each), sign column, code. Horizontal scroll, no wrapping.
   - **History view:** table with Message (with ref chips like `HEAD`, `origin/dev`, `v2.3.0`), Author, Commit (short hash), When.
-  - **Branches view:** list of local branches, current one marked "Current", others get "Checkout".
+  - **Branches view:** one tree with Local, Remotes, Tags and Submodules sections. Branch names with `/` group into folders, folders first. Folders start closed, except those leading to the current branch. The current local branch is marked "Current", other local branches get "Checkout".
   - **Stashes view:** list; empty state "No stashes in this repository."
   - No tab open: centered "No repository open" with an "All repositories" button.
 

@@ -1,3 +1,4 @@
+using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RepoLark.Core;
@@ -26,13 +27,30 @@ internal sealed record ChangeEntry(FileChange File, bool Staged)
 
     public string Kind => IsConflict ? "Conflict" : Action;
     public string Description => $"{Kind}: {File.DisplayPath}";
-    public string Folder => File.OriginalPath == null ? File.PathContext.TrimEnd('/') : File.PathContext;
+    // In a tree the folder lines say where a file is, so the row only adds where it was renamed from.
+    public bool InTree { get; init; }
+    public int Depth { get; init; }
+    public Thickness Indent => new(Depth * FolderRow.Step, 0, 0, 0);
+    public string Folder => InTree ? File.OriginalPath == null ? "" : $"(from {File.OriginalPath})"
+        : File.OriginalPath == null ? File.PathContext.TrimEnd('/') : File.PathContext;
 }
 
 internal sealed partial class WorkingChangesViewModel : ObservableObject
 {
+    private readonly HashSet<string> _closedStaged = [];
+    private readonly HashSet<string> _closedUnstaged = [];
     private IReadOnlyList<FileChange> _files = [];
     private string? _branch;
+
+    // Shows the files under their folders instead of as a flat list.
+    [ObservableProperty]
+    public partial bool AsTree { get; set; }
+
+    [ObservableProperty]
+    public partial FileRows UnstagedRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial FileRows StagedRows { get; private set; } = [];
 
     [ObservableProperty]
     public partial string? Query { get; set; }
@@ -66,7 +84,12 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     // The branch is null while HEAD is detached and before the first commit.
     public void Update(IReadOnlyList<FileChange> files, string? branch, bool reset)
     {
-        if (reset) Clear();
+        if (reset)
+        {
+            _closedStaged.Clear();
+            _closedUnstaged.Clear();
+            Clear();
+        }
         _files = files;
         _branch = branch;
         ApplyFilter();
@@ -82,6 +105,7 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     }
 
     partial void OnShowUntrackedChanged(bool value) => ApplyFilter();
+    partial void OnAsTreeChanged(bool value) => ApplyFilter();
 
     private bool Matches(FileChange file) => string.IsNullOrEmpty(Query) ||
         file.Path.Contains(Query, StringComparison.OrdinalIgnoreCase) ||
@@ -98,6 +122,10 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
         Unstaged = allUnstaged.Where(f => (ShowUntracked || !f.Untracked) && Matches(f))
             .Select(f => new ChangeEntry(f, false)).ToArray();
         Staged = allStaged.Where(Matches).Select(f => new ChangeEntry(f, true)).ToArray();
+        // A search shows every match, whatever folders were closed, and leaves them closed for later.
+        var searching = !string.IsNullOrEmpty(Query);
+        UnstagedRows = FileRows.Create(Unstaged, AsTree, searching ? new HashSet<string>() : _closedUnstaged);
+        StagedRows = FileRows.Create(Staged, AsTree, searching ? new HashSet<string>() : _closedStaged);
         UnstagedCount = Count(Unstaged.Count, allUnstaged.Length - hidden);
         StagedCount = Count(Staged.Count, allStaged.Length);
         UnstagedEmpty = Empty(Unstaged.Count, allUnstaged.Length - hidden, "No unstaged changes.");

@@ -138,7 +138,7 @@ public sealed class GitReader(string executable) : IRepositoryReader
         Task.Run(async () =>
         {
             var root = ValidateRoot(trustedRoot);
-            if (file.Untracked) return "";
+            if (file.Untracked) return await NewFileDiffAsync(root, file.Path, token);
             string[] paths = staged && file.OriginalPath != null ? [file.OriginalPath, file.Path] : [file.Path];
             var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
                 ["--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "diff",
@@ -146,6 +146,17 @@ public sealed class GitReader(string executable) : IRepositoryReader
                  "--", .. paths]);
             return Encoding.UTF8.GetString(output);
         }, token);
+
+    // Git has no diff for an untracked file, so compare it with nothing. Git does the reading, which shows a
+    // symlink's target rather than following it out of the repository.
+    private async Task<string> NewFileDiffAsync(string root, string path, CancellationToken token)
+    {
+        if (path.EndsWith('/')) return ""; // A nested repository is listed as a folder.
+        var output = await RunLimitedAsync(root, token, 2 * 1024 * 1024,
+            ["--no-optional-locks", "-c", "core.fsmonitor=false", "diff", "--no-index", "-p", "--no-color",
+             "--no-ext-diff", "--no-textconv", "--", "/dev/null", path == "-" ? "./-" : path], comparing: true);
+        return Encoding.UTF8.GetString(output);
+    }
 
     public Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token) =>
         Task.Run(async () =>
@@ -284,7 +295,9 @@ public sealed class GitReader(string executable) : IRepositoryReader
     private Task<byte[]> RunAsync(string directory, CancellationToken token, params string[] arguments) =>
         RunLimitedAsync(directory, token, 16 * 1024 * 1024, arguments);
 
-    private async Task<byte[]> RunLimitedAsync(string directory, CancellationToken token, int limit, string[] arguments)
+    // When comparing, Git exits with 1 to say the two sides differ. A failure also exits with 1, but prints nothing.
+    private async Task<byte[]> RunLimitedAsync(string directory, CancellationToken token, int limit, string[] arguments,
+        bool comparing = false)
     {
         token.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
@@ -332,7 +345,8 @@ public sealed class GitReader(string executable) : IRepositoryReader
         }
         await Task.WhenAll(errors, process.WaitForExitAsync());
         token.ThrowIfCancellationRequested();
-        if (process.ExitCode != 0) throw new GitException("Git command failed.", await errors);
+        var differs = comparing && process.ExitCode == 1 && output.Length > 0;
+        if (process.ExitCode != 0 && !differs) throw new GitException("Git command failed.", await errors);
         return output.ToArray();
     }
 }

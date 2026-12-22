@@ -518,9 +518,9 @@ public class WindowTests
             await WaitForWorkingDiff(window);
             Assert.Equal("icons/leaf.svg", window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffPath.Text);
             Assert.Equal(-1, window.ActiveView!.Workspace.LocalView.Staged.SelectedIndex);
-            Assert.True(window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.IsVisible);
-            Assert.Contains("not tracking", window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.Text);
-            Assert.Equal(2, reader.WorkingCalls);
+            await WaitForWorkingDiff(window);
+            Assert.False(window.ActiveView!.Workspace.LocalView.WorkingDiff.Notice.IsVisible);
+            Assert.Equal(3, reader.WorkingCalls);
             Capture(window, $"{theme}-untracked");
 
             reader.FailFiles = true;
@@ -575,14 +575,14 @@ public class WindowTests
 
             window.UpdateLayout();
             Assert.Equal("Commit 1 file to feat/small-windows", view.Model.CommitText);
-            Assert.Equal(36, view.Staged.Bounds.Height);
+            Assert.Equal(28, view.Staged.Bounds.Height);
             await Refresh(Many(3, "M."));
-            Assert.Equal(3 * 36, view.Staged.Bounds.Height);
+            Assert.Equal(3 * 28, view.Staged.Bounds.Height);
             Assert.True(view.Staged.TranslatePoint(default, view)!.Value.Y < view.Unstaged.TranslatePoint(default, view)!.Value.Y);
 
             // A long list leaves the other one its rows. Two long lists share the space.
             await Refresh([.. Many(40, "M."), .. Many(2, ".M")]);
-            Assert.Equal(2 * 36, view.Unstaged.Bounds.Height);
+            Assert.Equal(2 * 28, view.Unstaged.Bounds.Height);
             await Refresh([.. Many(40, "M."), .. Many(40, ".M")]);
             Assert.InRange(view.Staged.Bounds.Height - view.Unstaged.Bounds.Height, -1, 1);
             Capture(window, "changes-many");
@@ -592,6 +592,105 @@ public class WindowTests
             Assert.Equal(120, view.Lists.RowDefinitions[0].ActualHeight);
             Assert.Equal("Stage files to commit", view.Model.CommitText);
             Capture(window, "changes-clean");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ChangedFilesCanBeShownAsATree(int mode)
+    {
+        var reader = new Reader
+        {
+            Files = [new("src/app/Views/Sidebar.cs", "M."), new("README.md", ".M"), new("src/app/Views/Tree.cs", ".M"),
+                new("src/app/App.cs", ".M"), new("docs/plan/notes.md", "??")]
+        };
+        var store = new Store();
+        var window = new MainWindow(reader, store) { Height = 900 };
+        window.Show();
+        try
+        {
+            window.ThemeChoice = (ThemePreference)mode;
+            var theme = window.ActualThemeVariant.Key;
+            await window.OpenAsync(new("Projects/Orchard"));
+            var view = window.ActiveView!.Workspace.LocalView;
+            static string[] Rows(ListBox list) => list.Items.Select(row => row is FolderRow folder
+                ? $"{folder.Depth} {folder.Name}/" : $"{((ChangeEntry)row!).Depth} {((ChangeEntry)row).File.FileName}").ToArray();
+            void Click(ListBox list, int index)
+            {
+                window.UpdateLayout();
+                var row = list.ContainerFromIndex(index)!;
+                var point = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+            }
+
+            Assert.Equal(4, view.Unstaged.ItemCount);
+            view.TreeToggle.IsChecked = true;
+            Assert.True(store.State.FilesAsTree);
+            // Folders come first, and a folder holding only a folder shares its line.
+            string[] all = ["0 docs/plan/", "1 notes.md", "0 src/app/", "1 Views/", "2 Tree.cs", "1 App.cs", "0 README.md"];
+            Assert.Equal(all, Rows(view.Unstaged));
+            Assert.Equal(["0 src/app/Views/", "1 Sidebar.cs"], Rows(view.Staged));
+            Assert.Equal("Unstaged · 4", view.UnstagedCount.Text);
+
+            view.Unstaged.SelectedIndex = 4;
+            await WaitForWorkingDiff(window);
+            Capture(window, $"{theme}-changes-tree");
+
+            // Closing a folder leaves the diff open, and opening it brings the selection back.
+            Click(view.Unstaged, 2);
+            Assert.Equal(["0 docs/plan/", "1 notes.md", "0 src/app/", "0 README.md"], Rows(view.Unstaged));
+            Assert.True(view.WorkingDiff.IsVisible);
+            Click(view.Unstaged, 2);
+            Assert.Equal(all, Rows(view.Unstaged));
+            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.Unstaged.SelectedItem).File.FileName);
+            Assert.Equal(1, reader.WorkingCalls);
+
+            // The keyboard does the same.
+            window.UpdateLayout();
+            view.Unstaged.SelectedIndex = 0;
+            view.Unstaged.ContainerFromIndex(0)!.Focus();
+            window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+            Assert.Equal(6, view.Unstaged.ItemCount);
+            window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+            Assert.Equal(all, Rows(view.Unstaged));
+
+            // A search opens closed folders without forgetting them.
+            Click(view.Unstaged, 2);
+            view.PathFilter.Text = "tree";
+            Assert.Equal(["0 src/app/Views/", "1 Tree.cs"], Rows(view.Unstaged));
+            view.PathFilter.Text = "";
+            Assert.Equal(4, view.Unstaged.ItemCount);
+
+            // Back to the flat list, with the open file still selected.
+            view.TreeToggle.IsChecked = false;
+            Assert.False(store.State.FilesAsTree);
+            Assert.Equal(4, view.Unstaged.ItemCount);
+            Assert.Equal("Tree.cs", Assert.IsType<ChangeEntry>(view.Unstaged.SelectedItem).File.FileName);
+            Assert.True(view.WorkingDiff.IsVisible);
+
+            // Commit details follow the same choice, whichever side changes it.
+            view.TreeToggle.IsChecked = true;
+            Toggle(window);
+            window.ActiveView!.Workspace.HistoryView.History.SelectedIndex = 0;
+            var details = window.ActiveView!.Workspace.HistoryView.Details;
+            Assert.True(details.CommitTreeToggle.IsChecked);
+            Assert.Equal(["0 images/", "1 leaf.svg", "0 src/", "1 Sidebar.cs", "0 README.md"], Rows(details.CommitFiles));
+            window.UpdateLayout();
+            Capture(window, $"{theme}-commit-files");
+            details.CommitFiles.SelectedIndex = 3;
+            await WaitForDiff(window);
+            Capture(window, $"{theme}-commit-tree");
+            details.CommitTreeToggle.IsChecked = false;
+            Assert.Equal(3, details.CommitFiles.ItemCount);
+            Assert.True(details.CommitDiff.IsVisible);
+            Assert.False(view.TreeToggle.IsChecked);
+            Assert.False(store.State.FilesAsTree);
         }
         finally
         {
@@ -670,53 +769,62 @@ public class WindowTests
             Assert.True(window.ActiveView!.Workspace.Branches.IsEffectivelyVisible);
             Assert.False(window.ActiveView!.Workspace.LocalView.IsVisible);
             window.UpdateLayout();
-            BranchItem[] Local() => window.ActiveView!.Workspace.Branches.LocalBranches.Items.Cast<BranchItem>().ToArray();
             IReadOnlyList<RefNode> Roots() => Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.ActiveView!.Workspace.Branches.Refs.ItemsSource);
-            Assert.Equal(["feat/small-windows", "feat/severity-colour", "fix/grid-input-hardening", "main"], Local().Select(b => b.Name));
-            Assert.Equal("feat/small-windows, current branch", Assert.Single(Local(), b => b.IsCurrent).Automation);
-            var checkouts = window.ActiveView!.Workspace.Branches.LocalBranches.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.IsEffectivelyVisible).ToArray();
-            Assert.Equal(3, checkouts.Length);
-            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
             var roots = Roots();
-            Assert.Equal(["Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
-            var origin = Assert.Single(roots[0].Children);
+            Assert.Equal(["Local", "Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
+
+            // Local branches group into folders like remote ones, with the current branch's folder open.
+            var local = roots[0].Children;
+            Assert.Equal(["feat", "fix", "main"], local.Select(b => b.Name));
+            Assert.Equal([true, false], local.Take(2).Select(f => f.IsExpanded));
+            Assert.Equal(["severity-colour", "small-windows"], local[0].Children.Select(b => b.Name));
+            var current = local[0].Children[1];
+            Assert.True(current.IsCurrent);
+            Assert.False(current.CanCheckout);
+            Assert.Equal("small-windows, current branch", current.Automation);
+            var checkouts = window.ActiveView!.Workspace.Branches.Refs.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.Classes.Contains("small") && button.IsEffectivelyVisible).ToArray();
+            Assert.Equal(["Checkout feat/severity-colour", "Checkout main"], checkouts.Select(AutomationProperties.GetName));
+            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
+            var origin = Assert.Single(roots[1].Children);
             Assert.Equal("origin", origin.Name);
             Assert.True(origin.IsExpanded);
             Assert.Equal(["feat", "fix", "main"], origin.Children.Select(b => b.Name));
             Assert.All(origin.Children.Where(c => c.Kind == RefKind.Folder), f => Assert.False(f.IsExpanded));
             Assert.Equal("origin/feat/small-windows", origin.Children[0].Children[1].ToolTip);
-            Assert.Equal("Remotes", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
-            Assert.Equal(["v1.2.4", "v1.0.0"], roots[1].Children.Select(t => t.Name));
-            Assert.Equal(["libs/core"], roots[2].Children.Select(t => t.Name));
+            Assert.Equal("Local", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
+            Assert.Equal(["v1.2.4", "v1.0.0"], roots[2].Children.Select(t => t.Name));
+            Assert.Equal(["libs/core"], roots[3].Children.Select(t => t.Name));
             Capture(window, $"{theme}-branches");
 
             // The view and the layout the user chose survive a refresh.
-            roots[1].IsExpanded = false;
+            roots[2].IsExpanded = false;
+            local[0].IsExpanded = false;
             origin.Children[0].IsExpanded = true;
             window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
             Assert.NotSame(roots, Roots());
             Assert.True(window.ActiveView!.Workspace.Branches.IsVisible);
             roots = Roots();
-            Assert.False(roots[1].IsExpanded);
-            Assert.True(roots[0].Children[0].Children[0].IsExpanded);
+            Assert.False(roots[2].IsExpanded);
+            Assert.False(roots[0].Children[0].IsExpanded);
+            Assert.True(roots[1].Children[0].Children[0].IsExpanded);
 
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "GRID";
-            Assert.Equal("fix/grid-input-hardening", Assert.Single(Local()).Name);
-            var remotes = Assert.Single(Roots());
+            Assert.Equal(["Local", "Remotes"], Roots().Select(r => r.Name));
+            Assert.Equal("fix/grid-input-hardening", Assert.Single(Assert.Single(Roots()[0].Children).Children).ToolTip);
+            var remotes = Roots()[1];
             Assert.True(remotes.IsExpanded);
             Assert.Equal("grid-input-hardening", Assert.Single(Assert.Single(Assert.Single(remotes.Children).Children).Children).Name);
             Capture(window, $"{theme}-branches-filter");
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "v1.0";
             Assert.Equal(["Tags"], Roots().Select(r => r.Name));
-            Assert.Empty(Local());
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "nothing like this";
             Assert.True(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.ActiveView!.Workspace.Branches.RefFilter.Focus();
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.Null(window.ActiveView!.Workspace.Branches.RefFilter.Text);
-            Assert.Equal(3, Roots().Count);
-            Assert.False(Roots()[1].IsExpanded);
+            Assert.Equal(4, Roots().Count);
+            Assert.False(Roots()[2].IsExpanded);
             Assert.False(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;

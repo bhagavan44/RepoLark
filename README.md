@@ -24,8 +24,10 @@ exactly what they are about to commit.
    narrow both lists. Search ignores case and matches either name of a renamed
    file. The count beside each heading shows how many files match, such as
    "3 of 4". **Esc** clears the search. The eye button hides untracked files.
-   Both settings survive refresh and history navigation. Select a file to read its
-   diff. Staging, discarding and committing are not available yet, so those
+   Both settings survive refresh and history navigation. The tree button groups
+   files by folder, here and in commit details, and RepoLark remembers the choice.
+   Select a folder to close or open it, or use the arrow keys. Select a file to
+   read its diff. Staging, discarding and committing are not available yet, so those
    controls are disabled.
 5. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** below the table for the next 200 commits. The graph follows parents
@@ -58,8 +60,9 @@ exactly what they are about to commit.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
-   **Branches** lists local branches with the current one first, then remote
-   branches, tags and submodules. **Stashes** lists stashes. Both have a filter.
+   **Branches** shows one tree of local branches, remote branches, tags and
+   submodules, with names such as `feat/login` grouped into folders. The current
+   branch's folders start open. **Stashes** lists stashes. Both have a filter.
    Checkout is not available yet.
 6. Select **Refresh** after external changes. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Each repository opens in

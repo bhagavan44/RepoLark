@@ -110,7 +110,7 @@ All stay, styled with the same tokens.
 | History search, commit kind, Clear, Load more, loaded count | Toolbar above the table; Load more below it |
 | Commit details, file filters, commit diff | Opened from a history row, with a back link. Files and diff stay side by side when there is room. |
 | Compare two commits | Button in commit details; prompt above the table |
-| Remote branches, tags, submodules, folder grouping, ref filter | Sections in the Branches view, below local branches |
+| Remote branches, tags, submodules, folder grouping, ref filter | Sections in the Branches view, in one tree with local branches |
 | Draggable splitters | Kept: sidebar, file lists and diff |
 | Tooltips, automation names, live status text | Kept on the new controls |
 

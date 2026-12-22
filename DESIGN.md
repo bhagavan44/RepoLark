@@ -223,7 +223,8 @@ then a 44-unit view switcher:
 
 - **Changes.** File lists and the commit box in a column from 320 to 560 units,
   the diff in the rest. The two lists size to their files until the splitter is
-  moved, and share the height when both are long.
+  moved, and share the height when both are long. Both lists, and the files of a
+  commit, show flat or as a tree with 16 units of indent per level.
 - **History.** Search and commit type above a table. A commit opens in the same
   place. From 980 units of width its files keep a 380-unit column beside the
   diff. Narrower, the diff replaces the list.
@@ -258,8 +259,8 @@ Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
   yet stay visible, disabled, with a tooltip that says so.
 - **Search and chips.** Search filters as you type and Esc clears it. One chip
   is always selected, and each shows its count.
-- **File rows.** A 36-unit row with an 18-unit badge, the file name in semibold
-  and its folder after it.
+- **File rows.** A 28-unit row in the Changes view and 36 in a commit, with a 15-unit badge, the file name and its
+  folder after it, all in one size and weight.
 - **History.** 40-unit rows: graph, subject and chips, author, short ID and age.
   Lanes are 16 units apart and close up past eight. Filtering hides the graph.
 - **Home table.** 60-unit rows with a pin, name over path, branch, local changes,

@@ -34,6 +34,8 @@ public partial class WorkspaceView : UserControl
             if (Repository != null) await LoadAsync(Repository, selected: commit);
         };
         HistoryView.MoreRequested += async () => await LoadAsync(Repository!, historyOnly: true);
+        LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
+        HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.FileSelected += async file =>
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
@@ -48,6 +50,11 @@ public partial class WorkspaceView : UserControl
     // Raised when Message or IsBusy changes.
     internal event Action? StatusChanged;
     internal event Action<RepositoryStatus>? RepositoryOpened;
+    // Raised when the user switches a file list between flat and tree.
+    internal event Action<bool>? FilesAsTreeChanged;
+
+    // Applies to the working changes and to commit details alike.
+    internal void ListFilesAsTree(bool tree) => LocalView.Model.AsTree = HistoryView.Details.AsTree = tree;
 
     internal void Cancel() => _operation?.Cancel();
 
@@ -143,12 +150,6 @@ public partial class WorkspaceView : UserControl
             {
                 LocalView.WorkingDiff.Begin(change.File.DisplayPath, change.Staged);
                 LocalView.ShowDiff(true);
-                if (change.File.Untracked)
-                {
-                    LocalView.WorkingDiff.ShowNotice("New file that Git is not tracking yet, so there is no diff to show.");
-                    Report(_lastRefresh);
-                    return;
-                }
                 Report("Reading diff…");
                 var patch = await Reader.WorkingDiffAsync(repository, change.File, change.Staged, operation.Token);
                 var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);

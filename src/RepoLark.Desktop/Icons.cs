@@ -43,4 +43,6 @@ internal static class Icons
         Tile(4, 4) + Tile(13.5, 4) + Tile(4, 13.5) + Tile(13.5, 13.5));
     public static Geometry ChevronUp { get; } = Parse("M6,15L12,9L18,15");
     public static Geometry ChevronDown { get; } = Parse("M6,9L12,15L18,9");
+    public static Geometry ChevronRight { get; } = Parse("M9,6L15,12L9,18");
+    public static Geometry Tree { get; } = Parse("M8,6H21 M13,12H21 M13,18H21 M3,6V10A2,2 0 0,0 5,12H8 M3,10V16A2,2 0 0,0 5,18H8");
 }
