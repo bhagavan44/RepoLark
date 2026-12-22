@@ -1,199 +1,398 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20T15:15:45Z",
+  "generatedAt": "2026-12-21T00:00:00Z",
   "title": "Design System: RepoLark",
   "extensions": {
     "colorMeta": {
-      "primary": {
+      "accent": {
         "role": "primary",
-        "displayName": "Primary Teal",
-        "canonical": "#007568",
+        "displayName": "Blue",
+        "canonical": "#2563EB",
         "tonalRamp": [
-          "oklch(15% 0.0217 181.6)",
-          "oklch(26% 0.0435 181.6)",
-          "oklch(38% 0.0706 181.6)",
-          "oklch(49% 0.0906 181.6)",
-          "oklch(61% 0.0906 181.6)",
-          "oklch(72% 0.0770 181.6)",
-          "oklch(84% 0.0498 181.6)",
-          "oklch(95% 0.0181 181.6)"
+          "oklch(15% 0.0516 262.9)",
+          "oklch(26% 0.1033 262.9)",
+          "oklch(38% 0.1679 262.9)",
+          "oklch(49% 0.2152 262.9)",
+          "oklch(61% 0.2152 262.9)",
+          "oklch(72% 0.1829 262.9)",
+          "oklch(84% 0.1184 262.9)",
+          "oklch(95% 0.0430 262.9)"
         ]
       },
-      "ink": {
+      "accent-dark": {
         "role": "primary",
-        "displayName": "Teal",
-        "canonical": "#006B60",
+        "displayName": "Blue (dark)",
+        "canonical": "#2F6FEB",
         "tonalRamp": [
-          "oklch(15% 0.0203 182.7)",
-          "oklch(26% 0.0406 182.7)",
-          "oklch(38% 0.0659 182.7)",
-          "oklch(49% 0.0845 182.7)",
-          "oklch(61% 0.0845 182.7)",
-          "oklch(72% 0.0719 182.7)",
-          "oklch(84% 0.0465 182.7)",
-          "oklch(95% 0.0169 182.7)"
+          "oklch(15% 0.0477 261.8)",
+          "oklch(26% 0.0955 261.8)",
+          "oklch(38% 0.1552 261.8)",
+          "oklch(49% 0.1989 261.8)",
+          "oklch(61% 0.1989 261.8)",
+          "oklch(72% 0.1691 261.8)",
+          "oklch(84% 0.1094 261.8)",
+          "oklch(95% 0.0398 261.8)"
         ]
       },
-      "ink-dark": {
+      "accent-fg": {
         "role": "primary",
-        "displayName": "Mint",
-        "canonical": "#6BE2C4",
+        "displayName": "Link blue",
+        "canonical": "#1D4ED8",
         "tonalRamp": [
-          "oklch(15% 0.0280 174.5)",
-          "oklch(26% 0.0560 174.5)",
-          "oklch(38% 0.0910 174.5)",
-          "oklch(49% 0.1167 174.5)",
-          "oklch(61% 0.1167 174.5)",
-          "oklch(72% 0.0992 174.5)",
-          "oklch(84% 0.0642 174.5)",
-          "oklch(95% 0.0233 174.5)"
+          "oklch(15% 0.0521 264.4)",
+          "oklch(26% 0.1042 264.4)",
+          "oklch(38% 0.1694 264.4)",
+          "oklch(49% 0.2172 264.4)",
+          "oklch(61% 0.2172 264.4)",
+          "oklch(72% 0.1846 264.4)",
+          "oklch(84% 0.1194 264.4)",
+          "oklch(95% 0.0434 264.4)"
         ]
       },
-      "removed": {
+      "accent-fg-dark": {
+        "role": "primary",
+        "displayName": "Sky blue",
+        "canonical": "#7AA7FF",
+        "tonalRamp": [
+          "oklch(15% 0.0330 262.9)",
+          "oklch(26% 0.0659 262.9)",
+          "oklch(38% 0.1072 262.9)",
+          "oklch(49% 0.1374 262.9)",
+          "oklch(61% 0.1374 262.9)",
+          "oklch(72% 0.1168 262.9)",
+          "oklch(84% 0.0756 262.9)",
+          "oklch(95% 0.0275 262.9)"
+        ]
+      },
+      "added": {
         "role": "secondary",
-        "displayName": "Crimson",
-        "canonical": "#AB2636",
+        "displayName": "Green",
+        "canonical": "#1A7F37",
         "tonalRamp": [
-          "oklch(15% 0.0403 20.0)",
-          "oklch(26% 0.0807 20.0)",
-          "oklch(38% 0.1311 20.0)",
-          "oklch(49% 0.1681 20.0)",
-          "oklch(61% 0.1681 20.0)",
-          "oklch(72% 0.1429 20.0)",
-          "oklch(84% 0.0925 20.0)",
-          "oklch(95% 0.0336 20.0)"
+          "oklch(15% 0.0336 148.0)",
+          "oklch(26% 0.0672 148.0)",
+          "oklch(38% 0.1093 148.0)",
+          "oklch(49% 0.1401 148.0)",
+          "oklch(61% 0.1401 148.0)",
+          "oklch(72% 0.1191 148.0)",
+          "oklch(84% 0.0770 148.0)",
+          "oklch(95% 0.0280 148.0)"
         ]
       },
-      "removed-dark": {
+      "added-dark": {
         "role": "secondary",
-        "displayName": "Rose",
-        "canonical": "#FF9FA7",
+        "displayName": "Green (dark)",
+        "canonical": "#3FB950",
         "tonalRamp": [
-          "oklch(15% 0.0275 14.6)",
-          "oklch(26% 0.0550 14.6)",
-          "oklch(38% 0.0894 14.6)",
-          "oklch(49% 0.1146 14.6)",
-          "oklch(61% 0.1146 14.6)",
-          "oklch(72% 0.0974 14.6)",
-          "oklch(84% 0.0631 14.6)",
-          "oklch(95% 0.0229 14.6)"
+          "oklch(15% 0.0434 145.6)",
+          "oklch(26% 0.0868 145.6)",
+          "oklch(38% 0.1411 145.6)",
+          "oklch(49% 0.1809 145.6)",
+          "oklch(61% 0.1809 145.6)",
+          "oklch(72% 0.1538 145.6)",
+          "oklch(84% 0.0995 145.6)",
+          "oklch(95% 0.0362 145.6)"
         ]
       },
-      "canvas": {
+      "modified": {
+        "role": "secondary",
+        "displayName": "Amber",
+        "canonical": "#8A5A00",
+        "tonalRamp": [
+          "oklch(15% 0.0259 73.3)",
+          "oklch(26% 0.0518 73.3)",
+          "oklch(38% 0.0842 73.3)",
+          "oklch(49% 0.1080 73.3)",
+          "oklch(61% 0.1080 73.3)",
+          "oklch(72% 0.0918 73.3)",
+          "oklch(84% 0.0594 73.3)",
+          "oklch(95% 0.0216 73.3)"
+        ]
+      },
+      "modified-dark": {
+        "role": "secondary",
+        "displayName": "Gold",
+        "canonical": "#E3B341",
+        "tonalRamp": [
+          "oklch(15% 0.0333 85.2)",
+          "oklch(26% 0.0665 85.2)",
+          "oklch(38% 0.1081 85.2)",
+          "oklch(49% 0.1386 85.2)",
+          "oklch(61% 0.1386 85.2)",
+          "oklch(72% 0.1178 85.2)",
+          "oklch(84% 0.0762 85.2)",
+          "oklch(95% 0.0277 85.2)"
+        ]
+      },
+      "deleted": {
+        "role": "secondary",
+        "displayName": "Red",
+        "canonical": "#C9252D",
+        "tonalRamp": [
+          "oklch(15% 0.0475 25.0)",
+          "oklch(26% 0.0950 25.0)",
+          "oklch(38% 0.1544 25.0)",
+          "oklch(49% 0.1980 25.0)",
+          "oklch(61% 0.1980 25.0)",
+          "oklch(72% 0.1683 25.0)",
+          "oklch(84% 0.1089 25.0)",
+          "oklch(95% 0.0396 25.0)"
+        ]
+      },
+      "deleted-dark": {
+        "role": "secondary",
+        "displayName": "Coral",
+        "canonical": "#FF7B72",
+        "tonalRamp": [
+          "oklch(15% 0.0390 25.8)",
+          "oklch(26% 0.0781 25.8)",
+          "oklch(38% 0.1268 25.8)",
+          "oklch(49% 0.1626 25.8)",
+          "oklch(61% 0.1626 25.8)",
+          "oklch(72% 0.1382 25.8)",
+          "oklch(84% 0.0894 25.8)",
+          "oklch(95% 0.0325 25.8)"
+        ]
+      },
+      "bg": {
         "role": "neutral",
         "displayName": "Mist",
-        "canonical": "#F6F8FA",
+        "canonical": "#F4F5F7",
         "tonalRamp": [
-          "oklch(15% 0.0008 247.9)",
-          "oklch(26% 0.0016 247.9)",
-          "oklch(38% 0.0027 247.9)",
-          "oklch(49% 0.0034 247.9)",
-          "oklch(61% 0.0034 247.9)",
-          "oklch(72% 0.0029 247.9)",
-          "oklch(84% 0.0019 247.9)",
-          "oklch(95% 0.0007 247.9)"
+          "oklch(15% 0.0007 264.5)",
+          "oklch(26% 0.0014 264.5)",
+          "oklch(38% 0.0022 264.5)",
+          "oklch(49% 0.0029 264.5)",
+          "oklch(61% 0.0029 264.5)",
+          "oklch(72% 0.0024 264.5)",
+          "oklch(84% 0.0016 264.5)",
+          "oklch(95% 0.0006 264.5)"
         ]
       },
-      "canvas-dark": {
+      "bg-dark": {
         "role": "neutral",
-        "displayName": "Charcoal",
-        "canonical": "#15191E",
+        "displayName": "Night",
+        "canonical": "#0E1014",
         "tonalRamp": [
-          "oklch(15% 0.0028 254.1)",
-          "oklch(26% 0.0056 254.1)",
-          "oklch(38% 0.0091 254.1)",
-          "oklch(49% 0.0117 254.1)",
-          "oklch(61% 0.0117 254.1)",
-          "oklch(72% 0.0099 254.1)",
-          "oklch(84% 0.0064 254.1)",
-          "oklch(95% 0.0023 254.1)"
+          "oklch(15% 0.0021 264.3)",
+          "oklch(26% 0.0043 264.3)",
+          "oklch(38% 0.0070 264.3)",
+          "oklch(49% 0.0089 264.3)",
+          "oklch(61% 0.0089 264.3)",
+          "oklch(72% 0.0076 264.3)",
+          "oklch(84% 0.0049 264.3)",
+          "oklch(95% 0.0018 264.3)"
         ]
       },
-      "surface": {
+      "chrome": {
+        "role": "neutral",
+        "displayName": "Chrome",
+        "canonical": "#ECEEF2",
+        "tonalRamp": [
+          "oklch(15% 0.0014 264.5)",
+          "oklch(26% 0.0028 264.5)",
+          "oklch(38% 0.0045 264.5)",
+          "oklch(49% 0.0058 264.5)",
+          "oklch(61% 0.0058 264.5)",
+          "oklch(72% 0.0049 264.5)",
+          "oklch(84% 0.0032 264.5)",
+          "oklch(95% 0.0012 264.5)"
+        ]
+      },
+      "chrome-dark": {
+        "role": "neutral",
+        "displayName": "Chrome (dark)",
+        "canonical": "#14171D",
+        "tonalRamp": [
+          "oklch(15% 0.0031 264.2)",
+          "oklch(26% 0.0062 264.2)",
+          "oklch(38% 0.0100 264.2)",
+          "oklch(49% 0.0129 264.2)",
+          "oklch(61% 0.0129 264.2)",
+          "oklch(72% 0.0109 264.2)",
+          "oklch(84% 0.0071 264.2)",
+          "oklch(95% 0.0026 264.2)"
+        ]
+      },
+      "panel": {
         "role": "neutral",
         "displayName": "White",
         "canonical": "#FFFFFF",
         "tonalRamp": [
-          "oklch(15% 0.0000 162.1)",
-          "oklch(26% 0.0000 162.1)",
-          "oklch(38% 0.0000 162.1)",
-          "oklch(49% 0.0000 162.1)",
-          "oklch(61% 0.0000 162.1)",
-          "oklch(72% 0.0000 162.1)",
-          "oklch(84% 0.0000 162.1)",
-          "oklch(95% 0.0000 162.1)"
+          "oklch(15% 0.0000 89.9)",
+          "oklch(26% 0.0000 89.9)",
+          "oklch(38% 0.0000 89.9)",
+          "oklch(49% 0.0000 89.9)",
+          "oklch(61% 0.0000 89.9)",
+          "oklch(72% 0.0000 89.9)",
+          "oklch(84% 0.0000 89.9)",
+          "oklch(95% 0.0000 89.9)"
         ]
       },
-      "surface-dark": {
+      "panel-dark": {
         "role": "neutral",
         "displayName": "Slate",
-        "canonical": "#1F252C",
+        "canonical": "#181B22",
         "tonalRamp": [
-          "oklch(15% 0.0038 252.4)",
-          "oklch(26% 0.0076 252.4)",
-          "oklch(38% 0.0123 252.4)",
-          "oklch(49% 0.0158 252.4)",
-          "oklch(61% 0.0158 252.4)",
-          "oklch(72% 0.0134 252.4)",
-          "oklch(84% 0.0087 252.4)",
-          "oklch(95% 0.0032 252.4)"
+          "oklch(15% 0.0035 266.9)",
+          "oklch(26% 0.0069 266.9)",
+          "oklch(38% 0.0113 266.9)",
+          "oklch(49% 0.0144 266.9)",
+          "oklch(61% 0.0144 266.9)",
+          "oklch(72% 0.0123 266.9)",
+          "oklch(84% 0.0079 266.9)",
+          "oklch(95% 0.0029 266.9)"
         ]
       },
-      "line": {
+      "border": {
         "role": "neutral",
-        "displayName": "Light Line",
-        "canonical": "#D9E0E6",
+        "displayName": "Line",
+        "canonical": "#D9DDE4",
         "tonalRamp": [
-          "oklch(15% 0.0027 243.7)",
-          "oklch(26% 0.0054 243.7)",
-          "oklch(38% 0.0087 243.7)",
-          "oklch(49% 0.0112 243.7)",
-          "oklch(61% 0.0112 243.7)",
-          "oklch(72% 0.0095 243.7)",
-          "oklch(84% 0.0061 243.7)",
-          "oklch(95% 0.0022 243.7)"
+          "oklch(15% 0.0025 261.8)",
+          "oklch(26% 0.0050 261.8)",
+          "oklch(38% 0.0082 261.8)",
+          "oklch(49% 0.0105 261.8)",
+          "oklch(61% 0.0105 261.8)",
+          "oklch(72% 0.0089 261.8)",
+          "oklch(84% 0.0058 261.8)",
+          "oklch(95% 0.0021 261.8)"
         ]
       },
-      "line-dark": {
+      "border-dark": {
         "role": "neutral",
-        "displayName": "Dark Line",
-        "canonical": "#37424C",
+        "displayName": "Line (dark)",
+        "canonical": "#2A2F3A",
         "tonalRamp": [
-          "oklch(15% 0.0054 245.9)",
-          "oklch(26% 0.0108 245.9)",
-          "oklch(38% 0.0175 245.9)",
-          "oklch(49% 0.0225 245.9)",
-          "oklch(61% 0.0225 245.9)",
-          "oklch(72% 0.0191 245.9)",
-          "oklch(84% 0.0124 245.9)",
-          "oklch(95% 0.0045 245.9)"
+          "oklch(15% 0.0051 265.9)",
+          "oklch(26% 0.0101 265.9)",
+          "oklch(38% 0.0165 265.9)",
+          "oklch(49% 0.0211 265.9)",
+          "oklch(61% 0.0211 265.9)",
+          "oklch(72% 0.0179 265.9)",
+          "oklch(84% 0.0116 265.9)",
+          "oklch(95% 0.0042 265.9)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#171A21",
+        "tonalRamp": [
+          "oklch(15% 0.0035 266.9)",
+          "oklch(26% 0.0070 266.9)",
+          "oklch(38% 0.0113 266.9)",
+          "oklch(49% 0.0145 266.9)",
+          "oklch(61% 0.0145 266.9)",
+          "oklch(72% 0.0123 266.9)",
+          "oklch(84% 0.0080 266.9)",
+          "oklch(95% 0.0029 266.9)"
+        ]
+      },
+      "text-dark": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#E7E9EE",
+        "tonalRamp": [
+          "oklch(15% 0.0017 268.5)",
+          "oklch(26% 0.0034 268.5)",
+          "oklch(38% 0.0055 268.5)",
+          "oklch(49% 0.0071 268.5)",
+          "oklch(61% 0.0071 268.5)",
+          "oklch(72% 0.0060 268.5)",
+          "oklch(84% 0.0039 268.5)",
+          "oklch(95% 0.0014 268.5)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#4D5464",
+        "tonalRamp": [
+          "oklch(15% 0.0067 266.6)",
+          "oklch(26% 0.0133 266.6)",
+          "oklch(38% 0.0217 266.6)",
+          "oklch(49% 0.0278 266.6)",
+          "oklch(61% 0.0278 266.6)",
+          "oklch(72% 0.0236 266.6)",
+          "oklch(84% 0.0153 266.6)",
+          "oklch(95% 0.0056 266.6)"
+        ]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted (dark)",
+        "canonical": "#A0A7B6",
+        "tonalRamp": [
+          "oklch(15% 0.0055 265.7)",
+          "oklch(26% 0.0111 265.7)",
+          "oklch(38% 0.0180 265.7)",
+          "oklch(49% 0.0231 265.7)",
+          "oklch(61% 0.0231 265.7)",
+          "oklch(72% 0.0196 265.7)",
+          "oklch(84% 0.0127 265.7)",
+          "oklch(95% 0.0046 265.7)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "#5A6272",
+        "tonalRamp": [
+          "oklch(15% 0.0066 264.3)",
+          "oklch(26% 0.0132 264.3)",
+          "oklch(38% 0.0214 264.3)",
+          "oklch(49% 0.0275 264.3)",
+          "oklch(61% 0.0275 264.3)",
+          "oklch(72% 0.0234 264.3)",
+          "oklch(84% 0.0151 264.3)",
+          "oklch(95% 0.0055 264.3)"
+        ]
+      },
+      "faint-dark": {
+        "role": "neutral",
+        "displayName": "Faint (dark)",
+        "canonical": "#8A92A3",
+        "tonalRamp": [
+          "oklch(15% 0.0065 265.5)",
+          "oklch(26% 0.0129 265.5)",
+          "oklch(38% 0.0210 265.5)",
+          "oklch(49% 0.0269 265.5)",
+          "oklch(61% 0.0269 265.5)",
+          "oklch(72% 0.0229 265.5)",
+          "oklch(84% 0.0148 265.5)",
+          "oklch(95% 0.0054 265.5)"
         ]
       }
     },
     "typographyMeta": {
-      "welcome": {
-        "displayName": "Welcome",
-        "purpose": "Welcome heading"
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "All repositories heading"
       },
-      "title": {
-        "displayName": "Title",
-        "purpose": "Repository and trust headings"
+      "trust-title": {
+        "displayName": "Trust title",
+        "purpose": "Trust prompt heading"
       },
-      "brand": {
-        "displayName": "Brand",
-        "purpose": "Window wordmark"
+      "repo-title": {
+        "displayName": "Repository title",
+        "purpose": "Workspace header"
       },
       "subject": {
         "displayName": "Subject",
         "purpose": "Commit detail heading"
       },
-      "metadata": {
-        "displayName": "Metadata",
-        "purpose": "Author, date and full ID"
+      "body": {
+        "displayName": "Body",
+        "purpose": "Controls, rows and list names"
       },
-      "ref": {
-        "displayName": "Ref",
-        "purpose": "History ref labels"
+      "label": {
+        "displayName": "Label",
+        "purpose": "Section and table headings"
+      },
+      "secondary": {
+        "displayName": "Secondary",
+        "purpose": "Branch, path and ref chips"
       },
       "diff": {
         "displayName": "Diff",
@@ -206,73 +405,88 @@
       "name": "Primary button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Open the folder chooser or confirm trust.",
-      "html": "<button class=\"ds-control\">Trust and open</button>",
-      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-control{background:#007568;color:white;padding:8px 16px;border:none}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+      "description": "Add a repository or confirm trust.",
+      "html": "<button class=\"ds\">Trust and open</button>",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{background:#2563EB;border-color:#2563EB;color:#FFFFFF;font-weight:600;height:36px;padding:0 16px}.ds:hover{background:#1D4ED8}"
     },
     {
-      "name": "Theme picker",
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Workspace and table actions.",
+      "html": "<button class=\"ds\">Compare from this commit</button>",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{font-weight:500}.ds:hover{background:#EDF0F4}"
+    },
+    {
+      "name": "Search box",
       "kind": "input",
-      "refersTo": "theme-picker",
-      "description": "Select the desktop theme.",
-      "html": "<select class=\"ds-control\" aria-label=\"Theme\"><option>System</option><option>Light</option><option>Dark</option></select>",
-      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-control{width:112px}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+      "refersTo": "input",
+      "description": "Filters as you type. Esc clears.",
+      "html": "<input class=\"ds\" aria-label=\"Search repositories\" placeholder=\"Search name, path or branch\">",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{background:#FFFFFF;border-radius:7px;width:256px}.ds::placeholder{color:#5A6272}"
     },
     {
-      "name": "Working changes filters",
-      "kind": "input",
-      "refersTo": "status-filter",
-      "description": "Narrow the working file list.",
-      "html": "<div class=\"ds-filters\"><input class=\"ds-control\" aria-label=\"Filter by path\" placeholder=\"Filter by path\"><select class=\"ds-control\" aria-label=\"Change status\"><option>All changes</option><option>Staged</option><option>Unstaged</option><option>Untracked</option><option>Conflicts</option></select><button class=\"ds-control\">Clear</button></div>",
-      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-filters{display:grid;grid-template-columns:minmax(0,1fr) 136px auto;gap:8px;margin:0 14px 8px}.ds-control{min-width:0}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
-    },
-    {
-      "name": "Workspace navigation",
+      "name": "Repository tab",
       "kind": "nav",
-      "refersTo": "workspace",
-      "description": "Return to history or start a comparison.",
-      "html": "<nav class=\"ds-panel\"><button class=\"ds-control\">← History</button><button class=\"ds-control\">Compare from here</button><button class=\"ds-control\">Changes</button></nav>",
-      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-panel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #D9E0E6;border-radius:8px;padding:8px 14px}.ds-control:last-child{margin-left:auto}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+      "refersTo": "repository-tab",
+      "description": "One open repository, with its branch and dirty dot.",
+      "html": "<button class=\"ds\"><span><b>Orchard</b><small>main</small></span><i aria-label=\"Uncommitted changes\"></i></button>",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{display:flex;align-items:center;justify-content:space-between;width:210px;height:44px;border:0;border-radius:0;border-bottom:2px solid #2563EB;background:#FFFFFF;text-align:left}.ds small{display:block;font-size:11px;color:#5A6272}.ds i{width:7px;height:7px;border-radius:50%;background:#8A5A00}"
+    },
+    {
+      "name": "File row",
+      "kind": "custom",
+      "refersTo": "file-row",
+      "description": "A changed file: status badge, name and folder.",
+      "html": "<button class=\"ds\"><i>M</i><b>Sidebar.cs</b><span>src</span></button>",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{display:flex;gap:10px;align-items:center;width:304px;height:36px;border:0;border-radius:6px;background:#DCE7FD}.ds i{width:18px;height:18px;line-height:16px;font:600 11px Inter;border:1px solid #8A5A00;color:#8A5A00;background:#FFFFFF;border-radius:4px}.ds span{font-size:12px;color:#4D5464}"
     },
     {
       "name": "History row",
       "kind": "custom",
       "refersTo": "history-row",
-      "description": "Inspect a commit in unfiltered history.",
-      "html": "<button class=\"ds-control\"><svg width=\"48\" height=\"48\" aria-hidden=\"true\"><path stroke=\"#006B60\" stroke-width=\"2\" d=\"M12 0V48M12 24L28 48\"/><circle cx=\"12\" cy=\"24\" r=\"5\" fill=\"#006B60\"/></svg><span class=\"ds-subject\">Update parser<br><small>Alex <strong>main</strong></small></span><span class=\"ds-id\">a472cde<br><small>2026-12-20</small></span></button>",
-      "css": ".ds-control{font:14px system-ui;color:CanvasText;background:Canvas;border:1px solid #D9E0E6;border-radius:4px;padding:6px 10px;box-sizing:border-box}.ds-control{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;text-align:left;height:48px;padding:0 16px 0 10px;background:white;color:black;width:100%;border:none}.ds-subject{font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:12px}.ds-id{text-align:right;color:#006B60}.ds-control small{font:12px system-ui;color:#000c}.ds-control strong{color:#006B60;margin-left:12px;font-weight:600}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+      "description": "Graph node, subject, ref chips, author, ID and age.",
+      "html": "<button class=\"ds\"><i></i><b>Update parser</b><em>main</em><span>Alex</span><span>a472cde1</span><span>3 h ago</span></button>",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{display:flex;gap:12px;align-items:center;width:100%;height:40px;border:0;border-bottom:1px solid #D9DDE4;border-radius:0;background:#FFFFFF}.ds i{width:10px;height:10px;border-radius:50%;background:#1D4ED8}.ds em{font:11px Inter;padding:1px 6px;border-radius:4px;background:#DCE7FD;color:#1D4ED8}.ds span{color:#4D5464}.ds em+span{margin-left:auto}"
     },
     {
-      "name": "Unified diff",
+      "name": "Diff line",
       "kind": "custom",
       "refersTo": "diff-line",
-      "description": "Compare old and new line numbers with signed patch text.",
-      "html": "<div class=\"ds-patch\"><button class=\"ds-control\"><span>42</span><span></span><code>-return oldValue;</code></button><button class=\"ds-control\"><span></span><span>42</span><code>+return value;</code></button></div>",
-      "css": ".ds-patch{overflow:auto}.ds-control{display:grid;grid-template-columns:60px 60px auto;width:max-content;min-width:100%;padding:0 10px;border:0;background:#F6F8FA;font:13px Consolas,Menlo,\"DejaVu Sans Mono\",monospace;color:black;text-align:right}.ds-control span{opacity:.72}.ds-control code{white-space:pre;text-align:left;font:inherit;color:#AB2636;border-left:1px solid #D9E0E6;padding-left:10px;margin-left:10px}.ds-control:last-child code{color:#006B60}.ds-control:hover{filter:brightness(.94)}.ds-control:focus-visible{outline:2px solid #006B60;outline-offset:2px}.ds-control:active{filter:brightness(.86)}"
+      "description": "Old and new line numbers, a sign column and the code.",
+      "html": "<div class=\"ds\"><span>42</span><span></span><b>−</b><code>return oldValue;</code></div>",
+      "css": ".ds{font:13px Inter,sans-serif;color:#171A21;background:#FFFFFF;border:1px solid #CDD2DB;border-radius:8px;padding:0 12px;height:32px;box-sizing:border-box}.ds:focus-visible{outline:2px solid #2563EB;outline-offset:1px}.ds{display:grid;grid-template-columns:44px 44px 20px auto;align-items:center;height:22px;padding:0;border:0;border-radius:0;font:12px 'JetBrains Mono',monospace;background:#FDECEC}.ds span{color:#4D5464;text-align:right;padding-right:8px}.ds b{color:#C9252D;text-align:center}.ds code{font:inherit;white-space:pre}"
     }
   ],
   "narrative": {
     "northStar": "The Git Workbench",
-    "overview": "RepoLark keeps one steady workspace for inspecting changes. The repository stays in view while the same panel moves from working files to history, commit details and individual lines.\n\nThe interface is calm, precise and compact. Follow a graph lane down the left, scan subjects through the middle and check IDs on the right. In a diff, the two number columns keep their place even when one side of a change is empty.",
+    "overview": "RepoLark keeps every repository one click away. Tabs hold the repositories you are working in, the sidebar lists the rest and the workspace moves between changes, history, branches and stashes.\n\nThe interface is flat, compact and calm. Surfaces are told apart by tone and one-pixel borders. Blue marks what you can act on and what is selected; green, amber and red describe the state of files and lines.",
     "keyCharacteristics": [
-      "One flat work surface with thin dividers.",
-      "Aligned columns for repeated comparisons.",
+      "Flat surfaces separated by one-pixel borders.",
+      "Every color comes from a light and dark token.",
       "Signed changes that remain readable without color."
     ],
     "rules": [
       {
         "name": "The Signed Change Rule",
-        "body": "Keep the sign beside every addition and removal, including the totals above the diff.",
+        "body": "Keep the sign or letter beside every color that reports a change: + and − in diffs, M, A, D, R, U, T and ! on files.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token Rule",
+        "body": "Views name a token through DynamicResource. Hex values live only in Themes/Tokens.axaml.",
         "section": "colors"
       }
     ],
     "dos": [
-      "Do keep history rows 48 units tall so graph segments meet.",
-      "Do give arrow controls accessible names and tooltips."
+      "Do keep history rows 40 units tall and let graph lanes reach over the divider.",
+      "Do give icon buttons accessible names and tooltips.",
+      "Do use Muted where Faint falls short, such as on selected rows."
     ],
     "donts": [
-      "Don't turn list rows into floating cards or add decorative shadows.",
-      "Don't draw graph connections across filtered history."
+      "Don't add shadows, gradients or blur.",
+      "Don't draw graph connections across filtered history.",
+      "Don't report an error in a modal dialog."
     ]
   }
 }

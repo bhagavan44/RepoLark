@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -618,6 +619,8 @@ public class WindowTests
             var diff = window.ActiveView!.Workspace.LocalView.WorkingDiff.DiffLines;
             var rows = diff.Items.Cast<DiffRow>().ToArray();
             Assert.Equal(["", "−", "+", "+", "", ""], rows.Select(row => row.Sign));
+            Assert.Equal(["Removed, line 1: using Tree;", "Added, line 2: short", "Line 3: context"],
+                new[] { 1, 3, 4 }.Select(index => Spoken(diff, index)));
             Assert.Equal("using Tree;", rows[1].Code);
             Assert.Equal("context", rows[4].Code);
             Assert.Equal("\\ No newline at end of file", rows[5].Code);
@@ -682,6 +685,7 @@ public class WindowTests
             Assert.Equal(["feat", "fix", "main"], origin.Children.Select(b => b.Name));
             Assert.All(origin.Children.Where(c => c.Kind == RefKind.Folder), f => Assert.False(f.IsExpanded));
             Assert.Equal("origin/feat/small-windows", origin.Children[0].Children[1].ToolTip);
+            Assert.Equal("Remotes", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
             Assert.Equal(["v1.2.4", "v1.0.0"], roots[1].Children.Select(t => t.Name));
             Assert.Equal(["libs/core"], roots[2].Children.Select(t => t.Name));
             Capture(window, $"{theme}-branches");
@@ -707,7 +711,9 @@ public class WindowTests
             Assert.Empty(Local());
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "nothing like this";
             Assert.True(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
-            window.ActiveView!.Workspace.Branches.RefFilter.Text = "";
+            window.ActiveView!.Workspace.Branches.RefFilter.Focus();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.Null(window.ActiveView!.Workspace.Branches.RefFilter.Text);
             Assert.Equal(3, Roots().Count);
             Assert.False(Roots()[1].IsExpanded);
             Assert.False(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
@@ -723,6 +729,10 @@ public class WindowTests
             Capture(window, $"{theme}-stashes");
             window.ActiveView!.Workspace.Stashes.StashFilter.Text = "missing";
             Assert.Equal("No stashes match the filter.", window.ActiveView!.Workspace.Stashes.NoStashes.Text);
+            window.ActiveView!.Workspace.Stashes.StashFilter.Focus();
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.Null(window.ActiveView!.Workspace.Stashes.StashFilter.Text);
+            Assert.Single(window.ActiveView!.Workspace.Stashes.StashList.Items);
             reader.Stashes = [];
             await window.OpenAsync(new("Projects/Meadow"));
             Assert.True(window.ActiveView!.Workspace.LocalView.IsVisible);
@@ -1327,6 +1337,7 @@ public class WindowTests
             window.UpdateLayout();
             Assert.Equal(5, Rows().Length);
             Assert.Equal(5, window.Sidebar.List.ItemCount); // The sidebar keeps its own search.
+            Assert.Equal("Pinned, 1", Spoken(home.Filters, 1));
 
             Assert.Equal("Go to tab", InRow<Button>(window, "Orchard", b => b.Classes.Contains("open")).Content);
             var open = InRow<Button>(window, "Grove", b => b.Classes.Contains("open"));
@@ -1641,6 +1652,10 @@ public class WindowTests
         return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
             ? Color.FromRgb(pixel[0], pixel[1], pixel[2]) : Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
+
+    // What a screen reader says for a row.
+    private static string Spoken(ItemsControl list, int index) =>
+        ControlAutomationPeer.CreatePeerForElement(list.ContainerFromIndex(index)!).GetName();
 
     private static void Capture(Window window, string name)
     {

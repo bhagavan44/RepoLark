@@ -2,66 +2,139 @@
 name: RepoLark
 description: A desktop Git workspace for inspecting repositories and reviewing changes.
 colors:
-  primary: "#007568"
-  ink: "#006B60"
-  ink-dark: "#6BE2C4"
-  removed: "#AB2636"
-  removed-dark: "#FF9FA7"
-  canvas: "#F6F8FA"
-  canvas-dark: "#15191E"
-  surface: "#FFFFFF"
-  surface-dark: "#1F252C"
-  line: "#D9E0E6"
-  line-dark: "#37424C"
+  bg: "#F4F5F7"
+  bg-dark: "#0E1014"
+  chrome: "#ECEEF2"
+  chrome-dark: "#14171D"
+  panel: "#FFFFFF"
+  panel-dark: "#181B22"
+  panel2: "#F5F6F8"
+  panel2-dark: "#1F232C"
+  input: "#FFFFFF"
+  input-dark: "#0E1014"
+  border: "#D9DDE4"
+  border-dark: "#2A2F3A"
+  text: "#171A21"
+  text-dark: "#E7E9EE"
+  muted: "#4D5464"
+  muted-dark: "#A0A7B6"
+  faint: "#5A6272"
+  faint-dark: "#8A92A3"
+  accent: "#2563EB"
+  accent-dark: "#2F6FEB"
+  accent-fg: "#1D4ED8"
+  accent-fg-dark: "#7AA7FF"
+  on-accent: "#FFFFFF"
+  on-accent-dark: "#FFFFFF"
+  selection: "#DCE7FD"
+  selection-dark: "#22304A"
+  added: "#1A7F37"
+  added-dark: "#3FB950"
+  modified: "#8A5A00"
+  modified-dark: "#E3B341"
+  deleted: "#C9252D"
+  deleted-dark: "#FF7B72"
+  added-bg: "#E6F6EA"
+  added-bg-dark: "#3FB95021"
+  deleted-bg: "#FDECEC"
+  deleted-bg-dark: "#F8514921"
+  hunk-bg: "#EEF3FD"
+  hunk-bg-dark: "#1B2333"
+  button-bg: "#FFFFFF"
+  button-bg-dark: "#232833"
+  button-border: "#CDD2DB"
+  button-border-dark: "#353B48"
+  focus-ring: "#2563EB"
+  focus-ring-dark: "#5B95FF"
+  hover: "#171A210F"
+  hover-dark: "#E7E9EE0F"
+  button-hover: "#EDF0F4"
+  button-hover-dark: "#2D3340"
+  accent-hover: "#1D4ED8"
+  accent-hover-dark: "#2560D0"
 typography:
-  welcome:
+  page-title:
     fontSize: "26px"
-    fontWeight: 600
-  title:
+    fontWeight: 700
+    fontFamily: "Inter"
+  trust-title:
     fontSize: "24px"
     fontWeight: 600
-  brand:
-    fontSize: "19px"
+    fontFamily: "Inter"
+  repo-title:
+    fontSize: "20px"
     fontWeight: 700
+    fontFamily: "Inter"
   subject:
     fontSize: "16px"
     fontWeight: 600
-  metadata:
-    fontSize: "12px"
-  ref:
+    fontFamily: "Inter"
+  body:
+    fontSize: "13px"
+    fontWeight: 400
+    fontFamily: "Inter"
+  label:
     fontSize: "12px"
     fontWeight: 600
+    fontFamily: "Inter"
+  secondary:
+    fontSize: "11px"
+    fontWeight: 400
+    fontFamily: "Inter"
   diff:
-    fontSize: "13px"
-    fontFamily: "Consolas, Menlo, DejaVu Sans Mono, monospace"
+    fontSize: "12px"
+    fontWeight: 400
+    fontFamily: "JetBrains Mono"
 rounded:
-  workspace: "8px"
+  badge: "4px"
+  small: "6px"
+  input: "7px"
+  control: "8px"
+  card: "10px"
+  table: "12px"
 spacing:
-  hunks: "6px"
-  filters: "8px"
-  actions: "10px"
-  inset: "14px"
-  lane: "16px"
+  tight: "4px"
+  chips: "6px"
+  actions: "8px"
+  inset: "16px"
+  panel: "20px"
+  page: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.surface}"
-    padding: "8px 16px"
-  theme-picker:
-    width: "112px"
-  status-filter:
-    width: "136px"
-  workspace:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.workspace}"
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.control}"
+    height: "36px"
+    padding: "0 16px"
+  button-secondary:
+    backgroundColor: "{colors.button-bg}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    height: "32px"
+    padding: "0 12px"
+  input:
+    backgroundColor: "{colors.input}"
+    rounded: "{rounded.input}"
+    height: "32px"
+  repository-tab:
+    width: "210px"
+    height: "44px"
+  sidebar:
+    backgroundColor: "{colors.chrome}"
+    width: "280px"
+  file-row:
+    height: "36px"
+    rounded: "{rounded.small}"
   history-row:
-    height: "48px"
+    height: "40px"
+  home-row:
+    height: "60px"
   diff-line:
-    backgroundColor: "{colors.canvas}"
     typography: "{typography.diff}"
-    padding: "0 10px"
-  commit-subject:
-    typography: "{typography.subject}"
+    height: "22px"
+  status-bar:
+    backgroundColor: "{colors.chrome}"
+    height: "28px"
 ---
 
 # Design System: RepoLark
@@ -70,76 +143,147 @@ components:
 
 **Creative North Star: "The Git Workbench"**
 
-RepoLark keeps one steady workspace for inspecting changes. The repository stays in view while the same panel moves from working files to history, commit details and individual lines.
+RepoLark keeps every repository one click away. Tabs hold the repositories you
+are working in, the sidebar lists the rest and the workspace moves between
+changes, history, branches and stashes.
 
-The interface is calm, precise and compact. Follow a graph lane down the left, scan subjects through the middle and check IDs on the right. In a diff, the two number columns keep their place even when one side of a change is empty.
+The interface is flat, compact and calm. Surfaces are told apart by tone and
+one-unit borders. Blue marks what you can act on and what is selected. Green,
+amber and red describe the state of files and lines.
+
+The [UI spec](docs/ui-spec.md) is the source of truth for tokens and layout.
+This file records what is built.
 
 **Key Characteristics:**
 
-- One flat work surface with thin dividers.
-- Aligned columns for repeated comparisons.
+- Flat surfaces separated by one-unit borders.
+- Every color comes from a light and dark token.
 - Signed changes that remain readable without color.
 
 ## Colors
 
-Cool neutrals frame the work. The table pairs each Avalonia brush with its light and dark tokens, in that order.
+[Tokens.axaml](src/RepoLark.Desktop/Themes/Tokens.axaml) holds each color in a
+light and a dark theme dictionary. In the frontmatter the dark value carries a
+`-dark` suffix.
 
-| Resource | Light | Dark | Use |
-| --- | --- | --- | --- |
-| CanvasBrush | Mist (`canvas`) | Charcoal (`canvas-dark`) | Window and unified diff |
-| Surface | White (`surface`) | Slate (`surface-dark`) | Header and workspace panel |
-| Line | `line` | `line-dark` | Panel outline, header and footer rules, diff gutter |
-| Ink | Teal (`ink`) | Mint (`ink-dark`) | Icons, candidate folder path, branch, file state, graph, refs, IDs and additions |
-| Removed | Crimson (`removed`) | Rose (`removed-dark`) | Deleted lines and removal count |
+| Token | Use |
+| --- | --- |
+| `Bg` | Window and home page background |
+| `Chrome` | Tab strip, sidebar and status bar |
+| `Panel` | Workspace, tables, active tab, pop-ups |
+| `Panel2` | Table headers, count pills, disabled controls |
+| `Input` | Text boxes, drop-downs and check boxes |
+| `Border` | Dividers and outlines of surfaces |
+| `Text`, `Muted`, `Faint` | Primary text, secondary text, paths and hints |
+| `Accent`, `AccentHover`, `OnAccent` | Primary button, check mark, active underline |
+| `AccentFg` | Links, selected icons, ref chips, graph, ahead count |
+| `Selection` | Selected row, file and filter chip |
+| `Added`, `Modified`, `Deleted` | File badges, diff counts, dirty dot, behind count, errors |
+| `AddedBg`, `DeletedBg`, `HunkBg` | Diff rows. `DeletedBg` also backs error notes |
+| `ButtonBg`, `ButtonBorder`, `ButtonHover` | Secondary buttons and control outlines |
+| `Hover` | A 6% tint of `Text` for hovered rows |
+| `FocusRing` | Keyboard focus |
 
-The primary button keeps the same teal fill and white text across themes. Fluent supplies ordinary text and selection colors.
+Text and background pairs reach 4.5:1 in both themes. `Faint` is too weak on
+`Selection` and on the diff change colors, so those places use `Muted`. Status
+badges have a `Panel` fill for the same reason. Outlines from `ButtonBorder`
+follow the spec and reach only 1.5:1, below the 3:1 that WCAG asks of a control
+boundary.
 
-**The Signed Change Rule.** Keep the sign beside every addition and removal, including the totals above the diff.
+**The Signed Change Rule.** Keep the sign or letter beside every color that
+reports a change: + and − in diffs, M, A, D, R, U, T and ! on files.
+
+**The Token Rule.** Views name a token through `DynamicResource`. Hex values
+live only in the token file.
 
 ## Typography
 
-Avalonia Fluent supplies the UI family, body metrics and control text. Explicit sizes follow the roles in the frontmatter. Only the patch and its line numbers use the monospace stack. Keep commit IDs in the UI family.
-
-Use semibold for history subjects, branch names and summaries. Secondary text recedes through opacity. Authors and dates use 80%, the repository path and Git version use 75%, and line numbers use 72%.
+Inter carries all UI text, including branch names, paths, hashes and counts.
+Columns of numbers use tabular figures. JetBrains Mono is for the diff body
+only, with ligatures off so the characters match the file. Both fonts ship with
+the app. Sizes follow the roles in the frontmatter.
 
 ## Layout
 
-Measurements in `px` represent Avalonia device-independent units. Padding in the tokens follows vertical then horizontal order. The window opens at 920 × 600 with a 560 × 420 minimum. The header and footer size to content. The middle fills the remaining space.
+Measurements are Avalonia device-independent units. The window opens at
+1100 × 680 and cannot shrink below 960 × 600.
 
-The header, workspace and footer share a 24-unit horizontal inset. Vertical insets are 12, 16 and 8 units respectively. Below 520 units of window height, the horizontal inset drops to 16 and vertical insets to 6, 8 and 4. Controls and graph rows keep their size.
+From top to bottom: a 44-unit tab strip, the body and a 28-unit status bar. The
+window keeps the native title bar until the custom one is built. The home tab
+fills the body with a page of at most 1360 units and 32 units of padding. A
+repository tab puts a 280-unit sidebar, adjustable from 220 to 320, beside the
+workspace.
 
-Inside the workspace, headings, filters and file rows share a 14-unit inset. Flexible columns absorb resizing. Long subjects and file paths truncate with tooltips. The trust path wraps and scrolls within 88 units of height.
+The workspace has a header with the repository name, path, branch and actions,
+then a 44-unit view switcher:
 
-Below 700 units of window width, each working file uses a full second line beneath its status and change type. At 1200 units and above, opening a diff keeps the filtered commit files in a 420-unit pane on the left. The patch fills the remaining width. Narrowing the window keeps the patch and selected hunk in view, with **← Files** returning to the list.
+- **Changes.** File lists and the commit box in a column from 320 to 560 units,
+  the diff in the rest. The two lists size to their files until the splitter is
+  moved, and share the height when both are long.
+- **History.** Search and commit type above a table. A commit opens in the same
+  place. From 980 units of width its files keep a 380-unit column beside the
+  diff. Narrower, the diff replaces the list.
+- **Branches** and **Stashes.** A filter above outlined rows and, for remotes,
+  tags and submodules, a tree.
+
+A diff header narrower than 520 units moves its tools under the path.
 
 ## Elevation & Depth
 
-The header and workspace sit on the canvas with one-unit rules. Returning to the canvas color behind patch text distinguishes the reading area. RepoLark defines no custom shadows or transitions.
+Depth comes from tone: `Chrome` around `Panel`, `Panel2` for table headers.
+There are no shadows, gradients, blur or transitions of our own.
 
 ## Shapes
 
-The workspace clips its contents to a rounded outline. List rows share that boundary. Fluent controls keep their theme shapes. The header carries a 22-unit branch mark and the welcome screen uses a folder outline with a three-unit stroke.
+Radii are 4 for badges and ref chips, 6 for small buttons and file rows, 7 for
+text boxes, 8 for buttons and cards, 10 for the history table and pop-ups and 12
+for the home table. Filter chips are pills. Dividers are always one unit.
+
+Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
+11 to 16 units. They live in
+[Icons.cs](src/RepoLark.Desktop/Icons.cs). Do not use emoji.
 
 ## Components
 
-- **Entry and trust.** Center the welcome stack with 12-unit gaps. The trust prompt limits its width to 480 and uses 14-unit gaps. Show the full candidate path before the warning and the paired actions.
-- **Buttons and theme.** Reserve the primary style for **Choose folder…** and **Trust and open**. Refresh, navigation and Cancel use standard buttons. The theme picker offers System, Light and Dark. Fluent handles hover, focus, pressed and disabled visuals.
-- **Filters.** A flexible query field precedes a status or type selector and Clear. History and commit file selectors measure 150 units. Center a scope-specific empty message in the list area when filters match nothing.
-- **File lists.** Working rows allocate 126 units to state and 112 to action, then give the rest to the path. Commit files use 110 for action, a flexible path and a trailing **Diff →**.
-- **History.** Stack subject over author and refs, opposite short ID over date. Start graph lanes 12 units from the graph edge. Draw two-unit strokes through consecutive rows and center a five-unit-radius node vertically. The graph starts at 48 units wide and grows with lane count. Filtering hides it.
-- **Commit and diff.** Details hide the location, branch and tracking lines to make room for commit information. Keep labels and full ID selectable. Right-align old and new numbers in separate 60-unit columns. Leave 10 units on each side of the gutter rule and scroll long lines horizontally. Hide hunk controls when no hunks exist and disable unavailable directions. Returning restores focus to the file or history list.
-- **Status.** Wrap progress and errors to two lines beside Cancel and the Git version. Provide the full message in a tooltip. During reads, show Cancel and disable conflicting navigation. Keep the last refresh information after cancellation.
+- **Tabs.** The home tab is 44 units wide and cannot close. Repository tabs are
+  210 wide, show name over branch, a dirty dot and a close button, and scroll
+  sideways. The active one takes the `Panel` fill and a 2-unit `Accent` line.
+- **Buttons.** Secondary is the default at 32 units. Primary is 36 and reserved
+  for adding a repository, confirming trust and pushing when ahead. `small`,
+  `link`, `danger` and `iconButton` cover the rest. Actions that are not built
+  yet stay visible, disabled, with a tooltip that says so.
+- **Search and chips.** Search filters as you type and Esc clears it. One chip
+  is always selected, and each shows its count.
+- **File rows.** A 36-unit row with an 18-unit badge, the file name in semibold
+  and its folder after it.
+- **History.** 40-unit rows: graph, subject and chips, author, short ID and age.
+  Lanes are 16 units apart and close up past eight. Filtering hides the graph.
+- **Home table.** 60-unit rows with a pin, name over path, branch, local changes,
+  sync, remote, last commit and actions. Pinned repositories come first.
+- **Diff.** 22-unit lines in four columns: old number, new number, sign and code.
+  Long lines scroll sideways. A 2-unit bar marks the selected line.
+- **Errors.** An error note sits in the area that failed. The status bar holds
+  progress, Cancel and the time of the last refresh.
+
+## Keyboard
+
+Every focused control shows a 2-unit `FocusRing`, outside buttons and inside
+rows. Tab stops once on a list, chip row or tab strip and the arrow keys move
+within it. Ctrl+Tab and Ctrl+Shift+Tab switch tabs, Ctrl+W (Cmd+W on macOS)
+closes one, F5 refreshes and Esc clears a search. A tab's close button is not a
+Tab stop; use the shortcut.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** keep history rows 48 units tall so graph segments meet.
-- **Do** give arrow controls accessible names and tooltips.
+- **Do** keep history rows 40 units tall and let graph lanes reach over the
+  divider.
+- **Do** give icon buttons accessible names and tooltips.
+- **Do** give list rows a readable name for screen readers.
 
 ### Don't:
 
-- **Don't** turn list rows into floating cards or add decorative shadows.
+- **Don't** add shadows, gradients or blur.
 - **Don't** draw graph connections across filtered history.
-
-Source files in [RepoLark.Desktop](src/RepoLark.Desktop/) include [MainWindow.axaml](src/RepoLark.Desktop/MainWindow.axaml) for layout and resources, [GraphCell.cs](src/RepoLark.Desktop/GraphCell.cs) for drawing, [HistoryViewModel.cs](src/RepoLark.Desktop/HistoryViewModel.cs) for filtering and [MainWindow.axaml.cs](src/RepoLark.Desktop/MainWindow.axaml.cs) for interaction states.
+- **Don't** report an error in a modal dialog.
