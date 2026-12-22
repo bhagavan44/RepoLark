@@ -444,8 +444,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     private Task RestoreAsync()
     {
-        // Hosts and the clone folder are the user's own, not preferences.
-        Replace(new() { Hosts = _state.Settings.Hosts, CloneFolder = _state.Settings.CloneFolder }, "Restored all settings");
+        // Hosts, the clone folder and which workflow a repository follows are the user's own, not preferences.
+        var mine = _state.Settings;
+        Replace(new() { Hosts = mine.Hosts, CloneFolder = mine.CloneFolder, Workflows = mine.Workflows },
+            "Restored all settings");
         return Task.CompletedTask;
     }
 

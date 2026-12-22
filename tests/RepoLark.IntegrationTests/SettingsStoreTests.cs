@@ -180,6 +180,31 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task WorkflowAssignmentsStayOnThisComputer()
+    {
+        var store = new JsonSettingsStore(Settings);
+        var mine = new AppSettings { Workflows = new([new(Path.Combine(_root.FullName, "orchard"), "w1")]) };
+        await store.SaveAsync(mine);
+        Assert.Equal(mine, store.Load());
+        var copy = Path.Combine(_root.FullName, "export.json");
+        await JsonSettingsStore.ExportAsync(copy, store.Load());
+        Assert.False(Saved(copy).ContainsKey("Workflows"));
+        Put(copy, """{ "TabWidth": 8, "Workflows": [] }""");
+        Assert.Equal(mine.Workflows, (await JsonSettingsStore.ImportAsync(copy, store.Load())).Workflows);
+    }
+
+    [Fact]
+    public void AnUnusableWorkflowAssignmentIsLeftOut()
+    {
+        var folder = Path.Combine(_root.FullName, "orchard").Replace("\\", "\\\\");
+        Put(Settings, $$"""
+            { "Workflows": [ { "Repository": "relative", "Workflow": "a" }, { "Repository": "{{folder}}" }, 7,
+              { "Repository": "{{folder}}", "Workflow": "b" }, { "Repository": "{{folder}}", "Workflow": "c" } ] }
+            """);
+        Assert.Equal("b", Assert.Single(new JsonSettingsStore(Settings).Load().Workflows).Workflow);
+    }
+
+    [Fact]
     public async Task AnImportNeverTurnsOnReplacingCommits()
     {
         var copy = Path.Combine(_root.FullName, "export.json");

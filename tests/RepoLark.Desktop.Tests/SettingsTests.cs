@@ -213,7 +213,8 @@ public class SettingsTests
     public async Task ExportImportAndRestoreAll()
     {
         var folder = Directory.CreateTempSubdirectory("RepoLark-");
-        var settings = new SettingsStore { State = new() { TabWidth = 2 } };
+        var assigned = new WorkflowAssignments([new(folder.FullName, "w1")]);
+        var settings = new SettingsStore { State = new() { TabWidth = 2, Workflows = assigned } };
         var window = new MainWindow(new Reader(), settings: settings) { Height = 700 };
         window.Show();
         try
@@ -227,7 +228,7 @@ public class SettingsTests
             await rows["Export"].Run.ExecuteAsync(null);
             Assert.True(File.Exists(file));
             await rows["Restore"].Run.ExecuteAsync(null);
-            Assert.Equal(new AppSettings(), settings.State);
+            Assert.Equal(new AppSettings { Workflows = assigned }, settings.State);
             model.UndoCommand.Execute(null);
             Assert.Equal(2, settings.State.TabWidth);
 
