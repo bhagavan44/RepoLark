@@ -32,6 +32,7 @@
       <SolidColorBrush x:Key="AccentHover" Color="#1D4ED8" />
       <SolidColorBrush x:Key="CloseHover" Color="#C42B1C" />
       <SolidColorBrush x:Key="WarnBg" Color="#FFF6DF" />
+      <SolidColorBrush x:Key="Scrim" Color="#66171A21" />
       <SolidColorBrush x:Key="MessageBg" Color="#1F232C" />
       <SolidColorBrush x:Key="MessageText" Color="#FFFFFF" />
       <!-- The chosen part of a segmented control, raised from its Chrome track. -->
@@ -66,6 +67,7 @@
       <SolidColorBrush x:Key="AccentHover" Color="#2560D0" />
       <SolidColorBrush x:Key="CloseHover" Color="#C42B1C" />
       <SolidColorBrush x:Key="WarnBg" Color="#2B2618" />
+      <SolidColorBrush x:Key="Scrim" Color="#99000000" />
       <SolidColorBrush x:Key="MessageBg" Color="#E7E9EE" />
       <SolidColorBrush x:Key="MessageText" Color="#171A21" />
       <!-- The chosen part of a segmented control, raised from its Chrome track. -->

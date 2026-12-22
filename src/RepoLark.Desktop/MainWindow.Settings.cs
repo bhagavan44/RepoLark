@@ -23,6 +23,7 @@ public partial class MainWindow
     private void WireSettings() => Settings.DataContext = new SettingsViewModel(_shell, OperatingSystem.IsMacOS())
     {
         GitConfig = () => GitSettings,
+        RemoteSync = () => RemoteSync,
         GitProgram = () => _gitPath is { } path ? (path, _gitVersion) : null,
         CheckGit = VersionOfAsync,
         PickExport = async () => (await StorageProvider.SaveFilePickerAsync(new()
@@ -88,6 +89,7 @@ public partial class MainWindow
             _git = new(path);
             _gitWriter = new(path);
             GitSettings = new GitConfig(path);
+            RemoteSync = new GitRemoteSync(path);
             Home.Problem.Text = null;
             UseGit(_git, _gitWriter);
             return;
@@ -95,6 +97,7 @@ public partial class MainWindow
         // Open tabs keep their reader, so what is typed in them stays.
         _git.Executable = _gitWriter!.Executable = path;
         if (GitSettings is GitConfig config) config.Executable = path;
+        if (RemoteSync is GitRemoteSync sync) sync.Executable = path;
     }
 
     // Follows a change of the Git program in the settings.

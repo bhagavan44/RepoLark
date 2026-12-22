@@ -133,6 +133,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             CodeTextSize = Number(values, nameof(AppSettings.CodeTextSize), AppSettings.CodeTextSizes, defaults.CodeTextSize),
             TabWidth = Number(values, nameof(AppSettings.TabWidth), AppSettings.TabWidths, defaults.TabWidth),
             Hosts = Hosts(values),
+            PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
             GitPath = values[nameof(AppSettings.GitPath)] is JsonValue git && git.TryGetValue(out string? path)
                 && Path.IsPathFullyQualified(path) ? path : null
         };
@@ -146,6 +147,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         values[nameof(AppSettings.InterfaceSize)] = settings.InterfaceSize;
         values[nameof(AppSettings.CodeTextSize)] = settings.CodeTextSize;
         values[nameof(AppSettings.TabWidth)] = settings.TabWidth;
+        values[nameof(AppSettings.PruneOnFetch)] = settings.PruneOnFetch;
         values[nameof(AppSettings.Hosts)] = new JsonArray(settings.Hosts.Select(host =>
             (JsonNode)new JsonObject { ["Address"] = host.Address, ["Type"] = host.Type?.ToString() }).ToArray());
     }

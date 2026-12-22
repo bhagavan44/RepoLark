@@ -1554,8 +1554,10 @@ public class WindowTests
             window.UpdateLayout();
             Assert.False(home.Empty.IsVisible);
             Assert.False(home.Scan.IsEnabled || home.Clone.IsEnabled);
-            Assert.Equal("5 repositories · 2 with local changes · 2 behind their remote", home.Summary.Text);
-            Assert.Equal(["Meadow", "Orchard", "Grove", "Harbor", names[4]], Rows()); // Pinned, then recently used.
+            // Pinned, then problems, what to pull, and the rest by name.
+            Assert.Equal(["Meadow", "Harbor", "Orchard", "Grove", names[4]], Rows());
+            home.Sort.SelectedItem = "Recently used";
+            Assert.Equal(["Meadow", "Orchard", "Grove", "Harbor", names[4]], Rows());
             Capture(window, $"{theme}-home");
 
             // Header and rows line up, and short values fit without trimming in the smallest window.
@@ -1573,21 +1575,21 @@ public class WindowTests
                         grid.ColumnDefinitions.Select(c => Math.Round(c.ActualWidth)));
                 }
                 var texts = home.Table.GetVisualDescendants().OfType<TextBlock>().ToArray();
-                foreach (var text in new[] { "Local changes", "Last commit", "Up to date", "No upstream", "Azure DevOps", "1 year ago", "12 min ago", "Clean", "2 files" })
+                foreach (var text in new[] { "Local changes", "Last commit", "Up to date", "No upstream", "Azure DevOps", "1 year ago", "12 min ago", "None", "2 files" })
                     Assert.False(texts.First(t => t.Text == text && t.IsEffectivelyVisible).TextLayout.TextLines[0].HasCollapsed, $"{text} at {width}");
                 Capture(window, $"{theme}-home-{width}");
             }
-            foreach (var (text, token) in new[] { ("2 files", "Modified"), ("Clean", "Muted"), ("Folder not found", "Deleted"), ("dev", "Text"), ("↑2", "AccentFg"), ("↓3", "Deleted") })
+            foreach (var (text, token) in new[] { ("2 files", "Modified"), ("None", "Muted"), ("Folder not found", "Deleted"), ("dev", "Text"), ("Diverged: 3 to pull, 2 to push", "Modified"), ("12 to pull", "Text") })
             {
                 Assert.True(window.TryFindResource(token, window.ActualThemeVariant, out var brush));
                 Assert.Same(brush, home.Table.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text && t.IsEffectivelyVisible).Foreground);
             }
             // The table ends after its last row.
-            Assert.InRange(home.Table.Bounds.Height, 5 * 60 + 38, 5 * 60 + 42);
+            Assert.InRange(home.Table.Bounds.Height, 5 * 54 + 38, 5 * 54 + 42);
             Assert.True(InRow<TextBlock>(window, "Harbor", t => t.Text == "Folder not found").IsEffectivelyVisible);
 
             // Pinning saves, moves the row and keeps the focus on its button.
-            var pin = InRow<ToggleButton>(window, "Grove");
+            var pin = InRow<ToggleButton>(window, "Grove", b => b.Classes.Contains("pin"));
             pin.Focus(NavigationMethod.Tab);
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
@@ -1601,7 +1603,7 @@ public class WindowTests
 
             home.Sort.SelectedItem = "Most changes";
             Assert.Equal(["Meadow", "Orchard", "Grove"], Rows()[..3]);
-            home.Filters.SelectedIndex = 3;
+            home.Filters.SelectedIndex = 4;
             Assert.Equal(["Orchard", "Grove"], Rows());
             home.Search.Text = "azure";
             Assert.Equal(["Grove"], Rows());
@@ -2136,14 +2138,14 @@ public class WindowTests
     private static string Spoken(ItemsControl list, int index) =>
         ControlAutomationPeer.CreatePeerForElement(list.ContainerFromIndex(index)!).GetName();
 
-    private static async Task WaitFor(Func<bool> done)
+    internal static async Task WaitFor(Func<bool> done)
     {
         for (var i = 0; i < 100 && !done(); i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
     }
 
-    private static void Capture(Window window, string name)
+    internal static void Capture(Window window, string name)
     {
         using var bitmap = window.CaptureRenderedFrame();
         Assert.NotNull(bitmap);

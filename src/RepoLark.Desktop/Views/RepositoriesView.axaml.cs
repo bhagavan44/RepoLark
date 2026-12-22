@@ -9,7 +9,34 @@ namespace RepoLark.Desktop;
 // The home tab: every known repository in one table.
 public partial class RepositoriesView : UserControl
 {
+    private CloneViewModel? _clone;
+
     public RepositoriesView() => InitializeComponent();
+
+    // The progress panel and the Clone panel have view models of their own.
+    internal void Attach(RemoteWorkViewModel work, CloneViewModel clone)
+    {
+        Work.DataContext = work;
+        ClonePanel.DataContext = _clone = clone;
+        clone.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CloneViewModel.Error)) CloneError.Text = clone.Error;
+            else if (e.PropertyName == nameof(CloneViewModel.ErrorDetail)) CloneError.Detail = clone.ErrorDetail;
+            else if (e.PropertyName == nameof(CloneViewModel.IsOpen))
+            {
+                // Nothing behind the panel can be reached with the keyboard while it is open.
+                Page.IsEnabled = !clone.IsOpen;
+                if (!clone.IsOpen) Clone.Focus();
+            }
+        };
+        Clone.Click += (_, _) => OpenClone();
+    }
+
+    private void OpenClone()
+    {
+        _clone!.Open();
+        CloneUrl.Focus(NavigationMethod.Tab);
+    }
 
     internal event Action<RepositoryItem>? OpenRequested;
     internal event Action<RepositoryItem>? ForgetRequested;
@@ -27,7 +54,7 @@ public partial class RepositoriesView : UserControl
         PinRequested?.Invoke(item);
         UpdateLayout();
         if (List.ContainerFromItem(item) is { } row)
-            row.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault()?.Focus(keyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+            row.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault(button => button.Classes.Contains("pin"))?.Focus(keyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     private void ForgetItem(object? sender, RoutedEventArgs e) => ForgetRequested?.Invoke(ItemOf(sender));

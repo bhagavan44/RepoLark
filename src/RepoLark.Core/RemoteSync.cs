@@ -47,6 +47,8 @@ public interface IRemoteSync
     Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, CancellationToken token);
     // Pushes the current branch to its upstream. Never forces.
     Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
+    // Asks the remote for its branches and changes nothing, so the user can see whether sign-in works.
+    Task CheckSignInAsync(Repository trustedRoot, CancellationToken token);
     // The folder must not exist yet. A clone that fails or is stopped leaves nothing behind.
     Task CloneAsync(string url, string folder, bool interactive, IProgress<string>? progress, CancellationToken token);
 }

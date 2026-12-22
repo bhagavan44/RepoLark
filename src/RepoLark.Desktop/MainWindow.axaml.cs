@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private readonly ShellViewModel _shell;
     private IRepositoryReader? _reader;
     private IRepositoryWriter? _writer;
+    private readonly RemoteWorkViewModel _work;
+    private readonly CloneViewModel _clone = new();
     private string _notice = "Checking Git version…";
 
     public MainWindow() : this(null)
@@ -33,6 +35,17 @@ public partial class MainWindow : Window
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;
         WireTitleBar();
+        _work = new(_state)
+        {
+            Sync = () => RemoteSync,
+            Finished = AfterRemoteWork,
+            Report = line =>
+            {
+                _notice = line;
+                ShowStatus();
+            }
+        };
+        WireRemote();
         WireSettings();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
@@ -82,6 +95,7 @@ public partial class MainWindow : Window
         _writer = writer;
         _notice = "Ready";
         Home.Add.IsEnabled = true;
+        ShowRemoteActions();
         _shell.Restore();
         ShowActiveTab();
         RefreshRepositories(_state.Repositories);

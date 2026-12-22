@@ -39,6 +39,8 @@ public sealed record AppSettings
     public int CodeTextSize { get; init; } = 12;
     public int TabWidth { get; init; } = 4;
     public HostList Hosts { get; init; } = new();
+    // Whether a fetch removes remote-tracking branches that were deleted on the remote.
+    public bool PruneOnFetch { get; init; } = true;
     // The Git program the user chose. Null means the one found on this computer.
     // It is a program to run, so it is never exported or imported.
     public string? GitPath { get; init; }

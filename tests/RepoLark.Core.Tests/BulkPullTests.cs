@@ -28,7 +28,7 @@ public class BulkPullTests
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var sync = new Sync { AfterPull = stop.Cancel };
         var repositories = new[] { "one", "two", "three" }.Select(name => new Repository(name)).ToArray();
-        var outcomes = await BulkPull.RunAsync(sync, repositories, false, null, stop.Token);
+        var outcomes = await BulkPull.RunAsync(sync, repositories, false, null, null, stop.Token);
         Assert.Equal([2, null, null], outcomes.Select(o => o.Pulled));
         Assert.All(outcomes.Skip(1), o => Assert.True(o.Skipped == null && o.Failed == null));
         Assert.Equal(1, sync.Fetches);
@@ -38,7 +38,7 @@ public class BulkPullTests
     public async Task OneFailureDoesNotStopTheOthers()
     {
         var sync = new Sync { Broken = "one" };
-        var outcomes = await BulkPull.RunAsync(sync, [new("one"), new("two")], false, null, TestContext.Current.CancellationToken);
+        var outcomes = await BulkPull.RunAsync(sync, [new("one"), new("two")], false, null, null, TestContext.Current.CancellationToken);
         Assert.Equal(SyncFailure.Offline, outcomes[0].Failed!.Kind);
         Assert.Equal(2, outcomes[1].Pulled);
     }
@@ -65,6 +65,7 @@ public class BulkPullTests
         }
 
         public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
+        public Task CheckSignInAsync(Repository r, CancellationToken t) => throw new NotSupportedException();
         public Task CloneAsync(string u, string f, bool i, IProgress<string>? p, CancellationToken t) => throw new NotSupportedException();
     }
 }

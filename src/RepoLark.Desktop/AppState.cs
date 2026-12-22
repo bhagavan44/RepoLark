@@ -31,6 +31,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsDirty), nameof(ChangesText), nameof(SyncText), nameof(Description),
         nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(AheadText), nameof(BehindText), nameof(SyncNote), nameof(SyncState))]
+    [NotifyPropertyChangedFor(nameof(RemoteState), nameof(IsRemoteFailed), nameof(IsDiverged), nameof(IsRemoteQuiet),
+        nameof(IsRemoteWaiting), nameof(HasProblem))]
     public partial RepositoryStatus? Status { get; set; }
 
     [ObservableProperty]
@@ -42,7 +44,19 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Description), nameof(ProblemTip))]
+    [NotifyPropertyChangedFor(nameof(RemoteState), nameof(IsRemoteFailed), nameof(IsDiverged), nameof(IsRemoteQuiet),
+        nameof(IsRemoteWaiting), nameof(HasProblem))]
     public partial string? Problem { get; set; }
+
+    // Ticked in the home table.
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    // The last network command could not sign in. Not saved: the next one says again.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemoteState), nameof(IsRemoteFailed), nameof(IsDiverged), nameof(IsRemoteQuiet),
+        nameof(IsRemoteWaiting), nameof(HasProblem))]
+    public partial bool SignInNeeded { get; set; }
 
     // What Git said about the problem, when a Git command caused it.
     [ObservableProperty]
@@ -64,7 +78,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // The home table has a column for each of these and says so when there is nothing to do.
     public string Branch => Status?.Branch ?? "";
     public bool IsClean => Status?.Files.Count == 0;
-    public string FilesText => Status?.Files.Count switch { null => "", 0 => "Clean", 1 => "1 file", var count => $"{count:N0} files" };
+    public string FilesText => Status?.Files.Count switch { null => "", 0 => "None", 1 => "1 file", var count => $"{count:N0} files" };
     public string SyncNote => Status switch
     {
         null => "",
@@ -73,6 +87,33 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
         { Ahead: 0, Behind: 0 } => "Up to date",
         _ => ""
     };
+    // The home table's Remote column says where the branch stands in words.
+    public string RemoteState => SignInNeeded ? "Sign-in needed"
+        : Problem != null ? ""
+        : Status is { Upstream: not null, Ahead: > 0, Behind: > 0 } diverged ? $"Diverged: {diverged.Behind:N0} to pull, {diverged.Ahead:N0} to push"
+        : Status is { Behind: > 0 } behind ? $"{behind.Behind:N0} to pull"
+        : Status is { Ahead: > 0 } ahead ? $"{ahead.Ahead:N0} to push"
+        : SyncNote;
+    public bool IsDiverged => !SignInNeeded && Problem == null && Status is { Ahead: > 0, Behind: > 0 };
+    public bool IsRemoteFailed => SignInNeeded;
+    public bool IsRemoteWaiting => !SignInNeeded && Problem == null && !IsDiverged && (Status?.Ahead > 0 || Status?.Behind > 0);
+    public bool IsRemoteQuiet => !IsRemoteFailed && !IsDiverged && !IsRemoteWaiting;
+    // What the Problems filter shows.
+    public bool HasProblem => SignInNeeded || Problem != null || Status is { Ahead: > 0, Behind: > 0 };
+
+    // The folder that holds the repository, with the home folder shortened.
+    public string Folder
+    {
+        get
+        {
+            var parent = System.IO.Path.GetDirectoryName(Path) ?? Path;
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var inside = home.Length > 0 && (parent + System.IO.Path.DirectorySeparatorChar)
+                .StartsWith(home + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            return inside ? "~" + parent[home.Length..].Replace('\\', '/') : parent;
+        }
+    }
+
     // For the status bar: the arrows, or why there are none.
     public string SyncState => SyncText.Length > 0 ? SyncText : SyncNote;
     public string LastCommitAge => LastCommit == null ? "" : RelativeTime.Format(LastCommit, DateTimeOffset.Now) ?? LastCommitTime!;

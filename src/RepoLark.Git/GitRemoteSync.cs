@@ -59,6 +59,15 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             return true;
         });
 
+    public Task CheckSignInAsync(Repository trustedRoot, CancellationToken token) =>
+        InRepositoryAsync(trustedRoot, token, async root =>
+        {
+            var (_, _, remote, _) = await UpstreamAsync(root, token);
+            if (remote == null) throw new SyncException(SyncFailure.Other, "No remote to check.");
+            await NetworkAsync(root, interactive: true, null, token, push: false, "ls-remote", "--heads", "--", remote);
+            return true;
+        });
+
     public Task CloneAsync(string url, string folder, bool interactive, IProgress<string>? progress, CancellationToken token) =>
         Task.Run(async () =>
         {

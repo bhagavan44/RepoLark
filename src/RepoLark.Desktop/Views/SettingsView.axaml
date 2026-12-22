@@ -120,11 +120,13 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="local:HostRow">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <TextBlock Classes="label" Text="{Binding Label}" />
           <TextBlock Classes="help" Text="{Binding Help}" />
         </StackPanel>
+        <Button Grid.Column="3" Content="Check sign-in" Command="{Binding Check}" IsVisible="{Binding CanCheck}"
+                AutomationProperties.Name="{Binding CheckName}" VerticalAlignment="Center" />
         <ComboBox Grid.Column="1" Width="160" PlaceholderText="Choose type" ItemsSource="{Binding Options}"
                   SelectedIndex="{Binding Selected, Mode=TwoWay}" AutomationProperties.Name="{Binding TypeName}" />
         <Button Grid.Column="2" Content="Remove" Command="{Binding Remove}" IsVisible="{Binding CanRemove}"
