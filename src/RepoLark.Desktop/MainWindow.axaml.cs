@@ -75,6 +75,7 @@ public partial class MainWindow : Window
             ShowStatus();
         };
         Home.Add.Click += Pick;
+        Home.FirstOpen.Click += Pick;
         StatusBar.Cancel.Click += Stop;
         Home.OpenRequested += item => _shell.Open(item.Path);
         Home.ForgetRequested += _shell.Forget;

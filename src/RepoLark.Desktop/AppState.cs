@@ -118,7 +118,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string Folder => Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
     public string ShortPath => Shorten(Path);
 
-    private static string Shorten(string path)
+    internal static string Shorten(string path)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var inside = home.Length > 0 && (path + System.IO.Path.DirectorySeparatorChar)

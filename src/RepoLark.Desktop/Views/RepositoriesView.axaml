@@ -16,6 +16,25 @@
         <Setter Property="Height" Value="14" />
       </Style>
     </Style>
+    <Style Selector="Button.choice">
+      <Setter Property="MinHeight" Value="58" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="{DynamicResource Panel2}" />
+      <Style Selector="^ local|LineIcon">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      </Style>
+      <Style Selector="^ TextBlock.about">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+    </Style>
     <Style Selector="ListBox.chips ListBoxItem">
       <Setter Property="Height" Value="32" />
       <Setter Property="Padding" Value="12,0" />
@@ -97,11 +116,40 @@
       </Grid>
       <local:ErrorNote x:Name="Problem" HorizontalAlignment="Left" />
     </StackPanel>
-    <StackPanel Grid.Row="2" x:Name="Empty" IsVisible="{Binding !HasRepositories}" Spacing="8" VerticalAlignment="Center">
-      <TextBlock Text="No repositories yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-      <TextBlock Text="Add the folder that holds your projects, or one repository, to review changes and history."
-                 Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
-    </StackPanel>
+    <ScrollViewer Grid.Row="2" x:Name="Empty" IsVisible="{Binding !HasRepositories}" HorizontalScrollBarVisibility="Disabled">
+      <Border Classes="card" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Width="380" Spacing="10">
+          <TextBlock Text="Add your repositories" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
+          <Button x:Name="FirstScan" Classes="choice" IsEnabled="{Binding #AddFolder.IsEnabled}" AutomationProperties.Name="Scan a folder">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <local:LineIcon Data="{x:Static local:Icons.Search}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Scan a folder" FontWeight="SemiBold" />
+                <TextBlock Classes="about" Text="Finds every Git repository inside it" />
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button x:Name="FirstClone" Classes="choice" IsEnabled="{Binding #Clone.IsEnabled}" AutomationProperties.Name="Clone from a URL">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <local:LineIcon Data="{x:Static local:Icons.ArrowDown}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Clone from a URL" FontWeight="SemiBold" />
+                <TextBlock Classes="about" Text="Downloads a copy to this computer" />
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button x:Name="FirstOpen" Classes="choice" IsEnabled="{Binding #Add.IsEnabled}" AutomationProperties.Name="Open one repository">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <local:LineIcon Data="{x:Static local:Icons.Folder}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Open one repository" FontWeight="SemiBold" />
+                <TextBlock Classes="about" Text="Choose a folder you already have" />
+              </StackPanel>
+            </Grid>
+          </Button>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
     <Grid Grid.Row="1" IsVisible="{Binding HasRepositories}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
       <WrapPanel ItemSpacing="12" LineSpacing="8">
         <TextBox x:Name="Search" Width="340" Text="{Binding Query, Mode=TwoWay}" MinHeight="38"

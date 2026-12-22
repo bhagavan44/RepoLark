@@ -18,9 +18,13 @@ Merging, rebasing and amend are not available yet.
    projects. RepoLark looks four levels down, and skips hidden folders, dependency
    folders such as `node_modules` and linked folders. To stop, remove the folder under
    **Settings**.
-2. Review the full path. Select **Trust and open** only for a trusted repository.
-   Git configuration can run commands. RepoLark remembers trusted repositories and
-   opens them without asking again. The home tab lists them all with their branch,
+2. Before running Git in a new folder, RepoLark asks whether you trust it, and
+   shows the folder, the remote and the names of its hooks. **View hooks** shows
+   what they say. These are read from the repository's files, so nothing in it
+   runs. Hooks are not the only way: Git settings in the folder can also run
+   programs, and the prompt does not list them. Select **Trust and open** only for
+   a repository you trust. RepoLark remembers trusted repositories and opens them
+   without asking again. The home tab lists them all with their branch,
    local changes, remote and last commit. Search there by name, path, branch or
    host, filter with the chips, or change the sort order. The pin keeps a
    repository at the top. **Remove from RepoLark** in the **⋯** menu forgets a

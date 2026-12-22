@@ -82,4 +82,16 @@ public class RepositoryTests
     [InlineData("not a host", null)]
     [InlineData("", null)]
     public void ReadsAHostAsTyped(string address, string? host) => Assert.Equal(host, RemoteHost.FromAddress(address));
+
+    [Theory]
+    [InlineData("https://user:secret@github.com/acme/web.git", "github.com/acme/web")]
+    [InlineData("https://token@git.example.com:8443/acme/web/?key=secret#part", "git.example.com:8443/acme/web")]
+    [InlineData("git@github.com:acme/web.git", "github.com/acme/web")]
+    [InlineData("ssh://git@example.com/~/web.git", "example.com/~/web")]
+    [InlineData("hg::https://user:secret@example.com/web", "hg::example.com/web")]
+    [InlineData("ext::sh -c run", "ext::sh -c run")]
+    [InlineData("../sibling", "../sibling")]
+    [InlineData("C:\\repos\\web.git", "C:\\repos\\web.git")]
+    [InlineData("https://user:sec ret@[bad/web", "An address that cannot be read")]
+    public void ShowsARemoteWithoutItsSecrets(string url, string shown) => Assert.Equal(shown, RemoteHost.Display(url));
 }
