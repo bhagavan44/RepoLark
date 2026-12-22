@@ -70,6 +70,7 @@ public interface IRepositoryReader
     Task<string> WorkingDiffAsync(Repository trustedRoot, FileChange file, bool staged, CancellationToken token,
         bool ignoreSpacing = false);
     Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token);
+    Task<BranchReport> BranchesAsync(Repository trustedRoot, CancellationToken token);
     Task<string> CommitDiffAsync(Repository trustedRoot, Commit commit, FileChange file, CancellationToken token,
         string? baseId = null, bool ignoreSpacing = false);
     Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository trustedRoot, Commit commit, CancellationToken token,
@@ -98,6 +99,13 @@ public interface IRepositoryWriter
     Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token);
     // Stages the opposite of the commit on the current branch, to be reviewed and committed.
     Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token);
+    // Checks out a local branch, keeping uncommitted changes.
+    Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token);
+    Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token);
+    Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
+        IReadOnlyList<LocalBranch> branches, CancellationToken token);
+    Task<IReadOnlyList<string>> RestoreBranchesAsync(Repository trustedRoot, IReadOnlyList<DeletedBranch> branches,
+        CancellationToken token);
     // Reads everything a discard of this file can change, to be saved before discarding.
     Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token);
     // Both discards throw StaleDiffException, and change nothing, when the file is no longer what was copied

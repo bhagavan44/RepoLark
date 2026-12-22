@@ -245,6 +245,7 @@ public class AppStateTests
         }
 
         public Task<string> WorkingDiffAsync(Repository r, FileChange f, bool s, CancellationToken t, bool i = false) => throw new NotSupportedException();
+        public Task<BranchReport> BranchesAsync(Repository trustedRoot, CancellationToken token) => throw new NotSupportedException();
         public Task<RepositoryRefs> RefsAsync(Repository r, CancellationToken t) => throw new NotSupportedException();
         public Task<string> CommitDiffAsync(Repository r, Commit c, FileChange f, CancellationToken t, string? b = null, bool i = false) => throw new NotSupportedException();
         public Task<IReadOnlyList<FileChange>> CommitFilesAsync(Repository r, Commit c, CancellationToken t, string? b = null) => throw new NotSupportedException();

@@ -943,48 +943,37 @@ public class WindowTests
             window.UpdateLayout();
             IReadOnlyList<RefNode> Roots() => Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.ActiveView!.Workspace.Branches.Refs.ItemsSource);
             var roots = Roots();
-            Assert.Equal(["Local", "Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
-
-            // Local branches group into folders like remote ones, with the current branch's folder open.
-            var local = roots[0].Children;
-            Assert.Equal(["feat", "fix", "main"], local.Select(b => b.Name));
-            Assert.Equal([true, false], local.Take(2).Select(f => f.IsExpanded));
-            Assert.Equal(["severity-colour", "small-windows"], local[0].Children.Select(b => b.Name));
-            var current = local[0].Children[1];
-            Assert.True(current.IsCurrent);
-            Assert.False(current.CanCheckout);
-            Assert.Equal("small-windows, current branch", current.Automation);
-            var checkouts = window.ActiveView!.Workspace.Branches.Refs.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.Classes.Contains("small") && button.IsEffectivelyVisible).ToArray();
-            Assert.Equal(["Checkout feat/severity-colour", "Checkout main"], checkouts.Select(AutomationProperties.GetName));
-            Assert.All(checkouts, button => Assert.False(button.IsEnabled));
-            var origin = Assert.Single(roots[1].Children);
+            Assert.Equal(["Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
+            // Local branches are a list of their own, with the current one first.
+            var locals = window.ActiveView!.Workspace.Branches.Locals;
+            string[] Listed() => locals.Items.Cast<BranchRow>().Select(row => row.Name).ToArray();
+            Assert.Equal(["feat/small-windows", "feat/severity-colour", "fix/grid-input-hardening", "main"], Listed());
+            Assert.True(((BranchRow)locals.Items[0]!).IsCurrent);
+            var origin = Assert.Single(roots[0].Children);
             Assert.Equal("origin", origin.Name);
             Assert.True(origin.IsExpanded);
             Assert.Equal(["feat", "fix", "main"], origin.Children.Select(b => b.Name));
             Assert.All(origin.Children.Where(c => c.Kind == RefKind.Folder), f => Assert.False(f.IsExpanded));
             Assert.Equal("origin/feat/small-windows", origin.Children[0].Children[1].ToolTip);
-            Assert.Equal("Local", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
-            Assert.Equal(["v1.2.4", "v1.0.0"], roots[2].Children.Select(t => t.Name));
-            Assert.Equal(["libs/core"], roots[3].Children.Select(t => t.Name));
+            Assert.Equal("Remotes", Spoken(window.ActiveView!.Workspace.Branches.Refs, 0));
+            Assert.Equal(["v1.2.4", "v1.0.0"], roots[1].Children.Select(t => t.Name));
+            Assert.Equal(["libs/core"], roots[2].Children.Select(t => t.Name));
             Capture(window, $"{theme}-branches");
 
             // The view and the layout the user chose survive a refresh.
-            roots[2].IsExpanded = false;
-            local[0].IsExpanded = false;
+            roots[1].IsExpanded = false;
             origin.Children[0].IsExpanded = true;
             window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
             Assert.NotSame(roots, Roots());
             Assert.True(window.ActiveView!.Workspace.Branches.IsVisible);
             roots = Roots();
-            Assert.False(roots[2].IsExpanded);
-            Assert.False(roots[0].Children[0].IsExpanded);
-            Assert.True(roots[1].Children[0].Children[0].IsExpanded);
+            Assert.False(roots[1].IsExpanded);
+            Assert.True(roots[0].Children[0].Children[0].IsExpanded);
 
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "GRID";
-            Assert.Equal(["Local", "Remotes"], Roots().Select(r => r.Name));
-            Assert.Equal("fix/grid-input-hardening", Assert.Single(Assert.Single(Roots()[0].Children).Children).ToolTip);
-            var remotes = Roots()[1];
+            Assert.Equal(["fix/grid-input-hardening"], Listed());
+            var remotes = Assert.Single(Roots());
+            Assert.Equal("Remotes", remotes.Name);
             Assert.True(remotes.IsExpanded);
             Assert.Equal("grid-input-hardening", Assert.Single(Assert.Single(Assert.Single(remotes.Children).Children).Children).Name);
             Capture(window, $"{theme}-branches-filter");
@@ -995,8 +984,8 @@ public class WindowTests
             window.ActiveView!.Workspace.Branches.RefFilter.Focus();
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.Null(window.ActiveView!.Workspace.Branches.RefFilter.Text);
-            Assert.Equal(4, Roots().Count);
-            Assert.False(Roots()[2].IsExpanded);
+            Assert.Equal(3, Roots().Count);
+            Assert.False(Roots()[1].IsExpanded);
             Assert.False(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
@@ -2248,6 +2237,38 @@ public class WindowTests
         }
 
         public Exception? PickError { get; set; }
+        public Exception? SwitchError { get; set; }
+        // Set to list branches with comparisons. Otherwise the names from RefsAsync are listed alone.
+        public BranchReport? Report { get; set; }
+
+        public Task<BranchReport> BranchesAsync(Repository trustedRoot, CancellationToken token) =>
+            Task.FromResult(Report ?? new(null, null, new[] { "feat/severity-colour", "feat/small-windows",
+                "fix/grid-input-hardening", "main" }.Select(name => new LocalBranch(name, "0")).ToArray()));
+
+        public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token)
+        {
+            await WriteAsync($"switch {branch}", token);
+            if (SwitchError != null) throw SwitchError;
+            return new(branch, "feat/small-windows", false);
+        }
+
+        public async Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token) =>
+            await WriteAsync($"switch back {switched.From}", token);
+
+        public async Task<IReadOnlyList<DeletedBranch>> DeleteMergedAsync(Repository trustedRoot, string baseRef,
+            IReadOnlyList<LocalBranch> branches, CancellationToken token)
+        {
+            await WriteAsync($"delete {string.Join(' ', branches.Select(b => b.Name))} on {baseRef}", token);
+            Report = Report! with { Branches = Report.Branches.Except(branches).ToArray() };
+            return branches.Select(b => new DeletedBranch(b.Name, b.Tip, [])).ToArray();
+        }
+
+        public async Task<IReadOnlyList<string>> RestoreBranchesAsync(Repository trustedRoot,
+            IReadOnlyList<DeletedBranch> branches, CancellationToken token)
+        {
+            await WriteAsync($"restore branches {string.Join(' ', branches.Select(b => b.Name))}", token);
+            return [];
+        }
 
         public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token)
         {
@@ -2397,9 +2418,13 @@ public class WindowTests
         public int Calls { get; private set; }
         public IReadOnlyList<FileChange>? Files { get; set; }
 
+        // Holds status reads until the test lets them go.
+        public TaskCompletionSource? Hold { get; set; }
+
         public async Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token)
         {
             Calls++;
+            if (Hold != null) await Hold.Task;
             if (FailStatus) throw Detail == null ? new IOException() : new GitException("Git command failed.", Detail);
             if (Files != null)
                 return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : Head);

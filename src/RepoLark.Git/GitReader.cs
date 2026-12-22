@@ -5,7 +5,7 @@ using RepoLark.Core;
 
 namespace RepoLark.Git;
 
-public sealed class GitReader(string executable) : IRepositoryReader
+public sealed partial class GitReader(string executable) : IRepositoryReader
 {
     // Settings can change the program. A command already running keeps the one it started with.
     public string Executable { get; set; } = executable;

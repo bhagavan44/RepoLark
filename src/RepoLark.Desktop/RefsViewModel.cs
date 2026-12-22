@@ -15,6 +15,39 @@ internal sealed record StashItem(string Full)
     public string Message => _split < 0 ? Full : Full[(_split + 2)..];
 }
 
+// A local branch in the list. Comparison says how far it is from what it follows, or from the base.
+internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent, string? Elsewhere)
+{
+    public bool CanSwitch => !IsCurrent && Elsewhere == null;
+    public bool ShowSwitch => !IsCurrent;
+    public string ToolTip => Elsewhere == null ? Name : $"Checked out in {Elsewhere}";
+    public string SwitchName => $"Switch to {Name}";
+    public string Automation => IsCurrent ? $"{Name}, current branch, {Comparison}" : $"{Name}, {Comparison}";
+
+    public static BranchRow Create(LocalBranch branch, BranchReport report, string? current)
+    {
+        var isCurrent = branch.Name == current;
+        var comparison = isCurrent || branch.Name == report.BaseName || report.BaseName == null
+            ? AgainstUpstream(branch)
+            : Compare(branch.BaseAhead, branch.BaseBehind, report.BaseName);
+        return new(branch.Name, comparison, isCurrent, isCurrent ? null : branch.Worktree);
+    }
+
+    private static string AgainstUpstream(LocalBranch branch) =>
+        branch.Upstream == null ? "No upstream"
+        : branch.Ahead == null ? "Upstream gone"
+        : branch is { Ahead: 0, Behind: 0 } ? $"Up to date with {branch.Upstream}"
+        : Compare(branch.Ahead, branch.Behind, branch.Upstream);
+
+    private static string Compare(int? ahead, int? behind, string other) => (ahead, behind) switch
+    {
+        (0 or null, 0 or null) => $"Level with {other}",
+        (0 or null, _) => $"{behind:N0} behind {other}",
+        (_, 0 or null) => $"{ahead:N0} ahead of {other}",
+        _ => $"{ahead:N0} ahead, {behind:N0} behind {other}"
+    };
+}
+
 internal sealed partial class RefNode(string key, string name, RefKind kind, Geometry? icon, string? toolTip = null) : ObservableObject
 {
     public string Key { get; } = key;
@@ -25,9 +58,7 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public bool IsSection => Kind == RefKind.Section;
     public bool HasIcon => Icon != null;
     public bool IsLeaf => Kind is RefKind.Branch or RefKind.Tag or RefKind.Submodule;
-    public bool IsCurrent { get; init; }
-    public bool CanCheckout { get; init; } // A local branch other than the current one.
-    public string Automation => IsCurrent ? $"{Name}, current branch" : Name;
+    public string Automation => Name;
     public List<RefNode> Children { get; } = [];
 
     [ObservableProperty]
@@ -39,6 +70,7 @@ internal sealed partial class RefsViewModel : ObservableObject
     // Expansion the user chose survives refreshes. Keys name a node's place in the tree.
     private readonly Dictionary<string, bool> _expansion = [];
     private RepositoryRefs _refs = RepositoryRefs.Empty;
+    private BranchReport _report = BranchReport.Empty;
     private string? _repository;
     private bool _remember = true;
 
@@ -51,7 +83,26 @@ internal sealed partial class RefsViewModel : ObservableObject
     [ObservableProperty]
     public partial string? StashQuery { get; set; }
 
-    // Local branches, remotes, tags and submodules.
+    // The local branches that match the filter.
+    [ObservableProperty]
+    public partial IReadOnlyList<BranchRow> Locals { get; private set; } = [];
+
+    // "3 local branches are already merged into main.", or null when there are none.
+    [ObservableProperty]
+    public partial string? MergedText { get; private set; }
+
+    [ObservableProperty]
+    public partial string? MergedNames { get; private set; }
+
+    // A branch can be switched to or deleted now.
+    [ObservableProperty]
+    public partial bool CanAct { get; set; }
+
+    public BranchReport Report => _report;
+
+    public IReadOnlyList<LocalBranch> Merged => _report.Merged(_refs.CurrentBranch);
+
+    // Remotes, tags and submodules.
     [ObservableProperty]
     public partial IReadOnlyList<RefNode> Roots { get; private set; } = [];
 
@@ -68,7 +119,7 @@ internal sealed partial class RefsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool NoMatches { get; private set; }
 
-    public void Update(string repository, RepositoryRefs refs)
+    public void Update(string repository, RepositoryRefs refs, BranchReport report)
     {
         if (_repository != repository)
         {
@@ -77,6 +128,12 @@ internal sealed partial class RefsViewModel : ObservableObject
             Query = StashQuery = null;
         }
         _refs = refs;
+        _report = report;
+        var merged = Merged;
+        MergedText = merged.Count == 0 ? null : merged.Count == 1
+            ? $"1 local branch is already merged into {report.BaseName}."
+            : $"{merged.Count:N0} local branches are already merged into {report.BaseName}.";
+        MergedNames = string.Join(", ", merged.Select(b => b.Name));
         Rebuild();
         FilterStashes();
     }
@@ -103,8 +160,9 @@ internal sealed partial class RefsViewModel : ObservableObject
         var query = Query?.Trim();
         var filtering = !string.IsNullOrEmpty(query);
         _remember = !filtering; // A search opens every match without changing the saved layout.
-        var local = Section("local", "Local", RefKind.Section, null);
-        AddPaths(local, "local", _refs.Branches.Select(b => (b, b)), isLocal: true);
+        Locals = _report.Branches.Where(b => !filtering || b.Name.Contains(query!, StringComparison.OrdinalIgnoreCase))
+            .Select(b => BranchRow.Create(b, _report, _refs.CurrentBranch))
+            .OrderByDescending(row => row.IsCurrent).ToArray();
 
         var remotes = Section("remotes", "Remotes", RefKind.Section, null);
         foreach (var group in _refs.RemoteBranches.GroupBy(r => r.Remote))
@@ -121,14 +179,14 @@ internal sealed partial class RefsViewModel : ObservableObject
             submodules.Children.Add(Leaf($"submodules/{path}", path, RefKind.Submodule, Icons.Submodule));
 
         // Leave out sections the repository does not use.
-        var roots = new[] { local, remotes, tags, submodules }.Where(r => r.Children.Count > 0).ToArray();
+        var roots = new[] { remotes, tags, submodules }.Where(r => r.Children.Count > 0).ToArray();
         if (filtering)
         {
             roots = roots.Select(r => Filter(r, query!)).OfType<RefNode>().ToArray();
             foreach (var root in roots) Expand(root);
         }
         Roots = roots;
-        NoMatches = filtering && roots.Length == 0;
+        NoMatches = filtering && roots.Length == 0 && Locals.Count == 0;
     }
 
     private static void Expand(RefNode node)
@@ -166,11 +224,9 @@ internal sealed partial class RefsViewModel : ObservableObject
         return node;
     }
 
-    // Names such as feat/login become a feat folder holding login. Folders start closed,
-    // except those leading to the current local branch.
-    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items, bool isLocal = false)
+    // Names such as feat/login become a feat folder holding login.
+    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items)
     {
-        var current = isLocal ? _refs.CurrentBranch : null;
         var folders = new Dictionary<string, RefNode>();
         foreach (var (path, full) in items)
         {
@@ -182,17 +238,12 @@ internal sealed partial class RefsViewModel : ObservableObject
                 key += "/" + folder;
                 if (!folders.TryGetValue(key, out var node))
                 {
-                    var open = current != null && $"{prefix}/{current}".StartsWith(key + "/", StringComparison.Ordinal);
-                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), open);
+                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), expanded: false);
                     owner.Children.Add(node);
                 }
                 owner = node;
             }
-            owner.Children.Add(new RefNode($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full)
-            {
-                IsCurrent = full == current,
-                CanCheckout = isLocal && full != current
-            });
+            owner.Children.Add(new RefNode($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full));
         }
         // Folders first, then names, so a long list stays easy to scan.
         Sort(parent);

@@ -16,6 +16,7 @@ public partial class WorkspaceView : UserControl
     private readonly CancellationTokenSource _lifetime = new();
     private readonly RefsViewModel _refs = new();
     private CancellationTokenSource? _operation;
+    private bool _writing;
     // Completes when the latest read does.
     private Task _reading = Task.CompletedTask;
     private HistoryViewModel? _history;
@@ -33,6 +34,8 @@ public partial class WorkspaceView : UserControl
         Branches.DataContext = Stashes.DataContext = _refs;
         // The header note takes its height from the view below, so it shows three to eight lines of Git's message.
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
+        Branches.SwitchRequested += async name => await SwitchAsync(name);
+        Branches.CleanupRequested += async () => await DeleteMergedAsync();
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
@@ -173,6 +176,7 @@ public partial class WorkspaceView : UserControl
     {
         if (!busy) LocalView.Model.Busy = false;
         HistoryView.SetBusy(busy, listStays);
+        _refs.CanAct = !busy && Writer != null;
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         Fetch.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
@@ -203,7 +207,7 @@ public partial class WorkspaceView : UserControl
         else
         {
             Problem.Text = PendingProblem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
-            HistoryView.Problem.Text = details.Problem.Text = null;
+            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = null;
         }
         Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
         try
@@ -259,6 +263,7 @@ public partial class WorkspaceView : UserControl
             var began = DateTime.UtcNow;
             var status = await Reader.ReadAsync(repository, operation.Token);
             var refs = await Reader.RefsAsync(repository, operation.Token);
+            var branches = await Reader.BranchesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
             if (Repository == repository && status.Head != null && _history != null)
             {
@@ -276,7 +281,7 @@ public partial class WorkspaceView : UserControl
             _readAt = began;
             HistoryView.SetModel(history);
             Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
-            _refs.Update(repository.RootPath, refs);
+            _refs.Update(repository.RootPath, refs, branches);
             var reset = Repository != repository;
             Repository = repository;
             if (reset)
@@ -384,6 +389,7 @@ public partial class WorkspaceView : UserControl
     {
         var operation = new CancellationTokenSource();
         _operation = operation;
+        _writing = true;
         SetBusy(true);
         LocalView.Model.Busy = true;
         Problem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
@@ -394,6 +400,7 @@ public partial class WorkspaceView : UserControl
     private void EndWrite()
     {
         _operation = null;
+        _writing = false;
         SetBusy(false);
         if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
     }
