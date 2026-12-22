@@ -84,6 +84,7 @@ public partial class MainWindow
     private void AfterRemoteWork(IReadOnlyList<RepositoryItem> items)
     {
         RefreshRepositories(items);
+        if (ReleaseFlow.IsVisible) LoadReleases();
         foreach (var (tab, view) in _views)
             if (items.Contains(tab.Item)) view.Workspace.Reload();
     }

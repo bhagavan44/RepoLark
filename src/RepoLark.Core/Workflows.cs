@@ -45,7 +45,11 @@ public interface IWorkflowStore
 }
 
 // A branch on the remote, named without the remote, and when its newest commit was made.
-public sealed record BranchActivity(string Name, DateTimeOffset LastCommit);
+public sealed record BranchActivity(string Name, DateTimeOffset LastCommit)
+{
+    // The id of that commit.
+    public string? Tip { get; init; }
+}
 
 // A stage in one repository. Branch is null when the repository has none that fits.
 public sealed record ResolvedStage(Stage Stage, string? Branch);

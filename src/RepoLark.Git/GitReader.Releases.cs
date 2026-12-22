@@ -14,10 +14,10 @@ public sealed partial class GitReader : IReleaseReader
         {
             var root = ValidateRoot(trustedRoot);
             var remote = await ReleaseRemoteAsync(root, token);
-            var resolved = BranchPattern.Resolve(workflow,
-                remote == null ? [] : await RemoteActivityAsync(root, remote, token));
-            // Full names, so that a local branch or a tag of the same name is never read instead.
-            string Full(string branch) => $"refs/remotes/{remote}/{branch}";
+            var branches = remote == null ? [] : await RemoteActivityAsync(root, remote, token);
+            var resolved = BranchPattern.Resolve(workflow, branches);
+            // Commits are compared by id, so that a fetch part way through cannot mix two readings.
+            var tips = branches.ToDictionary(branch => branch.Name, branch => branch.Tip!, StringComparer.Ordinal);
 
             var stages = new List<StageWaiting>();
             for (var i = 0; i < resolved.Count; i++)
@@ -25,13 +25,20 @@ public sealed partial class GitReader : IReleaseReader
                 var (stage, branch) = resolved[i];
                 var next = branch == null ? null : BranchPattern.Next(resolved, i)?.Branch;
                 stages.Add(new(stage, branch, next,
-                    next == null ? null : await BetweenAsync(root, Full(next), Full(branch!), token)));
+                    next == null ? null : await BetweenAsync(root, tips[next], tips[branch!], token))
+                {
+                    Tip = branch == null ? null : tips[branch],
+                    NextTip = next == null ? null : tips[next]
+                });
             }
 
             var unreleased = workflow.Release.Enabled && resolved is [.., { Branch: { } last }]
-                ? await UnreleasedAsync(root, Full(last), workflow.Release.TagFormat, token)
+                ? await UnreleasedAsync(root, tips[last], workflow.Release.TagFormat, token)
                 : null;
-            return new ReleaseState(remote, stages, unreleased);
+            // Git applies the user's rewrites of addresses, so this is where it would really go.
+            var web = remote == null ? null : WebRemote.FromUrl(Encoding.UTF8.GetString(
+                await RunAsync(root, token, "remote", "get-url", remote)).Split('\n')[0]);
+            return new ReleaseState(remote, stages, unreleased) { Web = web };
         }, token);
 
     // origin, or the only remote there is.
@@ -47,15 +54,15 @@ public sealed partial class GitReader : IReleaseReader
     {
         var prefix = $"refs/remotes/{remote}/";
         var output = await RunAsync(root, token, "for-each-ref",
-            "--format=%(refname)%00%(symref)%00%(committerdate:unix)", $"refs/remotes/{remote}");
+            "--format=%(refname)%00%(symref)%00%(committerdate:unix)%00%(objectname)", $"refs/remotes/{remote}");
         var branches = new List<BranchActivity>();
         foreach (var line in Encoding.UTF8.GetString(output).Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var fields = line.TrimEnd('\r').Split('\0');
-            if (fields.Length != 3 || !fields[0].StartsWith(prefix, StringComparison.Ordinal))
+            if (fields.Length != 4 || !fields[0].StartsWith(prefix, StringComparison.Ordinal) || !IsId(fields[3]))
                 throw new InvalidDataException();
             if (fields[1].Length != 0) continue; // Skip aliases such as origin/HEAD.
-            branches.Add(new(fields[0][prefix.Length..], FromUnix(fields[2]) ?? DateTimeOffset.MinValue));
+            branches.Add(new(fields[0][prefix.Length..], FromUnix(fields[2]) ?? DateTimeOffset.MinValue) { Tip = fields[3] });
         }
         return branches;
     }

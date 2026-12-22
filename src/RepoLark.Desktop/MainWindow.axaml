@@ -33,6 +33,7 @@
         </Grid>
         <local:SettingsView Grid.Row="1" x:Name="Settings" IsVisible="False" />
         <local:WorkflowSetupView Grid.Row="1" x:Name="Workflows" IsVisible="False" />
+      <local:ReleaseFlowView Grid.Row="1" x:Name="ReleaseFlow" IsVisible="False" />
         <local:StatusBarView Grid.Row="2" x:Name="StatusBar" />
         <local:FolderView Grid.Row="1" x:Name="FolderPanel" IsVisible="False" />
       </Grid>

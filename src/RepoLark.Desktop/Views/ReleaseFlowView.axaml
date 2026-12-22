@@ -1,0 +1,271 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.ReleaseFlowView"
+             x:DataType="local:ReleaseFlowViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.faint">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="TextBlock.head">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="ListBox.chips ListBoxItem">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" CornerRadius="16" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <!-- A count that opens its commits. -->
+    <Style Selector="Button.count">
+      <Setter Property="MinHeight" Value="42" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Margin" Value="6,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+      <Style Selector="^ TextBlock">
+        <Setter Property="FontFeatures" Value="+tnum" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+      <Style Selector="^ TextBlock.age">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      </Style>
+      <Style Selector="^ TextBlock.age.late">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+      </Style>
+      <Style Selector="^.selected">
+        <Setter Property="Background" Value="{DynamicResource Selection}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentFg}" />
+      </Style>
+      <Style Selector="^.selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Selection}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentFg}" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="local:HeadCell" x:DataType="local:HeadCell">
+      <TextBlock Classes="head" Margin="14,0,6,0" Text="{Binding Text}" ToolTip.Tip="{Binding Text}" />
+    </DataTemplate>
+    <DataTemplate DataType="local:NameCell" x:DataType="local:NameCell">
+      <TextBlock Margin="14,0,6,0" Text="{Binding Name}" ToolTip.Tip="{Binding Path}" FontSize="14" FontWeight="SemiBold"
+                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DataTemplate>
+    <DataTemplate DataType="local:CountCell" x:DataType="local:CountCell">
+      <Panel>
+        <Button Classes="count" Classes.selected="{Binding IsSelected}" IsVisible="{Binding HasCount}" Click="CountClicked"
+                AutomationProperties.Name="{Binding Description}" ToolTip.Tip="{Binding Description}">
+          <StackPanel>
+            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+            <TextBlock Classes="age" Classes.late="{Binding IsLate}" Text="{Binding Age}" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="muted" Margin="15,0,6,0" Text="{Binding Text}" IsVisible="{Binding !HasCount}"
+                   VerticalAlignment="Center" />
+      </Panel>
+    </DataTemplate>
+    <DataTemplate DataType="local:LastCell" x:DataType="local:LastCell">
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="14,0,6,0" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Version}" FontWeight="Medium" FontFeatures="+tnum" />
+        <TextBlock Classes="faint" Text="{Binding When}" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="local:ErrorCell" x:DataType="local:ErrorCell">
+      <StackPanel Margin="14,6,14,6" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding Detail}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        <TextBlock Classes="faint" Text="{Binding First}" TextTrimming="CharacterEllipsis"
+                   IsVisible="{Binding First, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Grid x:Name="Page" RowDefinitions="Auto,*" MaxWidth="1376" Margin="32,24,32,12" RowSpacing="18">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+      <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="1" AutomationProperties.Name="Page">
+        <ListBoxItem Content="Repositories" />
+        <ListBoxItem Content="Release flow" />
+      </ListBox>
+      <ListBox Grid.Column="2" x:Name="Filters" Classes="chips" ItemsSource="{Binding Filters}" VerticalAlignment="Center"
+               SelectedIndex="{Binding FilterIndex, Mode=TwoWay}" AutomationProperties.Name="Filter repositories">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:BoardFilter">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="{Binding Label}" />
+              <TextBlock Classes="count" Text="{Binding Count}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Button Grid.Column="3" x:Name="SetUp" Content="Set up workflows" MinHeight="36" Click="SetUpClicked" />
+    </Grid>
+    <!-- The scroll bar sits in the page's margin, clear of what it scrolls. -->
+    <ScrollViewer Grid.Row="1" x:Name="Scroller" Margin="0,0,-16,0" HorizontalScrollBarVisibility="Disabled">
+      <Grid x:Name="Body" Margin="0,0,16,0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20"
+            RowSpacing="20">
+        <StackPanel Spacing="20">
+          <ItemsControl x:Name="Groups" ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="20" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:ReleaseGroup">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="30">
+                    <TextBlock Classes="heading" Text="{Binding Name}" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Path}" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel ItemSpacing="6" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:PathStep">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <local:LineIcon Width="12" Height="12" IsVisible="{Binding Arrow}"
+                                            Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.ArrowRight}" />
+                            <TextBlock Classes="muted" Text="{Binding Name}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Grid.Column="2" Classes="link" Content="Edit" FontWeight="SemiBold" Click="EditClicked"
+                            AutomationProperties.Name="{Binding EditName}" />
+                  </Grid>
+                  <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
+                          CornerRadius="12" ClipToBounds="True">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                                  SizeChanged="TableSized">
+                      <!-- The last row's line sits under the card's own edge. -->
+                      <StackPanel Margin="0,0,0,-1">
+                        <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}"
+                                BorderThickness="0,0,0,1" CornerRadius="11,11,0,0" Height="37">
+                          <ItemsControl ItemsSource="{Binding Header}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <local:ReleaseRowPanel x:DataType="local:ReleaseGroup" Columns="{Binding Columns}" />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:ReleaseRow">
+                              <Border MinHeight="54" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+                                <ItemsControl ItemsSource="{Binding Cells}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                      <local:ReleaseRowPanel x:DataType="local:ReleaseRow" Columns="{Binding Columns}" />
+                                    </ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </ScrollViewer>
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border x:Name="Empty" Classes="card" IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock x:Name="EmptyMessage" Classes="muted" Text="{Binding EmptyText}" TextAlignment="Center" FontSize="14" />
+          </Border>
+          <Border x:Name="Loose" Classes="card" Padding="14,10,10,10"
+                  IsVisible="{Binding LooseTitle, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <TextBlock x:Name="LooseText" VerticalAlignment="Center" TextWrapping="Wrap">
+                <Run Text="{Binding LooseTitle}" FontWeight="SemiBold" />
+                <Run Text="{Binding LooseNames}" Foreground="{DynamicResource Muted}" />
+              </TextBlock>
+              <Button Grid.Column="1" x:Name="Assign" Content="Assign" Click="SetUpClicked" />
+            </Grid>
+          </Border>
+        </StackPanel>
+        <Border Grid.Column="1" x:Name="Aside" Classes="card" VerticalAlignment="Top"
+                AutomationProperties.Name="Waiting commits">
+          <Panel>
+            <TextBlock x:Name="NoPick" Classes="muted" Text="Select a waiting count to see its commits."
+                       IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNull}}" />
+            <StackPanel x:Name="Panel" Spacing="16" DataContext="{Binding Details}" x:DataType="local:ReleaseDetails"
+                        IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="6">
+                <TextBlock x:Name="DetailTitle" Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <WrapPanel ItemSpacing="8">
+                  <TextBlock x:Name="DetailFrom" Classes="muted" Text="{Binding From}" FontSize="14" />
+                  <local:LineIcon Width="14" Height="14" Foreground="{DynamicResource Muted}"
+                                  Data="{x:Static local:Icons.ArrowRight}" />
+                  <TextBlock x:Name="DetailTo" Classes="muted" Text="{Binding To}" FontSize="14" />
+                </WrapPanel>
+              </StackPanel>
+              <ItemsControl x:Name="Commits" ItemsSource="{Binding Commits}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:PendingRow">
+                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,10">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Subject}" FontWeight="Medium" TextWrapping="Wrap" />
+                        <TextBlock Classes="faint" Text="{Binding Byline}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" Text="{Binding More}"
+                         IsVisible="{Binding More, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock x:Name="Hint" Classes="muted" Text="{Binding Hint}"
+                         IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Border x:Name="Question" Classes="warning" IsVisible="{Binding IsAsking}">
+                <StackPanel Spacing="10">
+                  <TextBlock x:Name="QuestionText" Text="{Binding Question}" TextWrapping="Wrap" />
+                  <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Button x:Name="Confirm" Classes="primary" Content="Merge and push" Click="ConfirmClicked" />
+                    <Button x:Name="CancelMerge" Content="Cancel" Click="CancelClicked" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button x:Name="Act" Classes="primary" Content="{Binding Action}" IsVisible="{Binding ShowsAction}"
+                        MinHeight="38" Click="ActClicked"
+                        IsEnabled="{Binding $parent[local:ReleaseFlowView].((local:ReleaseFlowViewModel)DataContext).IsIdle}" />
+                <Button x:Name="Copy" Content="Copy list" IsVisible="{Binding CanCopy}" MinHeight="38" Click="CopyClicked" />
+              </WrapPanel>
+              <TextBlock x:Name="Note" Classes="muted" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite"
+                         IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <local:ErrorNote x:Name="Problem" />
+            </StackPanel>
+          </Panel>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

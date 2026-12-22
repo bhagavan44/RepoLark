@@ -85,7 +85,12 @@ public sealed record PendingChanges(int Count, DateTimeOffset? Oldest, IReadOnly
 
 // One stage in one repository. Branch is null when the repository has none that fits. Next is the branch its
 // changes go to, and Changes what has not got there: both are null on the last stage the repository has.
-public sealed record StageWaiting(Stage Stage, string? Branch, string? Next, PendingChanges? Changes);
+public sealed record StageWaiting(Stage Stage, string? Branch, string? Next, PendingChanges? Changes)
+{
+    // The commits that the two branches were at when they were compared.
+    public string? Tip { get; init; }
+    public string? NextTip { get; init; }
+}
 
 public sealed record ReleaseTag(string Name, ReleaseVersion Version, DateTimeOffset? Date);
 
@@ -99,7 +104,11 @@ public sealed record Unreleased(ReleaseTag? Last, PendingChanges Changes, Versio
 
 // Remote is null when there is none to compare with. Unreleased is null when the workflow does not tag releases,
 // or the repository lacks the last stage's branch.
-public sealed record ReleaseState(string? Remote, IReadOnlyList<StageWaiting> Stages, Unreleased? Unreleased);
+public sealed record ReleaseState(string? Remote, IReadOnlyList<StageWaiting> Stages, Unreleased? Unreleased)
+{
+    // Where the remote is on the web, or null when it is not.
+    public WebRemote? Web { get; init; }
+}
 
 public interface IReleaseReader
 {

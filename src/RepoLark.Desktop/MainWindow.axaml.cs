@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         WireFolders();
         WireSettings();
         WireWorkflows();
+        WireReleases();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
         {
@@ -68,7 +69,8 @@ public partial class MainWindow : Window
         _state.Repositories.CollectionChanged += (_, _) => ShowStatus();
         _shell.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(ShellViewModel.ActiveTab) or nameof(ShellViewModel.ShowsWorkflows)) ShowActiveTab();
+            if (e.PropertyName is nameof(ShellViewModel.ActiveTab) or nameof(ShellViewModel.ShowsWorkflows)
+                or nameof(ShellViewModel.ShowsReleaseFlow)) ShowActiveTab();
         };
         _shell.Tabs.CollectionChanged += (_, _) =>
         {
@@ -132,7 +134,9 @@ public partial class MainWindow : Window
         var active = ActiveView;
         Settings.IsVisible = _shell.ActiveTab is SettingsTab;
         ShowWorkflows(_shell.ShowsWorkflows && _shell.ActiveTab == _shell.Home);
-        Home.IsVisible = active == null && !Settings.IsVisible && !Workflows.IsVisible;
+        var onHome = active == null && !Settings.IsVisible && !Workflows.IsVisible;
+        ShowReleaseFlow(onHome && _shell.ShowsReleaseFlow);
+        Home.IsVisible = onHome && !ReleaseFlow.IsVisible;
         Workspaces.IsVisible = active != null;
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
@@ -202,6 +206,7 @@ public partial class MainWindow : Window
         StatusBar.ShowRepository((_shell.ActiveTab as RepositoryTab)?.Item);
         StatusBar.ShowActivity(_shell.ActiveTab is SettingsTab ? "Changes are saved as you make them"
             : Workflows.IsVisible ? _setup.Status
+            : ReleaseFlow.IsVisible ? _releases.Status
             : workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
         StatusBar.ShowOpenCount(_state.Repositories.Count(r => r.IsOpen), _state.Repositories.Count);
     }
@@ -280,6 +285,7 @@ public partial class MainWindow : Window
     {
         if (ActiveView is { } view) view.Workspace.Reload();
         else if (Workflows.IsVisible) OpenWorkflowScreen();
+        else if (ReleaseFlow.IsVisible) LoadReleases();
         else
         {
             RefreshRepositories(_state.Repositories);

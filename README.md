@@ -209,6 +209,19 @@ and **Move changes to a new branch** takes your uncommitted work to a branch of 
 **Undo**. This is RepoLark's own reading of the workflow. It does not set or check any rule on
 the server.
 
+**Release flow**, beside **Repositories** on the home tab, shows for each repository that follows a
+workflow what waits at each stage and what is not yet released. It compares what was last fetched
+from the remote; **Fetch all** in the repository list brings it up to date. A count is flagged once its
+oldest commit is older than the stage allows. Select a count to see its commits and **Copy list**.
+
+For the next step, **Create pull request** (or **merge request**) opens your host's page, and
+**Draft release** opens its new-release page with the next version filled in; GitHub and GitLab
+have one. With **Moving to the next stage** set to **Direct merge**, **Merge into** the next stage
+fetches first and asks before it pushes anything. The merge is made in a temporary worktree, so your
+branch and files stay as they are and your Git hooks run. A conflict or a hook that refuses stops
+it and nothing is pushed. A hook that needs files Git does not track, such as installed packages,
+will not find them there.
+
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging

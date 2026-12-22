@@ -50,6 +50,10 @@ internal sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowsWorkflows { get; private set; }
 
+    // The home tab's second page.
+    [ObservableProperty]
+    public partial bool ShowsReleaseFlow { get; set; }
+
     private ShellTab? _cameFrom;
 
     public void OpenWorkflows()
