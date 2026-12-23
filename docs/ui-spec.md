@@ -50,7 +50,8 @@ Put these in `Themes/Tokens.axaml` as `ThemeDictionaries` keyed `Light` and `Dar
 | `DeletedBg` | `#F85149` @ 13% | `#FDECEC` | Deleted diff line |
 | `HunkBg` | `#1B2333` | `#EEF3FD` | `@@` hunk header line |
 | `ButtonBg` | `#232833` | `#FFFFFF` | Secondary buttons |
-| `ButtonBorder` | `#353B48` | `#CDD2DB` | Secondary button and input outline |
+| `ButtonBorder` | `#353B48` | `#CDD2DB` | Secondary button outline |
+| `FieldBorder` | `#707B90` | `#788291` | Resting text field outline, at least 3:1 against the field and surrounding surface |
 | `WarnBg` | `#2B2618` | `#FFF6DF` | Protected-branch notice |
 | `MessageBg` | `#E7E9EE` | `#1F232C` | Undo message, bulk action bar |
 | `MessageText` | `#171A21` | `#FFFFFF` | Text on MessageBg |
