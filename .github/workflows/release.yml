@@ -3,20 +3,104 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release missing portable archives (e.g. v1.2.0)
+        type: string
+        required: true
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   # Reads the conventional commits since the last release and keeps a release PR open that bumps
   # the version in Directory.Build.props and updates CHANGELOG.md. Merging that PR tags the release
   # and publishes it on GitHub.
   release-please:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
+        if: github.event_name == 'push'
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - name: Select a new release or validate a manual backfill
+        id: target
+        if: steps.release.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag || steps.release.outputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.tag != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            runtime: win-x64
+          - os: ubuntu-24.04
+            runtime: linux-x64
+          - os: macos-15
+            runtime: osx-arm64
+          - os: macos-15-intel
+            runtime: osx-x64
+    runs-on: ${{ matrix.os }}
+    environment: ${{ startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
+    timeout-minutes: 25
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      RUNTIME: ${{ matrix.runtime }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.release-please.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Test and build the tagged version
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if ("v$version" -cne $env:TAG) { throw "Version $version does not match $env:TAG" }
+          dotnet test RepoLark.sln -c Release
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+          ./build/publish.ps1 -Runtime $env:RUNTIME
+
+      # Each platform publishes independently so waiting for macOS approval does not block Windows or Linux.
+      - name: Verify and attach the portable archive and SHA-256 checksum
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $name = "RepoLark-$($env:TAG.Substring(1))-$env:RUNTIME"
+          $archive = if ($IsWindows) { "$name.zip" } else { "$name.tar.gz" }
+          $executable = if ($IsWindows) { 'RepoLark.Desktop.exe' } else { "$name/RepoLark.Desktop" }
+          $entries = tar -tf $archive
+          if ($LASTEXITCODE -or $entries -cnotcontains $executable) { throw "Invalid archive: $archive" }
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $archive" | Set-Content "$archive.sha256" -Encoding ascii
+          $assets = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE) { throw 'Could not read release assets' }
+          if ($assets -contains $archive -and $assets -contains "$archive.sha256") { return }
+          # Do not replace published files or pair an existing archive with a rebuilt checksum.
+          if ($assets -contains $archive -or $assets -contains "$archive.sha256") {
+            throw "Incomplete upload for $archive. Review the existing asset before retrying."
+          }
+          gh release upload $env:TAG --repo $env:GITHUB_REPOSITORY "$archive#Unsigned test build ($env:RUNTIME) - $archive" "$archive.sha256"
