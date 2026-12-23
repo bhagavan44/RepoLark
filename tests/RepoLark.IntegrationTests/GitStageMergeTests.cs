@@ -60,7 +60,12 @@ public sealed class GitStageMergeTests : IDisposable
         File.WriteAllText(Path.Combine(_local.Root, "new.txt"), "not added\n");
     }
 
-    private static int Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "RepoLark-merge-*").Length;
+    private static HashSet<string> Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "RepoLark-merge-*").ToHashSet();
+
+    private static void AssertNoNewLeftovers(HashSet<string> before)
+    {
+        Assert.Empty(Leftovers().Except(before));
+    }
 
     [Fact]
     public async Task MergesAndPushesWithoutTouchingTheUsersFiles()
@@ -81,7 +86,7 @@ public sealed class GitStageMergeTests : IDisposable
         Assert.Equal(before, State());
         Assert.Equal("half done\n", await File.ReadAllTextAsync(Path.Combine(_local.Root, "hello world.txt"), Token));
         Assert.Equal(Server("main"), _local.Run("rev-parse", "origin/main"));
-        Assert.Equal(leftovers, Leftovers());
+        AssertNoNewLeftovers(leftovers);
     }
 
     [Fact]
@@ -128,7 +133,7 @@ public sealed class GitStageMergeTests : IDisposable
         Assert.Equal("dev and main conflict in a. Nothing was merged or pushed.", conflict.Message);
         Assert.Equal(main, Server("main"));
         Assert.Equal(before, State());
-        Assert.Equal(leftovers, Leftovers());
+        AssertNoNewLeftovers(leftovers);
     }
 
     [Theory]
@@ -153,7 +158,7 @@ public sealed class GitStageMergeTests : IDisposable
         Assert.Contains("not today", stopped.Detail);
         Assert.Equal(main, Server("main"));
         Assert.Equal(before, State());
-        Assert.Equal(leftovers, Leftovers());
+        AssertNoNewLeftovers(leftovers);
     }
 
     [Fact]

@@ -47,7 +47,7 @@ public static class RepositoryScanner
     // The path with every link on the way followed. What does not exist stays as it was written.
     public static string Resolve(string path)
     {
-        path = Path.GetFullPath(path);
+        path = CanonicalMacPath(Path.GetFullPath(path));
         var resolved = Path.GetPathRoot(path)!;
         foreach (var part in path[resolved.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -55,7 +55,7 @@ public static class RepositoryScanner
             try
             {
                 if (new DirectoryInfo(resolved) is { LinkTarget: not null } link)
-                    resolved = Path.GetFullPath(link.ResolveLinkTarget(returnFinalTarget: true)!.FullName);
+                    resolved = CanonicalMacPath(Path.GetFullPath(link.ResolveLinkTarget(returnFinalTarget: true)!.FullName));
             }
             catch (IOException)
             {
@@ -68,5 +68,15 @@ public static class RepositoryScanner
             }
         }
         return resolved;
+    }
+
+    private static string CanonicalMacPath(string path)
+    {
+        if (!OperatingSystem.IsMacOS()) return path;
+        if (path == "/private/var") return "/var";
+        if (path.StartsWith("/private/var/", StringComparison.Ordinal)) return "/var" + path["/private/var".Length..];
+        if (path == "/private/tmp") return "/tmp";
+        if (path.StartsWith("/private/tmp/", StringComparison.Ordinal)) return "/tmp" + path["/private/tmp".Length..];
+        return path;
     }
 }
