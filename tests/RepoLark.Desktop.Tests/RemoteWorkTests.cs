@@ -219,6 +219,33 @@ public class RemoteWorkTests
     }
 
     [AvaloniaFact]
+    public async Task UnsafeCloneAddressNeverReachesSyncOrTheSuggestedFolder()
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            var clone = window.Cloning;
+            Click(window.Home.Clone);
+            clone.Parent = Folder("copies");
+            clone.Url = "https://host.invalid/repo?token=example";
+            Assert.Empty(clone.Name);
+            Assert.Equal(CloneAddress.Guidance, clone.Error);
+            Assert.Null(clone.ErrorDetail);
+            clone.Name = "repo";
+            Assert.False(clone.CloneCommand.CanExecute(null));
+            await clone.CloneCommand.ExecuteAsync(null);
+            Assert.Null(sync.ClonedTo);
+            clone.Url = "git@host.invalid:team/repo.git";
+            Assert.Null(clone.Error);
+            Assert.True(clone.CloneCommand.CanExecute(null));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ChecksSignInAndRemembersThePruningChoice()
     {
         var (window, sync, _) = Show();

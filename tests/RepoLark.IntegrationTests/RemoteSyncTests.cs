@@ -435,6 +435,26 @@ public sealed class RemoteSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task RejectsCredentialsBeforeStartingGitOrCreatingFiles()
+    {
+        var folder = Path.Combine(_local.Root, "copy");
+        var lines = new List<string>();
+        // A missing executable proves the guard runs before process creation, even without the UI.
+        var sync = new GitRemoteSync(Path.Combine(_local.Root, "missing-git"));
+        foreach (var url in new[] { "https://example@host.invalid/repo", "ssh://git:example@host.invalid/repo",
+                     "https://host.invalid/repo?token=example" })
+        {
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                sync.CloneAsync(url, folder, true, new Lines(lines), Token));
+            Assert.Equal(CloneAddress.Guidance, error.Message);
+            Assert.DoesNotContain("example", error.Message);
+        }
+        Assert.Empty(lines);
+        Assert.False(Directory.Exists(folder));
+        Assert.Empty(Directory.GetDirectories(_local.Root, "copy.repolark-*"));
+    }
+
+    [Fact]
     public async Task CloneCreatesTheFolderAndReportsProgress()
     {
         var folder = Path.Combine(_local.Root, "copy");

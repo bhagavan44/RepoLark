@@ -67,7 +67,10 @@ internal sealed partial class CloneViewModel : ObservableObject
 
     partial void OnUrlChanged(string value)
     {
-        _suggested = NameFrom(value);
+        var blocked = !string.IsNullOrWhiteSpace(value) && !CloneAddress.IsAllowed(value);
+        Error = blocked ? CloneAddress.Guidance : null;
+        ErrorDetail = null;
+        _suggested = blocked ? "" : NameFrom(value);
         if (!_named) Name = _suggested;
     }
 
@@ -75,7 +78,7 @@ internal sealed partial class CloneViewModel : ObservableObject
     partial void OnNameChanged(string value) => _named = value.Length > 0 && value != _suggested;
 
     // One folder name, not a path, so the copy lands where the panel says.
-    private bool CanClone => !IsRunning && Url.Trim().Length > 0 && System.IO.Path.IsPathFullyQualified(Parent.Trim())
+    private bool CanClone => !IsRunning && CloneAddress.IsAllowed(Url) && System.IO.Path.IsPathFullyQualified(Parent.Trim())
         && Name.Trim() is { Length: > 0 } name && name is not ("." or "..") && System.IO.Path.GetFileName(name) == name;
 
     [RelayCommand]
@@ -84,7 +87,7 @@ internal sealed partial class CloneViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanClone))]
     private async Task Clone()
     {
-        if (Sync() is not { } sync) return;
+        if (!CanClone || Sync() is not { } sync) return;
         var folder = System.IO.Path.Combine(Parent.Trim(), Name.Trim());
         using var stop = _stop = new();
         (IsRunning, Error, ErrorDetail, Step) = (true, null, null, "Cloning…");
