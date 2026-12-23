@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.1.0](https://github.com/bhagavan44/RepoLark/compare/v1.0.0...v1.1.0) (2026-12-23)
+
+
+### Features
+
+* add commit types, commit and push, and undo commit ([7e1edad](https://github.com/bhagavan44/RepoLark/commit/7e1edadb1e9942c4c815132e030392365171e4f90022704b3e2505f62156f0fe))
+* add fetch, fast-forward pull, push, clone and the bulk pull rule ([8479a2c](https://github.com/bhagavan44/RepoLark/commit/8479a2c72213faa59960db73f8a089f24e7c617169ab9b7e3461b65c1c063f69))
+* add the workflow model, its file, and import and export ([d72a5d7](https://github.com/bhagavan44/RepoLark/commit/d72a5d7b162055b428430bc630f70b1bdf0ce94129fb3b91cc6ef089d6e9586d))
+* compare and switch local branches, and delete merged ones with undo ([cf3a915](https://github.com/bhagavan44/RepoLark/commit/cf3a915fc359528a6373a1dd617292f2fa9d161068823a5cf3b5b86860d1a0ce))
+* count what waits at each stage and since the last release ([08dfa25](https://github.com/bhagavan44/RepoLark/commit/08dfa25e6706ec151f474abb38d4531c34f51dcec60abcd0cd87671d40a79a3d))
+* **desktop:** add fetch and sync to the workspace, group the sidebar and watch for changes ([f9818d3](https://github.com/bhagavan44/RepoLark/commit/f9818d34db46132d270084f3c3ff90cd79b343a11cb2963bf6ef62b5efbe72b6))
+* **desktop:** add filters, bulk fetch and pull, clone and sign-in check to the repository list ([5b4fce4](https://github.com/bhagavan44/RepoLark/commit/5b4fce48420a559be46c786f01f112e2cb67b298d25309e6450814aacd092a14))
+* **desktop:** add Git identity, signing, program and host settings ([56cd78e](https://github.com/bhagavan44/RepoLark/commit/56cd78e272aa090c9cc254b080b6cbe6301ef0fbf55cf04e2a9f9b163dffb4b6))
+* **desktop:** add the settings screen ([205857b](https://github.com/bhagavan44/RepoLark/commit/205857b20cb6ac46cd6b0dffcf404cf45883af53ccf7b88ee674c42c83c18f05))
+* **desktop:** add trusted repository folders and scanning ([65acbd0](https://github.com/bhagavan44/RepoLark/commit/65acbd0034aa6bfec0697051abe7526144ee54a93abd0cea587f2a592118a37b))
+* discard files and hunks, with a saved copy and undo ([f7b49ce](https://github.com/bhagavan44/RepoLark/commit/f7b49ce68caa04fb04ffd839c8ce5960c89bfe5090969a991eaf862070bd05f6))
+* flag changes that the first stage lacks, and bring them back ([8ce951f](https://github.com/bhagavan44/RepoLark/commit/8ce951fd7191ca9f5cb5c17396a9345260c10ff660aed1c358741a163e0e7dae))
+* keep preferences in their own settings file ([8c23175](https://github.com/bhagavan44/RepoLark/commit/8c23175604a539c3f39a775908233e6e77c68eeca97c65bcbdddb186a401932e))
+* resolve conflicts, and pull diverged branches by merge or rebase ([def0d5a](https://github.com/bhagavan44/RepoLark/commit/def0d5aef00686074769008330f5ba8792aa0bbeb95b5c82134e627c714b12c8))
+* set up workflows, and guard their protected branches ([2f9e59d](https://github.com/bhagavan44/RepoLark/commit/2f9e59d0be909c8e8c5b565464b83e95722a6018b99b3eb2e776818a6deaccd9))
+* show changes in one list and stage single hunks ([05b83e3](https://github.com/bhagavan44/RepoLark/commit/05b83e3687fa6c155fc0e48deb6703c6017a625dfbd5a73720f397d31f684f2c))
+* show commit details beside history, with copy hash, cherry-pick and revert ([2b30875](https://github.com/bhagavan44/RepoLark/commit/2b3087593fb5ffd9382700ff7fc3a3dca4fb832b7f136ee2b4abdf7f6c758d1f))
+* show remote and hooks before trusting, and three first-launch choices ([d3003fc](https://github.com/bhagavan44/RepoLark/commit/d3003fc5dc3ef4191c3b2fec6be4916c580d400c92384c11148f3217dfb9c1a9))
+* show what waits to be released, and move it on ([f00ccb6](https://github.com/bhagavan44/RepoLark/commit/f00ccb650a07bab72d77061c60b3a20db50a20921853ea7153abe7bdb474ada0))
+* show why a push was refused, and pull or replace from there ([4c45e02](https://github.com/bhagavan44/RepoLark/commit/4c45e02361e5ef8dc856f9db95d56f2ecb56ccc31fef50fd5e98108eb39499c5))
+
+
+### Bug Fixes
+
+* clean temporary merge worktrees reliably ([f7c8a17](https://github.com/bhagavan44/RepoLark/commit/f7c8a175cb232a5403ee7b69205bcfbe3855345e8d61ec4e6de7554f80005549))
+* **desktop:** do not reload a second time after RepoLark's own fetch or push ([14346c8](https://github.com/bhagavan44/RepoLark/commit/14346c8ea60305ad1b63bf842e44b06a15e0707dd636367044ffbb1ef084cb87))
+* normalize macOS scanner paths ([4273431](https://github.com/bhagavan44/RepoLark/commit/4273431193bd71d7432b435456e8ecae0970418cf5b0ad31a0fbda69ada882c5))
+* remove temporary worktrees recursively ([e8e9461](https://github.com/bhagavan44/RepoLark/commit/e8e946191a8a8adbb90104cffcb0e9dbdf53c196b0bd4a026cf5fede92d329e8))
+* stabilize integration tests across platforms ([6fadc37](https://github.com/bhagavan44/RepoLark/commit/6fadc3718a3cb3df062f1a4289ea61ad4cec390ffdceedf4566ef64e09dfef61))
+
+
+### Documentation
+
+* add the v2 UI spec and refactor plan ([fd54b47](https://github.com/bhagavan44/RepoLark/commit/fd54b47eacee850da059ba882155cbf6aa4e3018edf72f8158c09b4f0628888a))
+
 ## 1.0.0 (2026-12-22)
 
 
