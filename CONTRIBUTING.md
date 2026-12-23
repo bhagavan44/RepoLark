@@ -24,7 +24,9 @@ Follow .editorconfig and use a conventional title such as
 build and tests before opening a PR. For UI changes, include screenshots with
 synthetic data. Describe the platforms tested.
 
-CI builds and archives each target. Release Please tracks conventional commits
-on main, updates the changelog and version, and creates a GitHub release when
-the release PR merges. Maintainers should enable GitHub Actions pull request
-creation and private vulnerability reporting in repository settings.
+CI builds and archives each target. The macOS jobs, on pull requests and on main,
+wait until a maintainer selects **Review deployments** on the workflow run and
+approves them. Release Please tracks conventional commits on main, updates the
+changelog and version, and creates a GitHub release when the release PR merges.
+Maintainers should enable GitHub Actions pull request creation and private
+vulnerability reporting in repository settings.
