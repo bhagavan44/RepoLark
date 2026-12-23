@@ -60,7 +60,10 @@ public sealed class GitStageMergeTests : IDisposable
         File.WriteAllText(Path.Combine(_local.Root, "new.txt"), "not added\n");
     }
 
-    private static HashSet<string> Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "RepoLark-merge-*").ToHashSet();
+    // Parallel conflict tests create lowercase repolark-merge-* directories, which also match on Windows.
+    private static HashSet<string> Leftovers() => Directory.GetDirectories(Path.GetTempPath(), "RepoLark-merge-*",
+        new EnumerationOptions { MatchCasing = MatchCasing.CaseSensitive, AttributesToSkip = 0, IgnoreInaccessible = false })
+        .ToHashSet();
 
     private static void AssertNoNewLeftovers(HashSet<string> before)
     {
