@@ -136,6 +136,27 @@ public class GitWriterTests
     }
 
     [Fact]
+    public async Task PreviewCommitsOneOfTwoTrackedEditsAndKeepsTheOther()
+    {
+        using var repo = new RepositoryFixture();
+        var root = Prepare(repo);
+        Write(repo, "other.txt", "original\n");
+        repo.Run("add", "other.txt");
+        repo.Run("commit", "-m", "second tracked file");
+        Write(repo, "hello world.txt", "selected\n");
+        Write(repo, "other.txt", "keep this edit\n");
+        var files = await FilesAsync(root);
+        Assert.Equal(2, files.Count);
+        await Writer.StageAsync(root, [Assert.Single(files, file => file.Path == "hello world.txt")], Token);
+        await Writer.CommitAsync(root, "Only the selected file", Token);
+        Assert.Equal("hello world.txt", repo.Run("diff", "--name-only", "HEAD^", "HEAD"));
+        Assert.Equal("selected", repo.Run("show", "HEAD:hello world.txt"));
+        Assert.Equal("original", repo.Run("show", "HEAD:other.txt"));
+        Assert.Equal(" M other.txt", repo.Run("status", "--porcelain"));
+        Assert.Equal("keep this edit\n", await File.ReadAllTextAsync(Path.Combine(repo.Root, "other.txt"), Token));
+    }
+
+    [Fact]
     public async Task HooksRunAndCanRefuseACommit()
     {
         using var repo = new RepositoryFixture();
