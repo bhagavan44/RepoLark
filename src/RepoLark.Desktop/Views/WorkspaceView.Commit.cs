@@ -56,10 +56,12 @@ public partial class WorkspaceView
         // A commit canceled or failed late can still have been made.
         var after = _status?.Head;
         var moved = before != null && after != null && after != before;
-        if (moved && !committed)
+        if (!committed && before != null && (moved || after == null && before.Length != 0))
         {
-            committed = true;
-            model.ClearDraft();
+            // HEAD may have moved in a different process. Never push an unconfirmed commit.
+            LocalView.CommitProblem.Text = "Commit outcome unknown. Check history before trying again. Your message is kept.";
+            Reopen(open);
+            return;
         }
 
         if (committed)

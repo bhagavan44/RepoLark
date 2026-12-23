@@ -11,8 +11,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 {
     public Repository Repository => field ??= new(path) { Verify = () => RepositoryInspector.Require(path, Target) };
     // Listed because it is in a trusted folder, so it is trusted only while that holds.
-    internal long Generation { get; set; }
     public bool FromFolder { get; set; }
+    internal long Generation { get; set; }
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
 
@@ -176,7 +176,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 internal sealed class AppState
 {
     public RepositoryOperations Operations { get; } = new();
-    private readonly Dictionary<RepositoryItem, Task> _pending = [];
+    private readonly Dictionary<RepositoryItem, (long Generation, Task Work)> _pending = [];
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
@@ -478,20 +478,29 @@ internal sealed class AppState
             // Collapse requests waiting for a slot. A request after Git starts needs a fresh snapshot.
             lock (_pending)
             {
-                if (_pending.TryGetValue(item, out var pending) && !pending.IsCompleted)
-                    return pending.WaitAsync(token);
+                if (_pending.TryGetValue(item, out var pending) && pending.Generation == item.Generation
+                    && !pending.Work.IsCompleted)
+                    return pending.Work.WaitAsync(token);
                 var generation = ++item.Generation;
-                return _pending[item] = Read(item, generation);
+                var slot = Operations.ReadAsync(item, token);
+                var work = Read(item, generation, slot);
+                if (!slot.IsCompleted) _pending[item] = (generation, work);
+                return work;
             }
         }
 
-        async Task Read(RepositoryItem item, long generation)
+        async Task Read(RepositoryItem item, long generation, Task<IDisposable> acquired)
         {
-            await Task.Yield();
+            void Dequeue()
+            {
+                lock (_pending)
+                    if (_pending.TryGetValue(item, out var current) && current.Generation == generation)
+                        _pending.Remove(item);
+            }
             try
             {
-                using var slot = await Operations.ReadAsync(item, token);
-                lock (_pending) _pending.Remove(item);
+                using var slot = await acquired;
+                Dequeue();
                 if (generation != item.Generation || !IsTrusted(item)) return;
                 var summary = await reader.SummaryAsync(item.Repository, token);
                 token.ThrowIfCancellationRequested();
@@ -502,6 +511,10 @@ internal sealed class AppState
                 if (generation != item.Generation || token.IsCancellationRequested || !IsTrusted(item)) return;
                 item.Problem = ex is DirectoryNotFoundException ? "Folder not found" : "Cannot read status";
                 item.ProblemDetail = ex is RepositoryRefusedException ? ex.Message : (ex as GitException)?.Detail;
+            }
+            finally
+            {
+                Dequeue();
             }
         }
     }
