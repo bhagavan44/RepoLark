@@ -262,6 +262,46 @@ builds under `artifacts/`. Git remains a separate prerequisite for Git workflows
 These unsigned CI archives are for testing. Native macOS bundles and Debian
 packages are future work.
 
+## Build and verify a Microsoft Store update
+
+Use a clean checkout on Windows x64 with Git, .NET 10, PowerShell 7.4 or later
+and MakeAppx from the Windows SDK or the local Microsoft.Windows.SDK.BuildTools
+cache. In GitHub Actions, run **Store package** manually on a trusted revision.
+The workflow has read-only repository permissions and no Partner Center step.
+
+| Mode | Local command from the repository root | GitHub Actions artifact |
+| --- | --- | --- |
+| `verification` (default in Actions) | `pwsh build/publish.ps1 -Runtime win-x64 -Store -VerifyOnly` | Validation report only, 14 days |
+| `candidate` | `pwsh build/publish.ps1 -Runtime win-x64 -Store` | Unsigned MSIX, self-contained ZIP, release.json and SHA256SUMS, 30 days |
+
+Run `pwsh build/test-store.ps1` for quick offline checks. Both build modes run
+the Release tests, require the clone credential regressions, unpack the MSIX
+and check the identity, permissions, versions, commit, icons, payload and block
+hashes. Local output goes under `artifacts/store/verification/<run>/` or
+`artifacts/store/candidate/<version>/`. Never distribute a verification build.
+
+### Choosing an update version
+
+1. Review the release version in Directory.Build.props. The workflow appends
+   a zero revision to `major.minor.patch`. Release Please tracks GitHub releases
+   separately. Its manifest is not a record of Store uploads.
+2. Check all previous Partner Center uploads, including removed or pending
+   packages. The current recorded floor in `build/StoreChecks.ps1` is 1.0.1.0.
+   Choose a higher unused version. After each upload, advance the floor and
+   its regression tests. No live Store lookup is performed.
+3. Keep the approved candidate and its checksums outside the expiring Actions
+   artifacts. Verify the MSIX SHA-256 against the run summary and release.json.
+   Reuse the exact file for that version. A rebuild may produce different bytes.
+   The local candidate directory cannot be overwritten, but independent runners
+   do not share it. Unique run names prevent artifact collisions across runs.
+
+The 1.0.1.0 MSIX submitted for certification has SHA-256
+`BE4AFE6136E97E6E826303365D9A788BB155AEA10A2945D1BD4DDFCC0BC4F082`.
+The committed baseline reproduces its source, including the clone credential
+fix. New commit metadata changes the binary hashes. Git remains an external
+prerequisite for Git operations. Installation and certification are separate
+from package verification.
+
 ## Contributing
 
 Read the [contributor guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md).

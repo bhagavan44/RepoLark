@@ -1,0 +1,61 @@
+name: Store package
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify the checkout or retain a new unsigned candidate
+        type: choice
+        required: true
+        default: verification
+        options:
+          - verification
+          - candidate
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repolark-store-package
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Test Store safeguards
+        run: ./build/test-store.ps1
+      - name: Build, test and verify unsigned MSIX
+        id: store
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          if ($env:MODE -notin 'verification', 'candidate') { throw 'Unknown mode.' }
+          ./build/publish.ps1 -Runtime win-x64 -Store -VerifyOnly:($env:MODE -eq 'verification')
+      - name: Retain verification report only
+        if: steps.store.outputs.mode == 'verification'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Store-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.store.outputs.directory }}/release.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain validated candidate and checksums
+        if: inputs.mode == 'candidate' && steps.store.outputs.mode == 'candidate'
+        uses: actions/upload-artifact@v7
+        with:
+          name: RepoLark-${{ steps.store.outputs.version }}-win-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.store.outputs.directory }}/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
