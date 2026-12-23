@@ -9,11 +9,17 @@ namespace RepoLark.Desktop;
 // One known repository. The tab strip, sidebar and home table all show this.
 internal sealed partial class RepositoryItem(string path) : ObservableObject
 {
-    public Repository Repository { get; } = new(path);
+    public Repository Repository => field ??= new(path) { Verify = () => RepositoryInspector.Require(path, Target) };
     // Listed because it is in a trusted folder, so it is trusted only while that holds.
     public bool FromFolder { get; set; }
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Folder), nameof(ActionName), nameof(OpenDescription), nameof(Description))]
+    public partial string? Location { get; set; }
+
+    public string ActionName => Location == null ? Name : $"{Name}, {Location}";
 
     [ObservableProperty]
     public partial DateTimeOffset LastUsed { get; set; }
@@ -27,6 +33,9 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 
     // The last fetch RepoLark ran here since it started.
     public DateTimeOffset? FetchedAt { get; set; }
+
+    // Where the folder led when it was trusted. Git runs only while it still leads there.
+    public RepositoryTarget? Target { get; set; }
 
     // The sidebar's mark for local changes.
     public string DirtyMark => IsDirty ? $"●{Status!.Files.Count:N0}" : "";
@@ -115,7 +124,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public bool HasProblem => SignInNeeded || Problem != null || Status is { Ahead: > 0, Behind: > 0 };
 
     // The folder that holds the repository, and the repository's own path, with the home folder shortened.
-    public string Folder => Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
+    public string Folder => Location ?? Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
     public string ShortPath => Shorten(Path);
 
     internal static string Shorten(string path)
@@ -131,13 +140,13 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string LastCommitAge => LastCommit == null ? "" : RelativeTime.Format(LastCommit, DateTimeOffset.Now) ?? LastCommitTime!;
     public string? LastCommitTime => LastCommit?.LocalDateTime.ToString("f");
     public string OpenText => IsOpen ? "Go to tab" : "Open in tab";
-    public string OpenDescription => $"{OpenText}, {Name}";
+    public string OpenDescription => $"{OpenText}, {ActionName}";
 
     // The age grows while the time it comes from stays the same.
     public void UpdateAge() => OnPropertyChanged(nameof(LastCommitAge));
 
     // Read aloud for a row, where the arrows would mean little.
-    public string Description => JoinFilled(", ", Name, Subtitle, ChangesText,
+    public string Description => JoinFilled(", ", ActionName, Subtitle, ChangesText,
         Status?.Ahead > 0 ? $"{Status.Ahead} ahead" : "", Status?.Behind > 0 ? $"{Status.Behind} behind" : "");
 
     private static string JoinFilled(string separator, params string[] parts) => string.Join(separator, parts.Where(p => p.Length > 0));
@@ -188,8 +197,47 @@ internal sealed class AppState
         Repositories = new(saved.Repositories
             .Where(r => !r.FromFolder || Covers(r.Path))
             .Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed, FromFolder = r.FromFolder }));
+        foreach (var group in Repositories.GroupBy(item => item.Name))
+            Distinguish(group.ToArray());
+        Repositories.CollectionChanged += (_, change) =>
+        {
+            foreach (RepositoryItem changed in change.NewItems ?? change.OldItems ?? Array.Empty<RepositoryItem>())
+                Distinguish(Repositories.Where(item => item.Name == changed.Name).ToArray());
+        };
         OpenTabs = saved.OpenTabs;
         ActiveTab = saved.ActiveTab;
+        foreach (var item in Repositories) item.Target = saved.Repositories.FirstOrDefault(r => r.Path == item.Path)?.Target;
+    }
+
+    // Compare the full collection so filtering cannot change a repository's label.
+    // Walk up only while the trailing folders still match, including drive roots if needed.
+    private static void Distinguish(RepositoryItem[] items)
+    {
+        if (items.Length < 2)
+        {
+            if (items.Length == 1) items[0].Location = null;
+            return;
+        }
+        var remaining = items.Select(item => (Item: item, Parent: Path.GetDirectoryName(item.Path), Suffix: "")).ToArray();
+        while (remaining.Length > 0)
+        {
+            var next = new List<(RepositoryItem Item, string? Parent, string Suffix)>();
+            foreach (var group in remaining.GroupBy(row =>
+            {
+                var part = Path.GetFileName(row.Parent) is { Length: > 0 } name ? name : row.Parent;
+                return row.Suffix.Length == 0 ? part : Path.Combine(part ?? "", row.Suffix);
+            }))
+            {
+                foreach (var row in group)
+                {
+                    if (group.Count() == 1 || row.Parent == null)
+                        row.Item.Location = group.Key ?? row.Item.Path;
+                    else
+                        next.Add((row.Item, Path.GetDirectoryName(row.Parent), group.Key ?? ""));
+                }
+            }
+            remaining = next.ToArray();
+        }
     }
 
     // Every repository here was trusted by the user, by itself or through its folder.
@@ -274,7 +322,20 @@ internal sealed class AppState
 
     // Asked again before Git runs: a link can have replaced a folder's repository since it was listed.
     public bool IsTrusted(RepositoryItem item) =>
-        Repositories.Contains(item) ? !item.FromFolder || Covers(item.Path) : Covers(item.Path);
+        Repositories.Contains(item) && !item.FromFolder ? !HasMoved(item) : Covers(item.Path);
+
+    private static bool HasMoved(RepositoryItem item) => item.Target != null
+        && RepositoryScanner.IsRepository(item.Path) && RepositoryInspector.Locate(item.Path) != item.Target;
+
+    // Notes where a trusted repository leads, before Git runs in it. A trusted folder covers what replaces a
+    // repository inside it. One trusted by itself keeps what the user approved. Returns whether this changed.
+    public bool Note(RepositoryItem item)
+    {
+        if (!item.FromFolder && item.Target != null) return false;
+        var before = item.Target;
+        item.Target = RepositoryInspector.Locate(item.Path);
+        return item.Target != before;
+    }
 
     // Whether a trusted folder holds this path, after links are followed.
     private bool Covers(string path) => InAFolder(path) && !_excluded.Any(excluded => SamePath(excluded, path));
@@ -293,7 +354,16 @@ internal sealed class AppState
     {
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         return Repositories.FirstOrDefault(r => SamePath(r.Path, path))
+            ?? ByAnotherName(path)
             ?? new(path) { Problem = Covers(path) ? null : "Not trusted" };
+    }
+
+    // A known worktree reached by another path, such as through a link, so it does not get a second entry.
+    private RepositoryItem? ByAnotherName(string path)
+    {
+        if (!RepositoryScanner.IsRepository(path)) return null;
+        var resolved = RepositoryScanner.Resolve(path);
+        return Repositories.FirstOrDefault(r => r.Target != null && SamePath(r.Target.WorkTree, resolved) && !HasMoved(r));
     }
 
     // Call only after the user has trusted the folder and Git could read it.
@@ -391,8 +461,13 @@ internal sealed class AppState
     // Reads local state only. It never contacts a remote.
     public async Task RefreshAsync(IEnumerable<RepositoryItem> items, IRepositoryReader reader, CancellationToken token)
     {
+        var all = items.ToArray();
+        foreach (var item in all.Where(item => !item.FromFolder && HasMoved(item))) item.Problem = "Folder changed";
+        var trusted = all.Where(IsTrusted).ToArray();
+        // Entries saved without a target get one here.
+        if (trusted.Count(item => Note(item) && Repositories.Contains(item)) > 0) Save();
         using var slots = new SemaphoreSlim(ParallelReads);
-        await Task.WhenAll(items.Where(IsTrusted).ToArray().Select(async item =>
+        await Task.WhenAll(trusted.Select(async item =>
         {
             await slots.WaitAsync(token);
             try
@@ -402,7 +477,7 @@ internal sealed class AppState
             catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
             {
                 item.Problem = ex is DirectoryNotFoundException ? "Folder not found" : "Cannot read status";
-                item.ProblemDetail = (ex as GitException)?.Detail;
+                item.ProblemDetail = ex is RepositoryRefusedException ? ex.Message : (ex as GitException)?.Detail;
             }
             finally
             {
@@ -435,7 +510,8 @@ internal sealed class AppState
         {
             await _store.SaveAsync(new()
             {
-                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed, r.FromFolder)).ToArray(),
+                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed, r.FromFolder, r.Target))
+                    .ToArray(),
                 Folders = Folders.ToArray(),
                 Excluded = _excluded.ToArray(),
                 OpenTabs = OpenTabs,

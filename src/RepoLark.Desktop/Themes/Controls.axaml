@@ -264,7 +264,7 @@
     <Setter Property="Background" Value="{DynamicResource Input}" />
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FieldBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="7" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource Faint}" />

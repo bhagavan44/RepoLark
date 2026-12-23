@@ -3,7 +3,7 @@ using RepoLark.Core;
 
 namespace RepoLark.Infrastructure;
 
-// Reads the remote and the hooks of a repository from its files, for the trust prompt. It never runs
+// Reads a repository from its files, for the trust prompt and to see where its folder leads. It never runs
 // Git, and everything it reads is treated as hostile: sizes are limited, and a path that leads to a
 // network share is not opened, because opening one can send the user's sign-in to it.
 public static class RepositoryInspector
@@ -11,6 +11,8 @@ public static class RepositoryInspector
     private const int ConfigLimit = 512 * 1024;
     private const int HookLimit = 16 * 1024;
     private const int FileLimit = 30;
+
+    private const string Bare = "This is a bare repository, with no files to edit. Open a working copy of it instead.";
 
     private const string NetworkPath = "Some settings point to a network location, which was not opened. There may be more hooks than are listed.";
 
@@ -25,14 +27,44 @@ public static class RepositoryInspector
 
     public static TrustPreview Read(string folder) => Read(folder, GlobalFiles());
 
+    public static bool IsBare(string folder) =>
+        !RepositoryScanner.IsRepository(folder) && File.Exists(Path.Combine(folder, "HEAD"))
+        && Directory.Exists(Path.Combine(folder, "objects")) && Directory.Exists(Path.Combine(folder, "refs"));
+
+    // Where the folder's repository is now, with links followed. Null when there is none that can be followed.
+    public static RepositoryTarget? Locate(string folder)
+    {
+        var root = RepositoryScanner.Resolve(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)));
+        if (Directories(new Reader(root), root) is not var (git, common)) return null;
+        var resolved = RepositoryScanner.Resolve(git);
+        if (!File.Exists(Path.Combine(resolved, "HEAD"))) return null;
+        return new(root, resolved, common == git ? resolved : RepositoryScanner.Resolve(common));
+    }
+
+    // Throws when Git must not run in the folder: it is bare, or no longer leads where the user approved. A folder
+    // that is gone passes, and the Git command reports it.
+    public static void Require(string folder, RepositoryTarget? approved)
+    {
+        if (IsBare(folder)) throw new RepositoryRefusedException(Bare);
+        if (approved != null && RepositoryScanner.IsRepository(folder) && Locate(folder) != approved)
+            throw new RepositoryRefusedException(
+                "This folder now leads to a different repository. Close this tab and open it again to review it.");
+    }
+
+    // The folder that .git names, and the one that linked worktrees share.
+    private static (string Git, string Common)? Directories(Reader reader, string root)
+    {
+        var dotGit = Path.Combine(root, ".git");
+        var git = Directory.Exists(dotGit) ? dotGit : reader.Pointer(dotGit, "gitdir:", root);
+        return git == null ? null : (git, reader.Pointer(Path.Combine(git, "commondir"), "", git) ?? git);
+    }
+
     internal static TrustPreview Read(string folder, IReadOnlyList<string> globalFiles)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var reader = new Reader(root);
-        var dotGit = Path.Combine(root, ".git");
-        var gitDir = Directory.Exists(dotGit) ? dotGit : reader.Pointer(dotGit, "gitdir:", root);
-        if (gitDir == null) return new(File.Exists(dotGit), null, [], reader.Unread);
-        var common = reader.Pointer(Path.Combine(gitDir, "commondir"), "", gitDir) ?? gitDir;
+        if (Directories(reader, root) is not var (gitDir, common))
+            return new(File.Exists(Path.Combine(root, ".git")), null, [], IsBare(root) ? Bare : reader.Unread);
 
         foreach (var file in globalFiles) reader.Config(file, own: false);
         reader.Config(Path.Combine(common, "config"), own: true);

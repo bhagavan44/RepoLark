@@ -128,12 +128,20 @@ public static partial class GitVersions
 {
     public static Version TriesCommits { get; } = new(2, 40);
 
+    // The oldest Git that RepoLark works with. Staging and unstaging need it.
+    public static Version Minimum { get; } = new(2, 25);
+
     // Such as "2.56.1.windows.2". A version that cannot be read counts as too old.
-    public static bool ChecksMissingCommits(string version, Version? since = null)
+    public static bool ChecksMissingCommits(string version, Version? since = null) =>
+        AtLeast(version, since ?? TriesCommits);
+
+    public static bool IsSupported(string version) => AtLeast(version, Minimum);
+
+    private static bool AtLeast(string version, Version oldest)
     {
         var match = Numbers().Match(version);
         return match.Success && new Version(int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-            int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)) >= (since ?? TriesCommits);
+            int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)) >= oldest;
     }
 
     [GeneratedRegex(@"\A([0-9]{1,6})\.([0-9]{1,6})")]

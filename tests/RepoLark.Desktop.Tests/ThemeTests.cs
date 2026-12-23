@@ -22,7 +22,7 @@ public class ThemeTests
         "Bg", "Chrome", "Panel", "Panel2", "Input", "Border", "Text", "Muted", "Faint", "Accent", "AccentFg", "OnAccent",
         "Selection", "Added", "Modified", "Deleted", "AddedBg", "DeletedBg", "HunkBg", "ButtonBg", "ButtonBorder",
         "FocusRing", "Hover", "ButtonHover", "AccentHover", "CloseHover", "WarnBg", "MessageBg", "MessageText",
-        "SegmentSelected"
+        "SegmentSelected", "FieldBorder"
     ];
 
     [AvaloniaFact]
@@ -47,7 +47,21 @@ public class ThemeTests
     [InlineData("Text", "WarnBg")]
     [InlineData("Modified", "WarnBg")]
     [InlineData("MessageText", "MessageBg")]
-    public void TextColorsAreReadableInBothThemes(string text, string surface)
+    public void TextColorsAreReadableInBothThemes(string text, string surface) => CheckContrast(text, surface, 4.5);
+
+    [AvaloniaTheory]
+    [InlineData("Input")]
+    [InlineData("Bg")]
+    [InlineData("Chrome")]
+    [InlineData("Panel")]
+    [InlineData("Panel2")]
+    public void FieldOutlinesContrastWithBothSidesInBothThemes(string surface)
+    {
+        CheckContrast("FieldBorder", surface, 3);
+        CheckContrast("Faint", surface, 3);
+    }
+
+    private static void CheckContrast(string text, string surface, double minimum)
     {
         var window = new Window();
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
@@ -66,7 +80,58 @@ public class ThemeTests
             var first = Luminance(text);
             var second = Luminance(surface);
             var ratio = (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
-            Assert.True(ratio >= 4.5, $"{text} on {surface} in {theme.Key}: {ratio:0.00}");
+            Assert.True(ratio >= minimum, $"{text} on {surface} in {theme.Key}: {ratio:0.00}");
+        }
+    }
+
+    [AvaloniaFact]
+    public void TextFieldStatesFollowRuntimeThemeChanges()
+    {
+        var search = new TextBox { PlaceholderText = "Search repositories" };
+        var summary = new TextBox { PlaceholderText = "What changed?" };
+        var description = new TextBox { PlaceholderText = "Why? (optional)", AcceptsReturn = true, Height = 72 };
+        var disabled = new TextBox { PlaceholderText = "Filter files", IsEnabled = false };
+        var commit = new Button { Content = "Commit" };
+        var window = new Window
+        {
+            Width = 360, Height = 290,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(16), Spacing = 10,
+                Children = { search, summary, description, disabled, commit }
+            }
+        };
+        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("Panel"));
+        window.Show();
+        try
+        {
+            void Check(TextBox field, string key, int thickness = 1)
+            {
+                var border = field.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BorderElement");
+                Assert.Equal(window.FindResource(window.ActualThemeVariant, key), border.BorderBrush);
+                Assert.Equal(new Thickness(thickness), border.BorderThickness);
+            }
+
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                window.RequestedThemeVariant = theme;
+                window.UpdateLayout();
+                Assert.True(commit.Focus(NavigationMethod.Tab));
+                window.MouseMove(new Point(2, 2));
+                Check(search, "FieldBorder");
+                Check(summary, "FieldBorder");
+                Check(description, "FieldBorder");
+                Check(disabled, "Border");
+                Capture(window, $"{theme.Key}-fields");
+                window.MouseMove(search.TranslatePoint(new Point(12, 12), window)!.Value);
+                Check(search, "Faint");
+                Assert.True(search.Focus(NavigationMethod.Tab));
+                Check(search, "FocusRing", 2);
+            }
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

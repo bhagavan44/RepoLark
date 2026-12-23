@@ -1,0 +1,95 @@
+using RepoLark.Core;
+using RepoLark.Git;
+using RepoLark.Infrastructure;
+
+namespace RepoLark.IntegrationTests;
+
+public sealed class RepositoryIdentityTests : IDisposable
+{
+    private readonly RepositoryFixture _repo = new();
+    // Holds what the tests put outside the fixture's own repository.
+    private readonly DirectoryInfo _other = Directory.CreateTempSubdirectory("RepoLark-identity-");
+
+    private static GitReader Reader => new(GitReader.Discover()!);
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        _repo.Dispose();
+        foreach (var file in _other.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+        _other.Delete(recursive: true);
+    }
+
+    private static Repository Approved(string folder)
+    {
+        var target = RepositoryInspector.Locate(folder);
+        Assert.NotNull(target);
+        return new(folder) { Verify = () => RepositoryInspector.Require(folder, target) };
+    }
+
+    [Fact]
+    public async Task LinkedWorktreesShareTheCommonDirectoryAndKeepTheirOwnIdentity()
+    {
+        _repo.Initialize();
+        var linked = Path.Combine(_other.FullName, "linked tree");
+        _repo.Run("worktree", "add", "--quiet", "-b", "other", linked);
+
+        var main = RepositoryInspector.Locate(_repo.Root)!;
+        var tree = RepositoryInspector.Locate(linked)!;
+
+        Assert.Equal(main.CommonDirectory, tree.CommonDirectory);
+        Assert.Equal(main.GitDirectory, main.CommonDirectory);
+        Assert.NotEqual(main.GitDirectory, tree.GitDirectory);
+        Assert.NotEqual(main.WorkTree, tree.WorkTree);
+        Assert.Equal("other", (await Reader.ReadAsync(Approved(linked), Token)).Branch);
+    }
+
+    [Fact]
+    public async Task NothingRunsOnceTheFolderLeadsToAnotherGitDirectory()
+    {
+        _repo.Initialize();
+        var repository = Approved(_repo.Root);
+        await Reader.ReadAsync(repository, Token);
+
+        var moved = Path.Combine(_other.FullName, "moved");
+        Directory.Move(Path.Combine(_repo.Root, ".git"), moved);
+        File.WriteAllText(Path.Combine(_repo.Root, ".git"), "gitdir: " + moved);
+        File.WriteAllText(Path.Combine(_repo.Root, "new.txt"), "new\n");
+
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => Reader.ReadAsync(repository, Token));
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => new GitWriter(GitReader.Discover()!)
+            .StageAsync(repository, [new("new.txt", "??")], Token));
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => new GitRemoteSync(GitReader.Discover()!)
+            .ReadPullStateAsync(repository, Token));
+        Assert.Equal("?? new.txt", _repo.Run("status", "--porcelain", "--", "new.txt"));
+        // Approving what is there now lets Git run again.
+        await Reader.ReadAsync(Approved(_repo.Root), Token);
+    }
+
+    [Fact]
+    public async Task BareRepositoriesAreRefused()
+    {
+        var bare = Path.Combine(_other.FullName, "bare.git");
+        _repo.Run("init", "--quiet", "--bare", "--template=", bare);
+
+        Assert.True(RepositoryInspector.IsBare(bare));
+        Assert.Null(RepositoryInspector.Locate(bare));
+        Assert.Contains("bare", RepositoryInspector.Read(bare).Unread);
+        var error = await Assert.ThrowsAsync<RepositoryRefusedException>(() =>
+            Reader.ReadAsync(new(bare) { Verify = () => RepositoryInspector.Require(bare, null) }, Token));
+        Assert.Contains("bare", error.Message);
+    }
+
+    [Fact]
+    public async Task AFolderThatGitWouldNotWorkInIsRefused()
+    {
+        _repo.Initialize();
+        // Git passes over an empty .git and uses the repository further up.
+        var inner = Path.Combine(_repo.Root, "inner");
+        Directory.CreateDirectory(Path.Combine(inner, ".git"));
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => Reader.ReadAsync(new(inner), Token));
+
+        _repo.Run("config", "core.worktree", _other.FullName);
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => Reader.ReadAsync(new(_repo.Root), Token));
+    }
+}

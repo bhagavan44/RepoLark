@@ -244,15 +244,21 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
         UpdateActions();
     }
 
+    [ObservableProperty]
+    public partial string? CommitTarget { get; set; }
+
+    partial void OnCommitTargetChanged(string? value) => UpdateActions();
+
     private void UpdateActions()
     {
         var ready = CanWrite && !Busy;
-        CommitText = _allStaged == 0 ? "Stage files to commit"
+        CommitText = CommitTarget == null ? "Refresh to confirm branch"
+            : _allStaged == 0 ? "Stage files to commit"
             : string.IsNullOrWhiteSpace(Summary) ? "Add a summary"
-            : $"Commit {_allStaged:N0} {(_allStaged == 1 ? "file" : "files")}";
+            : $"Commit {_allStaged:N0} {(_allStaged == 1 ? "file" : "files")} to {CommitTarget}";
         CanCheckAll = ready && (Stageable.Count > 0 || Unstageable.Count > 0);
-        CanCommit = ready && _allStaged > 0 && !_conflicts && !string.IsNullOrWhiteSpace(Summary);
-        CommitNote = !CanWrite ? ""
+        CanCommit = ready && CommitTarget != null && _allStaged > 0 && !_conflicts && !string.IsNullOrWhiteSpace(Summary);
+        CommitNote = !CanWrite || CommitTarget == null ? ""
             : _conflicts ? "Resolve conflicts first"
             : _allStaged == 0 ? ""
             : _detached ? "HEAD is detached"

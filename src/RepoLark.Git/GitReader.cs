@@ -10,21 +10,24 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
     // Settings can change the program. A command already running keeps the one it started with.
     public string Executable { get; set; } = executable;
 
-    public static string? Discover()
+    public static string? Discover() => Installed().FirstOrDefault();
+
+    // Every Git on PATH, then in the usual install places, which an app opened from the desktop can lack on PATH.
+    public static IEnumerable<string> Installed()
     {
         var directories = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
         string[] defaults = OperatingSystem.IsWindows()
             ? [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "cmd"),
+               Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Git", "cmd"),
                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Git", "cmd")]
-            : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
+            : ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin"];
         foreach (var directory in directories.Concat(defaults))
         {
             var path = directory.Trim('"');
             if (!Path.IsPathFullyQualified(path)) continue;
             var candidate = Path.Combine(path, OperatingSystem.IsWindows() ? "git.exe" : "git");
-            if (File.Exists(candidate)) return candidate;
+            if (File.Exists(candidate)) yield return candidate;
         }
-        return null;
     }
 
     public async Task<string> VersionAsync(CancellationToken token)
@@ -39,6 +42,13 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         Task.Run(async () =>
         {
             var root = ValidateRoot(trustedRoot);
+            // Git can work somewhere else: core.worktree moves the files, and an incomplete .git makes it use a
+            // repository further up. At the top of its own working tree it answers only "true".
+            var place = Encoding.UTF8.GetString(await RunAsync(root, token,
+                "rev-parse", "--is-inside-work-tree", "--show-cdup"));
+            if (place.TrimEnd('\r', '\n') != "true")
+                throw new RepositoryRefusedException(
+                    "Git would not work on the files in this folder. Check that .git is complete and core.worktree is unset.");
             var output = await RunAsync(root, token, "--no-optional-locks", "-c", "core.fsmonitor=false",
                 "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all");
             return StatusParser.Parse(output, token);
@@ -72,6 +82,7 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
 
     private static string ValidateRoot(Repository repository)
     {
+        repository.Verify?.Invoke();
         var root = repository.RootPath;
         if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
             throw new DirectoryNotFoundException("Select a Git working tree root.");

@@ -180,7 +180,7 @@
       </StackPanel>
     </Grid>
     <!-- Aligned to the top, so a short table ends after its last row. -->
-    <Border Grid.Row="2" x:Name="Table" IsVisible="{Binding HasRepositories}" VerticalAlignment="Top" ClipToBounds="True"
+    <Border Grid.Row="2" x:Name="Table" KeyboardNavigation.TabNavigation="Once" IsVisible="{Binding HasRepositories}" VerticalAlignment="Top" ClipToBounds="True"
             Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="12">
       <Grid RowDefinitions="Auto,*">
         <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0">
@@ -195,7 +195,7 @@
               <ColumnDefinition Width="148" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="10,0">
-              <CheckBox x:Name="SelectAll" IsThreeState="True" IsChecked="{Binding AllShownSelected, Mode=OneWay}"
+              <CheckBox x:Name="SelectAll" IsEnabled="{Binding Items.Count}" IsThreeState="True" IsChecked="{Binding AllShownSelected, Mode=OneWay}"
                         Command="{Binding SelectShownCommand}" AutomationProperties.Name="Select every repository shown" />
               <TextBlock Text="Repository" VerticalAlignment="Center" />
             </StackPanel>
@@ -231,9 +231,9 @@
                     </Grid.ColumnDefinitions>
                     <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4" Margin="10,0">
                       <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"
-                                AutomationProperties.Name="{Binding Name, StringFormat='Select {0}'}" />
+                                AutomationProperties.Name="{Binding ActionName, StringFormat='Select {0}'}" />
                       <ToggleButton Grid.Column="1" Classes="iconButton pin" IsChecked="{Binding IsPinned, Mode=OneWay}" Click="PinItem"
-                                    AutomationProperties.Name="{Binding Name, StringFormat='Pin {0}'}" ToolTip.Tip="Pin to the top">
+                                    AutomationProperties.Name="{Binding ActionName, StringFormat='Pin {0}'}" ToolTip.Tip="Pin to the top">
                         <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Pin}" IsFilled="{Binding IsPinned}" />
                       </ToggleButton>
                       <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
@@ -275,7 +275,7 @@
                                 VerticalAlignment="Center">
                       <Button Classes="small open" Content="{Binding OpenText}" FontWeight="SemiBold" Click="OpenItem"
                               AutomationProperties.Name="{Binding OpenDescription}" />
-                      <Button Classes="iconButton" AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}"
+                      <Button Classes="iconButton" AutomationProperties.Name="{Binding ActionName, StringFormat='More actions for {0}'}"
                               ToolTip.Tip="More actions">
                         <local:LineIcon Data="{x:Static local:Icons.More}" />
                         <Button.Flyout>

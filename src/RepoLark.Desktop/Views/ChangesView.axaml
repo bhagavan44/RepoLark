@@ -197,7 +197,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <Button x:Name="CommitButton" Classes="primary" MinHeight="36" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" FontWeight="SemiBold" IsEnabled="{Binding CanCommit}"
-                    Click="CommitClicked" AutomationProperties.Name="{Binding CommitText}">
+                    Click="CommitClicked" ToolTip.Tip="{Binding CommitText}" AutomationProperties.Name="{Binding CommitText}">
               <TextBlock Text="{Binding CommitText}" TextTrimming="CharacterEllipsis" />
             </Button>
             <Button Grid.Column="1" x:Name="CommitPushButton" Content="Commit and push" MinHeight="36"

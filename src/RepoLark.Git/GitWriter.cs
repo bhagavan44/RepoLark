@@ -62,6 +62,7 @@ public sealed partial class GitWriter(string executable) : IRepositoryWriter
 
     private static string Root(Repository repository)
     {
+        repository.Verify?.Invoke();
         var root = repository.RootPath;
         if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
             throw new DirectoryNotFoundException("Select a Git working tree root.");

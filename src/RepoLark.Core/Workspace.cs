@@ -1,7 +1,8 @@
 namespace RepoLark.Core;
 
-// A repository the user trusted. FromFolder means a trusted folder is what trusts it.
-public sealed record SavedRepository(string Path, bool Pinned, DateTimeOffset LastUsed, bool FromFolder = false);
+// A repository the user trusted. FromFolder means a trusted folder is what trusts it. Target is where it led then.
+public sealed record SavedRepository(string Path, bool Pinned, DateTimeOffset LastUsed, bool FromFolder = false,
+    RepositoryTarget? Target = null);
 
 // What RepoLark remembers between launches.
 public sealed record WorkspaceState

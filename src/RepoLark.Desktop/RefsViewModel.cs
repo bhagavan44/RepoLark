@@ -73,6 +73,7 @@ internal sealed partial class RefsViewModel : ObservableObject
     // Expansion the user chose survives refreshes. Keys name a node's place in the tree.
     private readonly Dictionary<string, bool> _expansion = [];
     private RepositoryRefs _refs = RepositoryRefs.Empty;
+    private StashItem[] _stashes = [];
     private BranchReport _report = BranchReport.Empty;
     private string? _repository;
     private bool _remember = true;
@@ -146,6 +147,7 @@ internal sealed partial class RefsViewModel : ObservableObject
             Query = StashQuery = null;
         }
         _refs = refs;
+        _stashes = refs.Stashes.Select(s => new StashItem(s)).ToArray();
         _report = report;
         Show();
     }
@@ -173,8 +175,9 @@ internal sealed partial class RefsViewModel : ObservableObject
     private void FilterStashes()
     {
         var query = StashQuery?.Trim() ?? "";
-        HasStashes = _refs.Stashes.Count > 0;
-        Stashes = _refs.Stashes.Where(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)).Select(s => new StashItem(s)).ToArray();
+        HasStashes = _stashes.Length > 0;
+        Stashes = query.Length == 0 ? _stashes
+            : _stashes.Where(s => s.Full.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
         StashesEmpty = !HasStashes ? "No stashes in this repository." : Stashes.Count == 0 ? "No stashes match the filter." : "";
     }
 

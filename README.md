@@ -28,9 +28,21 @@ available yet.
    without asking again. The home tab lists them all with their branch,
    local changes, remote and last commit. Search there by name, path, branch or
    host, filter with the chips, or change the sort order. The pin keeps a
-   repository at the top. **Remove from RepoLark** in the **⋯** menu forgets a
+   repository at the top. When repositories share a name, Home and the sidebar
+   show enough of the parent folders to tell them apart. Tab enters the table once.
+   Down moves from Select All to the first row. Up and Down move between rows,
+   and Left and Right move between Select, Pin, Open and More. Tab or Shift+Tab
+   leaves the table.
+
+   **Remove from RepoLark** in the **⋯** menu forgets a
    repository and its trust, and leaves the folder on disk. One inside a trusted
    folder stays off the list until you add it again.
+
+   Trust covers where a repository leads, not only its path. If a repository you
+   trusted by itself now leads to another working tree or Git directory, such as
+   through a changed link or `.git` file, RepoLark runs no Git in it and asks again
+   when you open it. It also refuses bare repositories, and folders where Git would
+   work on other files.
 
    **Fetch all** fetches every repository. Tick repositories to **Pull**, **Fetch**
    or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a

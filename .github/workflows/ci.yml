@@ -3,6 +3,9 @@ name: CI
 # The main ruleset requires every build-and-test check, so the workflow always runs: a paths filter
 # on the trigger would leave those checks pending and block the merge. Without code changes the jobs
 # skip their steps and pass.
+#
+# macOS builds wait for approval through the macos-approval environment, on pull requests and on main,
+# so the ruleset must not require the macOS checks.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -64,6 +67,8 @@ jobs:
             runtime: osx-x64
     # With nothing to build, report the check from a Linux runner instead of waiting for each platform.
     runs-on: ${{ needs.changes.outputs.code == 'true' && matrix.os || 'ubuntu-24.04' }}
+    # An empty name means no environment, so only a macOS job with something to build waits.
+    environment: ${{ needs.changes.outputs.code == 'true' && startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
     timeout-minutes: 20
     steps:
       - if: needs.changes.outputs.code == 'true'
