@@ -171,7 +171,10 @@ available yet.
    have a filter.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
-   the previous snapshot and its timestamp. Each repository opens in
+   the previous snapshot and its timestamp. Up to four reads share the available
+   slots, with the active tab and visible sidebar rows first. Writes from linked
+   tabs wait for one another. Closing a tab drops queued writes and lets a Git
+   write already in progress finish. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
 9. Use the sidebar beside an open repository to move to another one. Repositories

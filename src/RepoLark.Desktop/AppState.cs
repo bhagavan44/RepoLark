@@ -11,6 +11,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 {
     public Repository Repository => field ??= new(path) { Verify = () => RepositoryInspector.Require(path, Target) };
     // Listed because it is in a trusted folder, so it is trusted only while that holds.
+    internal long Generation { get; set; }
     public bool FromFolder { get; set; }
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
@@ -174,7 +175,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 // What RepoLark remembers between launches. It is the only writer of the saved state.
 internal sealed class AppState
 {
-    private const int ParallelReads = 4;
+    public RepositoryOperations Operations { get; } = new();
+    private readonly Dictionary<RepositoryItem, Task> _pending = [];
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
@@ -376,6 +378,7 @@ internal sealed class AppState
             item.FromFolder = Covers(item.Path);
             Repositories.Add(item);
         }
+        item.Generation++;
         item.Status = status;
         item.Problem = null;
         item.LastUsed = DateTimeOffset.UtcNow;
@@ -401,6 +404,7 @@ internal sealed class AppState
     public void Forget(RepositoryItem item)
     {
         if (!Repositories.Remove(item)) return;
+        item.Generation++;
         // Or the next scan of its folder would bring it straight back.
         if (InAFolder(item.Path)) _excluded.Add(item.Path);
         Save();
@@ -466,24 +470,40 @@ internal sealed class AppState
         var trusted = all.Where(IsTrusted).ToArray();
         // Entries saved without a target get one here.
         if (trusted.Count(item => Note(item) && Repositories.Contains(item)) > 0) Save();
-        using var slots = new SemaphoreSlim(ParallelReads);
-        await Task.WhenAll(trusted.Select(async item =>
+        await Task.WhenAll(trusted.Distinct().OrderByDescending(i => i.IsActive)
+            .ThenByDescending(i => Operations.Visible?.Invoke(i) == true).Select(Queue));
+
+        Task Queue(RepositoryItem item)
         {
-            await slots.WaitAsync(token);
+            // Collapse requests waiting for a slot. A request after Git starts needs a fresh snapshot.
+            lock (_pending)
+            {
+                if (_pending.TryGetValue(item, out var pending) && !pending.IsCompleted)
+                    return pending.WaitAsync(token);
+                var generation = ++item.Generation;
+                return _pending[item] = Read(item, generation);
+            }
+        }
+
+        async Task Read(RepositoryItem item, long generation)
+        {
+            await Task.Yield();
             try
             {
-                item.Apply(await reader.SummaryAsync(item.Repository, token), _settings.Hosts);
+                using var slot = await Operations.ReadAsync(item, token);
+                lock (_pending) _pending.Remove(item);
+                if (generation != item.Generation || !IsTrusted(item)) return;
+                var summary = await reader.SummaryAsync(item.Repository, token);
+                token.ThrowIfCancellationRequested();
+                if (generation == item.Generation && IsTrusted(item)) item.Apply(summary, _settings.Hosts);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
             {
+                if (generation != item.Generation || token.IsCancellationRequested || !IsTrusted(item)) return;
                 item.Problem = ex is DirectoryNotFoundException ? "Folder not found" : "Cannot read status";
                 item.ProblemDetail = ex is RepositoryRefusedException ? ex.Message : (ex as GitException)?.Detail;
             }
-            finally
-            {
-                slots.Release();
-            }
-        }));
+        }
     }
 
     private async void Change(AppSettings settings)
