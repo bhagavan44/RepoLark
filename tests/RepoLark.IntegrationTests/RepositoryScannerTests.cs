@@ -63,7 +63,7 @@ public sealed class RepositoryScannerTests : IDisposable
         Link(At("code", "link-loop"), At("code"));
         Assert.Empty(RepositoryScanner.Scan(At("code"), TestContext.Current.CancellationToken));
         // The path through the link is really the outside folder.
-        Assert.Equal(outside, RepositoryScanner.Resolve(At("code", "link-out", "private")));
+        Assert.Equal(RepositoryScanner.Resolve(outside), RepositoryScanner.Resolve(At("code", "link-out", "private")));
         Assert.Equal(At("code", "missing"), RepositoryScanner.Resolve(At("code", "missing")));
     }
 }

@@ -114,6 +114,13 @@ public sealed class GitConfig : IGitConfig
     private static string ConditionFor(string folder)
     {
         var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)).Replace('\\', '/').TrimEnd('/');
+        if (OperatingSystem.IsMacOS())
+        {
+            if (path == "/var") path = "/private/var";
+            else if (path.StartsWith("/var/", StringComparison.Ordinal)) path = "/private" + path;
+            else if (path == "/tmp") path = "/private/tmp";
+            else if (path.StartsWith("/tmp/", StringComparison.Ordinal)) path = "/private" + path;
+        }
         var escaped = new StringBuilder(IgnoresCase ? "gitdir/i:" : "gitdir:");
         foreach (var character in path)
         {
@@ -126,7 +133,15 @@ public sealed class GitConfig : IGitConfig
     private static string Folder(string condition)
     {
         var pattern = condition[(condition.IndexOf(':') + 1)..];
-        return System.Text.RegularExpressions.Regex.Replace(pattern, @"\\(.)", "$1").TrimEnd('/');
+        var folder = System.Text.RegularExpressions.Regex.Replace(pattern, @"\\(.)", "$1").TrimEnd('/');
+        if (OperatingSystem.IsMacOS())
+        {
+            if (folder == "/private/var") folder = "/var";
+            else if (folder.StartsWith("/private/var/", StringComparison.Ordinal)) folder = folder["/private".Length..];
+            else if (folder == "/private/tmp") folder = "/tmp";
+            else if (folder.StartsWith("/private/tmp/", StringComparison.Ordinal)) folder = folder["/private".Length..];
+        }
+        return folder;
     }
 
     // Git takes a relative include path from the folder of the file naming it, and ~ from the home folder.
