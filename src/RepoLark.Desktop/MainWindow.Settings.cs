@@ -48,7 +48,10 @@ public partial class MainWindow
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            return await new GitReader(path).VersionAsync(timeout.Token);
+            var version = await new GitReader(path).VersionAsync(timeout.Token);
+            if (GitVersions.IsSupported(version)) return version;
+            _gitFailure = $"Git {version} at {path} is older than {GitVersions.Minimum}.";
+            return null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
             or Win32Exception or OperationCanceledException)
@@ -65,21 +68,27 @@ public partial class MainWindow
         var path = chosen;
         var version = path == null ? null : await VersionOfAsync(path);
         if (version == null)
-        {
-            path = await Task.Run(GitReader.Discover, _lifetime.Token);
-            version = path == null ? null : await VersionOfAsync(path);
-        }
+            (path, version) = await FindGitAsync();
         if (version == null)
         {
             // The home tab is all there is without Git, and adding a repository is what it cannot do.
-            Home.Problem.Text = "Cannot run Git. Check that Git is installed and on PATH, then restart RepoLark.";
+            Home.Problem.Text =
+                $"Cannot run Git. Check that Git {GitVersions.Minimum} or later is installed and on PATH, then restart RepoLark.";
             Home.Problem.Detail = _gitFailure;
             _notice = "";
             ShowStatus();
             return;
         }
         UseProgram(path!, version);
-        if (chosen != null && chosen != path) StatusBar.Warn("The Git program you chose did not run, so the detected one is in use.");
+        if (chosen != null && chosen != path) StatusBar.Warn("The Git program you chose cannot be used, so the detected one is in use.");
+    }
+
+    // The first installed Git that runs and is new enough.
+    private async Task<(string? Path, string? Version)> FindGitAsync()
+    {
+        foreach (var path in await Task.Run(() => GitReader.Installed().Distinct().ToArray(), _lifetime.Token))
+            if (await VersionOfAsync(path) is { } version) return (path, version);
+        return (null, null);
     }
 
     private void UseProgram(string path, string version)
@@ -108,8 +117,8 @@ public partial class MainWindow
         var chosen = _state.Settings.GitPath;
         // A test's reader is never replaced. Without any Git yet, a chosen program starts it.
         if (chosen == before || _git == null && _reader != null) return;
-        var path = chosen ?? await Task.Run(GitReader.Discover);
-        if (path != null && await VersionOfAsync(path) is { } version) UseProgram(path, version);
+        var (path, version) = chosen == null ? await FindGitAsync() : (chosen, await VersionOfAsync(chosen));
+        if (path != null && version != null) UseProgram(path, version);
         (Settings.DataContext as SettingsViewModel)?.ShowGit();
     }
 }

@@ -126,7 +126,7 @@ public class GitSettingsTests
             var choose = model.Groups.SelectMany(group => group.Rows).OfType<ActionRow>().Single(row => row.Button == "Choose another");
             await choose.Run.ExecuteAsync(null);
             Assert.Null(store.State.GitPath);
-            Assert.Equal("That is not a Git program. Nothing was changed.", model.Message);
+            Assert.Equal("That is not Git 2.25 or later. Nothing was changed.", model.Message);
 
             // A Git that cannot check for missing commits is said to be too old for it.
             model.GitProgram = () => ("git", "2.39.5");

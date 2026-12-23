@@ -151,7 +151,9 @@ public partial class MainWindow : Window
 
     private void AddView(RepositoryTab tab)
     {
-        var view = new RepositoryTabView(tab.Item, _reader!, _writer, _state.IsTrusted(tab.Item));
+        var trusted = _state.IsTrusted(tab.Item);
+        if (trusted) _state.Note(tab.Item);
+        var view = new RepositoryTabView(tab.Item, _reader!, _writer, trusted);
         view.Trust.Dismissed += (_, _) => _shell.Close(tab);
         view.Workspace.StatusChanged += () =>
         {
@@ -159,7 +161,9 @@ public partial class MainWindow : Window
         };
         view.Workspace.RepositoryOpened += status =>
         {
-            var added = !_state.IsTrusted(tab.Item);
+            // Or approved just now, after its folder came to lead somewhere else.
+            var added = !trusted || !_state.IsTrusted(tab.Item);
+            trusted = true;
             // Without a status, the read from launch is still on its way.
             var moved = tab.Item.Status is { } last && last.Head != status.Head;
             _state.Remember(tab.Item, status);

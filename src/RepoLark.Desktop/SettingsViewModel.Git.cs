@@ -170,7 +170,7 @@ internal sealed partial class SettingsViewModel
         if (await PickGit() is not { } path) return;
         if (await CheckGit(path) == null)
         {
-            Say("That is not a Git program. Nothing was changed.");
+            Say($"That is not Git {GitVersions.Minimum} or later. Nothing was changed.");
             return;
         }
         _state.Settings = _state.Settings with { GitPath = path };

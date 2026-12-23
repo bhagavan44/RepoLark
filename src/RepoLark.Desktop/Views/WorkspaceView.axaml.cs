@@ -318,6 +318,7 @@ public partial class WorkspaceView : UserControl
         {
             var error = ex switch
             {
+                RepositoryRefusedException => ex.Message,
                 DirectoryNotFoundException => "Cannot find .git. Choose the repository root folder.",
                 FileNotFoundException => "Cannot find Git. Check PATH and restart RepoLark.",
                 InvalidDataException when file != null || change != null => "Cannot show this diff. Check it in Git. Preview limit is 2 MiB.",
