@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/bhagavan44/RepoLark/compare/v1.2.0...v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **release:** attach portable archives and checksums to GitHub releases ([#91](https://github.com/bhagavan44/RepoLark/issues/91)) ([6012d77](https://github.com/bhagavan44/RepoLark/commit/6012d77cd2f01f0f7526e09a042f229f4253cb78ec50af5ebf0d6cce5cb00a0d))
+
 ## [1.2.0](https://github.com/bhagavan44/RepoLark/compare/v1.1.0...v1.2.0) (2026-12-23)
 
 
