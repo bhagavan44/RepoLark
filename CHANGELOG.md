@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.0](https://github.com/bhagavan44/RepoLark/compare/v1.1.0...v1.2.0) (2026-12-23)
+
+
+### Features
+
+* ask for trust again when a repository leads elsewhere ([#84](https://github.com/bhagavan44/RepoLark/issues/84)) ([1408322](https://github.com/bhagavan44/RepoLark/commit/140832253f2d26435909116941f1801c1b56444c0d8f5c5bd78031db2d540c69)), refs [#19](https://github.com/bhagavan44/RepoLark/issues/19)
+
+
+### Bug Fixes
+
+* **ui:** distinguish duplicate repositories and navigate Home with arrow keys ([#87](https://github.com/bhagavan44/RepoLark/issues/87)) ([453c536](https://github.com/bhagavan44/RepoLark/commit/453c536461f1069c7bc8ddaeb05278fb133c9c41e9c1932e1c821958e780b2b8))
+* **ui:** improve resting text field contrast in both themes ([#88](https://github.com/bhagavan44/RepoLark/issues/88)) ([a5fcfa4](https://github.com/bhagavan44/RepoLark/commit/a5fcfa4bde2e456ef989938a8fb0aba37ab14675358f30c341d03d402bf56d5a)), refs [#67](https://github.com/bhagavan44/RepoLark/issues/67)
+* **ui:** validate the commit destination before enabling commits ([#86](https://github.com/bhagavan44/RepoLark/issues/86)) ([be7207e](https://github.com/bhagavan44/RepoLark/commit/be7207e69655e5e8546679feeee656a43957f4a8944089d74cd21288204c88db)), refs [#64](https://github.com/bhagavan44/RepoLark/issues/64)
+
+
+### Performance
+
+* **ui:** virtualize the repository sidebar and stash rows ([#89](https://github.com/bhagavan44/RepoLark/issues/89)) ([d70764f](https://github.com/bhagavan44/RepoLark/commit/d70764fb2e1894bb59d7a60cfd6236dfaf53d76a354552b89a2d57d5e770217b))
+
 ## [1.1.0](https://github.com/bhagavan44/RepoLark/compare/v1.0.0...v1.1.0) (2026-12-23)
 
 
