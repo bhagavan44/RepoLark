@@ -249,8 +249,34 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         {
             // Git marks its objects read-only. Links are not followed.
             var all = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", all)) file.IsReadOnly = false;
-            Directory.Delete(folder, recursive: true);
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", all))
+            {
+                file.IsReadOnly = false;
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(file.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                        UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+            }
+            if (!OperatingSystem.IsWindows())
+            {
+                foreach (var directory in new DirectoryInfo(folder).EnumerateDirectories("*", all).Reverse())
+                    File.SetUnixFileMode(directory.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                        UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                        UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+                File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                    UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            }
+            for (var attempt = 0; attempt < 3 && Directory.Exists(folder); attempt++)
+            {
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+                catch (Exception ex) when (attempt < 2 && ex is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(50);
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
