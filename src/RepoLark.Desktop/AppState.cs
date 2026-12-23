@@ -16,6 +16,12 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string Path => Repository.RootPath;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Folder), nameof(ActionName), nameof(OpenDescription), nameof(Description))]
+    public partial string? Location { get; set; }
+
+    public string ActionName => Location == null ? Name : $"{Name}, {Location}";
+
+    [ObservableProperty]
     public partial DateTimeOffset LastUsed { get; set; }
 
     [ObservableProperty]
@@ -118,7 +124,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public bool HasProblem => SignInNeeded || Problem != null || Status is { Ahead: > 0, Behind: > 0 };
 
     // The folder that holds the repository, and the repository's own path, with the home folder shortened.
-    public string Folder => Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
+    public string Folder => Location ?? Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
     public string ShortPath => Shorten(Path);
 
     internal static string Shorten(string path)
@@ -134,13 +140,13 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string LastCommitAge => LastCommit == null ? "" : RelativeTime.Format(LastCommit, DateTimeOffset.Now) ?? LastCommitTime!;
     public string? LastCommitTime => LastCommit?.LocalDateTime.ToString("f");
     public string OpenText => IsOpen ? "Go to tab" : "Open in tab";
-    public string OpenDescription => $"{OpenText}, {Name}";
+    public string OpenDescription => $"{OpenText}, {ActionName}";
 
     // The age grows while the time it comes from stays the same.
     public void UpdateAge() => OnPropertyChanged(nameof(LastCommitAge));
 
     // Read aloud for a row, where the arrows would mean little.
-    public string Description => JoinFilled(", ", Name, Subtitle, ChangesText,
+    public string Description => JoinFilled(", ", ActionName, Subtitle, ChangesText,
         Status?.Ahead > 0 ? $"{Status.Ahead} ahead" : "", Status?.Behind > 0 ? $"{Status.Behind} behind" : "");
 
     private static string JoinFilled(string separator, params string[] parts) => string.Join(separator, parts.Where(p => p.Length > 0));
@@ -191,9 +197,47 @@ internal sealed class AppState
         Repositories = new(saved.Repositories
             .Where(r => !r.FromFolder || Covers(r.Path))
             .Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed, FromFolder = r.FromFolder }));
+        foreach (var group in Repositories.GroupBy(item => item.Name))
+            Distinguish(group.ToArray());
+        Repositories.CollectionChanged += (_, change) =>
+        {
+            foreach (RepositoryItem changed in change.NewItems ?? change.OldItems ?? Array.Empty<RepositoryItem>())
+                Distinguish(Repositories.Where(item => item.Name == changed.Name).ToArray());
+        };
         OpenTabs = saved.OpenTabs;
         ActiveTab = saved.ActiveTab;
         foreach (var item in Repositories) item.Target = saved.Repositories.FirstOrDefault(r => r.Path == item.Path)?.Target;
+    }
+
+    // Compare the full collection so filtering cannot change a repository's label.
+    // Walk up only while the trailing folders still match, including drive roots if needed.
+    private static void Distinguish(RepositoryItem[] items)
+    {
+        if (items.Length < 2)
+        {
+            if (items.Length == 1) items[0].Location = null;
+            return;
+        }
+        var remaining = items.Select(item => (Item: item, Parent: Path.GetDirectoryName(item.Path), Suffix: "")).ToArray();
+        while (remaining.Length > 0)
+        {
+            var next = new List<(RepositoryItem Item, string? Parent, string Suffix)>();
+            foreach (var group in remaining.GroupBy(row =>
+            {
+                var part = Path.GetFileName(row.Parent) is { Length: > 0 } name ? name : row.Parent;
+                return row.Suffix.Length == 0 ? part : Path.Combine(part ?? "", row.Suffix);
+            }))
+            {
+                foreach (var row in group)
+                {
+                    if (group.Count() == 1 || row.Parent == null)
+                        row.Item.Location = group.Key ?? row.Item.Path;
+                    else
+                        next.Add((row.Item, Path.GetDirectoryName(row.Parent), group.Key ?? ""));
+                }
+            }
+            remaining = next.ToArray();
+        }
     }
 
     // Every repository here was trusted by the user, by itself or through its folder.

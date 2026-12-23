@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -14,6 +13,8 @@ public partial class RepositoriesView : UserControl
     public RepositoriesView()
     {
         InitializeComponent();
+        // Handle arrows before the scroll viewer can recycle the focused row.
+        Table.AddHandler(KeyDownEvent, NavigateRows, RoutingStrategies.Tunnel);
         Pages.SelectionChanged += (_, _) =>
         {
             if (Pages.SelectedIndex == 1) PageRequested?.Invoke();
@@ -64,16 +65,70 @@ public partial class RepositoriesView : UserControl
 
     private void OpenItem(object? sender, RoutedEventArgs e) => OpenRequested?.Invoke(ItemOf(sender));
 
-    // Pinning moves the row, which replaces its button. Focus follows it, so the keyboard can carry on from there.
+    // The four columns are Select, Pin, Open and More, in visual order.
+    private void NavigateRows(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return;
+        if (e.Source == SelectAll && e.Key == Key.Down)
+        {
+            e.Handled = true;
+            FocusAction(0, 0, NavigationMethod.Directional);
+            return;
+        }
+        if (e.Source is not Button button ||
+            button.DataContext is not RepositoryItem item || List.ContainerFromItem(item) is not { } row) return;
+        var index = List.Items.IndexOf(item);
+        var column = Array.IndexOf(Actions(row), button);
+        switch (e.Key)
+        {
+            case Key.Up: index--; break;
+            case Key.Down: index++; break;
+            case Key.Left: column--; break;
+            case Key.Right: column++; break;
+            default: return;
+        }
+        e.Handled = true;
+        if (index == -1 && e.Key == Key.Up) SelectAll.Focus(NavigationMethod.Directional);
+        else if (index >= 0 && index < List.ItemCount && column is >= 0 and < 4)
+            FocusAction(index, column, NavigationMethod.Directional);
+    }
+
+    private static Button[] Actions(Control row) => row.GetVisualDescendants().OfType<Button>().ToArray();
+
+    private void FocusAction(int index, int column, NavigationMethod method)
+    {
+        if (List.ItemCount == 0)
+        {
+            (Search.IsEffectivelyVisible ? (Control)Search : FirstOpen).Focus(method);
+            return;
+        }
+        index = Math.Clamp(index, 0, List.ItemCount - 1);
+        if (List.ContainerFromIndex(index) == null)
+        {
+            List.ScrollIntoView(index);
+            UpdateLayout();
+        }
+        if (List.ContainerFromIndex(index) is { } row)
+            Actions(row).ElementAtOrDefault(column)?.Focus(method);
+    }
+
     private void PinItem(object? sender, RoutedEventArgs e)
     {
         var item = ItemOf(sender);
+        var previous = List.Items.IndexOf(item);
         var keyboard = ((Control)sender!).Classes.Contains(":focus-visible");
         PinRequested?.Invoke(item);
         UpdateLayout();
-        if (List.ContainerFromItem(item) is { } row)
-            row.GetVisualDescendants().OfType<ToggleButton>().FirstOrDefault(button => button.Classes.Contains("pin"))?.Focus(keyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        var index = List.Items.IndexOf(item);
+        FocusAction(index < 0 ? previous : index, 1, keyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
-    private void ForgetItem(object? sender, RoutedEventArgs e) => ForgetRequested?.Invoke(ItemOf(sender));
+    private void ForgetItem(object? sender, RoutedEventArgs e)
+    {
+        var item = ItemOf(sender);
+        var index = List.Items.IndexOf(item);
+        ForgetRequested?.Invoke(item);
+        UpdateLayout();
+        FocusAction(index, 3, NavigationMethod.Tab);
+    }
 }
