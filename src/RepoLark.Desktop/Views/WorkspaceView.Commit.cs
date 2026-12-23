@@ -17,6 +17,7 @@ public partial class WorkspaceView
         var draft = new Draft(model.Summary, model.Description, model.CommitType);
         var files = model.StagedCount == 1 ? "1 file" : $"{model.StagedCount:N0} files";
         var shown = _status;
+        var destination = model.CommitTarget;
         if (!await ReadyToWriteAsync()) return;
         HideBar();
         using var operation = BeginWrite("Committing…");
@@ -61,9 +62,10 @@ public partial class WorkspaceView
         if (committed)
         {
             if (moved) Report($"Committed {after![..7]}. {_lastRefresh}");
-            var where = _currentBranch == null ? "" : $" to {_currentBranch}";
+            var where = $" to {destination}";
             // The push button's own rules, as they stand now that the repository was read again.
-            var pushed = push && _step?.Kind is SyncKind.Push or SyncKind.Publish && await SyncAsync();
+            var pushed = push && moved && destination != null && destination == model.CommitTarget
+                && _step?.Kind is SyncKind.Push or SyncKind.Publish && await SyncAsync();
             if (pushed) Tell($"Committed {files} and pushed{where}.");
             else
             {

@@ -58,7 +58,7 @@ public class CommitTests
             Assert.Contains("over", view.Left.Classes);
             view.CommitSubject.Text = "Grow the tree";
             view.CommitDescription.Text = "Roots first.";
-            Assert.Equal("Commit 1 file", view.Model.CommitText);
+            Assert.Equal("Commit 1 file to feat/small-windows", view.Model.CommitText);
             window.UpdateLayout();
             WindowTests.Capture(window, $"{theme}-commit-typed");
 
@@ -76,7 +76,7 @@ public class CommitTests
             Assert.Equal("Grow the tree", view.CommitSubject.Text);
             Assert.Equal("Roots first.", view.CommitDescription.Text);
             Assert.Equal("fix", view.CommitType.SelectedItem);
-            Assert.Equal("Commit 1 file", view.Model.CommitText);
+            Assert.Equal("Commit 1 file to feat/small-windows", view.Model.CommitText);
 
             // A refusal says why.
             await Click(workspace, view.CommitButton);
