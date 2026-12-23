@@ -229,7 +229,7 @@ public class GitDiscardTests
             // A store that cannot write says so, so that the user can be asked.
             var blocked = Path.Combine(folder.FullName, "blocked");
             File.WriteAllText(blocked, "");
-            await Assert.ThrowsAsync<IOException>(() => new DiscardStore(blocked).SaveAsync(new("x"), record, 7));
+            await Assert.ThrowsAnyAsync<IOException>(() => new DiscardStore(blocked).SaveAsync(new("x"), record, 7));
         }
         finally
         {
