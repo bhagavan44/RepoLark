@@ -138,6 +138,7 @@ public partial class MainWindow : Window
         ShowReleaseFlow(onHome && _shell.ShowsReleaseFlow);
         Home.IsVisible = onHome && !ReleaseFlow.IsVisible;
         Workspaces.IsVisible = active != null;
+        if (active != null) Sidebar.RevealActive();
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
         if (active != null) await active.ShowAsync();

@@ -19,6 +19,11 @@
                Foreground="{DynamicResource Muted}" />
     <ScrollViewer Grid.Row="1" Padding="20,12,20,16" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl x:Name="StashList" ItemsSource="{Binding Stashes}" AutomationProperties.Name="Stashes">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="local:StashItem">
             <Border MinHeight="50" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,0"
