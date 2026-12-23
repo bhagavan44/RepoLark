@@ -100,6 +100,8 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         // Git gave up on it, as on a file it could not delete. Take the folder away, then its record.
         Delete(folder);
         await Remove();
+        if (Directory.Exists(folder))
+            throw new IOException("Could not remove the temporary merge worktree.");
     }
 
     public Task<PullState> ReadPullStateAsync(Repository trustedRoot, CancellationToken token) =>
@@ -247,40 +249,36 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         if (!Directory.Exists(folder)) return;
         try
         {
-            // Git marks its objects read-only. Links are not followed.
-            var all = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", all))
-            {
-                file.IsReadOnly = false;
-                if (!OperatingSystem.IsWindows())
-                    File.SetUnixFileMode(file.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite |
-                        UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
-            }
-            if (!OperatingSystem.IsWindows())
-            {
-                foreach (var directory in new DirectoryInfo(folder).EnumerateDirectories("*", all).Reverse())
-                    File.SetUnixFileMode(directory.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite |
-                        UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
-                        UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-                File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite |
-                    UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
-                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-            }
-            for (var attempt = 0; attempt < 3 && Directory.Exists(folder); attempt++)
-            {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (Exception ex) when (attempt < 2 && ex is IOException or UnauthorizedAccessException)
-                {
-                    Thread.Sleep(50);
-                }
-            }
+            if (OperatingSystem.IsWindows()) Directory.Delete(folder, recursive: true);
+            else DeleteUnix(folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // The reason the clone failed matters more than a leftover folder.
+        }
+    }
+
+    private static void DeleteUnix(string path)
+    {
+        if (OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var attributes = File.GetAttributes(path);
+        if (attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            if (attributes.HasFlag(FileAttributes.Directory)) Directory.Delete(path);
+            else File.Delete(path);
+            return;
+        }
+
+        if (attributes.HasFlag(FileAttributes.Directory))
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            foreach (var child in Directory.EnumerateFileSystemEntries(path)) DeleteUnix(child);
+            Directory.Delete(path);
+        }
+        else
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.Delete(path);
         }
     }
 
