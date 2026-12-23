@@ -97,6 +97,8 @@
                         <local:LineIcon Grid.Column="1" Classes="pin" Width="11" Height="11" Data="{x:Static local:Icons.Pin}"
                                         IsVisible="{Binding IsPinned}" />
                       </Grid>
+                      <TextBlock Text="{Binding Location}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                 Foreground="{DynamicResource Muted}" IsVisible="{Binding Location, Converter={x:Static ObjectConverters.IsNotNull}}" />
                       <TextBlock Classes="branch" Text="{Binding Subtitle}" FontSize="12" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
