@@ -1,12 +1,21 @@
 param(
     [ValidateSet('win-x64', 'linux-x64', 'osx-x64', 'osx-arm64')]
-    [string]$Runtime = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier
+    [string]$Runtime = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier,
+    [switch]$Store,
+    [switch]$VerifyOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 Push-Location $root
 try {
+    if ($Store) {
+        if (!$IsWindows -or $Runtime -ne 'win-x64') { throw 'Store builds require Windows and win-x64.' }
+        & "$PSScriptRoot/store.ps1" -VerifyOnly:$VerifyOnly
+        return
+    }
+    if ($VerifyOnly) { throw '-VerifyOnly requires -Store.' }
+
     $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
     $name = "RepoLark-$version-$Runtime"
     $output = "artifacts/publish/$name"

@@ -223,6 +223,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         Task.Run(async () =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(url);
+            if (!CloneAddress.IsAllowed(url)) throw new InvalidDataException(CloneAddress.Guidance);
             if (!Path.IsPathFullyQualified(folder)) throw new InvalidDataException("Choose a folder.");
             folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
             var parent = Path.GetDirectoryName(folder);
