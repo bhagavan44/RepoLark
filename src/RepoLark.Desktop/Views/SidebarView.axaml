@@ -74,17 +74,17 @@
                  IsVisible="{Binding Repositories.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <!-- The scroll bar uses the space beside the rows. Tab stops here once and the arrow keys move between rows. -->
       <ScrollViewer Grid.Row="2" Margin="0,0,-12,0" HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl x:Name="List" ItemsSource="{Binding Repositories.Items}" Margin="0,0,12,12"
-                      KeyboardNavigation.TabNavigation="Once" XYFocus.NavigationModes="Keyboard"
-                      AutomationProperties.Name="Repositories">
+        <local:RowList x:Name="List" ItemsSource="{Binding Repositories.Items}" Margin="0,0,12,12"
+                       KeyboardNavigation.TabNavigation="Once"
+                       AutomationProperties.Name="Repositories">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Spacing="2" />
+              <VirtualizingStackPanel />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:RepositoryItem">
-              <StackPanel>
+              <StackPanel Margin="0,0,0,2">
                 <TextBlock Text="{Binding GroupHeader}" IsVisible="{Binding GroupHeader, Converter={x:Static ObjectConverters.IsNotNull}}"
                            Margin="8,6,8,4" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"
                            TextTrimming="CharacterEllipsis" />
@@ -110,7 +110,7 @@
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        </local:RowList>
       </ScrollViewer>
     </Grid>
   </Border>
