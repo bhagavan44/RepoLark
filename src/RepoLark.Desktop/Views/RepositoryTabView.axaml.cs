@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -46,6 +47,7 @@ public partial class RepositoryTabView : UserControl
     {
         _trusted = true;
         _item!.Problem = null;
+        _item.Target = RepositoryInspector.Locate(_item.Path);
         Trust.IsVisible = false;
         Workspace.IsVisible = true;
         return ShowAsync();

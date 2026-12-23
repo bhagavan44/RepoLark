@@ -285,6 +285,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     private Task<T> InRepositoryAsync<T>(Repository repository, CancellationToken token, Func<string, Task<T>> work) =>
         Task.Run(async () =>
         {
+            repository.Verify?.Invoke();
             var root = repository.RootPath;
             if (!Path.IsPathFullyQualified(root) || !Path.Exists(Path.Combine(root, ".git")))
                 throw new DirectoryNotFoundException("Select a Git working tree root.");

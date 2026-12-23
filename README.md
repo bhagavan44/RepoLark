@@ -32,6 +32,12 @@ available yet.
    repository and its trust, and leaves the folder on disk. One inside a trusted
    folder stays off the list until you add it again.
 
+   Trust covers where a repository leads, not only its path. If a repository you
+   trusted by itself now leads to another working tree or Git directory, such as
+   through a changed link or `.git` file, RepoLark runs no Git in it and asks again
+   when you open it. It also refuses bare repositories, and folders where Git would
+   work on other files.
+
    **Fetch all** fetches every repository. Tick repositories to **Pull**, **Fetch**
    or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a
    repository that has diverged, has uncommitted changes to tracked files, needs you
