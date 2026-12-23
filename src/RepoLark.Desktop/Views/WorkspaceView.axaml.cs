@@ -271,6 +271,15 @@ public partial class WorkspaceView : UserControl
             var status = await Reader.ReadAsync(repository, operation.Token);
             var conflicts = await Reader.ConflictsAsync(repository, operation.Token);
             var refs = await Reader.RefsAsync(repository, operation.Token);
+            var destination = CommitTarget(status, refs.CurrentBranch);
+            if (destination == null)
+            {
+                LocalView.Model.CommitTarget = null;
+                var note = Repository == null ? PendingProblem : Problem;
+                note.Text = "The branch changed while reading the repository. Refresh to confirm where to commit.";
+                Report(_lastRefresh);
+                return;
+            }
             var branches = await Reader.BranchesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
             if (Repository == repository && status.Head != null && _history != null)
@@ -299,6 +308,7 @@ public partial class WorkspaceView : UserControl
                 ForgetRefusal();
             }
             _currentBranch = refs.CurrentBranch;
+            LocalView.Model.CommitTarget = destination;
             _defaultBranch = branches.Base?["refs/remotes/".Length..];
             Project.Text = repository.Name;
             RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
@@ -362,6 +372,19 @@ public partial class WorkspaceView : UserControl
             if (next != null) Dispatcher.UIThread.Post(async () => await LoadAsync(repository, selected: next));
             if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
         }
+    }
+
+    // StatusParser formats these two states for display. Neither has a checked-out local ref.
+    private static string? CommitTarget(RepositoryStatus status, string? current)
+    {
+        const string initial = " · No commits";
+        if (status.Head == null)
+        {
+            var name = status.Branch.EndsWith(initial, StringComparison.Ordinal) ? status.Branch[..^initial.Length] : status.Branch;
+            return name.Length > 0 && (current == null || current == name) ? name : null;
+        }
+        if (current != null) return current == status.Branch ? current : null;
+        return status.Branch == $"Detached at {status.Head[..Math.Min(8, status.Head.Length)]}" ? "detached HEAD" : null;
     }
 
     private static bool IsFailure(Exception ex) =>

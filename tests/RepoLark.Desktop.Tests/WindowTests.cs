@@ -2144,6 +2144,108 @@ public class WindowTests
             bitmap.Save(Path.Combine(folder, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InconsistentBranchBlocksCommitUntilRefresh(bool missing)
+    {
+        var reader = new Reader { Files = [new("file.txt", "M.")], Current = "main" };
+        var window = new MainWindow(reader) { RemoteSync = new RemoteWorkTests.Sync() };
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            var view = workspace.LocalView;
+            view.CommitSubject.Text = "Keep this draft";
+            view.CommitDescription.Text = "Details";
+            Assert.True(view.CommitPushButton.IsEnabled);
+            reader.MissingCurrent = missing;
+            reader.RefOverride = "feat/small-windows";
+            await workspace.LoadAsync(workspace.Repository!);
+            Assert.Contains("Refresh", workspace.Problem.Text);
+            Assert.False(view.CommitButton.IsEnabled);
+            Assert.False(view.CommitPushButton.IsEnabled);
+            view.CommitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.CommitDescription.Focus();
+            var command = Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta
+                ? RawInputModifiers.Meta : RawInputModifiers.Control;
+            window.KeyPress(Key.Enter, command, PhysicalKey.Enter, null);
+            await WaitFor(() => !workspace.IsBusy);
+            Assert.Empty(reader.Writes);
+
+            reader.MissingCurrent = false;
+            reader.RefOverride = null;
+            await workspace.LoadAsync(workspace.Repository!);
+            Assert.True(view.CommitButton.IsEnabled);
+            Assert.Equal("Keep this draft", view.CommitSubject.Text);
+            Assert.Equal("Details", view.CommitDescription.Text);
+            Assert.Equal("main", workspace.Branch.Text);
+            Assert.Equal("Commit 1 file to main", AutomationProperties.GetName(view.CommitButton));
+
+            // A branch switch after review can leave HEAD and every staged byte unchanged.
+            reader.Current = "topic";
+            view.CommitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitFor(() => !workspace.IsBusy);
+            Assert.Empty(reader.Writes);
+            Assert.Equal("Keep this draft", view.CommitSubject.Text);
+            Assert.Equal("Commit 1 file to topic", view.Model.CommitText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Detached at 12345678", "1234567890", "detached HEAD")]
+    [InlineData("main · No commits", null, "main")]
+    public async Task MissingRefIsValidForDetachedAndInitialCommits(string label, string? head, string target)
+    {
+        var reader = new Reader { Files = [new("file.txt", "A.")], Branch = new(label, "", [], head), MissingCurrent = true };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            var view = workspace.LocalView;
+            view.CommitSubject.Text = "Add file";
+            Assert.Equal(label, workspace.Branch.Text);
+            Assert.True(view.CommitButton.IsEnabled);
+            Assert.Equal($"Commit 1 file to {target}", view.Model.CommitText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OpeningWithInconsistentRefsWaitsForRetry()
+    {
+        var reader = new Reader { Files = [new("file.txt", "M.")], Current = "main", RefOverride = "topic" };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            Assert.Null(workspace.Repository);
+            Assert.True(workspace.Retry.IsVisible);
+            Assert.Contains("Refresh", workspace.PendingProblem.Text);
+            reader.RefOverride = null;
+            workspace.Retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitFor(() => !workspace.IsBusy);
+            Assert.Equal("main", workspace.Branch.Text);
+            Assert.False(workspace.Retry.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     internal sealed class Reader : IRepositoryReader, IRepositoryWriter
     {
         // Writes change Files the way Git would, so the next status read shows them.
@@ -2426,12 +2528,15 @@ public class WindowTests
         }
 
         public string Current { get; set; } = "feat/small-windows";
+        public string? RefOverride { get; set; }
+        public bool MissingCurrent { get; set; }
         // Remote branches by repository name, where a test needs them to differ.
         public Dictionary<string, string[]>? RemoteNames { get; set; }
 
         public Task<RepositoryRefs> RefsAsync(Repository trustedRoot, CancellationToken token) =>
             Task.FromResult(new RepositoryRefs(
-                ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"], Current,
+                ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"],
+                MissingCurrent || NoCommits ? null : RefOverride ?? Branch?.Branch ?? (Files == null ? "feature/sidebar" : Current),
                 (RemoteNames?.GetValueOrDefault(trustedRoot.Name)
                     ?? ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"])
                     .Select(name => new RemoteBranch("origin", name)).ToArray(), ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"]));
@@ -2506,7 +2611,8 @@ public class WindowTests
             if (Branch != null) return Branch with { Files = Files ?? [] };
             if (FailStatus) throw Detail == null ? new IOException() : new GitException("Git command failed.", Detail);
             if (Files != null)
-                return new("main", "No upstream", Files, NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : Head);
+                return new(NoCommits ? $"{Current} · No commits" : Current, "No upstream", Files,
+                    NoCommits ? null : Times ? "00000000".PadRight(40, 'a') : Head);
             if (Calls == 2) await Task.Delay(Timeout.Infinite, token);
             if (Calls > 2) throw new IOException();
             return new("feature/sidebar", "origin/feature/sidebar  +2 -0",
