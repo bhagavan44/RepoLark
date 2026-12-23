@@ -8,6 +8,7 @@
       <SolidColorBrush x:Key="Panel" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Panel2" Color="#F5F6F8" />
       <SolidColorBrush x:Key="Input" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FieldBorder" Color="#788291" />
       <SolidColorBrush x:Key="Border" Color="#D9DDE4" />
       <SolidColorBrush x:Key="Text" Color="#171A21" />
       <SolidColorBrush x:Key="Muted" Color="#4D5464" />
@@ -44,6 +45,7 @@
       <SolidColorBrush x:Key="Panel" Color="#181B22" />
       <SolidColorBrush x:Key="Panel2" Color="#1F232C" />
       <SolidColorBrush x:Key="Input" Color="#0E1014" />
+      <SolidColorBrush x:Key="FieldBorder" Color="#707B90" />
       <SolidColorBrush x:Key="Border" Color="#2A2F3A" />
       <SolidColorBrush x:Key="Text" Color="#E7E9EE" />
       <SolidColorBrush x:Key="Muted" Color="#A0A7B6" />
