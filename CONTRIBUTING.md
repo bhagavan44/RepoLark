@@ -28,5 +28,13 @@ CI builds and archives each target. The macOS jobs, on pull requests and on main
 wait until a maintainer selects **Review deployments** on the workflow run and
 approves them. Release Please tracks conventional commits on main, updates the
 changelog and version, and creates a GitHub release when the release PR merges.
+
+The Release workflow tests each tagged build and attaches an unsigned portable
+archive for testing and its SHA-256 checksum. Approve the two macOS jobs on the
+Release run as well. Windows and Linux publish independently. To fill in missing
+downloads on an existing release, use **Actions → Release → Run workflow** on
+`main` and enter the trusted release tag (for example, `v1.2.0`). Existing pairs
+are preserved. If only one file of a pair exists, inspect it before retrying.
+
 Maintainers should enable GitHub Actions pull request creation and private
 vulnerability reporting in repository settings.
