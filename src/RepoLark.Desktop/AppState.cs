@@ -9,7 +9,11 @@ namespace RepoLark.Desktop;
 // One known repository. The tab strip, sidebar and home table all show this.
 internal sealed partial class RepositoryItem(string path) : ObservableObject
 {
-    public Repository Repository => field ??= new(path) { Verify = () => RepositoryInspector.Require(path, Target) };
+    public Repository Repository => field ??= new(path)
+    {
+        Verify = () => RepositoryInspector.Require(path, Target),
+        VerifyGitTarget = actual => RepositoryInspector.CheckGitTarget(Target, actual)
+    };
     // Listed because it is in a trusted folder, so it is trusted only while that holds.
     public bool FromFolder { get; set; }
     public string Name => Repository.Name;
@@ -176,7 +180,7 @@ internal sealed class AppState
 {
     private const int ParallelReads = 4;
     private static readonly StringComparison PathComparison =
-        OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private readonly IWorkspaceStore? _store;
     private readonly ISettingsStore? _settingsStore;

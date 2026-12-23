@@ -13,9 +13,11 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
     public static string? Discover() => Installed().FirstOrDefault();
 
     // Every Git on PATH, then in the usual install places, which an app opened from the desktop can lack on PATH.
-    public static IEnumerable<string> Installed()
+    public static IEnumerable<string> Installed() => Installed(Environment.GetEnvironmentVariable("PATH"));
+
+    internal static IEnumerable<string> Installed(string? searchPath)
     {
-        var directories = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
+        var directories = (searchPath ?? "").Split(Path.PathSeparator);
         string[] defaults = OperatingSystem.IsWindows()
             ? [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "cmd"),
                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Git", "cmd"),
@@ -32,11 +34,29 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
 
     public async Task<string> VersionAsync(CancellationToken token)
     {
-        var bytes = await RunAsync(Path.GetDirectoryName(Executable)!, token, "--version");
+        var bytes = await ProbeAsync("--version", token);
         var version = Encoding.UTF8.GetString(bytes).Trim();
         if (!version.StartsWith("git version ", StringComparison.Ordinal)) throw new InvalidDataException();
         return version[12..];
     }
+
+    // Neither probe needs a working tree. In particular the chosen executable can live in a repository.
+    private async Task<byte[]> ProbeAsync(string argument, CancellationToken token)
+    {
+        var directory = Directory.CreateTempSubdirectory("RepoLark-probe-");
+        try { return await RunAsync(directory.FullName, token, argument); }
+        finally { directory.Delete(); }
+    }
+
+    internal static string? MissingCommand(string output)
+    {
+        var commands = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        string[] required = ["status", "rev-parse", "log", "diff", "add", "reset", "commit", "switch", "worktree"];
+        return required.FirstOrDefault(name => !commands.Contains(name));
+    }
+
+    public async Task<string?> MissingCommandAsync(CancellationToken token) =>
+        MissingCommand(Encoding.UTF8.GetString(await ProbeAsync("--list-cmds=builtins", token)));
 
     public Task<RepositoryStatus> ReadAsync(Repository trustedRoot, CancellationToken token) =>
         Task.Run(async () =>
@@ -49,6 +69,17 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
             if (place.TrimEnd('\r', '\n') != "true")
                 throw new RepositoryRefusedException(
                     "Git would not work on the files in this folder. Check that .git is complete and core.worktree is unset.");
+            if (trustedRoot.VerifyGitTarget is { } verify)
+            {
+                trustedRoot.Verify?.Invoke();
+                var paths = Encoding.UTF8.GetString(await RunAsync(root, token, "rev-parse",
+                    "--show-toplevel", "--absolute-git-dir", "--git-common-dir")).TrimEnd('\r', '\n').Split('\n');
+                if (paths.Length != 3 || paths.Any(string.IsNullOrWhiteSpace))
+                    throw new RepositoryRefusedException("Git reported ambiguous working tree paths.");
+                string Absolute(int i) => Path.GetFullPath(paths[i].TrimEnd('\r'), root);
+                verify(new(Absolute(0), Absolute(1), Absolute(2)));
+                trustedRoot.Verify?.Invoke();
+            }
             var output = await RunAsync(root, token, "--no-optional-locks", "-c", "core.fsmonitor=false",
                 "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all");
             return StatusParser.Parse(output, token);

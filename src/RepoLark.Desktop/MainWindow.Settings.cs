@@ -48,9 +48,13 @@ public partial class MainWindow
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
-            var version = await new GitReader(path).VersionAsync(timeout.Token);
-            if (GitVersions.IsSupported(version)) return version;
-            _gitFailure = $"Git {version} at {path} is older than {GitVersions.Minimum}.";
+            var reader = new GitReader(path);
+            var version = await reader.VersionAsync(timeout.Token);
+            if (!GitVersions.IsSupported(version))
+                _gitFailure = $"Git {version} at {path} is older than {GitVersions.Minimum}.";
+            else if (await reader.MissingCommandAsync(timeout.Token) is { } missing)
+                _gitFailure = $"Git {version} lacks git {missing}. Choose a full Git installation in Settings.";
+            else return version;
             return null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException

@@ -294,6 +294,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             await gate.WaitAsync(token);
             try
             {
+                repository.Verify?.Invoke();
                 return await work(root);
             }
             finally
