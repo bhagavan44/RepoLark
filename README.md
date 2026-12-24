@@ -208,7 +208,11 @@ available yet.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Up to four reads share the available
-   slots, with the active tab and visible sidebar rows first. Writes from linked
+   slots, with the active tab and visible rows first. The other repositories
+   then take turns, one every 30 seconds, and coming back to the window reads the
+   rows on screen again. The eight tabs used last watch their files. An older one
+   reads everything again when you return to it. While the window is minimized
+   nothing is read in the background. None of this contacts a remote. Writes from linked
    tabs wait for one another. Closing a tab drops queued writes and lets a Git
    write already in progress finish. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**

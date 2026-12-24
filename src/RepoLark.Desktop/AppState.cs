@@ -17,6 +17,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // Listed because it is in a trusted folder, so it is trusted only while that holds.
     public bool FromFolder { get; set; }
     internal long Generation { get; set; }
+    // When a background read was last asked for, whether or not it worked.
+    internal DateTime TriedAt { get; set; }
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
 
@@ -583,6 +585,7 @@ internal sealed class AppState
     public async Task RefreshAsync(IEnumerable<RepositoryItem> items, IRepositoryReader reader, CancellationToken token)
     {
         var all = items.ToArray();
+        foreach (var item in all) item.TriedAt = DateTime.UtcNow;
         // Git does not run where the repository is gone: it could find one further up.
         var gone = all.Where(IsGone).ToHashSet();
         foreach (var item in gone) MarkMissing(item);
@@ -606,7 +609,7 @@ internal sealed class AppState
                     && !pending.Work.IsCompleted)
                     return pending.Work.WaitAsync(token);
                 var generation = ++item.Generation;
-                var slot = Operations.ReadAsync(item, token);
+                var slot = Operations.ReadAsync(item, token, background: true);
                 var work = Read(item, generation, slot);
                 if (!slot.IsCompleted) _pending[item] = (generation, work);
                 return work;

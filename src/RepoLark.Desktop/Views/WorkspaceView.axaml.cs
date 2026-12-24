@@ -165,7 +165,7 @@ public partial class WorkspaceView : UserControl
     internal void Close()
     {
         _draft?.Dispose();
-        _watcher?.Dispose();
+        StopWatcher();
         _lifetime.Cancel();
     }
 
