@@ -35,6 +35,33 @@ internal static class RemoteConfig
         return new(name, fetch, push) { UsesHelper = keys.Contains($"remote.{name}.vcs") };
     }
 
+    // The ref here that remembers a branch of the remote, such as refs/remotes/origin/main, by the remote's own rules.
+    // Null when it keeps none.
+    public static async Task<string?> TrackingAsync(Run run, string remote, string branch)
+    {
+        string? tracking = null;
+        var source = "refs/heads/" + branch;
+        foreach (var rule in Lines(await AnswerAsync(run, 1, "config", "--get-all", $"remote.{remote}.fetch")))
+        {
+            var sides = rule.TrimStart('+', '^').Split(':');
+            var star = sides[0].IndexOf('*');
+            var matches = star < 0 ? sides[0] == source
+                : source.Length >= sides[0].Length - 1 && source.StartsWith(sides[0][..star], StringComparison.Ordinal)
+                    && source.EndsWith(sides[0][(star + 1)..], StringComparison.Ordinal);
+            if (!matches) continue;
+            if (rule.StartsWith('^')) return null;
+            // A mirror writes to local branches, which remember nothing.
+            if (sides is not [_, var target] || !target.StartsWith("refs/remotes/", StringComparison.Ordinal)) continue;
+            tracking ??= star < 0 ? target : target.Replace("*", source[star..^(sides[0].Length - star - 1)]);
+        }
+        return tracking;
+    }
+
+    // The addresses a push goes to, as Git uses them. They can hold a password, so they are never shown.
+    public static async Task<(string? Fetch, string[] Push)> RawAsync(Run run, string name) =>
+        (Lines(await AnswerAsync(run, 2, "remote", "get-url", "--", name)).FirstOrDefault(),
+            Lines(await AnswerAsync(run, 0, "remote", "get-url", "--push", "--all", "--", name)));
+
     private static async Task<HashSet<string>> KeysAsync(Run run) =>
         Encoding.UTF8.GetString(await AnswerAsync(run, 1, "config", "-z", "--name-only", "--get-regexp", @"^remote\..*\.(url|pushurl|vcs)$"))
             .Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);

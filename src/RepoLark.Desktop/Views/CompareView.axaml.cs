@@ -64,6 +64,8 @@ public partial class CompareView : UserControl
         FilesSide.IsVisible = comparison is { Ahead: 0, Behind: > 0, Files: not null };
         // Only the sides that show take room.
         Sides.ColumnDefinitions.Clear();
+        // A hidden side left in a column that is gone would break the layout when another comparison takes the place of this.
+        foreach (var side in Sides.Children) Grid.SetColumn(side, 0);
         foreach (var side in Sides.Children.Where(side => side.IsVisible))
         {
             Grid.SetColumn(side, Sides.ColumnDefinitions.Count);

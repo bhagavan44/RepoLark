@@ -219,8 +219,7 @@ public class ActivityTests
             reader.Branch = new("main", "origin/main", [], "a") { Upstream = "origin/main", Ahead = 1, Behind = 0 };
             await workspace.LoadAsync(workspace.Repository!);
             sync.Refusals.Enqueue(new SyncException(SyncFailure.Refused, "! [rejected]"));
-            Click(workspace.SyncButton);
-            await WindowTests.WaitFor(() => !workspace.IsBusy);
+            await PushReviewTests.ConfirmAsync(workspace);
             Assert.Equal([("Fetch", "Done"), ("Push", "Failed")], Activity(window).Finished.Select(row => (row.Title, row.State)));
             Assert.True(workspace.Refused.IsVisible);
             Assert.Equal(1, sync.Pushes);

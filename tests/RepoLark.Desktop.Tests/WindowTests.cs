@@ -2247,7 +2247,7 @@ public class WindowTests
         }
     }
 
-    internal sealed class Reader : IRepositoryReader, IRepositoryWriter, IRemoteReader, IBranchComparer
+    internal sealed class Reader : IRepositoryReader, IRepositoryWriter, IRemoteReader, IBranchComparer, IPushPlanner
     {
         public IReadOnlyList<GitRemote> Remotes { get; set; } = [];
         public Task<IReadOnlyList<GitRemote>> RemotesAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Remotes);
@@ -2603,6 +2603,22 @@ public class WindowTests
         public Task<BranchComparison> CompareAsync(Repository trustedRoot, string ours, string theirs, CancellationToken token) =>
             Compare?.Invoke(ours, theirs, token)
             ?? Task.FromResult(new BranchComparison(ours, theirs) { Behind = Incoming.Count, OnlyTheirs = Incoming });
+
+        // What a push would send. Without one, the branch and counts of the status, to its upstream or to origin.
+        public Func<string?, string?, PushPlan>? Plan { get; set; }
+
+        public async Task<PushPlan> PlanPushAsync(Repository trustedRoot, string? remote, string? target, CancellationToken token)
+        {
+            if (Plan != null) return Plan(remote, target);
+            var status = await ReadAsync(trustedRoot, token);
+            var origin = new GitRemote("origin", [], [RemoteAddress.Parse("https://example.com/orchard.git")]) { IsDefault = true };
+            var known = status.Upstream == null ? null : "b";
+            return new(status.Branch, status.Head!, [origin], origin, status.Upstream?["origin/".Length..] ?? status.Branch,
+                new(status.Head!, known ?? "") { Ahead = status.Ahead ?? 0, OnlyOurs = Incoming })
+            {
+                Known = known, Follows = known != null, FollowsTarget = known != null
+            };
+        }
 
         public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token)
         {

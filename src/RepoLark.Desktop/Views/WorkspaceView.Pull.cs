@@ -105,6 +105,7 @@ public partial class WorkspaceView
     private void OpenPullReview(Review review)
     {
         if (_lifetime.IsCancellationRequested) return;
+        ClosePushReview();
         _review = review;
         PullReview.Open(review.Comparison, review.Ours, review.Theirs);
         UpdatePullReview();

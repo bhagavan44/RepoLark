@@ -286,7 +286,7 @@ public sealed class PullReviewTests : IDisposable
             await workspace.LoadAsync(workspace.Repository!);
             sync.Refusals.Enqueue(new SyncException(SyncFailure.Refused, "! [rejected]"));
             sync.OnFetch = () => reader.Branch = Status(1, 3);
-            await Click(window, workspace.SyncButton);
+            await PushReviewTests.ConfirmAsync(workspace);
             Assert.True(workspace.Refused.IsVisible);
             await Click(window, workspace.Refused.Pull);
             Assert.Equal(2, workspace.PullMenu!.Items.Count);

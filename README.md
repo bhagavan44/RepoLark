@@ -100,6 +100,16 @@ available yet.
    last fetch. Hover over **Changes** for the totals, including untracked files
    and conflicts.
 
+   **Push** and **Publish branch** list the commits going out and wait for you to
+   confirm. They send exactly the commit you were shown, never by force, and your Git
+   hooks run. You can choose the remote when there are several, the name of the branch
+   there, and whether your branch follows it, which is set only once the push worked.
+   Every push address of the remote is named, without user names, passwords or tokens.
+   If one of them runs a helper program, nothing is pushed. Where the remote branch has
+   commits yours lacks, both sides are shown instead of a push. If a push is canceled
+   or the connection is lost after it began, **Check** asks the remote whether it
+   arrived. RepoLark never repeats a push by itself.
+
    When the remote refuses a push, a notice under the header says so, shows Git's
    message and stays until you deal with it. If the remote has commits you do not,
    which RepoLark fetches to find out, **See the commits** lists them and **Pull,
@@ -144,7 +154,8 @@ available yet.
    **Cancel** in the status bar stops a slow hook.
 
    **Commit and push** commits, then lists the commits it would push and where, and
-   waits for **Push**. A branch without an upstream is published instead. **Not now**
+   waits for **Push**. A branch without an upstream is published instead. With several
+   remotes to publish to, or several push addresses, the list from step 3 opens. **Not now**
    keeps the commit on this computer. If the branch moved meanwhile, nothing is
    pushed. The button is off when the push would be refused, such as when the branch
    is behind. After a commit, **Undo** in the message at the bottom takes it back

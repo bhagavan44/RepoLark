@@ -55,6 +55,7 @@ public partial class WorkspaceView : UserControl
         WireRefusal();
         WireNewBranch();
         WirePullReview();
+        WirePushReview();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -220,6 +221,7 @@ public partial class WorkspaceView : UserControl
         Refused.Ready = !busy;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
+        PushReview.Ready = !busy && Sync() != null;
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -347,6 +349,7 @@ public partial class WorkspaceView : UserControl
                 ForgetRefusal();
                 NewBranch.Close();
                 ClosePullReview();
+                ForgetPushes();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -450,6 +453,7 @@ public partial class WorkspaceView : UserControl
         ShowSync(status);
         UpdateNewBranch();
         UpdatePullReview();
+        UpdatePushReview();
         RepositoryOpened?.Invoke(status);
     }
 

@@ -418,8 +418,8 @@ public sealed class RemoteSyncTests : IDisposable
         await _sync.PublishAsync(Local, false, null, Token);
         Assert.Equal(Head(_local), _remote.Run("rev-parse", "feature/new").Trim());
         Assert.Equal("origin/feature/new", _local.Run("rev-parse", "--abbrev-ref", "@{upstream}").Trim());
-        var ex = await Assert.ThrowsAsync<SyncException>(() => _sync.PublishAsync(Local, false, null, Token));
-        Assert.Contains("follows nothing", ex.Detail);
+        var again = await new GitReader(GitReader.Discover()!).PlanPushAsync(Local, null, null, Token);
+        Assert.Equal((true, "origin/feature/new already has every commit of feature/new."), (again.FollowsTarget, again.Blocked));
     }
 
     [Fact]

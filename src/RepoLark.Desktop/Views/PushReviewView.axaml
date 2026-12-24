@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
+             x:Class="RepoLark.Desktop.PushReviewView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Note" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="False"
+                 AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontFeatures="+tnum" />
+      <WrapPanel x:Name="Options" ItemSpacing="8" LineSpacing="6">
+        <TextBlock x:Name="ToText" VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis" />
+        <ComboBox x:Name="RemoteBox" MinWidth="120" MaxWidth="200" SelectionChanged="RemoteChosen"
+                  AutomationProperties.Name="Remote to push to">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="core:GitRemote">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBox x:Name="TargetBox" Width="260" PlaceholderText="Branch on the remote" KeyDown="TargetKeyDown"
+                 ToolTip.Tip="The branch on the remote" AutomationProperties.Name="Branch on the remote" />
+        <CheckBox x:Name="FollowBox">
+          <!-- A TextBlock keeps an underscore in a branch name from becoming an access key. -->
+          <TextBlock x:Name="FollowText" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+        </CheckBox>
+      </WrapPanel>
+      <TextBlock x:Name="TargetProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                 Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+      <local:CompareView x:Name="Compare" />
+      <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel x:Name="Buttons" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Push" Classes="primary" Click="PushClicked" />
+        <Button x:Name="Check" Classes="primary" Click="CheckClicked" />
+        <Button x:Name="Again" Content="Review again" Click="AgainClicked" />
+        <Button x:Name="Cancel" Content="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
