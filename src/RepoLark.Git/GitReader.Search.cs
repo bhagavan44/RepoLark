@@ -117,9 +117,11 @@ public sealed partial class GitReader : IHistorySearcher
     }
 
     // Each commit with what Git said after it: names, or a status and its names.
-    private async Task<List<(Commit Commit, string[] Changed)>> FindAsync(string root, CancellationToken token, string[] arguments)
+    private async Task<List<(Commit Commit, string[] Changed)>> FindAsync(string root, CancellationToken token, string[] arguments,
+        byte[]? input = null)
     {
-        var fields = Encoding.UTF8.GetString(await RunAsync(root, token, [.. SearchSettings, .. arguments])).Split('\0');
+        var fields = Encoding.UTF8.GetString(await RunLimitedAsync(root, token, 16 * 1024 * 1024,
+            [.. SearchSettings, .. arguments], input: input)).Split('\0');
         if (fields[^1] != "") throw new InvalidDataException();
         var found = new List<(Commit, string[])>();
         for (var i = 0; i < fields.Length - 1;)
