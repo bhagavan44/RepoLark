@@ -147,8 +147,24 @@ public partial class WorkspaceView : UserControl
         HistoryView.History.SelectedItem = row;
     }
 
+    internal ICommitDraftStore? DraftStore { get; set; }
+    internal Action? DraftWarning { get; set; }
+    private CommitDraftBinding? _draft;
+
+    private void RestoreDraft()
+    {
+        if (DraftStore == null || Item?.Target is not { } target) return;
+        var info = new DirectoryInfo(target.GitDirectory);
+        if (!info.Exists) return;
+        var key = new DraftKey(target, info.CreationTimeUtc.Ticks);
+        _draft?.Dispose();
+        _draft = new(LocalView.Model, DraftStore, key, () => DraftWarning?.Invoke());
+        _ = _draft.RestoreAsync();
+    }
+
     internal void Close()
     {
+        _draft?.Dispose();
         _watcher?.Dispose();
         _lifetime.Cancel();
     }
@@ -330,6 +346,7 @@ public partial class WorkspaceView : UserControl
             Project.Text = repository.Name;
             RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
             ShowFiles(status, reset);
+            if (reset) RestoreDraft();
             ShowConflicts(conflicts);
             Pending.IsVisible = false;
             Body.IsVisible = true;

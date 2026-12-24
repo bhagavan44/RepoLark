@@ -409,9 +409,16 @@ internal sealed class AppState
     {
         if (!Repositories.Remove(item)) return;
         item.Generation++;
+        if (_store is ICommitDraftStore drafts && item.Target != null) ForgetDraft(drafts, item.Target);
         // Or the next scan of its folder would bring it straight back.
         if (InAFolder(item.Path)) _excluded.Add(item.Path);
         Save();
+    }
+
+    private async void ForgetDraft(ICommitDraftStore drafts, RepositoryTarget target)
+    {
+        try { await drafts.ForgetDraftAsync(target); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SaveFailed?.Invoke(); }
     }
 
     // Call only after the user has confirmed that the folder, and what is added to it later, is trusted.

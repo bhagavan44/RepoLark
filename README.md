@@ -35,7 +35,7 @@ available yet.
    leaves the table.
 
    **Remove from RepoLark** in the **⋯** menu forgets a
-   repository and its trust, and leaves the folder on disk. One inside a trusted
+   repository, its trust and its saved commit draft. The folder stays on disk. One inside a trusted
    folder stays off the list until you add it again.
 
    Trust covers where a repository leads, not only its path. If a repository you
@@ -246,6 +246,13 @@ needed** hides a commit for that repository, with **Undo**. Each commit is tried
 without touching your files, so changes that were cherry-picked or squashed across are not listed.
 A change that was reverted on the stage it was made on still is. Only the newest 500 candidates on
 each stage are tried, and the check needs Git 2.40 or later.
+
+## Commit drafts
+
+The summary, description and commit type are saved locally as you type, separately
+for each verified worktree. Drafts are plain text in the workspace database.
+Avoid putting secrets in them. A failed or uncertain commit keeps the message
+for review. A confirmed commit clears only the version submitted.
 
 ## Workspace storage
 
