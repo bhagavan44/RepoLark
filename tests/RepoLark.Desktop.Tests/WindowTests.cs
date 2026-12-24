@@ -2247,8 +2247,11 @@ public class WindowTests
         }
     }
 
-    internal sealed class Reader : IRepositoryReader, IRepositoryWriter
+    internal sealed class Reader : IRepositoryReader, IRepositoryWriter, IRemoteReader
     {
+        public IReadOnlyList<GitRemote> Remotes { get; set; } = [];
+        public Task<IReadOnlyList<GitRemote>> RemotesAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Remotes);
+
         // Writes change Files the way Git would, so the next status read shows them.
         public List<string> Writes { get; } = [];
         public Exception? WriteError { get; set; }

@@ -166,6 +166,8 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.Now;
     // A repository whose branches a merge moved.
     public Action<RepositoryItem> Moved { get; set; } = _ => { };
+    // A repository whose remote was fetched.
+    public Action<RepositoryItem> Fetched { get; set; } = _ => { };
     // Opens the repository and puts the commits on a new branch: the ids oldest first, the name and the start.
     public Func<RepositoryItem, IReadOnlyList<string>, string, string, Task> CherryPick { get; set; }
         = (_, _, _, _) => Task.CompletedTask;
@@ -679,10 +681,15 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         using var run = state.Activity.Start(OperationKind.Fetch, item.Name, item.Path, stop.Cancel);
         try
         {
-            run.Begin();
-            await sync.FetchRemoteAsync(item.Repository, merge.Remote, state.Settings.PruneOnFetch, true, null, stop.Token);
-            run.Succeed();
+            using (await state.Operations.WriteAsync(item, () => state.IsTrusted(item), Lifetime, stop.Token))
+            {
+                run.Begin();
+                await sync.FetchRemoteAsync(item.Repository, merge.Remote, state.Settings.PruneOnFetch, true, null, stop.Token);
+                run.Succeed();
+            }
             item.FetchedAt = Now();
+            state.Fetches.Note(item, merge.Remote);
+            Fetched(item);
             await ReadAsync(reader, item, workflow, Lifetime);
         }
         catch (OperationCanceledException)

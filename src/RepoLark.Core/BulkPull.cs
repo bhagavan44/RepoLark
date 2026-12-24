@@ -13,6 +13,8 @@ public sealed record PullOutcome(Repository Repository)
     public int? Pulled { get; init; }
     public PullSkip? Skipped { get; init; }
     public SyncException? Failed { get; init; }
+    // The remote that was fetched on the way, whatever happened after that.
+    public string? Fetched { get; init; }
 }
 
 // Fast-forwards several repositories, one at a time. It never merges, rebases or stashes.
@@ -39,7 +41,9 @@ public static class BulkPull
         {
             try
             {
-                outcomes[i] = await PullAsync(sync, outcomes[i], prune, fetching, token);
+                var pulled = await PullAsync(sync, outcomes[i], prune, fetching,
+                    remote => outcomes[i] = outcomes[i] with { Fetched = remote }, token);
+                outcomes[i] = pulled with { Fetched = outcomes[i].Fetched };
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -61,14 +65,14 @@ public static class BulkPull
     }
 
     private static async Task<PullOutcome> PullAsync(IRemoteSync sync, PullOutcome outcome, bool prune,
-        IProgress<string>? fetching, CancellationToken token)
+        IProgress<string>? fetching, Action<string> fetched, CancellationToken token)
     {
         var state = await sync.ReadPullStateAsync(outcome.Repository, token);
         // Without a branch that follows a remote there is nothing to fetch for. Other repositories are fetched
         // even when they will be skipped, so their counts are current.
         if (Check(state) is { } before and not (PullSkip.Uncommitted or PullSkip.UpstreamGone or PullSkip.Diverged))
             return outcome with { Skipped = before };
-        await sync.FetchAsync(outcome.Repository, prune, interactive: false, fetching, token);
+        fetched((await sync.FetchAsync(outcome.Repository, prune, interactive: false, fetching, token)).Remote);
         state = await sync.ReadPullStateAsync(outcome.Repository, token);
         if (Check(state) is { } reason) return outcome with { Skipped = reason };
         if (state.Behind == 0) return outcome with { Pulled = 0 };

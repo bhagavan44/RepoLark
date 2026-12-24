@@ -69,14 +69,22 @@
               <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
             </StackPanel>
           </Button>
-          <Button Grid.Column="2" x:Name="Fetch" Classes="action" IsEnabled="False" Click="FetchNow">
-            <StackPanel>
-              <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
-              <TextBlock Text="Fetch" VerticalAlignment="Center" />
-              <TextBlock x:Name="FetchedText" IsVisible="False" FontWeight="Normal" Foreground="{DynamicResource Faint}"
-                         VerticalAlignment="Center" FontFeatures="+tnum" />
-            </StackPanel>
-          </Button>
+          <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <Button x:Name="Fetch" Classes="action" IsEnabled="False" Click="FetchNow">
+              <StackPanel>
+                <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
+                <TextBlock Text="Fetch" VerticalAlignment="Center" />
+                <TextBlock x:Name="FetchedText" IsVisible="False" FontWeight="Normal" Foreground="{DynamicResource Faint}"
+                           VerticalAlignment="Center" FontFeatures="+tnum" />
+              </StackPanel>
+            </Button>
+            <!-- Shown when there is more than one remote to choose from. -->
+            <Button x:Name="FetchFrom" Classes="action" IsVisible="False" IsEnabled="False" Margin="-1,0,0,0" Padding="8,0"
+                    CornerRadius="0,8,8,0" Click="ChooseRemote" AutomationProperties.Name="Fetch another remote"
+                    ToolTip.Tip="Fetch another remote">
+              <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
+            </Button>
+          </StackPanel>
           <Button Grid.Column="3" x:Name="SyncButton" Classes="action" IsEnabled="False" MinWidth="140"
                   HorizontalContentAlignment="Center" Click="SyncNow">
             <TextBlock x:Name="SyncText" Text="Up to date" FontWeight="SemiBold" FontFeatures="+tnum" />

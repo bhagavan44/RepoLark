@@ -93,7 +93,7 @@ Minimum window size: 960 × 600.
 
 ### Workspace
 - **Sidebar**, about 264 wide, collapses to a 48 rail with the panel button; remember the choice. Filter box, then repos grouped by parent folder. Each row: name, branch, ↑ahead ↓behind in `Muted`, ● and changed-file count in `Modified`. Click opens the repo or focuses its tab.
-- **Header**: name and path, branch button (lock icon when protected; opens Branches), Fetch with the time of the last fetch, and one sync button that names the next step:
+- **Header**: name and path, branch button (lock icon when protected; opens Branches), Fetch with the time of the last fetch (and, with several remotes, a menu to fetch another), and one sync button that names the next step:
 
 | State | Button | Style |
 |---|---|---|

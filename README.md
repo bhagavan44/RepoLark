@@ -84,7 +84,10 @@ available yet.
    **Clone** copies a repository into a new folder and opens it in a tab, which asks
    for trust like any other folder.
 3. Review the current branch, upstream and working changes. **Fetch** shows when
-   the repository was last fetched. The button beside it names the next step:
+   the repository was last fetched. With more than one remote it fetches the one
+   your branch follows, or `origin`, and the arrow beside it lists them all with their
+   addresses and last fetch. RepoLark hides user names, passwords and tokens there, and
+   does not fetch from an address that runs a helper program. The next button names the next step:
    **Pull**, **Push** or **Publish branch**. A pull fast-forwards, and Git
    refuses one that would touch your uncommitted changes. When you and the remote
    both have new commits, the button asks whether to merge or rebase, then pushes

@@ -33,6 +33,7 @@ public partial class MainWindow
             },
             // Open tabs and the list show what the merge changed.
             Moved = item => AfterRemoteWork([item]),
+            Fetched = item => ShowArrived([item]),
             Lifetime = _lifetime.Token
         };
         _releases.PropertyChanged += (_, e) =>

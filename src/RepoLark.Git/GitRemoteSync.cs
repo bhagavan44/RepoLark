@@ -38,12 +38,20 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     private async Task<bool> FetchFromAsync(string root, string remote, bool prune, bool interactive,
         IProgress<string>? progress, CancellationToken token)
     {
+        // Read again for every fetch, as the config can have changed since the remote was listed.
+        var configured = await RemoteConfig.ReadAsync(async arguments =>
+        {
+            var (output, _, exit) = await StartAsync(root, Prepare(root, arguments), null, token);
+            return (output, exit);
+        }, remote);
+        if (configured.Blocked is { } reason)
+            throw new SyncException(SyncFailure.Other, $"RepoLark does not fetch from this remote. {reason}");
         // Pruning removes what a refspec writes to. A mirror writes to local branches.
         var safe = (await LinesAsync(root, token, 1, "config", "--get-all", $"remote.{remote}.fetch"))
             .All(refspec => refspec.StartsWith('^') || refspec.Split(':') is [_, var target] && target.StartsWith("refs/remotes/"));
         await NetworkAsync(root, interactive, progress, token, push: false,
             // Tags are never pruned, whatever the config says.
-            "-c", "fetch.pruneTags=false", "-c", $"remote.{remote}.pruneTags=false",
+            "-c", "protocol.ext.allow=never", "-c", "fetch.pruneTags=false", "-c", $"remote.{remote}.pruneTags=false",
             "fetch", "--progress", "--recurse-submodules=no", prune && safe ? "--prune" : "--no-prune", "--", remote);
         return safe;
     }
@@ -316,9 +324,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             merge = (await LinesAsync(root, token, 1, "config", "--get", $"branch.{name}.merge")).FirstOrDefault();
         }
         var remotes = await LinesAsync(root, token, 0, "remote");
-        var remote = configured != null && remotes.Contains(configured) ? configured
-            : remotes.Contains("origin") ? "origin"
-            : remotes.Length == 1 ? remotes[0] : null;
+        var remote = GitRemote.DefaultOf(remotes, configured);
         return (branch, configured == null ? null : merge, remote, configured == ".");
     }
 

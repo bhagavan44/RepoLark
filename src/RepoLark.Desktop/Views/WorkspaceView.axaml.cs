@@ -218,7 +218,7 @@ public partial class WorkspaceView : UserControl
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
         NewBranch.Ready = !busy && Writer != null;
-        Fetch.IsEnabled = !busy && Sync() != null;
+        Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
         StatusChanged?.Invoke();
@@ -316,6 +316,7 @@ public partial class WorkspaceView : UserControl
                 return;
             }
             var branches = await Reader.BranchesAsync(repository, operation.Token);
+            var remotes = await ReadRemotesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
             if (Repository == repository && status.Head != null && _history != null)
             {
@@ -354,6 +355,7 @@ public partial class WorkspaceView : UserControl
             ShowConflicts(conflicts);
             Pending.IsVisible = false;
             Body.IsVisible = true;
+            _remotes = remotes;
             ShowFetched();
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);

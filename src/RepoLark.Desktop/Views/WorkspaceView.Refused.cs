@@ -56,7 +56,7 @@ public partial class WorkspaceView
         {
             Report("Checking what is on the remote…");
             remote = (await sync.FetchAsync(repository, Prune(), interactive: false, progress, token)).Remote;
-            if (Item != null) Item.FetchedAt = DateTimeOffset.Now;
+            NoteFetched(remote);
             Run?.Succeed();
         }
         catch (OperationCanceledException)

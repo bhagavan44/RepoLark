@@ -28,13 +28,7 @@ public partial class WorkspaceView
     // When this repository was last fetched: by RepoLark, or by whatever last wrote FETCH_HEAD.
     internal void ShowFetched()
     {
-        var fetched = Item?.FetchedAt;
-        if (fetched == null && Repository != null)
-        {
-            var head = new FileInfo(Path.Combine(Repository.RootPath, ".git", "FETCH_HEAD"));
-            // A fetch that failed leaves the file empty.
-            if (head.Exists && head.Length > 0) fetched = head.LastWriteTimeUtc;
-        }
+        var fetched = LastFetched();
         FetchedText.Text = fetched is not { } time ? "" : RelativeTime.Format(time, DateTimeOffset.Now) ?? time.LocalDateTime.ToString("d");
         FetchedText.IsVisible = fetched != null;
     }
@@ -148,8 +142,8 @@ public partial class WorkspaceView
 
     private async Task FetchAsync(IRemoteSync sync, Repository repository, IProgress<string> progress, CancellationToken token)
     {
-        await sync.FetchAsync(repository, Prune(), interactive: true, progress, token);
-        if (Item != null) (Item.FetchedAt, Item.SignInNeeded) = (DateTimeOffset.Now, false);
+        NoteFetched((await sync.FetchAsync(repository, Prune(), interactive: true, progress, token)).Remote);
+        if (Item != null) Item.SignInNeeded = false;
     }
 
     // Fast-forward only. Local changes stay: Git refuses, changing nothing, if the pull would touch them.
