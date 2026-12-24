@@ -105,6 +105,7 @@ public partial class MainWindow
             _gitWriter = new(path);
             GitSettings = new GitConfig(path);
             RemoteSync = new GitRemoteSync(path);
+            Initializer = new GitInitializer(path);
             Home.Problem.Text = null;
             UseGit(_git, _gitWriter);
             return;
@@ -113,6 +114,7 @@ public partial class MainWindow
         _git.Executable = _gitWriter!.Executable = path;
         if (GitSettings is GitConfig config) config.Executable = path;
         if (RemoteSync is GitRemoteSync sync) sync.Executable = path;
+        if (Initializer is GitInitializer initializer) initializer.Executable = path;
     }
 
     // Follows a change of the Git program in the settings.

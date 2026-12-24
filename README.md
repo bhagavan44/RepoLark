@@ -4,7 +4,7 @@ RepoLark is a desktop Git client in early development for Windows, macOS and Lin
 Its first goal is to help developers see which repositories need attention and review
 exactly what they are about to commit.
 
-Today you can track several local repositories, clone new ones, fetch and
+Today you can track several local repositories, create and clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
 files. You can fetch, pull, push and publish a branch from its tab, and resolve
 conflicts. Merging or rebasing another branch yourself, and amending, are not
@@ -71,6 +71,13 @@ available yet.
    does its commit draft when the Git directory is the same one that moved. One
    found by a trusted folder stays listed after it disappears only while it is
    pinned, grouped or open.
+
+   **New repository** starts version control in an empty folder. Choose the folder,
+   which the folder picker can also make, and the name of the first branch, which
+   starts as your `init.defaultBranch` setting or `main`. The panel shows where the
+   repository will be, with links followed. **Create and trust** makes it, lists it
+   and opens **Changes** without a second trust prompt. The folder has to be empty,
+   hidden files included, and outside any other repository. Nothing is committed.
 
    **Clone** copies a repository into a new folder and opens it in a tab, which asks
    for trust like any other folder.
@@ -218,7 +225,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or switch or delete branches. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or switch or delete branches. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

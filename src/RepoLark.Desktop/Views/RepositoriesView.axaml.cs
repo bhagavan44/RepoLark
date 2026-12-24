@@ -72,6 +72,31 @@ public partial class RepositoriesView : UserControl
         GroupName.Focus(NavigationMethod.Tab);
     }
 
+    internal void Attach(NewRepositoryViewModel repository)
+    {
+        NewPanel.DataContext = repository;
+        repository.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NewRepositoryViewModel.Error)) NewPanel.Error.Text = repository.Error;
+            else if (e.PropertyName == nameof(NewRepositoryViewModel.ErrorDetail)) NewPanel.Error.Detail = repository.ErrorDetail;
+            else if (e.PropertyName == nameof(NewRepositoryViewModel.IsOpen))
+            {
+                // Nothing behind the panel can be reached with the keyboard while it is open.
+                (NewPanel.IsVisible, Page.IsEnabled) = (repository.IsOpen, !repository.IsOpen);
+                if (!repository.IsOpen) New.Focus();
+            }
+        };
+        New.Click += (_, _) => OpenNew();
+        FirstNew.Click += (_, _) => OpenNew();
+
+        async void OpenNew()
+        {
+            var opening = repository.OpenAsync();
+            NewPanel.Folder.Focus(NavigationMethod.Tab);
+            await opening;
+        }
+    }
+
     private void OpenClone()
     {
         _clone!.Open();

@@ -100,6 +100,12 @@
               <TextBlock Text="Clone" />
             </StackPanel>
           </Button>
+          <Button x:Name="New" Classes="header" IsEnabled="False">
+            <StackPanel>
+              <local:LineIcon Data="{x:Static local:Icons.Branch}" />
+              <TextBlock Text="New repository" />
+            </StackPanel>
+          </Button>
           <Button x:Name="Add" Classes="header" IsEnabled="False">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.Folder}" />
@@ -128,6 +134,15 @@
               <StackPanel Grid.Column="1">
                 <TextBlock Text="Scan a folder" FontWeight="SemiBold" />
                 <TextBlock Classes="about" Text="Finds every Git repository inside it" />
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button x:Name="FirstNew" Classes="choice" IsEnabled="{Binding #New.IsEnabled}" AutomationProperties.Name="Create a new repository">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+              <local:LineIcon Data="{x:Static local:Icons.Branch}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Create a new repository" FontWeight="SemiBold" />
+                <TextBlock Classes="about" Text="Starts version control in an empty folder" />
               </StackPanel>
             </Grid>
           </Button>
@@ -435,5 +450,6 @@
       </StackPanel>
     </Border>
   </Border>
+  <local:NewRepositoryView x:Name="NewPanel" IsVisible="False" />
   </Panel>
 </UserControl>
