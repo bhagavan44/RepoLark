@@ -542,10 +542,13 @@ public partial class WorkspaceView : UserControl
         var moved = status != null && (status.Head != _status!.Head || status.Branch != _status.Branch
             || LocalView.Conflicts.State != null || status.Files.Any(f => f.Conflict) || failure is ConflictsException);
         if (status != null && !moved) ShowFiles(status);
+        // Something stopped part way can leave the status as it was.
+        moved |= failure is InterruptedException;
         EndWrite();
         if (moved) await LoadAsync(repository);
         if (failure != null)
-            ShowProblem(note ?? LocalView.CommitProblem, failure is StaleDiffException
+            ShowProblem(failure is InterruptedException ? InterruptedNote(note) : note ?? LocalView.CommitProblem,
+                failure is StaleDiffException
                 ? $"The file changed since its diff was read. {nothing}"
                 : failure is RefusedException or RepositoryRefusedException ? failure.Message : failed, failure);
         if (!done && failure == null)
@@ -553,6 +556,10 @@ public partial class WorkspaceView : UserControl
         Reopen(open);
         return done;
     }
+
+    // What stopped a write takes the place of the file list, so the reason goes there when it is showing.
+    private ErrorNote InterruptedNote(ErrorNote? note) =>
+        LocalView.Conflicts.State != null ? LocalView.Conflicts.Problem : note ?? LocalView.CommitProblem;
 
     private void ShowCommitProblem(string text, Exception failure) => ShowProblem(LocalView.CommitProblem, text, failure);
 

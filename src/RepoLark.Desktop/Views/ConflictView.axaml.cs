@@ -84,17 +84,23 @@ public partial class ConflictView : UserControl
             GitOperation.CherryPick => ($"Cherry-picking {other}", "cherry-pick"),
             GitOperation.Revert => ($"Reverting {other}", "revert"),
             GitOperation.Other => ("Applying patches", null),
+            GitOperation.Unknown => ("Git is part way through something", null),
             _ => ((string?)null, null)
         };
         var left = state.Unresolved;
         var count = $"{left:N0} of {(rows.Length == 1 ? "1 file" : $"{rows.Length:N0} files")} left to resolve";
-        Title.Text = doing == null ? count : left == 0 ? $"{doing}: ready to finish" : $"{doing}: {count}";
+        // Without files or a way to finish it here, there is nothing to count or call ready.
+        Title.Text = doing == null ? count : rows.Length == 0 && noun == null ? doing
+            : left == 0 ? $"{doing}: ready to finish" : $"{doing}: {count}";
         Hint.Text = state.Operation switch
         {
             GitOperation.Rebase when state is { Step: { } step, Steps: { } steps } => $"Commit {step} of {steps}",
             GitOperation.Revert => "Finishing leaves the revert staged for you to commit.",
             GitOperation.None => "Resolve each file, then commit.",
-            GitOperation.Other => "Finish this with Git.",
+            GitOperation.Other => "RepoLark cannot finish this. In a terminal, run git am --continue once every file "
+                + "is resolved and staged, or git am --abort to go back.",
+            GitOperation.Unknown => "RepoLark cannot tell what this is, so it changes nothing. Run git status in a "
+                + "terminal and follow what it says.",
             _ => ""
         };
         Hint.IsVisible = Hint.Text.Length > 0;

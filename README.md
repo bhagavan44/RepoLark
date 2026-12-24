@@ -120,6 +120,13 @@ available yet.
    back. **Finish merge** (or **Continue rebase**, and so on) completes the work,
    and **Abort** returns to where you were. After a pull that conflicted, select
    **Push** once you have finished.
+
+   Until then RepoLark does not switch or create branches, cherry-pick, revert or
+   pull, and commits only to finish a merge with every file resolved. It checks
+   again just before writing, in case another program stopped something since the
+   screen was read, and keeps your commit message. It reads the state again when
+   you return to the window. It cannot finish patches being applied with
+   `git am`, or a state it does not recognize; it says what to run in a terminal.
 7. Select **History** to inspect commits reachable from the current HEAD. Select
    **Load more** below the table for the next 200 commits. The graph follows parents
    across pages. Chips mark HEAD, local branches, remote-tracking branches and tags at

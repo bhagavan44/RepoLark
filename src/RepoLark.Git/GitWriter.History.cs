@@ -84,6 +84,7 @@ public sealed partial class GitWriter
     public async Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token)
     {
         var undo = picked.Made;
+        await RequireNothingStoppedAsync(trustedRoot, token);
         await StillUndoableAsync(trustedRoot, undo, token);
         if (await DirtyAsync(trustedRoot, token))
             throw new RefusedException("Commit or discard your changes first. Nothing was undone.");
@@ -116,13 +117,7 @@ public sealed partial class GitWriter
     // Nothing under way, nothing uncommitted and a branch checked out, which is returned.
     private async Task<string> ReadyAsync(Repository repository, CancellationToken token)
     {
-        var root = Root(repository);
-        foreach (var marker in new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply" })
-        {
-            var path = await LineAsync(repository, token, "rev-parse", "--git-path", marker);
-            if (path != null && Path.Exists(Path.GetFullPath(path, root)))
-                throw new RefusedException("Finish the merge, rebase, cherry-pick or revert that is under way first.");
-        }
+        await RequireNothingStoppedAsync(repository, token);
         if (await DirtyAsync(repository, token))
             throw new RefusedException("Commit or discard your changes first.");
         return await LineAsync(repository, token, "symbolic-ref", "--quiet", "HEAD") is { } branch
