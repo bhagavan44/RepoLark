@@ -12,16 +12,32 @@ public sealed partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            var settings = new JsonSettingsStore(JsonSettingsStore.DefaultPath, JsonWorkspaceStore.DefaultPath);
-            var discards = new DiscardStore(DiscardStore.DefaultPath);
-            // Copies past their time go even when nothing new is discarded.
-            var days = settings.Load().KeepDiscardedDays;
-            _ = Task.Run(() => discards.Purge(days));
-            desktop.MainWindow = new MainWindow(store: new JsonWorkspaceStore(JsonWorkspaceStore.DefaultPath),
-                settings: settings, discards: discards, workflows: new JsonWorkflowStore(JsonWorkflowStore.DefaultPath));
-        }
-
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => OpenWindow(desktop));
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async void OpenWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        SqliteWorkspaceStore? store = null;
+        try
+        {
+            store = await SqliteWorkspaceStore.OpenAsync(SqliteWorkspaceStore.DefaultPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Never replace damaged data or silently reimport an older trust list.
+        }
+        var discards = new DiscardStore(DiscardStore.DefaultPath);
+        if (store != null)
+        {
+            var days = ((RepoLark.Core.ISettingsStore)store).Load().KeepDiscardedDays;
+            _ = Task.Run(() => discards.Purge(days));
+        }
+        var window = new MainWindow(store: store, settings: store, discards: discards,
+            workflows: new JsonWorkflowStore(JsonWorkflowStore.DefaultPath));
+        desktop.MainWindow = window;
+        window.Show();
+        if (store == null)
+            window.StatusBar.Warn("Workspace unavailable. Check for a lock or damaged data and restart. Changes are temporary.");
     }
 }

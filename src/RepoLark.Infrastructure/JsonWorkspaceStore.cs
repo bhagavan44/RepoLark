@@ -19,14 +19,7 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
     {
         try
         {
-            var state = JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllBytes(path), Options) ?? new();
-            return state with
-            {
-                Repositories = (state.Repositories ?? []).Where(r => r?.Path != null && Path.IsPathFullyQualified(r.Path)).ToArray(),
-                OpenTabs = Qualified(state.OpenTabs),
-                Folders = Qualified(state.Folders),
-                Excluded = Qualified(state.Excluded)
-            };
+            return Parse(File.ReadAllBytes(path));
         }
         catch (JsonException)
         {
@@ -37,6 +30,18 @@ public sealed class JsonWorkspaceStore(string path) : IWorkspaceStore
         {
             return new();
         }
+    }
+
+    internal static WorkspaceState Parse(byte[] bytes)
+    {
+        var state = JsonSerializer.Deserialize<WorkspaceState>(bytes, Options) ?? new();
+        return state with
+        {
+            Repositories = (state.Repositories ?? []).Where(r => r?.Path != null && Path.IsPathFullyQualified(r.Path)).ToArray(),
+            OpenTabs = Qualified(state.OpenTabs),
+            Folders = Qualified(state.Folders),
+            Excluded = Qualified(state.Excluded)
+        };
     }
 
     private static string[] Qualified(IReadOnlyList<string>? paths) =>

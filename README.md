@@ -247,16 +247,20 @@ without touching your files, so changes that were cherry-picked or squashed acro
 A change that was reverted on the stage it was made on still is. Only the newest 500 candidates on
 each stage are tried, and the check needs Git 2.40 or later.
 
+## Workspace storage
+
+RepoLark saves trusted worktrees, tabs, folder exclusions and preferences in
+`RepoLark/workspace.db` under the local application data folder. On first
+launch it imports `workspace.json` and `settings.json` in one transaction and
+keeps both files unchanged. Later launches use the database. If it cannot be
+opened, the app starts with an empty temporary workspace. Close other instances,
+back up the data folder and check access before restarting. Removing the database
+would also remove newer trust decisions and could restore an old trust list.
+
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging
-need that version. A desktop launch also looks in standard installation folders
-and checks that Git has the required commands. Choose a full Git installation
-in Settings if a command is missing. After approval, RepoLark checks Git's
-working tree, Git directory and shared directory against the inspected paths.
-Open a changed repository again to review where it leads.
-
-From the repository root, run
+need that version. From the repository root, run
 
 ```sh
 dotnet restore RepoLark.sln
