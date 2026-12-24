@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/bhagavan44/RepoLark/compare/v1.2.1...v1.3.0) (2026-12-24)
+
+
+### Features
+
+* coordinate repository reads and linked worktree writes ([#95](https://github.com/bhagavan44/RepoLark/issues/95)) ([b2ec576](https://github.com/bhagavan44/RepoLark/commit/b2ec576e35fd0b873a6027388ba6deab15039bfd474edc3b74b82660b0bfcd50))
+
+
+### Bug Fixes
+
+* verify desktop Git capabilities and approved worktree paths ([#94](https://github.com/bhagavan44/RepoLark/issues/94)) ([38cdfe2](https://github.com/bhagavan44/RepoLark/commit/38cdfe2f424959ad3b7bddd77c5353a031d0c89d8b6c050c721e220b3899f9d2))
+
 ## [1.2.1](https://github.com/bhagavan44/RepoLark/compare/v1.2.0...v1.2.1) (2026-12-23)
 
 
