@@ -113,8 +113,8 @@ Minimum window size: 960 × 600.
 
 ### All repositories
 - Page switch (Repositories / Release flow), Fetch all, Clone, Add folder.
-- Search by name, branch or host. Filters: All, Uncommitted, To push, To pull, Problems (sign-in expired or diverged). Sort: Needs attention first (default), Name, Last commit.
-- Columns: checkbox and repository, branch, local changes, remote (state in words, host below), last commit, Open / Go to tab.
+- Search by name, branch or host. Filters: All, Pinned, Uncommitted, To push, To pull, Problems (sign-in expired, diverged or unreadable), Conflicts, Missing (folder gone or changed), Stale (not read, or the last read failed). A group box appears once a group exists. Sort: Needs attention first (default), Name, Last commit.
+- Columns: checkbox and repository (group and folder below), branch, local changes (file count, kinds below, or the last check time when stale; "Unknown" before a read), remote (state in words, host below), last commit, Open / Go to tab / Locate.
 - Selecting rows shows the action bar: Pull, Fetch, Open in tabs, clear.
 
 ### Release flow

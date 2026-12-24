@@ -10,5 +10,7 @@ public interface ICommitDraftStore
     Task<CommitDraft?> ReadDraftAsync(DraftKey key);
     Task SaveDraftAsync(DraftKey key, CommitDraft draft);
     Task ClearDraftAsync(DraftKey key, Guid submitted);
+    // Follows a moved working tree: only a draft of the very same Git directory, by its creation time, goes along.
+    Task MoveDraftAsync(RepositoryTarget from, DraftKey to);
     Task ForgetDraftAsync(RepositoryTarget target);
 }

@@ -167,8 +167,8 @@ public class AppStateTests
         Read("Birch", 1, 0, 1, "github.com", 3);
         Read("Aspen", 0, 0, 0, "gitlab.com", 1);
         Read("Elder", 5, null, null, "example.org", null);
-        Assert.Equal(["All", "Pinned", "Uncommitted", "To push", "To pull", "Problems"], list.Filters.Select(f => f.Label));
-        Assert.Equal([4, 1, 2, 0, 1, 0], list.Filters.Select(f => f.Count));
+        Assert.Equal(["All", "Pinned", "Uncommitted", "To push", "To pull", "Problems", "Conflicts", "Missing", "Stale"], list.Filters.Select(f => f.Label));
+        Assert.Equal([4, 1, 2, 0, 1, 0, 0, 0, 1], list.Filters.Select(f => f.Count));
         Assert.Equal(["1 to pull", "Up to date", "Upstream gone"],
             new[] { "Birch", "Aspen", "Elder" }.Select(n => state.Get(Folder(n)).RemoteState));
         Assert.Equal(["Cedar", "Birch", "Elder", "Aspen"], Names()); // To pull, then uncommitted, then the rest.
@@ -176,7 +176,7 @@ public class AppStateTests
         Assert.Equal(["Cedar", "Aspen", "Birch", "Elder"], Names()); // A problem comes first.
         Assert.Equal(("Sign-in needed", 1), (state.Get(Folder("Aspen")).RemoteState, list.Filters[5].Count));
         state.Get(Folder("Aspen")).SignInNeeded = false;
-        Assert.Equal(["1 file", "None", "5 files", ""], new[] { "Birch", "Aspen", "Elder", "Cedar" }.Select(n => state.Get(Folder(n)).FilesText));
+        Assert.Equal(["1 file", "None", "5 files", "Unknown"], new[] { "Birch", "Aspen", "Elder", "Cedar" }.Select(n => state.Get(Folder(n)).FilesText));
 
         list.Sort = "Name";
         Assert.Equal(["Cedar", "Aspen", "Birch", "Elder"], Names());

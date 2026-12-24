@@ -53,24 +53,50 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                         CREATE TABLE summaries(path TEXT PRIMARY KEY, checked_at INTEGER NOT NULL);
                         PRAGMA user_version=1;
                         """);
+                    version = 1;
+                    Upgrade(tx);
                     Write(tx, state);
                     Write(tx, values);
                     beforeCommit?.Invoke();
                 }
+                else if (version < 3) Upgrade(tx);
+                else if (version != 3) throw new IOException("This workspace needs a different RepoLark version.");
                 if (version < 2)
                     tx.Execute("""
                         CREATE TABLE drafts(root TEXT, git_dir TEXT, common_dir TEXT, created INTEGER,
                             revision TEXT NOT NULL, summary TEXT, description TEXT, kind TEXT NOT NULL,
                             PRIMARY KEY(root,git_dir,common_dir,created));
-                        PRAGMA user_version=2;
                         """);
-                else if (version != 2) throw new IOException("This workspace needs a different RepoLark version.");
-                store._workspace = Read(tx);
+                store._workspace = ReadChecks(tx, Read(tx));
                 store._settings = Parse(tx.Query("SELECT value FROM preferences WHERE id=1", r => r.GetString(0)).Single());
                 token.ThrowIfCancellationRequested();
             });
             return store;
         }, token);
+
+    private static void Upgrade(Session tx) =>
+        tx.Execute("ALTER TABLE worktrees ADD COLUMN grp TEXT; PRAGMA user_version=3;");
+
+    // The check times are a disposable cache, so a damaged one never blocks startup.
+    private static WorkspaceState ReadChecks(Session tx, WorkspaceState state)
+    {
+        try
+        {
+            var checks = tx.Query("SELECT path,checked_at FROM summaries",
+                r => (Path: r.GetString(0), At: DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1))))
+                .ToDictionary(row => row.Path, row => row.At);
+            return state with
+            {
+                Repositories = state.Repositories
+                    .Select(r => checks.TryGetValue(r.Path, out var at) ? r with { CheckedAt = at } : r).ToArray()
+            };
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidCastException or InvalidOperationException
+            or FormatException or ArgumentException)
+        {
+            return state;
+        }
+    }
 
     private static AppSettings Parse(string text) => JsonSettingsStore.Parse(
         JsonNode.Parse(text, documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject
@@ -88,9 +114,10 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         tx.Execute("DELETE FROM paths; DELETE FROM worktrees;");
         var position = 0;
         foreach (var entry in state.Repositories.DistinctBy(r => r.Path))
-            tx.Execute("INSERT INTO worktrees VALUES($0,$1,$2,$3,$4,$5,$6,$7)",
+            tx.Execute("INSERT INTO worktrees VALUES($0,$1,$2,$3,$4,$5,$6,$7,$8)",
                 position++, entry.Path, entry.Pinned, entry.LastUsed.ToString("O", CultureInfo.InvariantCulture),
-                entry.FromFolder, entry.Target?.WorkTree, entry.Target?.GitDirectory, entry.Target?.CommonDirectory);
+                entry.FromFolder, entry.Target?.WorkTree, entry.Target?.GitDirectory, entry.Target?.CommonDirectory,
+                entry.Group);
         void Paths(string kind, IReadOnlyList<string> paths)
         {
             for (var i = 0; i < paths.Count; i++)
@@ -107,7 +134,8 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         var repos = tx.Query("SELECT * FROM worktrees ORDER BY position", r =>
             new SavedRepository(r.GetString(1), r.GetBoolean(2),
                 DateTimeOffset.ParseExact(r.GetString(3), "O", CultureInfo.InvariantCulture), r.GetBoolean(4),
-                r.IsDBNull(5) ? null : new(r.GetString(5), r.GetString(6), r.GetString(7))));
+                r.IsDBNull(5) ? null : new(r.GetString(5), r.GetString(6), r.GetString(7)),
+                r.IsDBNull(8) ? null : r.GetString(8)));
         string[] Paths(string kind) => tx.Query("SELECT path FROM paths WHERE kind=$0 ORDER BY position",
             r => r.GetString(0), kind).ToArray();
         var state = new WorkspaceState

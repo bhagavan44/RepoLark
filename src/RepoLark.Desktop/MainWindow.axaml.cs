@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         WireSettings();
         WireWorkflows();
         WireReleases();
+        WireLocate();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
         {
@@ -143,16 +144,26 @@ public partial class MainWindow : Window
         try
         {
             var batch = items.ToArray();
+            var started = DateTimeOffset.UtcNow;
             await _state.RefreshAsync(batch, _reader, _lifetime.Token);
-            if (_database != null && batch.Length != 0)
-                await _database.RecordChecksAsync(batch.Where(i => i.Problem == null && i.Status != null).Select(i => i.Path));
+            // Only what this pass read: an entry it skipped keeps its older time.
+            RecordChecks(batch.Where(i => i.Problem == null && i.CheckedAt >= started).ToArray());
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async void RecordChecks(IReadOnlyList<RepositoryItem> items)
+    {
+        if (_database == null || items.Count == 0) return;
+        try
+        {
+            await _database.RecordChecksAsync(items.Select(i => i.Path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             StatusBar.Warn("Cannot save the last refresh time. Check workspace access.");
-        }
-        catch (OperationCanceledException)
-        {
         }
     }
 
@@ -199,6 +210,7 @@ public partial class MainWindow : Window
             // Without a status, the read from launch is still on its way.
             var moved = tab.Item.Status is { } last && last.Head != status.Head;
             _state.Remember(tab.Item, status);
+            RecordChecks([tab.Item]);
             if (added) _shell.Save(); // A tab is saved once its repository is trusted.
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
@@ -352,11 +364,12 @@ public partial class MainWindow : Window
 
     private void HandleShortcut(object? sender, KeyEventArgs e)
     {
-        if (ScanPanel.IsVisible || ReviewPanel.IsVisible)
+        if (ScanPanel.IsVisible || ReviewPanel.IsVisible || LocatePanel.IsVisible)
         {
             if (e.Key == Key.Escape)
             {
-                CancelReview();
+                if (LocatePanel.IsVisible) CancelLocate();
+                else CancelReview();
                 e.Handled = true;
             }
             return;

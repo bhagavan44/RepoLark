@@ -21,7 +21,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string Path => Repository.RootPath;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Folder), nameof(ActionName), nameof(OpenDescription), nameof(Description))]
+    [NotifyPropertyChangedFor(nameof(Folder), nameof(Place), nameof(ActionName), nameof(OpenDescription), nameof(ActionDescription),
+        nameof(Description))]
     public partial string? Location { get; set; }
 
     public string ActionName => Location == null ? Name : $"{Name}, {Location}";
@@ -42,6 +43,29 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // Where the folder led when it was trusted. Git runs only while it still leads there.
     public RepositoryTarget? Target { get; set; }
 
+    // The user's own grouping, or null.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Place), nameof(Description))]
+    public partial string? Group { get; set; }
+
+    // When the status was last read successfully, also in an earlier run. Null for never.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CheckedText), nameof(CheckedTime), nameof(ChangesNote))]
+    public partial DateTimeOffset? CheckedAt { get; set; }
+
+    // No repository at the path any more.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnavailable), nameof(ActionText), nameof(ActionDescription))]
+    public partial bool IsMissing { get; set; }
+
+    // The path now leads to another repository than the one trusted.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnavailable))]
+    public partial bool IsReplaced { get; set; }
+
+    // What Locate and the Missing filter cover.
+    public bool IsUnavailable => IsMissing || IsReplaced;
+
     // The sidebar's mark for local changes.
     public string DirtyMark => IsDirty ? $"●{Status!.Files.Count:N0}" : "";
 
@@ -51,7 +75,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 
     // True while the repository has a tab, active or not.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpenText), nameof(OpenDescription))]
+    [NotifyPropertyChangedFor(nameof(OpenText), nameof(OpenDescription), nameof(ActionText), nameof(ActionDescription))]
     public partial bool IsOpen { get; set; }
 
     // Null until the first successful read. A failed read keeps the last status and sets Problem.
@@ -60,6 +84,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
         nameof(Branch), nameof(IsClean), nameof(FilesText), nameof(DirtyMark), nameof(AheadText), nameof(BehindText), nameof(SyncNote), nameof(SyncState))]
     [NotifyPropertyChangedFor(nameof(RemoteState), nameof(IsRemoteFailed), nameof(IsDiverged), nameof(IsRemoteQuiet),
         nameof(IsRemoteWaiting), nameof(HasProblem))]
+    [NotifyPropertyChangedFor(nameof(HasConflicts), nameof(IsUnknown), nameof(IsStale), nameof(ChangesNote))]
     public partial RepositoryStatus? Status { get; set; }
 
     [ObservableProperty]
@@ -73,6 +98,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     [NotifyPropertyChangedFor(nameof(Subtitle), nameof(Description), nameof(ProblemTip))]
     [NotifyPropertyChangedFor(nameof(RemoteState), nameof(IsRemoteFailed), nameof(IsDiverged), nameof(IsRemoteQuiet),
         nameof(IsRemoteWaiting), nameof(HasProblem))]
+    [NotifyPropertyChangedFor(nameof(IsStale), nameof(ChangesNote))]
     public partial string? Problem { get; set; }
 
     // Ticked in the home table.
@@ -93,7 +119,11 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // The home row has no room for Git's text, so it sits in the tooltip.
     public string? ProblemTip => string.IsNullOrEmpty(ProblemDetail) ? Problem : ProblemDetail;
 
-    partial void OnProblemChanged(string? value) => ProblemDetail = null;
+    partial void OnProblemChanged(string? value)
+    {
+        ProblemDetail = null;
+        IsMissing = IsReplaced = false; // Set again, after the problem, by whoever finds one of these.
+    }
 
     public string Subtitle => Status?.Branch ?? Problem ?? "";
     public bool IsDirty => Status?.Files.Count > 0;
@@ -105,7 +135,35 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     // The home table has a column for each of these and says so when there is nothing to do.
     public string Branch => Status?.Branch ?? "";
     public bool IsClean => Status?.Files.Count == 0;
-    public string FilesText => Status?.Files.Count switch { null => "", 0 => "None", 1 => "1 file", var count => $"{count:N0} files" };
+    // Not read yet is not the same as nothing to commit.
+    public bool IsUnknown => Status == null;
+    public string FilesText => Status?.Files.Count switch { null => "Unknown", 0 => "None", 1 => "1 file", var count => $"{count:N0} files" };
+    public bool HasConflicts => Status?.Files.Any(file => file.Conflict) == true;
+    // Each kind counted on its own. A file staged and then edited counts as both.
+    public string ChangeCounts
+    {
+        get
+        {
+            if (Status is not { } status) return "";
+            string Count(Func<FileChange, bool> kind, string one, string? many = null) => status.Files.Count(kind) switch
+            {
+                0 => "",
+                1 => $"1 {one}",
+                var count => $"{count:N0} {many ?? one}"
+            };
+            return JoinFilled(" · ", Count(f => f.Conflict, "conflict", "conflicts"), Count(f => f.Staged, "staged"),
+                Count(f => f.Unstaged, "unstaged"), Count(f => f.Untracked, "untracked"));
+        }
+    }
+    // What is shown may no longer be so: it was not read in this run, or the last read failed.
+    public bool IsStale => Status == null || Problem != null;
+    public string CheckedText => CheckedAt == null ? "Never checked"
+        : RelativeTime.Format(CheckedAt, DateTimeOffset.Now) is { Length: > 0 } age
+            ? $"Checked {char.ToLower(age[0])}{age[1..]}"
+            : $"Checked {CheckedAt.Value.LocalDateTime:d}";
+    public string CheckedTime => CheckedAt == null ? "Never checked" : $"Checked {CheckedAt.Value.LocalDateTime:f}";
+    // Under the count: how old it is when it may be out of date, and the kinds otherwise.
+    public string ChangesNote => IsStale ? CheckedText : ChangeCounts;
     public string SyncNote => Status switch
     {
         null => "",
@@ -130,6 +188,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 
     // The folder that holds the repository, and the repository's own path, with the home folder shortened.
     public string Folder => Location ?? Shorten(System.IO.Path.GetDirectoryName(Path) ?? Path);
+    public string Place => Group == null ? Folder : $"{Group} · {Folder}";
     public string ShortPath => Shorten(Path);
 
     internal static string Shorten(string path)
@@ -146,13 +205,22 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     public string? LastCommitTime => LastCommit?.LocalDateTime.ToString("f");
     public string OpenText => IsOpen ? "Go to tab" : "Open in tab";
     public string OpenDescription => $"{OpenText}, {ActionName}";
+    // The row's button finds a missing repository instead of opening it.
+    public string ActionText => IsMissing ? "Locate…" : OpenText;
+    public string ActionDescription => IsMissing ? $"Locate, {ActionName}" : OpenDescription;
 
     // The age grows while the time it comes from stays the same.
-    public void UpdateAge() => OnPropertyChanged(nameof(LastCommitAge));
+    public void UpdateAge()
+    {
+        OnPropertyChanged(nameof(LastCommitAge));
+        OnPropertyChanged(nameof(CheckedText));
+        OnPropertyChanged(nameof(ChangesNote));
+    }
 
     // Read aloud for a row, where the arrows would mean little.
     public string Description => JoinFilled(", ", ActionName, Subtitle, ChangesText,
-        Status?.Ahead > 0 ? $"{Status.Ahead} ahead" : "", Status?.Behind > 0 ? $"{Status.Behind} behind" : "");
+        Status?.Ahead > 0 ? $"{Status.Ahead} ahead" : "", Status?.Behind > 0 ? $"{Status.Behind} behind" : "",
+        Group == null ? "" : $"group {Group}");
 
     private static string JoinFilled(string separator, params string[] parts) => string.Join(separator, parts.Where(p => p.Length > 0));
 
@@ -173,6 +241,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
         LastCommit = summary.LastCommit;
         UpdateAge();
         Problem = null;
+        CheckedAt = DateTimeOffset.UtcNow;
     }
 }
 
@@ -202,7 +271,10 @@ internal sealed class AppState
         _excluded = [.. saved.Excluded];
         Repositories = new(saved.Repositories
             .Where(r => !r.FromFolder || Covers(r.Path))
-            .Select(r => new RepositoryItem(r.Path) { IsPinned = r.Pinned, LastUsed = r.LastUsed, FromFolder = r.FromFolder }));
+            .Select(r => new RepositoryItem(r.Path)
+            {
+                IsPinned = r.Pinned, LastUsed = r.LastUsed, FromFolder = r.FromFolder, Group = r.Group, CheckedAt = r.CheckedAt
+            }));
         foreach (var group in Repositories.GroupBy(item => item.Name))
             Distinguish(group.ToArray());
         Repositories.CollectionChanged += (_, change) =>
@@ -386,6 +458,40 @@ internal sealed class AppState
         item.Status = status;
         item.Problem = null;
         item.LastUsed = DateTimeOffset.UtcNow;
+        item.CheckedAt = item.LastUsed;
+        Save();
+    }
+
+    // Puts repositories in a group, or takes them out of theirs. A group exists while it has a member.
+    public void SetGroup(IReadOnlyList<RepositoryItem> items, string? name)
+    {
+        name = name?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
+        // One spelling for one group.
+        name = Repositories.Select(r => r.Group).FirstOrDefault(g => string.Equals(g, name, StringComparison.OrdinalIgnoreCase)) ?? name;
+        foreach (var item in items.Where(Repositories.Contains)) item.Group = name;
+        Save();
+    }
+
+    // Moves what was known about a repository to where the user found it, which they have just trusted.
+    public void Relocate(RepositoryItem old, RepositoryItem found, RepositoryTarget? oldTarget, RepositoryStatus status)
+    {
+        Remember(found, status);
+        if (found == old) return;
+        found.IsPinned |= old.IsPinned;
+        found.Group ??= old.Group;
+        var assigned = _settings.Workflows.FirstOrDefault(a => SamePath(a.Repository, old.Path))?.Workflow;
+        if (assigned != null && WorkflowOf(found) == null) Assign(found, assigned);
+        Assign(old, null);
+        foreach (var entry in _settings.NotNeeded.Where(entry => SamePath(entry.Repository, old.Path)).ToArray())
+        {
+            SetNotNeeded(old, entry.Commit, false);
+            SetNotNeeded(found, entry.Commit, true);
+        }
+        Repositories.Remove(old);
+        old.Generation++;
+        if (_store is ICommitDraftStore drafts && oldTarget != null && found.Target != null
+            && new DirectoryInfo(found.Target.GitDirectory) is { Exists: true } git)
+            Guard(drafts.MoveDraftAsync(oldTarget, new(found.Target, git.CreationTimeUtc.Ticks)));
         Save();
     }
 
@@ -409,15 +515,15 @@ internal sealed class AppState
     {
         if (!Repositories.Remove(item)) return;
         item.Generation++;
-        if (_store is ICommitDraftStore drafts && item.Target != null) ForgetDraft(drafts, item.Target);
+        if (_store is ICommitDraftStore drafts && item.Target != null) Guard(drafts.ForgetDraftAsync(item.Target));
         // Or the next scan of its folder would bring it straight back.
         if (InAFolder(item.Path)) _excluded.Add(item.Path);
         Save();
     }
 
-    private async void ForgetDraft(ICommitDraftStore drafts, RepositoryTarget target)
+    private async void Guard(Task write)
     {
-        try { await drafts.ForgetDraftAsync(target); }
+        try { await write; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SaveFailed?.Invoke(); }
     }
 
@@ -454,9 +560,9 @@ internal sealed class AppState
     {
         var added = paths.Where(path => Covers(path) && !Repositories.Any(r => SamePath(r.Path, path)))
             .Select(path => new RepositoryItem(path) { FromFolder = true }).ToArray();
-        // Repositories that moved or were deleted leave too, unless pinned or open. A folder that cannot be
+        // Repositories that moved or were deleted leave too, unless pinned, grouped or open. A folder that cannot be
         // reached, such as on an unplugged drive, keeps its list.
-        var gone = Repositories.Where(item => item.FromFolder && !item.IsPinned && !item.IsOpen
+        var gone = Repositories.Where(item => item.FromFolder && !item.IsPinned && !item.IsOpen && item.Group == null
             && !paths.Any(path => SamePath(path, item.Path))
             && Folders.Any(folder => TrustRule.Covers(folder, item.Path, PathComparison) && Directory.Exists(folder))).ToArray();
         foreach (var item in gone) Repositories.Remove(item);
@@ -477,8 +583,15 @@ internal sealed class AppState
     public async Task RefreshAsync(IEnumerable<RepositoryItem> items, IRepositoryReader reader, CancellationToken token)
     {
         var all = items.ToArray();
-        foreach (var item in all.Where(item => !item.FromFolder && HasMoved(item))) item.Problem = "Folder changed";
-        var trusted = all.Where(IsTrusted).ToArray();
+        // Git does not run where the repository is gone: it could find one further up.
+        var gone = all.Where(IsGone).ToHashSet();
+        foreach (var item in gone) MarkMissing(item);
+        foreach (var item in all.Where(item => !item.FromFolder && HasMoved(item)))
+        {
+            item.Problem = "Folder changed";
+            item.IsReplaced = true;
+        }
+        var trusted = all.Where(item => !gone.Contains(item) && IsTrusted(item)).ToArray();
         // Entries saved without a target get one here.
         if (trusted.Count(item => Note(item) && Repositories.Contains(item)) > 0) Save();
         await Task.WhenAll(trusted.Distinct().OrderByDescending(i => i.IsActive)
@@ -520,7 +633,8 @@ internal sealed class AppState
             catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
             {
                 if (generation != item.Generation || token.IsCancellationRequested || !IsTrusted(item)) return;
-                item.Problem = ex is DirectoryNotFoundException ? "Folder not found" : "Cannot read status";
+                if (ex is DirectoryNotFoundException || ex is Win32Exception && !Directory.Exists(item.Path)) MarkMissing(item);
+                else item.Problem = "Cannot read status";
                 item.ProblemDetail = ex is RepositoryRefusedException ? ex.Message : (ex as GitException)?.Detail;
             }
             finally
@@ -528,6 +642,16 @@ internal sealed class AppState
                 Dequeue();
             }
         }
+    }
+
+    // Had a repository when it was trusted, and has none now.
+    private static bool IsGone(RepositoryItem item) => item.Target != null
+        && !RepositoryScanner.IsRepository(item.Path) && !RepositoryInspector.IsBare(item.Path);
+
+    private static void MarkMissing(RepositoryItem item)
+    {
+        item.Problem = Directory.Exists(item.Path) ? "Not a repository" : "Folder not found";
+        item.IsMissing = true;
     }
 
     private async void Change(AppSettings settings)
@@ -554,8 +678,8 @@ internal sealed class AppState
         {
             await _store.SaveAsync(new()
             {
-                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed, r.FromFolder, r.Target))
-                    .ToArray(),
+                Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed, r.FromFolder, r.Target,
+                    r.Group, r.CheckedAt)).ToArray(),
                 Folders = Folders.ToArray(),
                 Excluded = _excluded.ToArray(),
                 OpenTabs = OpenTabs,

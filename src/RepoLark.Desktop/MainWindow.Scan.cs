@@ -43,7 +43,7 @@ public partial class MainWindow
 
     internal async Task ReviewAsync(string[] roots)
     {
-        TabStrip.IsEnabled = Home.IsEnabled = Workspaces.IsEnabled = Settings.IsEnabled = false;
+        EnableBehindPanels(false);
         ScanPanel.IsVisible = true;
         CancelScan.Focus(NavigationMethod.Tab);
         await _review.FindAsync(roots, _lifetime.Token);
@@ -55,9 +55,12 @@ public partial class MainWindow
         _review.Cancel();
         _choices.Clear();
         ScanPanel.IsVisible = ReviewPanel.IsVisible = false;
-        TabStrip.IsEnabled = Home.IsEnabled = Workspaces.IsEnabled = Settings.IsEnabled = true;
+        EnableBehindPanels(true);
         Home.Scan.Focus(NavigationMethod.Tab);
     }
+
+    private void EnableBehindPanels(bool enabled) =>
+        TabStrip.IsEnabled = Home.IsEnabled = Workspaces.IsEnabled = Settings.IsEnabled = enabled;
 
     private async void NextCandidate()
     {

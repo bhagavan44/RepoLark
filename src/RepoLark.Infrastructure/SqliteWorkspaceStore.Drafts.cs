@@ -39,6 +39,11 @@ public sealed partial class SqliteWorkspaceStore : ICommitDraftStore
             key.Target.WorkTree, key.Target.GitDirectory, key.Target.CommonDirectory,
             key.GitDirectoryCreated, submitted.ToString()));
 
+    public Task MoveDraftAsync(RepositoryTarget from, DraftKey to) => Enqueue(tx =>
+        tx.Execute("UPDATE OR IGNORE drafts SET root=$4, git_dir=$5, common_dir=$6 WHERE " + MatchKey,
+            from.WorkTree, from.GitDirectory, from.CommonDirectory, to.GitDirectoryCreated,
+            to.Target.WorkTree, to.Target.GitDirectory, to.Target.CommonDirectory));
+
     public Task ForgetDraftAsync(RepositoryTarget target) => Enqueue(tx =>
         tx.Execute("DELETE FROM drafts WHERE " + MatchTree, target.WorkTree, target.GitDirectory, target.CommonDirectory));
 }

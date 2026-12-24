@@ -70,6 +70,9 @@
         <Border Grid.Row="1" x:Name="ReviewPanel" Classes="scrim" IsVisible="False">
           <local:TrustView x:Name="ScanTrust" MaxWidth="640" Margin="16" VerticalAlignment="Center" />
         </Border>
+        <Border Grid.Row="1" x:Name="LocatePanel" Classes="scrim" IsVisible="False">
+          <local:TrustView x:Name="LocateTrust" MaxWidth="640" Margin="16" VerticalAlignment="Center" />
+        </Border>
         <local:FolderView Grid.Row="1" x:Name="FolderPanel" IsVisible="False" />
       </Grid>
     </LayoutTransformControl>

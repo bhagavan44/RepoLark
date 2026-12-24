@@ -1,8 +1,9 @@
 namespace RepoLark.Core;
 
 // A repository the user trusted. FromFolder means a trusted folder is what trusts it. Target is where it led then.
+// Group is the user's own, or null. CheckedAt is when its status was last read, or null if never.
 public sealed record SavedRepository(string Path, bool Pinned, DateTimeOffset LastUsed, bool FromFolder = false,
-    RepositoryTarget? Target = null);
+    RepositoryTarget? Target = null, string? Group = null, DateTimeOffset? CheckedAt = null);
 
 // What RepoLark remembers between launches.
 public sealed record WorkspaceState

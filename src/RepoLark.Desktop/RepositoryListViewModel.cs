@@ -19,6 +19,16 @@ internal sealed partial class RepositoryFilter(string label, string empty, Func<
     public override string ToString() => $"{Label}, {Count}";
 }
 
+// One entry of the home table's group box. All covers every repository; otherwise Name is the group, or null for none.
+internal sealed record GroupChoice(string Label, string? Name, bool All = false)
+{
+    public static readonly GroupChoice Every = new("All groups", null, true);
+    public static readonly GroupChoice Ungrouped = new("No group", null);
+
+    public bool Matches(RepositoryItem item) => All || string.Equals(item.Group, Name, StringComparison.OrdinalIgnoreCase);
+    public override string ToString() => Label;
+}
+
 // The known repositories, narrowed by a search and one filter. Pinned ones always come first.
 // The home table can also tick them, to act on several at once.
 internal sealed partial class RepositoryListViewModel : ObservableObject
@@ -41,7 +51,10 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
                 new("Uncommitted", "No repositories with uncommitted changes.", r => r.IsDirty),
                 new("To push", "No repositories have commits to push.", r => r.Status?.Ahead > 0),
                 new("To pull", "No repositories have commits to pull.", r => r.Status?.Behind > 0),
-                new("Problems", "No repositories have problems.", r => r.HasProblem)
+                new("Problems", "No repositories have problems.", r => r.HasProblem),
+                new("Conflicts", "No repositories have conflicts.", r => r.HasConflicts),
+                new("Missing", "No repositories are missing.", r => r.IsUnavailable),
+                new("Stale", "Every repository is up to date with its folder.", r => r.IsStale)
             ]
             : [all, pinned, new("Changed", "No repositories with changes.", r => r.IsDirty)];
         Filter = Filters[0];
@@ -70,6 +83,41 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
 
     // Ticked repositories stay ticked while a filter or the search hides them.
     public IReadOnlyList<RepositoryItem> Selected => _state.Repositories.Where(r => r.IsSelected).ToArray();
+
+    // The groups in use, between "All groups" and "No group".
+    [ObservableProperty]
+    public partial IReadOnlyList<GroupChoice> Groups { get; private set; } = [GroupChoice.Every];
+
+    [ObservableProperty]
+    public partial bool HasGroups { get; private set; }
+
+    // Null only while the box swaps its entries.
+    [ObservableProperty]
+    public partial GroupChoice? Group { get; set; } = GroupChoice.Every;
+
+    partial void OnGroupChanged(GroupChoice? value)
+    {
+        if (value != null && !_listingGroups) Rebuild();
+    }
+
+    private bool _listingGroups;
+
+    private void ListGroups()
+    {
+        var names = _state.Repositories.Select(r => r.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
+        HasGroups = names.Length > 0;
+        GroupChoice[] choices = names.Length == 0 ? [GroupChoice.Every]
+            : [GroupChoice.Every, .. names.Select(name => new GroupChoice(name, name)), GroupChoice.Ungrouped];
+        if (Groups.SequenceEqual(choices)) return;
+        var chosen = Group;
+        _listingGroups = true;
+        Groups = choices;
+        // A group that lost its last member leaves the box, and the filter with it.
+        Group = choices.FirstOrDefault(choice => choice == chosen) ?? GroupChoice.Every;
+        OnPropertyChanged(nameof(Group));
+        _listingGroups = false;
+    }
 
     [RelayCommand]
     private void SelectShown()
@@ -125,7 +173,8 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
         if (_home && e.PropertyName == nameof(RepositoryItem.IsSelected)) CountSelected();
         else if (e.PropertyName is nameof(RepositoryItem.Status) or nameof(RepositoryItem.IsPinned) or nameof(RepositoryItem.LastUsed)
             or nameof(RepositoryItem.LastCommit) or nameof(RepositoryItem.Remote) or nameof(RepositoryItem.Problem)
-            or nameof(RepositoryItem.SignInNeeded)) Rebuild();
+            or nameof(RepositoryItem.SignInNeeded) or nameof(RepositoryItem.Group) or nameof(RepositoryItem.IsMissing)
+            or nameof(RepositoryItem.IsReplaced)) Rebuild();
     }
 
     // Larger comes first. Names settle the rest.
@@ -146,7 +195,9 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
         foreach (var filter in Filters) filter.Count = _state.Repositories.Count(filter.Matches);
         var query = Query?.Trim() ?? "";
         bool Has(string? text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
-        var items = _state.Repositories.Where(Filter.Matches)
+        if (_home) ListGroups();
+        var group = Group ?? GroupChoice.Every;
+        var items = _state.Repositories.Where(Filter.Matches).Where(group.Matches)
             .Where(r => Has(r.Name) || Has(r.Path) || Has(r.Status?.Branch) || _home && Has(r.Remote))
             // The sidebar lists by folder, with pinned repositories first in each.
             .OrderBy(r => _home ? "" : System.IO.Path.GetDirectoryName(r.Path), StringComparer.OrdinalIgnoreCase)
@@ -156,16 +207,17 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
         if (!Items.SequenceEqual(items)) Items = items;
         if (!_home)
         {
-            string? group = null;
+            string? heading = null;
             foreach (var item in items)
             {
                 var parent = System.IO.Path.GetDirectoryName(item.Path) ?? item.Path;
-                item.GroupHeader = string.Equals(parent, group, StringComparison.OrdinalIgnoreCase) ? null
+                item.GroupHeader = string.Equals(parent, heading, StringComparison.OrdinalIgnoreCase) ? null
                     : System.IO.Path.GetFileName(parent) is { Length: > 0 } name ? name : parent;
-                group = parent;
+                heading = parent;
             }
         }
-        EmptyText = items.Length > 0 ? "" : query.Length > 0 ? $"No repositories match \"{query}\"." : Filter.Empty;
+        EmptyText = items.Length > 0 ? "" : query.Length > 0 ? $"No repositories match \"{query}\"."
+            : !group.All ? "No repositories in this group match." : Filter.Empty;
         if (_home) CountSelected();
     }
 }

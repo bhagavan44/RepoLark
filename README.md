@@ -54,6 +54,24 @@ available yet.
    to sign in, or has no remote branch to follow. Fetching a single ticked repository
    may open your credential manager. Fetching all or several never does.
 
+   To organize the list, select **Set group…** in a row's **⋯** menu, or tick
+   several repositories and select it below the table. A repository is in one group
+   at most, and a group lasts while it has a member. The group box beside **Sort**
+   combines with the chips and the search.
+
+   **Local changes** counts files, then conflicts, staged, unstaged and untracked
+   ones. A file staged and then edited counts as both staged and unstaged.
+   **Unknown** means the repository has not been read, which is not the same as
+   **None**. When a read fails, the last result stays with the time it was taken;
+   **Stale** lists these and the repositories not read yet.
+
+   **Missing** lists repositories whose folder is gone or now leads elsewhere.
+   RepoLark runs no Git there. **Locate…** asks where one is now and shows the trust
+   prompt again before reading it. Its pin, group and workflow move with it, and so
+   does its commit draft when the Git directory is the same one that moved. One
+   found by a trusted folder stays listed after it disappears only while it is
+   pinned, grouped or open.
+
    **Clone** copies a repository into a new folder and opens it in a tab, which asks
    for trust like any other folder.
 3. Review the current branch, upstream and working changes. **Fetch** shows when

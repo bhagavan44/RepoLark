@@ -49,6 +49,7 @@ public class CommitDraftBindingTests
 
     private sealed class Drafts : ICommitDraftStore
     {
+        public Task MoveDraftAsync(RepositoryTarget from, DraftKey to) => Task.CompletedTask;
         public TaskCompletionSource<CommitDraft?> Load { get; } = new();
         public CommitDraft? Last { get; private set; }
         public bool Fail { get; init; }

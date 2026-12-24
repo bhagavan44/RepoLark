@@ -83,6 +83,46 @@ public sealed class SqliteWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEarlierWorkspaceGainsGroupsAndKeepsItsRepositoriesAndCheckTimes()
+    {
+        var path = Path.Combine(_root.FullName, "one");
+        var store = await SqliteWorkspaceStore.OpenAsync(Database, Token);
+        await store.SaveAsync(new WorkspaceState { Repositories = [new(path, true, DateTimeOffset.UnixEpoch)] });
+        await store.RecordChecksAsync([path]);
+        await using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Database};Pooling=False"))
+        {
+            await db.OpenAsync(Token);
+            await using var command = db.CreateCommand();
+            command.CommandText = "ALTER TABLE worktrees DROP COLUMN grp; PRAGMA user_version=2;";
+            await command.ExecuteNonQueryAsync(Token);
+        }
+        store = await SqliteWorkspaceStore.OpenAsync(Database, Token);
+        var saved = Assert.Single(store.Load().Repositories);
+        Assert.Equal((path, true, null), (saved.Path, saved.Pinned, saved.Group));
+        Assert.NotNull(saved.CheckedAt);
+        await store.SaveAsync(new WorkspaceState { Repositories = [saved with { Group = "Work" }] });
+        saved = Assert.Single((await SqliteWorkspaceStore.OpenAsync(Database, Token)).Load().Repositories);
+        Assert.Equal("Work", saved.Group);
+        Assert.NotNull(saved.CheckedAt);
+    }
+
+    [Fact]
+    public async Task ADraftFollowsOnlyTheSameGitDirectory()
+    {
+        var store = await SqliteWorkspaceStore.OpenAsync(Database, Token);
+        var before = new RepositoryTarget("old", "old/.git", "old/.git");
+        var after = new RepositoryTarget("new", "new/.git", "new/.git");
+        var draft = new CommitDraft(Guid.NewGuid(), "Keep me", null, "feat");
+        await store.SaveDraftAsync(new(before, 7), draft);
+        await store.MoveDraftAsync(before, new(after, 8)); // Another directory that happens to be there now.
+        Assert.Null(await store.ReadDraftAsync(new(after, 8)));
+        Assert.Equal(draft, await store.ReadDraftAsync(new(before, 7)));
+        await store.MoveDraftAsync(before, new(after, 7));
+        Assert.Equal(draft, await store.ReadDraftAsync(new(after, 7)));
+        Assert.Null(await store.ReadDraftAsync(new(before, 7)));
+    }
+
+    [Fact]
     public async Task DamagedDatabaseDoesNotReimportOldTrustOrOverwriteTheFile()
     {
         await File.WriteAllTextAsync(Database, "broken database", Token);
