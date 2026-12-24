@@ -11,7 +11,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main, feat/21-sqlite-workspace]
+    branches: [main]
 
 permissions:
   contents: read
