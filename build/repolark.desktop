@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RepoLark
+GenericName=Git Client
+Comment=Review and commit changes across local Git repositories
+Exec=repolark
+TryExec=repolark
+Icon=repolark
+Terminal=false
+Categories=Development;RevisionControl;
+Keywords=git;repository;commit;
+StartupWMClass=RepoLark.Desktop
