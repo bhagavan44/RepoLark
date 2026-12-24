@@ -20,12 +20,8 @@ public partial class MainWindow
         CancelScan.Click += (_, _) => CancelReview();
         ReviewSelection.Click += (_, _) =>
         {
-            foreach (var choice in _review.Choices.Where(c => c.Selected)) _choices.Enqueue(choice.Candidate);
-            if (_choices.Count == 0)
-            {
-                _review.Status = "Select a working tree to review.";
-                return;
-            }
+            foreach (var candidate in _review.Selection()) _choices.Enqueue(candidate);
+            if (_choices.Count == 0) return;
             ScanPanel.IsVisible = false;
             ReviewPanel.IsVisible = true;
             NextCandidate();

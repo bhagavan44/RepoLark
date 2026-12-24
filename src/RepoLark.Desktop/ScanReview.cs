@@ -52,6 +52,13 @@ internal sealed partial class ScanReview(AppState state) : ObservableObject
         }
     }
 
+    public ScanCandidate[] Selection()
+    {
+        var selected = Choices.Where(c => c.Selected).Select(c => c.Candidate).ToArray();
+        if (selected.Length == 0) Status = "Select a working tree to review.";
+        return selected;
+    }
+
     public void Cancel()
     {
         _pending?.Cancel();
