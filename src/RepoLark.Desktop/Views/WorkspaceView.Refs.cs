@@ -150,7 +150,7 @@ public partial class WorkspaceView
             async token =>
             {
                 renamed = await editor.RenameBranchAsync(repository, new(branch.Name, to, branch.Tip), token);
-                KeepRefusal(branch.Name, to);
+                KeepPushes(branch.Name, to);
             },
             $"Cannot rename {branch.Name}. Check what Git says, then try again.", "", RefForm.Problem, refs: true);
         if (!done) return;
@@ -170,16 +170,20 @@ public partial class WorkspaceView
             async token =>
             {
                 await editor.UndoRenameBranchAsync(repository, renamed, token);
-                KeepRefusal(renamed.Name, renamed.From);
+                KeepPushes(renamed.Name, renamed.From);
             },
             $"Cannot rename {renamed.Name} back. Check the repository, then try again.", "", Problem, refs: true);
         if (done) Tell($"The branch is named {renamed.From} again.");
     }
 
-    // The notice of a refused push is about the branch, whatever its name.
-    private void KeepRefusal(string from, string to)
+    // A push that was refused or cut off is about the branch, whatever its name.
+    private void KeepPushes(string from, string to)
     {
         if (_refusal?.Branch == from) _refusal = _refusal with { Branch = to };
+        if (_lost?.Branch == from) _lost = _lost with { Branch = to };
+        // Anything under the new name was about an earlier branch.
+        _unsettled.Remove(to);
+        if (_unsettled.Remove(from, out var request)) _unsettled[to] = request with { Branch = to };
     }
 
     private static RefFact At(string label, string id, string? subject) =>
