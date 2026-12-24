@@ -11,25 +11,32 @@ public partial class WorkspaceView
         HideBar();
         BranchSwitch? switched = null;
         var changed = _status?.Files.Count ?? 0;
+        var tip = _refs.Report.Branches.FirstOrDefault(branch => branch.Name == name)?.Tip;
         var done = await ChangeAsync($"Switching to {name}…",
-            async token => switched = await Writer.SwitchBranchAsync(repository, name, token),
-            $"Cannot switch to {name}. Nothing was changed.", "", Branches.Problem);
+            async token => switched = await Writer.SwitchBranchAsync(repository, name, token, tip),
+            $"Cannot switch to {name}. Nothing was changed.", "", Branches.Problem, refs: true);
         if (!done) return;
-        var came = changed switch
-        {
-            0 => "",
-            1 => " Your 1 changed file came with you.",
-            _ => $" Your {changed:N0} changed files came with you."
-        };
-        Offer($"Switched to {name}.{came}", "Undo", () => UndoSwitchAsync(switched!));
+        var said = $"Switched to {name}.{CameAlong(changed)}";
+        if (switched!.CanUndo) Offer(said, "Undo", () => UndoSwitchAsync(switched));
+        else Tell(said);
+        if (switched.Problem is not { } problem) return;
+        Branches.Problem.Text = $"Switched to {name}, but a Git hook reported a problem.";
+        Branches.Problem.Detail = problem;
     }
+
+    private static string CameAlong(int changed) => changed switch
+    {
+        0 => "",
+        1 => " Your 1 changed file came with you.",
+        _ => $" Your {changed:N0} changed files came with you."
+    };
 
     private async Task UndoSwitchAsync(BranchSwitch switched)
     {
         var repository = Repository!;
         var done = await ChangeAsync("Switching back…",
             token => Writer!.UndoSwitchAsync(repository, switched, token),
-            "Cannot switch back. Check the repository, then try again.", "", Branches.Problem);
+            "Cannot switch back. Check the repository, then try again.", "", Branches.Problem, refs: true);
         if (done) Tell(switched.Detached ? $"Back on commit {switched.From[..8]}." : $"Back on {switched.From}.");
     }
 

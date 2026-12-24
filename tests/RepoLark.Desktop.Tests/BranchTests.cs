@@ -52,7 +52,7 @@ public class BranchTests
                 window.UpdateLayout();
             }
             Button Switch(string name) => view.Locals.GetVisualDescendants().OfType<Button>()
-                .Single(b => ((BranchRow)b.DataContext!).Name == name);
+                .Single(b => b.Classes.Contains("small") && ((BranchRow)b.DataContext!).Name == name);
 
             workspace.Nav.SelectedIndex = 2;
             window.UpdateLayout();

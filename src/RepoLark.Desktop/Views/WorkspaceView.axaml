@@ -88,6 +88,7 @@
         </Grid>
         <local:ErrorNote x:Name="Problem" />
         <local:RefusedPushView x:Name="Refused" IsVisible="False" />
+        <local:NewBranchView x:Name="NewBranch" IsVisible="False" />
       </StackPanel>
     </Border>
     <Border Grid.Row="1" Padding="12,0,20,0" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">

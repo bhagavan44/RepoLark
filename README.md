@@ -177,7 +177,8 @@ available yet.
    changed files with the lines added and removed. Opening a file gives its diff
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
    to the local branch you choose and commits the change there; **Undo** takes it
-   back and switches you back. **Revert** stages the opposite change with Git's
+   back and switches you back. **New branch…** makes a branch that starts at the
+   commit, as described under **Branches** below. **Revert** stages the opposite change with Git's
    message, for you to review and commit. For a merge, both ask which parent to
    compare it with. Both need a working tree without
    uncommitted changes to tracked files. If the change conflicts, resolve it in
@@ -209,7 +210,14 @@ available yet.
    branches are already merged into the default branch, **Delete merged branches**
    removes them from this computer only. Both offer **Undo**. When the remote does
    not record a default branch, nothing is offered for deletion. Remote branches,
-   tags and submodules follow in a tree. **Stashes** lists stashes. Both views
+   tags and submodules follow in a tree. **+** beside a local branch, **New branch…**
+   beside a tag and **Check out…** beside a remote branch make a local branch there.
+   The form above the views shows the commit it starts at and the branch and changes
+   you have now. Choose a name, whether to switch to it, and for a remote branch
+   whether to follow it. Nothing is made when the name is taken, when what it starts
+   from has moved, or when switching would write over a file. A branch that another
+   working tree has checked out cannot be switched to. **Undo** removes the new
+   branch and takes you back, unless it has new commits. **Stashes** lists stashes. Both views
    have a filter.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
@@ -238,7 +246,7 @@ tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
 a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or switch or delete branches. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or create, switch or delete branches. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

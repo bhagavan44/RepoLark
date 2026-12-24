@@ -53,6 +53,7 @@ public partial class WorkspaceView : UserControl
         Branches.CleanupRequested += async () => await DeleteMergedAsync();
         WireConflicts();
         WireRefusal();
+        WireNewBranch();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -216,6 +217,7 @@ public partial class WorkspaceView : UserControl
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
+        NewBranch.Ready = !busy && Writer != null;
         Fetch.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -340,6 +342,7 @@ public partial class WorkspaceView : UserControl
                 Watch(repository);
                 HideBar();
                 ForgetRefusal();
+                NewBranch.Close();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -440,6 +443,7 @@ public partial class WorkspaceView : UserControl
         LocalView.WorkingHint.Text = status.Files.Count == 0
             ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
         ShowSync(status);
+        UpdateNewBranch();
         RepositoryOpened?.Invoke(status);
     }
 
@@ -506,9 +510,10 @@ public partial class WorkspaceView : UserControl
     }
 
     // Changes the working tree or the index once, then reads the status, since a failed or canceled command can still
-    // have changed them. Returns whether it worked.
+    // have changed them. With refs, everything else is read again too, as a branch can change without the status
+    // showing it. Returns whether it worked.
     private async Task<bool> ChangeAsync(string progress, Func<CancellationToken, Task> write, string failed,
-        string nothing, ErrorNote? note = null)
+        string nothing, ErrorNote? note = null, bool refs = false)
     {
         var open = LocalView.Open;
         if (!await ReadyToWriteAsync()) return false;
@@ -561,7 +566,7 @@ public partial class WorkspaceView : UserControl
             || LocalView.Conflicts.State != null || status.Files.Any(f => f.Conflict) || failure is ConflictsException);
         if (status != null && !moved) ShowFiles(status);
         // Something stopped part way can leave the status as it was.
-        moved |= failure is InterruptedException;
+        moved |= refs || failure is InterruptedException;
         EndWrite();
         if (moved) await LoadAsync(repository);
         if (failure != null)
