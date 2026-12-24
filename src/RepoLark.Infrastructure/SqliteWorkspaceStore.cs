@@ -93,7 +93,6 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         Paths("active", state.ActiveTab == null ? [] : [state.ActiveTab]);
         Paths("folder", state.Folders);
         Paths("excluded", state.Excluded);
-        tx.Execute("DELETE FROM summaries WHERE path NOT IN (SELECT path FROM worktrees)");
     }
 
     private static WorkspaceState Read(Session tx)
@@ -124,12 +123,16 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         return Enqueue(tx =>
         {
+            tx.Execute("DELETE FROM summaries WHERE path NOT IN (SELECT path FROM worktrees)");
             foreach (var path in checkedPaths)
                 tx.Execute("INSERT OR REPLACE INTO summaries SELECT path,$1 FROM worktrees WHERE path=$0", path, now);
         });
     }
 
-    public Task ClearSummariesAsync() => Enqueue(tx => tx.Execute("DELETE FROM summaries"));
+    public Task ClearSummariesAsync() => Enqueue(tx => tx.Execute("""
+        DROP TABLE IF EXISTS summaries;
+        CREATE TABLE summaries(path TEXT PRIMARY KEY, checked_at INTEGER NOT NULL);
+        """));
 
     // Keep writes in request order even when several saves arrive during the same dispatcher turn.
     private Task Enqueue(Action<Session> write, Action? committed = null)
