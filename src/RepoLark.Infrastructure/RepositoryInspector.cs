@@ -51,6 +51,18 @@ public static class RepositoryInspector
                 "This folder now leads to a different repository. Close this tab and open it again to review it.");
     }
 
+    public static void CheckGitTarget(RepositoryTarget? approved, RepositoryTarget actual)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        bool Matches(string expected, string path) =>
+            string.Equals(expected, RepositoryScanner.Resolve(path), comparison);
+        if (approved == null || !Matches(approved.WorkTree, actual.WorkTree)
+            || !Matches(approved.GitDirectory, actual.GitDirectory)
+            || !Matches(approved.CommonDirectory, actual.CommonDirectory))
+            throw new RepositoryRefusedException(
+                "Git reports a different working tree or Git directory. Check the repository before trusting it again.");
+    }
+
     // The folder that .git names, and the one that linked worktrees share.
     private static (string Git, string Common)? Directories(Reader reader, string root)
     {

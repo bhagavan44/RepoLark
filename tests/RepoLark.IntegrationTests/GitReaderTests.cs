@@ -267,6 +267,19 @@ public class GitReaderTests
     }
 
     [Fact]
+    public async Task DesktopDiscoveryAndCapabilityChecksDoNotNeedAnOpenRepository()
+    {
+        Assert.Null(await Git.MissingCommandAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("switch", GitReader.MissingCommand("status\nrev-parse\nlog\ndiff\nadd\nreset\ncommit\nworktree\n"));
+        Assert.Equal("status", GitReader.MissingCommand("status-extra\n"));
+        // A desktop launch may have no shell PATH or inherit relative search entries.
+        var installed = GitReader.Installed(null).ToArray();
+        Assert.Equal(installed, GitReader.Installed("." + Path.PathSeparator + "relative"));
+        Assert.All(installed, path => Assert.True(Path.IsPathFullyQualified(path)));
+        if (OperatingSystem.IsMacOS()) Assert.Contains("/usr/bin/git", installed);
+    }
+
+    [Fact]
     public async Task ReadsUnbornAndDetachedBranches()
     {
         using var repo = new RepositoryFixture();

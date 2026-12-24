@@ -62,6 +62,20 @@ public sealed class RepositoryIdentityTests : IDisposable
     }
 
     [Fact]
+    public void CaseDistinctProjectsOnTheSameVolumeNeedSeparateApproval()
+    {
+        var first = Tree("Project", GitDirectory("first"));
+        if (Directory.Exists(Path.Combine(_root.FullName, "project"))) return;
+        var second = Tree("project", GitDirectory("second"));
+        var state = new AppState();
+        var item = state.Get(first);
+        state.Note(item);
+        state.Remember(item, new("main", "No upstream", []));
+        Assert.NotSame(item, state.Get(second));
+        Assert.False(state.IsTrusted(state.Get(second)));
+    }
+
+    [Fact]
     public void ATrustedFolderCoversARepositoryReplacedInsideIt()
     {
         var folder = Tree("project", GitDirectory("first"));

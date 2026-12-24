@@ -24,7 +24,11 @@ public sealed class RepositoryIdentityTests : IDisposable
     {
         var target = RepositoryInspector.Locate(folder);
         Assert.NotNull(target);
-        return new(folder) { Verify = () => RepositoryInspector.Require(folder, target) };
+        return new(folder)
+        {
+            Verify = () => RepositoryInspector.Require(folder, target),
+            VerifyGitTarget = actual => RepositoryInspector.CheckGitTarget(target, actual)
+        };
     }
 
     [Fact]
@@ -42,6 +46,32 @@ public sealed class RepositoryIdentityTests : IDisposable
         Assert.NotEqual(main.GitDirectory, tree.GitDirectory);
         Assert.NotEqual(main.WorkTree, tree.WorkTree);
         Assert.Equal("other", (await Reader.ReadAsync(Approved(linked), Token)).Branch);
+    }
+
+    [Fact]
+    public async Task GitMustConfirmTheApprovedCommonDirectory()
+    {
+        _repo.Initialize();
+        var target = RepositoryInspector.Locate(_repo.Root)!;
+        var other = target with { CommonDirectory = _other.FullName };
+        var root = Approved(_repo.Root) with
+        {
+            VerifyGitTarget = actual => RepositoryInspector.CheckGitTarget(other, actual)
+        };
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => Reader.ReadAsync(root, Token));
+        Assert.Equal("main", (await Reader.ReadAsync(Approved(_repo.Root), Token)).Branch);
+    }
+
+    [Fact]
+    public async Task RefusalPrecedesStartingTheGitProgram()
+    {
+        _repo.Initialize();
+        var missing = new GitReader(Path.Combine(_other.FullName, "no-such-git"));
+        var root = new Repository(_repo.Root)
+        {
+            Verify = () => throw new RepositoryRefusedException("Unapproved")
+        };
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => missing.ReadAsync(root, Token));
     }
 
     [Fact]
