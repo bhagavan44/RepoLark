@@ -52,7 +52,9 @@ available yet.
    or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a
    repository that has diverged, has uncommitted changes to tracked files, needs you
    to sign in, or has no remote branch to follow. Fetching a single ticked repository
-   may open your credential manager. Fetching all or several never does.
+   may open your credential manager. Fetching all or several never does. When some
+   were not reached, or you stop it, **Fetch … again** tries only those. Linked
+   worktrees that follow the same remote are fetched once.
 
    To organize the list, select **Set group…** in a row's **⋯** menu, or tick
    several repositories and select it below the table. A repository is in one group

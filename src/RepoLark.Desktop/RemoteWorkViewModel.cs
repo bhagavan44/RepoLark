@@ -54,10 +54,20 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
     public partial bool IsOpen { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanRetry))]
     public partial bool IsRunning { get; private set; }
 
     public bool IsIdle => !IsRunning;
+
+    // What the last fetch did not reach. Those it did are left out of another try.
+    private RepositoryItem[] _missed = [];
+
+    public bool CanRetry => IsIdle && _missed.Length > 0;
+    public string RetryText => $"Fetch {(_missed.Length == 1 ? _missed[0].Name : Count(_missed.Length))} again";
+
+    // One repository may show a sign-in window, as when it is fetched by itself.
+    [RelayCommand]
+    private Task Retry() => FetchAsync(_missed, interactive: _missed.Length == 1);
 
     [ObservableProperty]
     public partial string Title { get; private set; } = "";
@@ -85,7 +95,15 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         var token = _stop!.Token;
         var prune = state.Settings.PruneOnFetch;
         using var slots = new SemaphoreSlim(ParallelFetches);
-        await Task.WhenAll(Rows.Select(async row =>
+        // Linked worktrees share what a fetch brings in, so each remote is asked once for all of them.
+        var paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        await Task.WhenAll(Rows.GroupBy(row => row.Item.Target?.CommonDirectory ?? row.Item.Path, paths).Select(async shared =>
+        {
+            var fetched = new Dictionary<string, WorkRow>();
+            foreach (var row in shared) await FetchRowAsync(row, fetched);
+        }));
+
+        async Task FetchRowAsync(WorkRow row, Dictionary<string, WorkRow> fetched)
         {
             try
             {
@@ -94,8 +112,17 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
                 {
                     using var lease = await state.Operations.WriteAsync(row.Item, () => state.IsTrusted(row.Item), token, token);
                     row.Working("Fetching");
+                    if (fetched.Count > 0
+                        && (await sync.ReadPullStateAsync(row.Item.Repository, token)).Remote is { } remote
+                        && fetched.TryGetValue(remote, out var same))
+                    {
+                        (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, same.Item.FetchedAt);
+                        row.Done($"Fetched with {same.Name}");
+                        return;
+                    }
                     var result = await sync.FetchAsync(row.Item.Repository, prune, interactive, Progress(row, "Fetching"), token);
                     (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, DateTimeOffset.Now);
+                    fetched[result.Remote] = row;
                     row.Done(result.PruneSkipped ? "Fetched, kept deleted branches" : "Fetched");
                 }
                 finally
@@ -111,7 +138,9 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
             {
                 Fail(row, ex);
             }
-        }));
+        }
+        _missed = Rows.Where(row => !row.IsDone).Select(row => row.Item).ToArray();
+        OnPropertyChanged(nameof(RetryText));
         var done = Rows.Count(row => row.IsDone);
         End(done == items.Count ? $"Fetched {Count(done)}" : $"Fetched {done:N0} of {Count(items.Count)}", items);
         var missed = Rows.Where(row => !row.IsDone).Select(row => row.Name).ToArray();
@@ -198,6 +227,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
     {
         if (IsRunning || items.Count == 0 || Sync() is not { } sync) return null;
         _stop = new();
+        _missed = [];
         Rows.Clear();
         foreach (var item in items) Rows.Add(new(item));
         (Title, IsPull, IsRunning, IsOpen) = (title, pull, true, true);
