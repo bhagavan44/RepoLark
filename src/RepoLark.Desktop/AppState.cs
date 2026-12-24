@@ -16,6 +16,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     };
     // Listed because it is in a trusted folder, so it is trusted only while that holds.
     public bool FromFolder { get; set; }
+    internal long Generation { get; set; }
     public string Name => Repository.Name;
     public string Path => Repository.RootPath;
 
@@ -178,7 +179,8 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 // What RepoLark remembers between launches. It is the only writer of the saved state.
 internal sealed class AppState
 {
-    private const int ParallelReads = 4;
+    public RepositoryOperations Operations { get; } = new();
+    private readonly Dictionary<RepositoryItem, (long Generation, Task Work)> _pending = [];
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -380,6 +382,7 @@ internal sealed class AppState
             item.FromFolder = Covers(item.Path);
             Repositories.Add(item);
         }
+        item.Generation++;
         item.Status = status;
         item.Problem = null;
         item.LastUsed = DateTimeOffset.UtcNow;
@@ -406,6 +409,7 @@ internal sealed class AppState
     {
         if (!Repositories.Remove(item)) return;
         if (_store is ICommitDraftStore drafts && item.Target != null) ForgetDraft(drafts, item.Target);
+        item.Generation++;
         // Or the next scan of its folder would bring it straight back.
         if (InAFolder(item.Path)) _excluded.Add(item.Path);
         Save();
@@ -477,24 +481,53 @@ internal sealed class AppState
         var trusted = all.Where(IsTrusted).ToArray();
         // Entries saved without a target get one here.
         if (trusted.Count(item => Note(item) && Repositories.Contains(item)) > 0) Save();
-        using var slots = new SemaphoreSlim(ParallelReads);
-        await Task.WhenAll(trusted.Select(async item =>
+        await Task.WhenAll(trusted.Distinct().OrderByDescending(i => i.IsActive)
+            .ThenByDescending(i => Operations.Visible?.Invoke(i) == true).Select(Queue));
+
+        Task Queue(RepositoryItem item)
         {
-            await slots.WaitAsync(token);
+            // Collapse requests waiting for a slot. A request after Git starts needs a fresh snapshot.
+            lock (_pending)
+            {
+                if (_pending.TryGetValue(item, out var pending) && pending.Generation == item.Generation
+                    && !pending.Work.IsCompleted)
+                    return pending.Work.WaitAsync(token);
+                var generation = ++item.Generation;
+                var slot = Operations.ReadAsync(item, token);
+                var work = Read(item, generation, slot);
+                if (!slot.IsCompleted) _pending[item] = (generation, work);
+                return work;
+            }
+        }
+
+        async Task Read(RepositoryItem item, long generation, Task<IDisposable> acquired)
+        {
+            void Dequeue()
+            {
+                lock (_pending)
+                    if (_pending.TryGetValue(item, out var current) && current.Generation == generation)
+                        _pending.Remove(item);
+            }
             try
             {
-                item.Apply(await reader.SummaryAsync(item.Repository, token), _settings.Hosts);
+                using var slot = await acquired;
+                Dequeue();
+                if (generation != item.Generation || !IsTrusted(item)) return;
+                var summary = await reader.SummaryAsync(item.Repository, token);
+                token.ThrowIfCancellationRequested();
+                if (generation == item.Generation && IsTrusted(item)) item.Apply(summary, _settings.Hosts);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or UnauthorizedAccessException)
             {
+                if (generation != item.Generation || token.IsCancellationRequested || !IsTrusted(item)) return;
                 item.Problem = ex is DirectoryNotFoundException ? "Folder not found" : "Cannot read status";
                 item.ProblemDetail = ex is RepositoryRefusedException ? ex.Message : (ex as GitException)?.Detail;
             }
             finally
             {
-                slots.Release();
+                Dequeue();
             }
-        }));
+        }
     }
 
     private async void Change(AppSettings settings)

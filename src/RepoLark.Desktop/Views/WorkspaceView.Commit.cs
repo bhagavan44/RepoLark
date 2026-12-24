@@ -31,8 +31,11 @@ public partial class WorkspaceView
         string? before = null;
         try
         {
+            using var lease = await EnterWriteAsync(operation.Token);
             // Commit only what is on screen. Another program can change the index at any time.
-            var current = await Reader!.ReadAsync(repository, operation.Token);
+            RepositoryStatus current;
+            using (await EnterReadAsync(operation.Token))
+                current = await Reader!.ReadAsync(repository, operation.Token);
             stale = !shown!.SameStagedAs(current);
             if (!stale)
             {

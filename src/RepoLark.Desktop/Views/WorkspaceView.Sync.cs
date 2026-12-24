@@ -174,6 +174,7 @@ public partial class WorkspaceView
             });
             try
             {
+                using var lease = await EnterWriteAsync(operation.Token);
                 done = await work(sync, repository, progress, operation.Token);
             }
             catch (OperationCanceledException)
@@ -225,7 +226,11 @@ public partial class WorkspaceView
     {
         if (_lifetime.IsCancellationRequested) return;
         _stale = true;
-        if (paths == null) _allChanged = true;
+        if (paths == null)
+        {
+            _revision++;
+            _allChanged = true;
+        }
         else _changed.UnionWith(paths);
         CatchUp();
     }
@@ -244,9 +249,11 @@ public partial class WorkspaceView
         try
         {
             var repository = Repository;
+            var revision = _revision;
+            using var slot = await EnterReadAsync(_lifetime.Token);
             var status = await Reader.ReadAsync(repository, _lifetime.Token);
             // Something the user started meanwhile reads the repository itself.
-            if (_operation != null || _status is not { } shown)
+            if (revision != _revision || _operation != null || _status is not { } shown)
             {
                 _stale = true;
                 return;
@@ -263,7 +270,7 @@ public partial class WorkspaceView
                 && !(await Reader.ConflictsAsync(repository, _lifetime.Token) is var now && Equals(now, LocalView.Conflicts.State));
             var conflicted = (LocalView.Conflicts.State != null || status.Files.Any(f => f.Conflict))
                 && !Equals(await Reader.ConflictsAsync(repository, _lifetime.Token), LocalView.Conflicts.State);
-            if (_operation != null)
+            if (revision != _revision || _operation != null)
             {
                 _stale = true;
                 return;
@@ -271,6 +278,7 @@ public partial class WorkspaceView
             if (all || refs || operation || conflicted || status.Head != shown.Head || status.Branch != shown.Branch || status.Upstream != shown.Upstream
                 || status.Ahead != shown.Ahead || status.Behind != shown.Behind)
             {
+                slot?.Dispose();
                 await LoadAsync(repository);
                 Reopen(open);
             }

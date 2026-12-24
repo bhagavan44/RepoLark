@@ -224,11 +224,77 @@ public class AppStateTests
         Assert.Equal(ThemePreference.Light, state.Theme);
     }
 
+    [Fact]
+    public async Task ADelayedSummaryCannotReplaceTheTabStatus()
+    {
+        var state = new AppState();
+        var item = state.Get(Folder("late"));
+        state.Remember(item, new("old", "", []));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reader = new SummaryReader { BeforeRead = () => { started.SetResult(); return release.Task; } };
+        var token = TestContext.Current.CancellationToken;
+        var pending = state.RefreshAsync([item], reader, token);
+        await started.Task.WaitAsync(token);
+        state.Remember(item, new("new", "", []));
+        release.SetResult();
+        await pending;
+        Assert.Equal("new", item.Status!.Branch);
+    }
+
+    [Fact]
+    public async Task ActiveTabGetsNextSlotAndCanceledRequestsDoNotLeakSlots()
+    {
+        var operations = new RepositoryOperations();
+        var token = TestContext.Current.CancellationToken;
+        var slots = new List<IDisposable>();
+        for (var i = 0; i < 4; i++) slots.Add(await operations.ReadAsync(null, token));
+        using var close = new CancellationTokenSource();
+        var waiting = operations.ReadAsync(new(Folder("waiting")), close.Token);
+        var active = operations.ReadAsync(new(Folder("active")) { IsActive = true }, token);
+        Assert.False(active.IsCompleted);
+        slots[0].Dispose();
+        using var first = await active.WaitAsync(token);
+        Assert.False(waiting.IsCompleted);
+        close.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        foreach (var slot in slots) slot.Dispose();
+        using var next = await operations.ReadAsync(null, token);
+    }
+
+    [Fact]
+    public async Task LinkedWritesQueueButAnUnrelatedWorktreeCanProgress()
+    {
+        var operations = new RepositoryOperations();
+        var token = TestContext.Current.CancellationToken;
+        RepositoryItem Tree(string path, string common) => new(Folder(path))
+        {
+            Target = new(Folder(path), Folder(path + "-git"), Folder(common))
+        };
+        var a = Tree("one", "shared");
+        var b = Tree("two", "shared");
+        using var first = await operations.WriteAsync(a, () => true, token, token);
+        using var close = new CancellationTokenSource();
+        var canceled = operations.WriteAsync(b, () => true, close.Token, token);
+        var trusted = true;
+        var waiting = operations.WriteAsync(b, () => trusted, token, token);
+        using var other = await operations.WriteAsync(Tree("third", "independent"), () => true, token, token);
+        Assert.False(waiting.IsCompleted);
+        close.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
+        trusted = false;
+        first.Dispose();
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => waiting);
+        using var last = await operations.WriteAsync(b, () => true, token, token);
+        Assert.Equal(1, b.Generation);
+    }
+
     private sealed class SummaryReader : IRepositoryReader
     {
         public Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token) =>
             throw new NotSupportedException();
         private int _active;
+        public Func<Task>? BeforeRead { get; init; }
         public int Calls;
         public int MostAtOnce;
         public string? Missing { get; set; }
@@ -236,6 +302,7 @@ public class AppStateTests
 
         public async Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token)
         {
+            if (BeforeRead != null) await BeforeRead();
             Interlocked.Increment(ref Calls);
             var active = Interlocked.Increment(ref _active);
             lock (this) MostAtOnce = Math.Max(MostAtOnce, active);

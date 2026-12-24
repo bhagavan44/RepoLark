@@ -175,7 +175,10 @@ available yet.
    have a filter.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
-   the previous snapshot and its timestamp. Each repository opens in
+   the previous snapshot and its timestamp. Up to four reads share the available
+   slots, with the active tab and visible sidebar rows first. Writes from linked
+   tabs wait for one another. Closing a tab drops queued writes and lets a Git
+   write already in progress finish. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
    (**Cmd+W** on macOS) closes one. Open tabs return at the next launch.
 9. Use the sidebar beside an open repository to move to another one. Repositories
@@ -268,7 +271,13 @@ would also remove newer trust decisions and could restore an old trust list.
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging
-need that version. From the repository root, run
+need that version. A desktop launch also looks in standard installation folders
+and checks that Git has the required commands. Choose a full Git installation
+in Settings if a command is missing. After approval, RepoLark checks Git's
+working tree, Git directory and shared directory against the inspected paths.
+Open a changed repository again to review where it leads.
+
+From the repository root, run
 
 ```sh
 dotnet restore RepoLark.sln

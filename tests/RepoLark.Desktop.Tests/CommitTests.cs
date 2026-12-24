@@ -27,6 +27,26 @@ public class CommitTests
         await WindowTests.WaitFor(() => !workspace.IsBusy);
     }
 
+    [AvaloniaFact]
+    public async Task UnconfirmedHeadMovementKeepsTheDraftAndDoesNotRepeatTheWrite()
+    {
+        var reader = new WindowTests.Reader { Files = [new("file", "M.")], CancelAfterCommit = true };
+        var window = new MainWindow(reader);
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            var view = workspace.LocalView;
+            view.CommitSubject.Text = "Only once";
+            await Click(workspace, view.CommitButton);
+            Assert.Single(reader.Writes);
+            Assert.Equal("Only once", view.CommitSubject.Text);
+            Assert.StartsWith("Commit outcome unknown", view.CommitProblem.Text);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
     [InlineData(ThemePreference.Dark)]

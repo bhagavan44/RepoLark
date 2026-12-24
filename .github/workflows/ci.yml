@@ -7,6 +7,7 @@ name: CI
 # macOS builds wait for approval through the macos-approval environment, on pull requests and on main,
 # so the ruleset must not require the macOS checks.
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
@@ -18,10 +19,11 @@ permissions:
 jobs:
   changes:
     # The build matrix needs this job, so drafts skip both jobs without starting runners.
-    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      preview: ${{ steps.diff.outputs.preview }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +34,14 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         # Anything not listed here counts as code, as does a diff that cannot be computed.
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git diff --quiet "$BASE" HEAD -- build/preview.ps1 tests/RepoLark.IntegrationTests/DesktopPreviewTests.cs; then
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+          fi
           if git diff --quiet --no-renames "$BASE" HEAD -- . \
             ':(exclude)*.md' \
             ':(exclude)docs' \
@@ -91,5 +101,22 @@ jobs:
         with:
           name: RepoLark-${{ matrix.runtime }}
           path: artifacts/RepoLark-*.*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Measure the preview and launch the extracted archive
+        if: needs.changes.outputs.preview == 'true'
+        shell: pwsh
+        run: |
+          if ($IsLinux) {
+            xvfb-run -a pwsh -NoProfile -File ./build/preview.ps1 -Runtime ${{ matrix.runtime }}
+          } else {
+            ./build/preview.ps1 -Runtime ${{ matrix.runtime }}
+          }
+      - name: Retain preview evidence
+        if: always() && needs.changes.outputs.preview == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-${{ matrix.runtime }}
+          path: artifacts/preview-*.txt
           if-no-files-found: error
           retention-days: 14
