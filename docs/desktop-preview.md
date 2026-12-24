@@ -13,8 +13,10 @@ The two-edit test verifies the commit and remaining edit through independent Git
 
 Run **Actions → CI → Run workflow** on the candidate. Approve both macOS jobs.
 Changes to the preview script or fixture also run this check in CI.
-Each runner builds, tests, publishes and extracts its native archive into a new
-temporary directory. Download the matching `preview-<runtime>` text artifact.
+Each runner builds, tests and publishes, then opens its packages in a new
+temporary directory: the ZIP, the app from the DMG, or both the tar.gz and the
+unpacked Debian package. Download the matching `preview-<runtime>` text artifact.
+It lists each package with its size, entry count and SHA-256.
 For a local run use a disposable desktop account with no saved repositories.
 Run the README Release build and tests, then `pwsh build/publish.ps1 -Runtime win-x64`
 and `pwsh build/preview.ps1 -Runtime win-x64`, substituting the native runtime.
@@ -29,10 +31,13 @@ checks process survival and cleanup. Linux uses Xvfb.
 ## Interactive release gate
 
 Record the revision, OS version, architecture, Git version and report link for
-each row. Use the extracted archive from a desktop session, including Finder on
-macOS. Check title bar controls, keyboard navigation and shortcuts, 100% and 150%
-scaling, light and dark themes, missing Git feedback and a rejecting pre-commit
-hook. Stage one of two tracked edits, commit and check both HEAD and the remaining
+each row. Start the extracted or installed build from Explorer, Finder or the
+desktop menu, once without Git and once with it. Check the icon there and in the
+taskbar or Dock. On Linux cover both X11 and Wayland with XWayland. Install and
+remove the package, and check that a repository you opened is unchanged. Check
+title bar controls, keyboard navigation and shortcuts, 100% and 150% scaling,
+light and dark themes, missing Git feedback and a rejecting pre-commit hook.
+Stage one of two tracked edits, commit and check both HEAD and the remaining
 edit with Git. Cancel a refresh and verify input, the previous snapshot and Git
 process cleanup. Check a cold desktop launch separately from the index timings.
 

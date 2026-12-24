@@ -1,0 +1,13 @@
+Package: repolark
+Version: $VERSION
+Architecture: amd64
+Maintainer: RepoLark contributors
+Installed-Size: $SIZE
+Depends: libc6, libgcc-s1, libstdc++6, libicu76 | libicu74, libssl3t64 | libssl3, ca-certificates, libfontconfig1, libx11-6, libice6, libsm6, libxext6, libxrandr2, libxi6, libxcursor1
+Recommends: git, xdg-utils
+Section: devel
+Priority: optional
+Homepage: https://github.com/bhagavan44/RepoLark
+Description: Desktop Git client for local repositories
+ Shows which repositories need attention and what you are about to commit.
+ Git is installed separately. This is an unsigned test build.

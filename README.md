@@ -321,20 +321,49 @@ dotnet run --project src/RepoLark.Desktop -c Release --no-build
 The test suite runs headlessly. Integration tests create and remove temporary
 repositories with fixed identities and dates. They need no remote or account.
 
-## Build a portable archive
+## Install a test build
+
+Git is not included in any package. Install Git 2.25 or later separately.
+RepoLark starts without it and says that it cannot run Git.
+
+These builds are for testing and no developer identity signs them. Check the
+download against its `.sha256` file first.
+
+- **Windows x64**: extract the ZIP and run `RepoLark.Desktop.exe`.
+- **macOS**: open the DMG for your processor (`osx-arm64` for Apple Silicon,
+  `osx-x64` for Intel) and drag RepoLark to Applications. The app has only an
+  ad-hoc signature and is not notarized, so macOS blocks the first launch. Open
+  **System Settings > Privacy & Security** and select **Open Anyway**.
+- **Ubuntu 24.04 or Debian 13 x64**: run
+  `sudo apt install ./RepoLark-<version>-linux-x64.deb`, then start RepoLark from
+  the applications menu or with `repolark`. Remove it with
+  `sudo apt remove repolark`.
+- **Other Linux x64**: extract the tar.gz and run `RepoLark.Desktop`.
+
+Removing RepoLark leaves your repositories and settings in place.
+
+Linux needs an X11 session, or Wayland with XWayland. .NET is included. The
+Debian package installs these system libraries: the C and C++ runtimes, ICU,
+OpenSSL, CA certificates, fontconfig and the X11 libraries libX11, libICE, libSM,
+libXext, libXrandr, libXi and libXcursor. It also recommends Git and xdg-utils.
+With the tar.gz, install the same libraries yourself. The exact package names are
+in [build/debian-control.in](build/debian-control.in).
+
+## Build packages
 
 With PowerShell 7, run `pwsh build/publish.ps1` on a supported host.
 Use `-Runtime` to select a target explicitly. The script writes self-contained
-builds under `artifacts/`. Git remains a separate prerequisite for Git workflows.
+builds under `artifacts/`.
 
-| Target | Runtime | Development archive |
-| --- | --- | --- |
-| Windows x64 | win-x64 | ZIP |
-| macOS Intel and Apple Silicon | osx-x64, osx-arm64 | tar.gz |
-| Linux x64 | linux-x64 | tar.gz |
+| Target | Runtime | Output | Built on |
+| --- | --- | --- | --- |
+| Windows x64 | win-x64 | ZIP | Any host |
+| macOS Apple Silicon | osx-arm64 | DMG with RepoLark.app | macOS |
+| macOS Intel | osx-x64 | DMG with RepoLark.app | macOS |
+| Linux x64 | linux-x64 | tar.gz and Debian package | Linux for the Debian package |
 
-These unsigned CI archives are for testing. Native macOS bundles and Debian
-packages are future work.
+The Debian package needs `dpkg-deb`. On another system the script writes the
+tar.gz only and says so.
 
 ## Build and verify a Microsoft Store update
 

@@ -15,6 +15,7 @@ try {
         return
     }
     if ($VerifyOnly) { throw '-VerifyOnly requires -Store.' }
+    if ($Runtime -like 'osx-*' -and !$IsMacOS) { throw 'macOS disk images are built on macOS.' }
 
     $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
     $name = "RepoLark-$version-$Runtime"
@@ -22,11 +23,19 @@ try {
     dotnet publish src/RepoLark.Desktop -c Release -r $Runtime --self-contained -o $output
     if ($LASTEXITCODE) { throw 'Publish failed' }
 
+    . "$PSScriptRoot/Packages.ps1"
     if ($Runtime -like 'win-*') {
         Compress-Archive -Path "$output/*" -DestinationPath "artifacts/$name.zip" -Force
+    } elseif ($Runtime -like 'osx-*') {
+        New-DiskImage $output $version $name
     } else {
         tar -czf "artifacts/$name.tar.gz" -C artifacts/publish $name
         if ($LASTEXITCODE) { throw 'Archive failed' }
+        if ($IsLinux -and (Get-Command dpkg-deb -ErrorAction SilentlyContinue)) {
+            New-DebianPackage $output $version $name
+        } else {
+            Write-Warning 'No Debian package: it is built on Linux with dpkg-deb.'
+        }
     }
 } finally {
     Pop-Location
