@@ -107,13 +107,20 @@ public interface IRepositoryWriter
     Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token);
     // Stages the opposite of the commit on the current branch, to be reviewed and committed. Mainline is as above.
     Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token, int? mainline = null);
-    // Checks out a local branch, keeping uncommitted changes.
-    Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token);
+    // Checks out a local branch, keeping uncommitted changes. With the commit the user saw it at, throws
+    // RefusedException, and changes nothing, when it has moved since.
+    Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token,
+        string? tip = null);
     Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token);
     // Makes a branch at HEAD and switches to it. Uncommitted and staged changes come along.
     Task<NewBranch> CreateBranchAsync(Repository trustedRoot, string name, CancellationToken token);
     // Switches back and deletes the new branch, if nothing was committed on it.
     Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token);
+    // Makes a branch at a commit the user reviewed. Throws RefusedException, and changes nothing, when the name
+    // cannot be used or the ref it was read from has moved.
+    Task<CreatedBranch> CreateBranchAtAsync(Repository trustedRoot, BranchRequest request, CancellationToken token);
+    // Switches back if it switched, then deletes the branch, if it is still where it started.
+    Task UndoCreateBranchAtAsync(Repository trustedRoot, CreatedBranch created, CancellationToken token);
     // Makes a branch at the start commit, switches to it and cherry-picks the commits in the order given. Needs a
     // clean working tree. A conflict is left in place to be resolved; anything else puts everything back. A branch
     // of that name which is still at the start commit is used again, as an aborted attempt leaves one behind.

@@ -2411,7 +2411,8 @@ public class WindowTests
             Task.FromResult(Report ?? new(null, null, new[] { "feat/severity-colour", "feat/small-windows",
                 "fix/grid-input-hardening", "main" }.Select(name => new LocalBranch(name, "0")).ToArray()));
 
-        public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token)
+        public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token,
+            string? tip = null)
         {
             await WriteAsync($"switch {branch}", token);
             if (SwitchError != null) throw SwitchError;
@@ -2430,6 +2431,23 @@ public class WindowTests
 
         public async Task UndoCreateBranchAsync(Repository trustedRoot, NewBranch created, CancellationToken token) =>
             await WriteAsync($"create undone {created.Switched.To}", token);
+
+        // What the next branch says went wrong after it was made.
+        public string? CreateNote { get; set; }
+
+        public async Task<CreatedBranch> CreateBranchAtAsync(Repository trustedRoot, BranchRequest request, CancellationToken token)
+        {
+            await WriteAsync($"create {request.Name} at {request.Start.Commit[..8]} from {request.Start.Name}"
+                + (request.Switch ? " switching" : "") + (request.Follow ? " following" : ""), token);
+            if (SwitchError != null) throw SwitchError;
+            return new(request.Name, request.Start.Commit, request.Switch ? new(request.Name, "main", false) : null)
+            {
+                Follows = request.Follow && CreateNote == null, Problem = CreateNote
+            };
+        }
+
+        public async Task UndoCreateBranchAtAsync(Repository trustedRoot, CreatedBranch created, CancellationToken token) =>
+            await WriteAsync($"create undone {created.Name}", token);
 
         public async Task<NewBranch> CherryPickToNewBranchAsync(Repository trustedRoot, IReadOnlyList<string> commits,
             string name, string start, CancellationToken token)
@@ -2555,7 +2573,11 @@ public class WindowTests
                 MissingCurrent || NoCommits ? null : RefOverride ?? Branch?.Branch ?? (Files == null ? "feature/sidebar" : Current),
                 (RemoteNames?.GetValueOrDefault(trustedRoot.Name)
                     ?? ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"])
-                    .Select(name => new RemoteBranch("origin", name)).ToArray(), ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"]));
+                    .Select(name => new RemoteBranch("origin", name)).ToArray(), ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"])
+                { Commits = RefCommits });
+
+        // Where refs point, by full name. None can be branched from until a test says.
+        public Dictionary<string, string> RefCommits { get; set; } = [];
 
         public IReadOnlyList<string> Stashes { get; set; } = ["stash@{0}: WIP on main"];
         public bool DelayHistory { get; set; }

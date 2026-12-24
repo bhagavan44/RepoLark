@@ -6,20 +6,29 @@ namespace RepoLark.Git;
 public sealed partial class GitWriter
 {
     // Uncommitted changes come along. Git refuses, changing nothing, when the switch would write over them.
-    public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token)
+    public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token,
+        string? tip = null)
     {
         await RequireNothingStoppedAsync(trustedRoot, token);
-        var current = await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD");
-        var from = current ?? await LineAsync(trustedRoot, token, "rev-parse", "--verify", "HEAD")
-            ?? throw new RefusedException("There is no commit to come back to.");
-        await SwitchAsync(trustedRoot, branch, token);
-        return new(branch, from, current == null);
+        var back = await WayBackAsync(trustedRoot, branch, token);
+        if (!back.Detached && back.From == branch) throw new RefusedException($"{branch} is the branch you are on.");
+        var name = "refs/heads/" + branch;
+        if (await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", name) is not { } now)
+            throw new RefusedException($"There is no branch named {branch} any more.");
+        if (tip != null && now != tip)
+            throw new RefusedException($"{branch} has moved since the list was read. Check it, then try again.");
+        if (await CheckedOutAsync(trustedRoot, name, token) is { } elsewhere)
+            throw new RefusedException($"{branch} is checked out in {elsewhere}.");
+        return back with
+        {
+            Problem = await SwitchedAsync(trustedRoot, branch, token, "--no-guess", "--no-overwrite-ignore", branch)
+        };
     }
 
     public async Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token)
     {
         await RequireNothingStoppedAsync(trustedRoot, token);
-        if (await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD") != switched.To)
+        if (await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "HEAD") != "refs/heads/" + switched.To)
             throw new RefusedException("Another branch has been checked out since, so nothing was changed.");
         if (switched.Detached)
             await RunAsync(trustedRoot, [], token, "switch", "--quiet", "--detach", "--no-overwrite-ignore", switched.From);
