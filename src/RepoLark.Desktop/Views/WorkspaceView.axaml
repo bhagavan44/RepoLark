@@ -51,7 +51,7 @@
   <Grid x:Name="Body" IsVisible="False" RowDefinitions="Auto,Auto,*">
     <Border Padding="20,16" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
       <StackPanel Spacing="12">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock x:Name="Project" ToolTip.Tip="{Binding #Project.Text}" FontSize="20" FontWeight="Bold"
                        TextTrimming="CharacterEllipsis" />
@@ -84,6 +84,10 @@
           <Button Grid.Column="4" x:Name="Refresh" Classes="iconButton" Click="Reload"
                   AutomationProperties.Name="Refresh" ToolTip.Tip="Refresh (F5)">
             <local:LineIcon Data="{x:Static local:Icons.Refresh}" />
+          </Button>
+          <Button Grid.Column="5" x:Name="OpenButton" Classes="iconButton" Click="ShowOpenMenu"
+                  AutomationProperties.Name="Open repository" ToolTip.Tip="Open repository in">
+            <local:LineIcon Data="{x:Static local:Icons.Folder}" />
           </Button>
         </Grid>
         <local:ErrorNote x:Name="Problem" />
