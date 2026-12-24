@@ -2361,6 +2361,8 @@ public class WindowTests
         public Exception? ResolveError { get; set; }
         // Set to say where the branch stands against its upstream.
         public RepositoryStatus? Branch { get; set; }
+        // Whether commits move that branch.
+        public bool BranchMoves { get; set; }
 
         public Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Conflicts);
 
@@ -2622,7 +2624,7 @@ public class WindowTests
         {
             Calls++;
             if (Hold != null) await Hold.Task;
-            if (Branch != null) return Branch with { Files = Files ?? [] };
+            if (Branch != null) return Branch with { Files = Files ?? [], Head = BranchMoves ? Head : Branch.Head };
             if (FailStatus) throw Detail == null ? new IOException() : new GitException("Git command failed.", Detail);
             if (Files != null)
                 return new(NoCommits ? $"{Current} · No commits" : Current, "No upstream", Files,

@@ -136,8 +136,10 @@ available yet.
    changed outside RepoLark, it shows the new list and waits for you to commit again.
    **Cancel** in the status bar stops a slow hook.
 
-   **Commit and push** commits, then pushes the branch, or publishes it when it has
-   no upstream. It is off when the push would be refused, such as when the branch
+   **Commit and push** commits, then lists the commits it would push and where, and
+   waits for **Push**. A branch without an upstream is published instead. **Not now**
+   keeps the commit on this computer. If the branch moved meanwhile, nothing is
+   pushed. The button is off when the push would be refused, such as when the branch
    is behind. After a commit, **Undo** in the message at the bottom takes it back
    and stages its changes again. It is not offered once the commit is pushed, or
    for a merge commit. Set **Settings > Git > Titles in repositories without a

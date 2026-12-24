@@ -11,6 +11,8 @@ public partial class WorkspaceView
 {
     // What the bar's button does.
     private Func<Task>? _barAction;
+    // What to do when the user turns down a question.
+    private Action? _barKept;
 
     // Where copies are saved. Without one, a discard asks first and cannot be undone.
     internal IDiscardStore? Discards { get; set; }
@@ -95,16 +97,17 @@ public partial class WorkspaceView
     private void Tell(string text) => ShowBar(text);
 
     // A question before something that cannot wait to be undone. The safe answer has the focus.
-    private void Ask(string text, string action, Func<Task> run)
+    private void Ask(string text, string action, Func<Task> run, string keep = "Keep", Action? kept = null)
     {
         Offer(text, action, run);
+        (BarKeep.Content, _barKept) = (keep, kept);
         (BarKeep.IsVisible, BarDismiss.IsVisible) = (true, false);
         Dispatcher.UIThread.Post(() => BarKeep.Focus(), DispatcherPriority.Background);
     }
 
     private void ShowBar(string text)
     {
-        _barAction = null;
+        (_barAction, _barKept) = (null, null);
         BarText.Text = text;
         BarAction.IsVisible = false;
         (BarKeep.IsVisible, BarDismiss.IsVisible) = (false, true);
@@ -113,7 +116,7 @@ public partial class WorkspaceView
 
     private void HideBar()
     {
-        _barAction = null;
+        (_barAction, _barKept) = (null, null);
         Bar.IsVisible = false;
     }
 
@@ -137,10 +140,19 @@ public partial class WorkspaceView
 
     private void BarClosed(object? sender, RoutedEventArgs e) => HideBar();
 
+    private void BarKept(object? sender, RoutedEventArgs e) => TurnDown();
+
+    private void TurnDown()
+    {
+        var kept = _barKept;
+        HideBar();
+        kept?.Invoke();
+    }
+
     private void BarKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;
-        HideBar();
+        TurnDown();
         e.Handled = true;
     }
 }

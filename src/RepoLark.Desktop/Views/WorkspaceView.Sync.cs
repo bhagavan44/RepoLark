@@ -64,8 +64,17 @@ public partial class WorkspaceView
     private async void SyncNow(object? sender, RoutedEventArgs e) => await SyncAsync();
 
     // Does what the sync button says. Returns whether it worked. The menu of ways to pull opens at the anchor.
-    private async Task<bool> SyncAsync(Control? anchor = null)
+    // A push the user was asked about sends only the branch and commit they were shown.
+    private async Task<bool> SyncAsync(Control? anchor = null, RepositoryStatus? reviewed = null)
     {
+        async Task StillReviewedAsync(Repository repository, CancellationToken token)
+        {
+            if (reviewed == null) return;
+            var now = await Reader!.ReadAsync(repository, token);
+            if (now.Branch != reviewed.Branch || now.Head != reviewed.Head || now.Upstream != reviewed.Upstream)
+                throw new RefusedException("The branch changed since the commit. Nothing was pushed.");
+        }
+
         switch (_step?.Kind)
         {
             case SyncKind.Pull:
@@ -73,12 +82,14 @@ public partial class WorkspaceView
             case SyncKind.Push:
                 return await NetworkAsync("Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
                 {
+                    await StillReviewedAsync(repository, token);
                     await sync.PushAsync(repository, interactive: true, progress, token);
                     return "Pushed";
                 });
             case SyncKind.Publish:
                 return await NetworkAsync("Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
                 {
+                    await StillReviewedAsync(repository, token);
                     await sync.PublishAsync(repository, interactive: true, progress, token);
                     return "Published the branch";
                 });
