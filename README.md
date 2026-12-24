@@ -289,7 +289,13 @@ would also remove newer trust decisions and could restore an old trust list.
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging
-need that version. From the repository root, run
+need that version. A desktop launch also looks in standard installation folders
+and checks that Git has the required commands. Choose a full Git installation
+in Settings if a command is missing. After approval, RepoLark checks Git's
+working tree, Git directory and shared directory against the inspected paths.
+Open a changed repository again to review where it leads.
+
+From the repository root, run
 
 ```sh
 dotnet restore RepoLark.sln
