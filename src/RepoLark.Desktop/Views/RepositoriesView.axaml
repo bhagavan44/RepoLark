@@ -281,7 +281,7 @@
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <MenuItem Header="Remove from RepoLark" Click="ForgetItem"
-                                      ToolTip.Tip="Forget this repository and its trust. The folder stays on disk." />
+                                      ToolTip.Tip="Forget this repository, its trust and saved commit draft. The folder stays on disk." />
                           </MenuFlyout>
                         </Button.Flyout>
                       </Button>

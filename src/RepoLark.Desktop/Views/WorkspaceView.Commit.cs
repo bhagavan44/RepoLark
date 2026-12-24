@@ -14,6 +14,8 @@ public partial class WorkspaceView
         if (push ? !model.CanCommitAndPush : !model.CanCommit) return;
         var open = LocalView.Open;
         var message = model.Message;
+        var binding = _draft;
+        var submitted = binding?.Revision;
         var draft = new Draft(model.Summary, model.Description, model.CommitType);
         var files = model.StagedCount == 1 ? "1 file" : $"{model.StagedCount:N0} files";
         var shown = _status;
@@ -37,7 +39,8 @@ public partial class WorkspaceView
                 before = current.Head ?? "";
                 undo = await Writer!.CommitAsync(repository, message, operation.Token);
                 committed = true;
-                model.ClearDraft();
+                if (binding != null) await binding.SubmittedAsync(submitted);
+                else if (draft == new Draft(model.Summary, model.Description, model.CommitType)) model.ClearDraft();
             }
         }
         catch (OperationCanceledException)
@@ -53,10 +56,12 @@ public partial class WorkspaceView
         // A commit canceled or failed late can still have been made.
         var after = _status?.Head;
         var moved = before != null && after != null && after != before;
-        if (moved && !committed)
+        if (!committed && before != null && (moved || after == null && before.Length != 0))
         {
-            committed = true;
-            model.ClearDraft();
+            // HEAD may have moved in a different process. Never push an unconfirmed commit.
+            LocalView.CommitProblem.Text = "Commit outcome unknown. Check history before trying again. Your message is kept.";
+            Reopen(open);
+            return;
         }
 
         if (committed)
