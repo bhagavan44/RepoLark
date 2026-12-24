@@ -92,6 +92,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
                 await slots.WaitAsync(token);
                 try
                 {
+                    using var lease = await state.Operations.WriteAsync(row.Item, () => state.IsTrusted(row.Item), token, token);
                     row.Working("Fetching");
                     var result = await sync.FetchAsync(row.Item.Repository, prune, interactive, Progress(row, "Fetching"), token);
                     (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, DateTimeOffset.Now);
@@ -134,8 +135,20 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         {
             if (current < Rows.Count && Step(line) is { } step) Rows[current].Working($"Pulling, {step}");
         }));
-        await BulkPull.RunAsync(sync, items.Select(item => item.Repository).ToArray(), state.Settings.PruneOnFetch,
-            done, fetching, token);
+        foreach (var item in items)
+        {
+            if (token.IsCancellationRequested) break;
+            try
+            {
+                using var lease = await state.Operations.WriteAsync(item, () => state.IsTrusted(item), token, token);
+                await BulkPull.RunAsync(sync, [item.Repository], state.Settings.PruneOnFetch, done, fetching, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+            catch (Exception ex) when (IsFailure(ex))
+            {
+                Fail(Rows[current++], ex);
+            }
+        }
         foreach (var row in Rows.Skip(current)) row.Skip("Not pulled");
         var pulled = Rows.Count(row => row.IsDone);
         var skipped = Rows.Count(row => row.IsSkipped || row.IsFailed);

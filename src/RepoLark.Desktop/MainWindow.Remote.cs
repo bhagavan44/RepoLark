@@ -83,9 +83,12 @@ public partial class MainWindow
     // Shows what arrived, on the home table and in any open tab.
     private void AfterRemoteWork(IReadOnlyList<RepositoryItem> items)
     {
-        RefreshRepositories(items);
+        var shared = items.Select(item => item.Target?.CommonDirectory).OfType<string>().ToHashSet();
+        var affected = _state.Repositories.Where(item => items.Contains(item)
+            || item.Target is { } target && shared.Contains(target.CommonDirectory)).ToArray();
+        RefreshRepositories(affected);
         if (ReleaseFlow.IsVisible) LoadReleases();
         foreach (var (tab, view) in _views)
-            if (items.Contains(tab.Item)) view.Workspace.Reload();
+            if (affected.Contains(tab.Item)) view.Workspace.Changed(null);
     }
 }

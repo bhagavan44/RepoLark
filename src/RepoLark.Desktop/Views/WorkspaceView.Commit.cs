@@ -29,8 +29,11 @@ public partial class WorkspaceView
         string? before = null;
         try
         {
+            using var lease = await EnterWriteAsync(operation.Token);
             // Commit only what is on screen. Another program can change the index at any time.
-            var current = await Reader!.ReadAsync(repository, operation.Token);
+            RepositoryStatus current;
+            using (await EnterReadAsync(operation.Token))
+                current = await Reader!.ReadAsync(repository, operation.Token);
             stale = !shown!.SameStagedAs(current);
             if (!stale)
             {
@@ -53,10 +56,12 @@ public partial class WorkspaceView
         // A commit canceled or failed late can still have been made.
         var after = _status?.Head;
         var moved = before != null && after != null && after != before;
-        if (moved && !committed)
+        if (!committed && before != null && (moved || after == null && before.Length != 0))
         {
-            committed = true;
-            model.ClearDraft();
+            // HEAD may have moved in a different process. Never push an unconfirmed commit.
+            LocalView.CommitProblem.Text = "Commit outcome unknown. Check history before trying again. Your message is kept.";
+            Reopen(open);
+            return;
         }
 
         if (committed)

@@ -744,7 +744,8 @@ public class WindowTests
             await Press(view.CheckAll);
             Assert.StartsWith("Cannot stage", view.CommitProblem.Text);
             Assert.Contains("index.lock", view.CommitProblem.Detail);
-            Assert.Equal(calls + 1, reader.Calls);
+            // Check the index at admission, then refresh after Git reports the lock.
+            Assert.Equal(calls + 2, reader.Calls);
             Assert.True(view.CheckAll.IsEnabled);
             reader.WriteError = null;
             await workspace.LoadAsync(workspace.Repository!);
@@ -2253,6 +2254,7 @@ public class WindowTests
         public Exception? WriteError { get; set; }
         // Holds a write open until the test cancels it.
         public bool DelayWrite { get; set; }
+        public bool CancelAfterCommit { get; set; }
 
         private async Task WriteAsync(string name, CancellationToken token)
         {
@@ -2469,6 +2471,7 @@ public class WindowTests
             var before = Head;
             Files = Files!.Where(f => f.Unstaged || f.Untracked).Select(f => f with { Code = f.Untracked ? "??" : $".{f.Code[1]}" }).ToArray();
             Head = "11111111";
+            if (CancelAfterCommit) throw new OperationCanceledException();
             return NoUndo ? null : new("refs/heads/main", before, Head);
         }
 

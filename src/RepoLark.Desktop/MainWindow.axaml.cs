@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         _discards = discards;
         _state = new(store, settings, workflows);
         _shell = new(_state);
+        _state.Operations.Visible = item => Sidebar.List.ContainerFromItem(item) != null;
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;
         WireTitleBar();
@@ -172,6 +173,16 @@ public partial class MainWindow : Window
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
         view.Workspace.Item = tab.Item;
+        view.Workspace.State = _state;
+        view.Workspace.WriteFinished = () =>
+        {
+            var item = tab.Item;
+            var affected = _state.Repositories.Where(other => other == item || item.Target != null &&
+                other.Target?.CommonDirectory == item.Target.CommonDirectory).ToArray();
+            foreach (var (other, open) in _views.ToArray())
+                if (open != view && affected.Contains(other.Item)) open.Workspace.Changed(null);
+            RefreshRepositories(affected);
+        };
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.AssignedTo = () => _state.WorkflowOf(tab.Item);

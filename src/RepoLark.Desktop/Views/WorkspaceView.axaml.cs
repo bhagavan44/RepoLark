@@ -17,6 +17,20 @@ public partial class WorkspaceView : UserControl
     private readonly RefsViewModel _refs = new();
     private CancellationTokenSource? _operation;
     private bool _writing;
+    private long _revision;
+    internal AppState? State { get; set; }
+    internal Action? WriteFinished { get; set; }
+
+    private async Task<IDisposable?> EnterWriteAsync(CancellationToken token)
+    {
+        if (State == null || Item == null) return null;
+        var state = State;
+        var item = Item;
+        return await state.Operations.WriteAsync(item, () => state.IsTrusted(item), _lifetime.Token, token);
+    }
+
+    private async Task<IDisposable?> EnterReadAsync(CancellationToken token) =>
+        State == null ? null : await State.Operations.ReadAsync(Item, token);
     // Completes when the latest read does.
     private Task _reading = Task.CompletedTask;
     private HistoryViewModel? _history;
@@ -197,6 +211,7 @@ public partial class WorkspaceView : UserControl
         if (_operation != null || Reader == null) return;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
+        var revision = ++_revision;
         var finished = new TaskCompletionSource();
         _reading = finished.Task;
         _requested = repository;
@@ -219,6 +234,7 @@ public partial class WorkspaceView : UserControl
         Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
         try
         {
+            using var slot = await EnterReadAsync(operation.Token);
             if (change != null)
             {
                 LocalView.BeginDiff(change);
@@ -294,6 +310,7 @@ public partial class WorkspaceView : UserControl
                 await history.LoadAsync(Reader, repository, operation.Token);
             }
             operation.Token.ThrowIfCancellationRequested();
+            if (revision != _revision) return;
             _history = history;
             _readAt = began;
             HistoryView.SetModel(history);
@@ -424,6 +441,7 @@ public partial class WorkspaceView : UserControl
     {
         var operation = new CancellationTokenSource();
         _operation = operation;
+        _revision++;
         _writing = true;
         SetBusy(true);
         LocalView.Model.Busy = true;
@@ -436,6 +454,7 @@ public partial class WorkspaceView : UserControl
     {
         _operation = null;
         _writing = false;
+        WriteFinished?.Invoke();
         SetBusy(false);
         if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
     }
@@ -482,6 +501,14 @@ public partial class WorkspaceView : UserControl
         RepositoryStatus? status = null;
         try
         {
+            using var lease = await EnterWriteAsync(operation.Token);
+            if (lease != null && _status is { } expected)
+            {
+                using var slot = await EnterReadAsync(operation.Token);
+                var current = await Reader!.ReadAsync(repository, operation.Token);
+                if (!expected.SameStagedAs(current))
+                    throw new RepositoryRefusedException("The branch or index changed. Review the refreshed files first.");
+            }
             await write(operation.Token);
             done = true;
         }
@@ -495,6 +522,7 @@ public partial class WorkspaceView : UserControl
 
         try
         {
+            using var slot = await EnterReadAsync(_lifetime.Token);
             status = await Reader!.ReadAsync(repository, _lifetime.Token);
             Report(_lastRefresh);
         }
@@ -519,7 +547,9 @@ public partial class WorkspaceView : UserControl
         if (failure != null)
             ShowProblem(note ?? LocalView.CommitProblem, failure is StaleDiffException
                 ? $"The file changed since its diff was read. {nothing}"
-                : failure is RefusedException ? failure.Message : failed, failure);
+                : failure is RefusedException or RepositoryRefusedException ? failure.Message : failed, failure);
+        if (!done && failure == null)
+            Report("Canceled. Check the repository before trying again. The operation may have taken effect.");
         Reopen(open);
         return done;
     }
