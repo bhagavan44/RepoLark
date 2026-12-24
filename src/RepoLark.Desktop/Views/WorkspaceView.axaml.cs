@@ -67,6 +67,7 @@ public partial class WorkspaceView : UserControl
         {
             if (Repository != null) await LoadAsync(Repository, selected: commit);
         };
+        WireSearch();
         HistoryView.MoreRequested += async () => await LoadAsync(Repository!, historyOnly: true);
         LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
@@ -141,6 +142,7 @@ public partial class WorkspaceView : UserControl
     internal void ShowCommit(HistoryRow row)
     {
         if (IsBusy || _history == null) return;
+        HistoryView.CloseLists();
         _history.ClearCommand.Execute(null); // A search or filter could hide the row.
         Show(View.History);
         HistoryView.History.ScrollIntoView(row);
@@ -400,7 +402,7 @@ public partial class WorkspaceView : UserControl
             if (failed && next == null)
             {
                 details.Hide();
-                HistoryView.History.SelectedIndex = -1;
+                HistoryView.Deselect();
             }
             SetBusy(false);
             finished.SetResult();
