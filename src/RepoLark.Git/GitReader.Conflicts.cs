@@ -14,24 +14,15 @@ public sealed partial class GitReader
         Task.Run(async () =>
         {
             var root = ValidateRoot(trustedRoot);
-            string[] names = ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"];
-            var paths = Encoding.UTF8.GetString(await RunAsync(root, token,
-                    ["rev-parse", .. names.SelectMany(name => new[] { "--git-path", name })]))
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => Path.GetFullPath(line.TrimEnd('\r'), root)).ToArray();
-            var found = names.Zip(paths).ToDictionary(pair => pair.First, pair => pair.Second);
-            // A rebase that replays a merge has a MERGE_HEAD too, so the rebase is looked for first.
-            var operation = Directory.Exists(found["rebase-merge"]) ? GitOperation.Rebase
-                : Directory.Exists(found["rebase-apply"])
-                    ? File.Exists(Path.Combine(found["rebase-apply"], "applying")) ? GitOperation.Other : GitOperation.Rebase
-                : File.Exists(found["MERGE_HEAD"]) ? GitOperation.Merge
-                : File.Exists(found["CHERRY_PICK_HEAD"]) ? GitOperation.CherryPick
-                : File.Exists(found["REVERT_HEAD"]) ? GitOperation.Revert : GitOperation.None;
-
+            var (operation, found) = await OperationAsync(root, token);
             var unmerged = await StagesAsync(root, token, "-u");
             if (operation == GitOperation.None && unmerged.Count == 0) return null;
-            // Git remembers what a resolved file was, until the next commit.
-            var resolved = (await StagesAsync(root, token, "--resolve-undo")).Where(pair => !unmerged.ContainsKey(pair.Key));
+            // With only the list of commits left, what Git remembers as resolved is already committed.
+            var queued = operation == GitOperation.CherryPick && !File.Exists(found["CHERRY_PICK_HEAD"])
+                || operation == GitOperation.Revert && !File.Exists(found["REVERT_HEAD"]);
+            // Git remembers what a resolved file was, also after it is committed.
+            var resolved = (queued ? [] : await StagesAsync(root, token, "--resolve-undo"))
+                .Where(pair => !unmerged.ContainsKey(pair.Key));
             var (mine, theirs) = operation == GitOperation.Rebase ? (3, 2) : (2, 3);
             var files = unmerged.Select(pair => (pair.Key, pair.Value, Resolved: false))
                 .Concat(resolved.Select(pair => (pair.Key, pair.Value, Resolved: true)))
@@ -42,6 +33,37 @@ public sealed partial class GitReader
             var (other, step, steps) = await OtherSideAsync(root, operation, found, token);
             return new ConflictState(operation, other, files) { Step = step, Steps = steps };
         }, token);
+
+    // What is stopped part way, from this worktree's own Git directory, and where Git keeps the record of it.
+    internal async Task<(GitOperation Operation, Dictionary<string, string> Paths)> OperationAsync(string root,
+        CancellationToken token)
+    {
+        string[] names = ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "sequencer/todo"];
+        var paths = Encoding.UTF8.GetString(await RunAsync(root, token,
+                ["rev-parse", .. names.SelectMany(name => new[] { "--git-path", name })]))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => Path.GetFullPath(line.TrimEnd('\r'), root)).ToArray();
+        var found = names.Zip(paths).ToDictionary(pair => pair.First, pair => pair.Second);
+        // A rebase that replays a merge has a MERGE_HEAD too, so the rebase is looked for first.
+        var operation = Directory.Exists(found["rebase-merge"]) ? GitOperation.Rebase
+            : Directory.Exists(found["rebase-apply"])
+                ? File.Exists(Path.Combine(found["rebase-apply"], "applying")) ? GitOperation.Other
+                    : File.Exists(Path.Combine(found["rebase-apply"], "rebasing")) ? GitOperation.Rebase : GitOperation.Unknown
+            : File.Exists(found["MERGE_HEAD"]) ? GitOperation.Merge
+            : File.Exists(found["CHERRY_PICK_HEAD"]) ? GitOperation.CherryPick
+            : File.Exists(found["REVERT_HEAD"]) ? GitOperation.Revert
+            : Queued(found["sequencer/todo"]);
+        return (operation, found);
+    }
+
+    // A commit made by hand in the middle of several leaves only the list of what is still to do.
+    private static GitOperation Queued(string todo) => !File.Exists(todo) ? GitOperation.None
+        : File.ReadLines(todo).FirstOrDefault(line => line.Length > 0 && line[0] != '#')?.Split(' ')[0] switch
+        {
+            "pick" or "p" => GitOperation.CherryPick,
+            "revert" => GitOperation.Revert,
+            _ => GitOperation.Unknown
+        };
 
     private static ConflictFile Describe(string root, string path, bool resolved, bool mineDeleted, bool theirsDeleted)
     {
@@ -93,7 +115,8 @@ public sealed partial class GitReader
                     merge ? done + Commands(Path.Combine(folder, "git-rebase-todo")) : Number(Path.Combine(folder, "last")));
             case GitOperation.CherryPick or GitOperation.Revert:
                 var id = Line(found[operation == GitOperation.Revert ? "REVERT_HEAD" : "CHERRY_PICK_HEAD"]);
-                return (id is { Length: > 8 } ? id[..8] : "a commit", null, null);
+                // Without that file, only the list of commits still to do is left.
+                return (id is { Length: > 8 } ? id[..8] : "the remaining commits", null, null);
             default:
                 return ("the other side", null, null);
         }

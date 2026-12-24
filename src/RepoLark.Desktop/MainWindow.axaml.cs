@@ -93,6 +93,10 @@ public partial class MainWindow : Window
         // Tunnel, so Ctrl+Tab arrives before focus navigation uses it.
         AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         Opened += DetectGit;
+        Activated += (_, _) =>
+        {
+            foreach (var view in _views.Values) view.Workspace.Refocused();
+        };
         Closed += (_, _) =>
         {
             _lifetime.Cancel();

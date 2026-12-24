@@ -9,6 +9,7 @@ public sealed partial class GitWriter
     public async Task<CommitUndo?> CommitAsync(Repository trustedRoot, string message, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        await RequireNothingStoppedAsync(trustedRoot, token, commit: true);
         var branch = await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "HEAD");
         var before = await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "HEAD");
         await RunAsync(trustedRoot, Encoding.UTF8.GetBytes(message), token, "commit", "--quiet", "--file=-");
@@ -31,6 +32,7 @@ public sealed partial class GitWriter
     // Moves the branch back and leaves the index and the files alone, so what was committed is staged again.
     public async Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token)
     {
+        await RequireNothingStoppedAsync(trustedRoot, token);
         await StillUndoableAsync(trustedRoot, undo, token);
         // Git moves the ref only if it still points at the commit.
         await RunAsync(trustedRoot, [], token, undo switch

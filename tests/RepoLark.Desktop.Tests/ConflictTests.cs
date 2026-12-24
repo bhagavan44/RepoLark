@@ -157,6 +157,62 @@ public class ConflictTests
     }
 
     [AvaloniaFact]
+    public async Task AMergeStartedElsewhereStopsTheCommitAndKeepsTheMessage()
+    {
+        var reader = new WindowTests.Reader { Files = [new("notes.txt", "M.")] };
+        var (window, _, workspace, _) = await Open(ThemePreference.Light, reader);
+        try
+        {
+            var changes = workspace.LocalView;
+            changes.Model.Summary = "My own change";
+            reader.Conflicts = new(GitOperation.Merge, "dev", []);
+
+            await Click(window, workspace, changes.CommitButton);
+            await WindowTests.WaitFor(() => changes.Conflicts.IsEffectivelyVisible && !workspace.IsBusy);
+            Assert.Empty(reader.Writes);
+            Assert.Equal("Finish or abort the merge first. Your message is kept.", changes.Conflicts.Problem.Text);
+            Assert.Equal("Finish or abort the merge first.", ToolTip.GetTip(workspace.SyncButton));
+
+            // Aborted in a terminal. Coming back to the window is enough to see it.
+            reader.Conflicts = null;
+            workspace.Refocused();
+            await WindowTests.WaitFor(() => changes.CommitButton.IsEffectivelyVisible && !workspace.IsBusy);
+            Assert.Equal("My own change", changes.Model.Summary);
+            Assert.True(changes.Model.CanCommit);
+            Assert.Empty(reader.Resolutions);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(GitOperation.Other, "Applying patches", "git am --abort")]
+    [InlineData(GitOperation.Unknown, "Git is part way through something", "git status")]
+    public async Task WorkThatCannotBeFinishedHereSaysWhatToRun(GitOperation operation, string title, string command)
+    {
+        var reader = new WindowTests.Reader { Files = [] };
+        var (window, _, workspace, _) = await Open(ThemePreference.Light, reader);
+        try
+        {
+            reader.Conflicts = new(operation, "the other side", []);
+            workspace.Refocused();
+            var view = workspace.LocalView.Conflicts;
+            await WindowTests.WaitFor(() => view.IsEffectivelyVisible && !workspace.IsBusy);
+            Assert.Equal(title, view.Title.Text);
+            Assert.Contains(command, view.Hint.Text);
+            Assert.False(view.Finish.IsVisible);
+            Assert.False(view.Abort.IsVisible);
+            Assert.False(workspace.SyncButton.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task APullThatConflictsStopsBeforeThePush()
     {
         var reader = new WindowTests.Reader

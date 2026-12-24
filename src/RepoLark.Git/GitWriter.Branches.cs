@@ -8,6 +8,7 @@ public sealed partial class GitWriter
     // Uncommitted changes come along. Git refuses, changing nothing, when the switch would write over them.
     public async Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token)
     {
+        await RequireNothingStoppedAsync(trustedRoot, token);
         var current = await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD");
         var from = current ?? await LineAsync(trustedRoot, token, "rev-parse", "--verify", "HEAD")
             ?? throw new RefusedException("There is no commit to come back to.");
@@ -17,6 +18,7 @@ public sealed partial class GitWriter
 
     public async Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token)
     {
+        await RequireNothingStoppedAsync(trustedRoot, token);
         if (await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD") != switched.To)
             throw new RefusedException("Another branch has been checked out since, so nothing was changed.");
         if (switched.Detached)
@@ -29,6 +31,7 @@ public sealed partial class GitWriter
         // Git reads a name that starts with "-" as an option.
         if (!WorkflowRules.IsBranchName(name) || BranchPattern.IsPattern(name))
             throw new RefusedException($"Git does not allow a branch named {name}.");
+        await RequireNothingStoppedAsync(trustedRoot, token);
         var from = await LineAsync(trustedRoot, token, "symbolic-ref", "--quiet", "--short", "HEAD")
             ?? throw new RefusedException("No branch is checked out.");
         var tip = await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "HEAD");

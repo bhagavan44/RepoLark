@@ -34,8 +34,15 @@ public partial class WorkspaceView
             using var lease = await EnterWriteAsync(operation.Token);
             // Commit only what is on screen. Another program can change the index at any time.
             RepositoryStatus current;
+            ConflictState? stopped;
             using (await EnterReadAsync(operation.Token))
+            {
                 current = await Reader!.ReadAsync(repository, operation.Token);
+                stopped = await Reader.ConflictsAsync(repository, operation.Token);
+            }
+            // The commit box shows only while nothing is stopped part way, so anything found now started since.
+            if (stopped != null)
+                throw new InterruptedException(OperationRules.Blocked(stopped.Operation, stopped.Unresolved > 0)!);
             stale = !shown!.SameStagedAs(current);
             if (!stale)
             {
@@ -84,6 +91,11 @@ public partial class WorkspaceView
         }
         else if (stale)
             LocalView.CommitProblem.Text = "The staged files changed outside RepoLark. Review them, then commit again.";
+        else if (failure is InterruptedException)
+        {
+            Show(View.Changes);
+            ShowProblem(InterruptedNote(null), $"{failure.Message} Your message is kept.", failure);
+        }
         else if (failure != null) ShowCommitProblem("Cannot commit. Your message is kept.", failure);
         else Report($"Commit canceled. {_lastRefresh}");
         if (!committed) Reopen(open);

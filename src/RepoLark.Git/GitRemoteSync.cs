@@ -329,7 +329,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=no")).Output, token);
         var markers = await LinesAsync(root, token, 0, "rev-parse",
             "--git-path", "MERGE_HEAD", "--git-path", "CHERRY_PICK_HEAD", "--git-path", "REVERT_HEAD",
-            "--git-path", "rebase-merge", "--git-path", "rebase-apply");
+            "--git-path", "rebase-merge", "--git-path", "rebase-apply", "--git-path", "sequencer/todo");
         var upstream = merge == null ? null
             : (await LinesAsync(root, token, 1, "rev-parse", "--verify", "--quiet", "@{upstream}^{commit}")).FirstOrDefault();
         var counts = upstream == null || status.Head == null ? ["0", "0"]

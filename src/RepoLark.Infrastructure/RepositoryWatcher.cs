@@ -12,7 +12,7 @@ public sealed class RepositoryWatcher : IDisposable
     private static readonly string[] GitState =
     [
         "HEAD", "index", "packed-refs", "refs/", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "FETCH_HEAD",
-        "rebase-merge", "rebase-apply"
+        "rebase-merge", "rebase-apply", "sequencer"
     ];
 
     private readonly FileSystemWatcher _files;

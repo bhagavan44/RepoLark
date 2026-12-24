@@ -63,13 +63,16 @@ public sealed partial class GitWriter
         string[] quiet = ["-c", "core.editor=true"];
         var committed = await CommitAsPickedAsync(trustedRoot, state.Operation, token);
         if (committed && state.Operation == GitOperation.CherryPick && !await QueuedAsync(trustedRoot, token)) return true;
+        // After a commit made by hand there is nothing stopped to skip, only the rest of the list to apply.
+        var stopped = await LineAsync(trustedRoot, token, "rev-parse", "--quiet", "--verify", "CHERRY_PICK_HEAD") != null;
         string[] command = state.Operation switch
         {
             // Without stripping, Git's list of conflicts would stay in the message.
             GitOperation.Merge => ["commit", "--no-edit", "--cleanup=strip"],
             GitOperation.Rebase => [.. quiet, "rebase", "--continue"],
             // A change that resolved to nothing has to be skipped, not committed.
-            GitOperation.CherryPick => [.. quiet, "cherry-pick", committed || await StagedAsync(trustedRoot, token) ? "--continue" : "--skip"],
+            GitOperation.CherryPick => [.. quiet, "cherry-pick",
+                !stopped || committed || await StagedAsync(trustedRoot, token) ? "--continue" : "--skip"],
             // Like a revert started here, the result is left staged to be reviewed and committed.
             GitOperation.Revert => await QueuedAsync(trustedRoot, token)
                 ? [.. quiet, "revert", "--continue"] : ["revert", "--quit"],
@@ -128,6 +131,18 @@ public sealed partial class GitWriter
         };
         // Stopping an abort part way would leave the working tree half restored.
         await RunAsync(trustedRoot, [], CancellationToken.None, command, "--abort");
+    }
+
+    // Checked right before a commit or checkout, as another program can stop part way at any time. A checkout
+    // would silently drop a cherry-pick or revert, and a commit would conclude a merge.
+    private async Task RequireNothingStoppedAsync(Repository repository, CancellationToken token, bool commit = false)
+    {
+        var reader = new GitReader(Executable);
+        var root = Root(repository);
+        var (operation, _) = await reader.OperationAsync(root, token);
+        var unmerged = (await reader.StagesAsync(root, token, "-u")).Count > 0;
+        var reason = commit ? OperationRules.BlocksCommit(operation, unmerged) : OperationRules.Blocked(operation, unmerged);
+        if (reason != null) throw new InterruptedException(reason);
     }
 
     private async Task<ConflictState> StateAsync(Repository repository, CancellationToken token) =>

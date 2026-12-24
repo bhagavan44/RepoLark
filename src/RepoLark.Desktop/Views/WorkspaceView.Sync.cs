@@ -14,7 +14,7 @@ public partial class WorkspaceView
     private SyncStep? _step;
     // Changes seen while the view could not take them. All is set when it is not known which.
     private readonly HashSet<string> _changed = new(StringComparer.Ordinal);
-    private bool _stale, _allChanged, _refreshing;
+    private bool _stale, _allChanged, _refreshing, _recheck;
     // When the last full read began.
     private DateTime _readAt;
 
@@ -42,8 +42,8 @@ public partial class WorkspaceView
     private void ShowSync(RepositoryStatus status)
     {
         var detached = _currentBranch == null && status.Head != null;
-        _step = LocalView.Conflicts.State is { Operation: not GitOperation.None }
-            ? new("Finish first", SyncKind.None, "Finish or abort what is under way first.")
+        _step = LocalView.Conflicts.State is { Operation: not GitOperation.None } stopped
+            ? new("Finish first", SyncKind.None, OperationRules.Blocked(stopped.Operation, stopped.Unresolved > 0)!)
             : SyncStep.For(status, detached);
         LocalView.Model.Push = Sync() == null ? default : SyncStep.AfterCommit(status, detached);
         SyncText.Text = _step.Label;
@@ -222,6 +222,15 @@ public partial class WorkspaceView
         }
     }
 
+    // The window came back to the front. A terminal can have started or finished something meanwhile, and in a
+    // linked worktree the record of it is outside the folder that is watched.
+    internal void Refocused()
+    {
+        if (Repository == null) return;
+        _recheck = true;
+        Changed([]);
+    }
+
     internal void Changed(IReadOnlyCollection<string>? paths)
     {
         if (_lifetime.IsCancellationRequested) return;
@@ -244,8 +253,9 @@ public partial class WorkspaceView
         _refreshing = true;
         var paths = _changed.ToHashSet();
         var all = _allChanged;
+        var recheck = _recheck;
         _changed.Clear();
-        _stale = _allChanged = false;
+        _stale = _allChanged = _recheck = false;
         try
         {
             var repository = Repository;
@@ -255,7 +265,7 @@ public partial class WorkspaceView
             // Something the user started meanwhile reads the repository itself.
             if (revision != _revision || _operation != null || _status is not { } shown)
             {
-                _stale = true;
+                (_stale, _recheck) = (true, _recheck || recheck);
                 return;
             }
             var open = LocalView.Open;
@@ -264,15 +274,15 @@ public partial class WorkspaceView
             var refs = paths.Any(path => (path.StartsWith(".git/refs/", StringComparison.Ordinal) || path == ".git/packed-refs")
                 && !ReadSince(Path.Combine(repository.RootPath, path)));
             // Something stopped or finished outside RepoLark changes what has to be shown.
-            var operation = paths.Any(path => path.StartsWith(".git/MERGE_HEAD", StringComparison.Ordinal)
+            var operation = (recheck || paths.Any(path => path.StartsWith(".git/MERGE_HEAD", StringComparison.Ordinal)
                 || path.StartsWith(".git/rebase-", StringComparison.Ordinal) || path.StartsWith(".git/CHERRY_PICK_HEAD", StringComparison.Ordinal)
-                || path.StartsWith(".git/REVERT_HEAD", StringComparison.Ordinal))
+                || path.StartsWith(".git/REVERT_HEAD", StringComparison.Ordinal) || path.StartsWith(".git/sequencer", StringComparison.Ordinal)))
                 && !(await Reader.ConflictsAsync(repository, _lifetime.Token) is var now && Equals(now, LocalView.Conflicts.State));
             var conflicted = (LocalView.Conflicts.State != null || status.Files.Any(f => f.Conflict))
                 && !Equals(await Reader.ConflictsAsync(repository, _lifetime.Token), LocalView.Conflicts.State);
             if (revision != _revision || _operation != null)
             {
-                _stale = true;
+                (_stale, _recheck) = (true, _recheck || recheck);
                 return;
             }
             if (all || refs || operation || conflicted || status.Head != shown.Head || status.Branch != shown.Branch || status.Upstream != shown.Upstream

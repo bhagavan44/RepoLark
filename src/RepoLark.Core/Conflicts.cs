@@ -1,8 +1,33 @@
 namespace RepoLark.Core;
 
 // What Git has stopped in the middle of. None with conflicted files is a stash that did not apply cleanly.
-// Other is something RepoLark does not finish, such as applying patches.
-public enum GitOperation { None, Merge, Rebase, CherryPick, Revert, Other }
+// Other is something RepoLark does not finish, such as applying patches. Unknown is Git's own record that
+// something is part way through, without saying clearly what.
+public enum GitOperation { None, Merge, Rebase, CherryPick, Revert, Other, Unknown }
+
+// What has to wait while Git is stopped part way.
+public static class OperationRules
+{
+    // Why a commit cannot be made yet, or null when it can. A merge with every file resolved is finished by
+    // committing it, as in Git itself.
+    public static string? BlocksCommit(GitOperation operation, bool unmerged) =>
+        operation == GitOperation.Merge && !unmerged ? null : Blocked(operation, unmerged);
+
+    // Why a checkout or pull cannot happen yet, or null when it can. Unmerged means a file still has a conflict.
+    public static string? Blocked(GitOperation operation, bool unmerged) => operation switch
+    {
+        GitOperation.Merge => "Finish or abort the merge first.",
+        GitOperation.Rebase => "Finish or abort the rebase first.",
+        GitOperation.CherryPick => "Finish or abort the cherry-pick first.",
+        GitOperation.Revert => "Finish or abort the revert first.",
+        GitOperation.Other => "Finish or abort applying the patches first.",
+        GitOperation.Unknown => "Git is part way through something. Run git status in a terminal first.",
+        _ => unmerged ? "Resolve the conflicts first." : null
+    };
+}
+
+// Git was found stopped part way just before a write, so nothing was changed.
+public sealed class InterruptedException(string reason) : RefusedException(reason);
 
 // Mine is the branch the user is on, or during a rebase their own commit. Theirs is the other one.
 public enum ConflictSide { Mine, Theirs }
