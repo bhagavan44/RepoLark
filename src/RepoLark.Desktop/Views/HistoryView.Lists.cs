@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -12,10 +13,14 @@ internal interface ICommitList
     event Action? BackRequested;
     HistoryRow? Selected { get; }
     bool CanGoBack { set; }
+    // What the way back to this list says.
+    string BackText => "← Results";
     void Deselect();
     void FocusList();
     // The repository was read again, and HEAD is here now.
     void NoteHead(string? head);
+    // The user went to another view or tab, or came back.
+    void NoteShown(bool shown) { }
     // The list is gone for good, so anything it reads can stop.
     void Close();
 }
@@ -28,6 +33,8 @@ public partial class HistoryView
     private readonly HistorySearchForm _search = new();
 
     internal ICommitList? Top => _lists.Count == 0 ? null : _lists.Peek().List;
+
+    internal string BackText => Top?.BackText ?? "← History";
 
     private HistoryRow? SelectedRow => Top != null ? Top.Selected : History.SelectedItem as HistoryRow;
 
@@ -106,6 +113,18 @@ public partial class HistoryView
     private void NoteHead(string? head)
     {
         foreach (var (list, _) in _lists) list.NoteHead(head);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty) NoteShown();
+    }
+
+    // This view was shown or hidden, or the tab it is in.
+    internal void NoteShown()
+    {
+        foreach (var (list, _) in _lists) list.NoteShown(IsEffectivelyVisible);
     }
 
     private void WireSearch()

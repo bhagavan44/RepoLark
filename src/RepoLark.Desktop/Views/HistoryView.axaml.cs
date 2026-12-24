@@ -23,7 +23,7 @@ public partial class HistoryView : UserControl
         var reading = Details.IsVisible && Details.CommitDiff.IsVisible;
         Browser.IsVisible = !reading;
         Back.IsVisible = reading;
-        Back.Content = Top == null ? "← History" : "← Results";
+        Back.Content = BackText;
         Grid.SetColumn(DetailPane, reading ? 0 : 1);
         Grid.SetColumnSpan(DetailPane, reading ? 2 : 1);
         DetailPane.BorderThickness = new(reading ? 0 : 1, 0, 0, 0);
