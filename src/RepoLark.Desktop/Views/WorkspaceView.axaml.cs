@@ -227,6 +227,8 @@ public partial class WorkspaceView : UserControl
         FileChange? file = null, ChangeEntry? change = null)
     {
         if (_operation != null || Reader == null) return;
+        // A commit asked for from elsewhere would stay hidden under the list on top.
+        if (selected != null && HistoryView.Top is { } list && !Equals(list.Selected?.Commit, selected)) HistoryView.CloseLists();
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
         var revision = ++_revision;
@@ -406,7 +408,11 @@ public partial class WorkspaceView : UserControl
             }
             SetBusy(false);
             finished.SetResult();
-            if (next != null) Dispatcher.UIThread.Post(async () => await LoadAsync(repository, selected: next));
+            if (next != null) Dispatcher.UIThread.Post(async () =>
+            {
+                // It can move on once more before this runs.
+                if (Equals(HistoryView.Unread, next)) await LoadAsync(repository, selected: next);
+            });
             if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
         }
     }

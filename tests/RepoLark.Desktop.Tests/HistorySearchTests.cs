@@ -69,6 +69,34 @@ public class HistorySearchTests
 
     private static ScrollViewer Scroller(ListBox list) => list.GetVisualDescendants().OfType<ScrollViewer>().First();
 
+    [AvaloniaFact]
+    public async Task ACommitOpenedFromElsewhereIsNotHiddenByTheResults()
+    {
+        var (window, workspace, _, _) = await OpenAsync();
+        try
+        {
+            await ShowHistory(window, workspace);
+            var history = workspace.HistoryView;
+            history.HistoryFilter.Text = "layout";
+            history.HistoryFilter.Focus();
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            var results = await Found(workspace);
+            results.Results.SelectedIndex = 3;
+            await WindowTests.WaitFor(() => !workspace.IsBusy && history.Details.IsVisible);
+            Assert.Same(results, history.Top);
+
+            var other = Match(900).Commit;
+            await workspace.LoadAsync(workspace.Repository!, selected: other);
+            Assert.Null(history.Top);
+            Assert.True(history.Details.IsVisible);
+            Assert.Equal(other, history.Details.DataContext);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
     [InlineData(ThemePreference.Dark)]
