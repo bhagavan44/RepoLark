@@ -459,9 +459,9 @@ public partial class WorkspaceView : UserControl
     }
 
     // A write is not tied to the tab's lifetime. Closing the tab must not stop Git halfway; only Cancel does.
-    private CancellationTokenSource BeginWrite(string progress)
+    private WriteOperation BeginWrite(OperationKind kind, string progress)
     {
-        var operation = new CancellationTokenSource();
+        var operation = new WriteOperation(State, Item, kind);
         _operation = operation;
         _revision++;
         _writing = true;
@@ -485,7 +485,7 @@ public partial class WorkspaceView : UserControl
     private async Task MoveAsync(IReadOnlyList<FileChange> files, bool unstage)
     {
         if (files.Count == 0) return;
-        await ChangeAsync(unstage ? "Unstaging…" : "Staging…",
+        await ChangeAsync(unstage ? OperationKind.Unstage : OperationKind.Stage, unstage ? "Unstaging…" : "Staging…",
             token => unstage ? Writer!.UnstageAsync(Repository!, files, token) : Writer!.StageAsync(Repository!, files, token),
             unstage ? "Cannot unstage. Check the files, then try again." : "Cannot stage. Check the files, then try again.",
             unstage ? "Nothing was unstaged." : "Nothing was staged.");
@@ -495,7 +495,7 @@ public partial class WorkspaceView : UserControl
     private async Task MoveHunkAsync(FileChange file, DiffHunk hunk, bool unstage)
     {
         var offset = LocalView.WorkingDiff.Offset;
-        await ChangeAsync(unstage ? "Unstaging…" : "Staging…",
+        await ChangeAsync(unstage ? OperationKind.Unstage : OperationKind.Stage, unstage ? "Unstaging…" : "Staging…",
             token => unstage ? Writer!.UnstageHunkAsync(Repository!, file, hunk, token)
                 : Writer!.StageHunkAsync(Repository!, file, hunk, token),
             unstage ? "Cannot unstage. Check the files, then try again." : "Cannot stage. Check the files, then try again.",
@@ -512,12 +512,12 @@ public partial class WorkspaceView : UserControl
     // Changes the working tree or the index once, then reads the status, since a failed or canceled command can still
     // have changed them. With refs, everything else is read again too, as a branch can change without the status
     // showing it. Returns whether it worked.
-    private async Task<bool> ChangeAsync(string progress, Func<CancellationToken, Task> write, string failed,
-        string nothing, ErrorNote? note = null, bool refs = false)
+    private async Task<bool> ChangeAsync(OperationKind kind, string progress, Func<CancellationToken, Task> write,
+        string failed, string nothing, ErrorNote? note = null, bool refs = false)
     {
         var open = LocalView.Open;
         if (!await ReadyToWriteAsync()) return false;
-        using var operation = BeginWrite(progress);
+        using var operation = BeginWrite(kind, progress);
         var repository = Repository!;
         Exception? failure = null;
         var done = false;
@@ -532,14 +532,18 @@ public partial class WorkspaceView : UserControl
                 if (!expected.SameStagedAs(current))
                     throw new RepositoryRefusedException("The branch or index changed. Review the refreshed files first.");
             }
+            operation.Run?.Begin();
             await write(operation.Token);
+            operation.Run?.Succeed();
             done = true;
         }
         catch (OperationCanceledException)
         {
+            operation.Run?.Stop();
         }
         catch (Exception ex) when (IsFailure(ex))
         {
+            operation.Run?.Fail(ex);
             failure = ex;
         }
 

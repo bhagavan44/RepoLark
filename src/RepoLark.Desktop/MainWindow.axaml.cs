@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         WireWorkflows();
         WireReleases();
         WireLocate();
+        WireActivity();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
         {
@@ -272,7 +273,9 @@ public partial class MainWindow : Window
         StatusBar.ShowActivity(_shell.ActiveTab is SettingsTab ? "Changes are saved as you make them"
             : Workflows.IsVisible ? _setup.Status
             : ReleaseFlow.IsVisible ? _releases.Status
-            : workspace == null ? _notice : workspace.Message, workspace?.IsBusy == true);
+            : workspace == null ? _notice
+            : workspace.Activity is { } activity ? OperationText.Progress(activity) : workspace.Message,
+            workspace?.Activity?.CanCancel ?? workspace?.IsBusy == true);
         StatusBar.ShowOpenCount(_state.Repositories.Count(r => r.IsOpen), _state.Repositories.Count);
     }
 
@@ -344,7 +347,13 @@ public partial class MainWindow : Window
         if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) OpenFolder(path);
     }
 
-    private void Stop(object? sender, RoutedEventArgs e) => ActiveView?.Workspace.Cancel();
+    // Stops what the status bar is showing.
+    private void Stop(object? sender, RoutedEventArgs e)
+    {
+        if (ActiveView?.Workspace is not { } workspace) return;
+        if (workspace.Activity is { } activity) _state.Activity.Cancel(activity.Id);
+        else workspace.Cancel();
+    }
 
     private void Refresh()
     {

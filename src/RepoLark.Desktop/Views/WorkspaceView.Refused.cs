@@ -57,12 +57,15 @@ public partial class WorkspaceView
             Report("Checking what is on the remote…");
             remote = (await sync.FetchAsync(repository, Prune(), interactive: false, progress, token)).Remote;
             if (Item != null) Item.FetchedAt = DateTimeOffset.Now;
+            Run?.Succeed();
         }
         catch (OperationCanceledException)
         {
+            Run?.Stop();
         }
         catch (Exception ex) when (IsFailure(ex))
         {
+            Run?.Fail(ex);
             // The refusal is shown either way.
         }
         ForgetRefusal();
@@ -157,7 +160,7 @@ public partial class WorkspaceView
     {
         if (_listed is not { Confirming: true, State: var state } || !MayReplace()) return;
         CloseList();
-        await NetworkAsync("Replacing the commits…", "Cannot replace the commits. Nothing was changed on the remote.",
+        await NetworkAsync(OperationKind.ReplaceCommits, "Replacing the commits…", "Cannot replace the commits. Nothing was changed on the remote.",
             async (sync, repository, progress, token) =>
                 await sync.ReplaceAsync(repository, state, interactive: true, progress, token)
                     ? "Replaced. The old commits are kept under refs/repolark/replaced"

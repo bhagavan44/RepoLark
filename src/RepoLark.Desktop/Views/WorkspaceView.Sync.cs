@@ -55,7 +55,7 @@ public partial class WorkspaceView
     }
 
     private async void FetchNow(object? sender, RoutedEventArgs e) =>
-        await NetworkAsync("Fetching…", "Cannot fetch.", async (sync, repository, progress, token) =>
+        await NetworkAsync(OperationKind.Fetch, "Fetching…", "Cannot fetch.", async (sync, repository, progress, token) =>
         {
             await FetchAsync(sync, repository, progress, token);
             return "Fetched";
@@ -78,16 +78,16 @@ public partial class WorkspaceView
         switch (_step?.Kind)
         {
             case SyncKind.Pull:
-                return await NetworkAsync("Pulling…", "Cannot pull. Nothing was changed.", PullAsync);
+                return await NetworkAsync(OperationKind.Pull, "Pulling…", "Cannot pull. Nothing was changed.", PullAsync);
             case SyncKind.Push:
-                return await NetworkAsync("Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
+                return await NetworkAsync(OperationKind.Push, "Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
                 {
                     await StillReviewedAsync(repository, token);
                     await sync.PushAsync(repository, interactive: true, progress, token);
                     return "Pushed";
                 });
             case SyncKind.Publish:
-                return await NetworkAsync("Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
+                return await NetworkAsync(OperationKind.Publish, "Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
                 {
                     await StillReviewedAsync(repository, token);
                     await sync.PublishAsync(repository, interactive: true, progress, token);
@@ -124,7 +124,7 @@ public partial class WorkspaceView
     private async Task<bool> IntegrateAsync(bool rebase)
     {
         var stopped = false;
-        var pulled = await NetworkAsync("Pulling…", "Cannot pull. Nothing was changed.", async (sync, repository, progress, token) =>
+        var pulled = await NetworkAsync(OperationKind.Pull, "Pulling…", "Cannot pull. Nothing was changed.", async (sync, repository, progress, token) =>
         {
             await FetchAsync(sync, repository, progress, token);
             var state = await sync.ReadPullStateAsync(repository, token);
@@ -136,6 +136,7 @@ public partial class WorkspaceView
                     throw new IOException("The repository changed while pulling.");
                 case false:
                     stopped = true;
+                    Run?.Fail(OperationCause.Conflicts);
                     return "Both sides changed the same lines. Resolve the conflicts";
                 default:
                     return rebase ? "Rebased" : "Merged";
@@ -170,34 +171,41 @@ public partial class WorkspaceView
             : throw new IOException("The repository changed while pulling.");
     }
 
-    private async Task<bool> NetworkAsync(string starting, string failed,
+    private async Task<bool> NetworkAsync(OperationKind kind, string starting, string failed,
         Func<IRemoteSync, Repository, IProgress<string>, CancellationToken, Task<string>> work)
     {
         if (Sync() is not { } sync || Repository is not { } repository || _operation != null) return false;
         var open = LocalView.Open;
         string? done = null;
         Exception? failure = null;
-        using (var operation = BeginWrite(starting))
+        using (var operation = BeginWrite(kind, starting))
         {
             var progress = new Progress<string>(line =>
             {
-                if (_operation == operation) Report(line);
+                if (_operation == operation) operation.Run?.Report(line);
             });
             try
             {
                 using var lease = await EnterWriteAsync(operation.Token);
+                operation.Run?.Begin();
                 done = await work(sync, repository, progress, operation.Token);
+                operation.Run?.Succeed();
             }
             catch (OperationCanceledException)
             {
+                operation.Run?.Stop();
             }
             catch (Exception ex) when (IsFailure(ex))
             {
+                operation.Run?.Fail(ex);
                 failure = ex;
                 if (ex is SyncException { Kind: SyncFailure.SignIn } && Item != null) Item.SignInNeeded = true;
             }
             if (failure is SyncException { Kind: SyncFailure.Refused } refused)
+            {
+                operation.Follow(OperationKind.Fetch);
                 await NoteRefusalAsync(sync, repository, refused.Detail ?? "", progress, operation.Token);
+            }
             EndWrite();
         }
 

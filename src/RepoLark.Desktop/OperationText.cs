@@ -1,0 +1,145 @@
+using RepoLark.Core;
+
+namespace RepoLark.Desktop;
+
+// How operations read in the status bar and the activity list.
+internal static class OperationText
+{
+    public static string Title(OperationKind kind) => kind switch
+    {
+        OperationKind.Stage => "Stage",
+        OperationKind.Unstage => "Unstage",
+        OperationKind.Commit => "Commit",
+        OperationKind.UndoCommit => "Undo commit",
+        OperationKind.SaveCopy => "Save a copy",
+        OperationKind.Discard => "Discard",
+        OperationKind.RestoreDiscarded => "Restore changes",
+        OperationKind.SwitchBranch => "Switch branch",
+        OperationKind.CreateBranch => "Create branch",
+        OperationKind.RemoveBranch => "Undo new branch",
+        OperationKind.DeleteBranches => "Delete merged branches",
+        OperationKind.RestoreBranches => "Restore branches",
+        OperationKind.CherryPick => "Cherry-pick",
+        OperationKind.UndoCherryPick => "Undo cherry-pick",
+        OperationKind.Revert => "Revert",
+        OperationKind.Resolve => "Resolve conflict",
+        OperationKind.Finish => "Finish",
+        OperationKind.Abort => "Abort",
+        OperationKind.Fetch => "Fetch",
+        OperationKind.Pull => "Pull",
+        OperationKind.Push => "Push",
+        OperationKind.Publish => "Publish branch",
+        OperationKind.ReplaceCommits => "Replace commits",
+        OperationKind.MergeStage => "Merge and push",
+        OperationKind.Clone => "Clone",
+        OperationKind.CreateRepository => "New repository",
+        _ => kind.ToString()
+    };
+
+    public static string Progress(OperationEvent now)
+    {
+        var doing = now.Kind switch
+        {
+            OperationKind.Stage => "Staging",
+            OperationKind.Unstage => "Unstaging",
+            OperationKind.Commit => "Committing",
+            OperationKind.UndoCommit => "Undoing the commit",
+            OperationKind.SaveCopy => "Saving a copy",
+            OperationKind.Discard => "Discarding",
+            OperationKind.RestoreDiscarded => "Restoring",
+            OperationKind.SwitchBranch => "Switching branch",
+            OperationKind.CreateBranch => "Creating the branch",
+            OperationKind.RemoveBranch => "Removing the new branch",
+            OperationKind.DeleteBranches => "Deleting merged branches",
+            OperationKind.RestoreBranches => "Restoring branches",
+            OperationKind.CherryPick => "Cherry-picking",
+            OperationKind.UndoCherryPick => "Undoing the cherry-pick",
+            OperationKind.Revert => "Reverting",
+            OperationKind.Resolve => "Resolving",
+            OperationKind.Finish => "Finishing",
+            OperationKind.Abort => "Aborting",
+            OperationKind.Fetch => "Fetching",
+            OperationKind.Pull => "Pulling",
+            OperationKind.Push => "Pushing",
+            OperationKind.Publish => "Publishing the branch",
+            OperationKind.ReplaceCommits => "Replacing the commits",
+            OperationKind.MergeStage => "Merging and pushing",
+            OperationKind.Clone => "Cloning",
+            _ => Title(now.Kind)
+        };
+        if (now.Canceling) return "Canceling…";
+        return now.Progress is { } progress ? $"{doing}: {Step(progress).ToLowerInvariant()}" : $"{doing}…";
+    }
+
+    public static string Step(OperationProgress progress) => (progress.Step switch
+    {
+        OperationStep.Counting => "Counting objects",
+        OperationStep.Compressing => "Compressing objects",
+        OperationStep.Receiving => "Receiving objects",
+        OperationStep.Resolving => "Resolving deltas",
+        OperationStep.Writing => "Writing objects",
+        _ => "Updating files"
+    }) + $", {progress.Done:N0} of {progress.Total:N0}";
+
+    public static string State(OperationEvent now) => now switch
+    {
+        { Canceling: true } => "Canceling",
+        { State: OperationState.Queued } => "Waiting",
+        { State: OperationState.Running } => "Running",
+        { State: OperationState.Succeeded } => "Done",
+        { State: OperationState.Canceled } => "Canceled",
+        { State: OperationState.Uncertain } => "Outcome unknown",
+        { Cause: OperationCause.Skipped } => "Skipped",
+        { Cause: OperationCause.Conflicts } => "Stopped on conflicts",
+        _ => "Failed"
+    };
+
+    public static string Elapsed(TimeSpan time) => time.TotalSeconds < 1 ? "under 1 s"
+        : time.TotalMinutes < 1 ? $"{(int)time.TotalSeconds} s" : $"{(int)time.TotalMinutes} min {time.Seconds} s";
+
+    // What to look at, in words that are fixed here. What Git said stays beside the action that failed.
+    public static string? Advice(OperationEvent now) => now.State switch
+    {
+        OperationState.Uncertain => $"It was stopped part way and may have taken effect. {Check(now.Kind)}",
+        OperationState.Canceled when !now.Began => "It had not started. Nothing was changed.",
+        OperationState.Canceled => now.Kind switch
+        {
+            OperationKind.Fetch => "Remote branches may be partly up to date. Your branches and files were not touched.",
+            OperationKind.Pull => "Your branch was not moved. Remote branches may be up to date already.",
+            OperationKind.Clone or OperationKind.CreateRepository => "Nothing was left behind.",
+            _ => "Nothing was changed."
+        },
+        OperationState.Failed => now.Cause switch
+        {
+            OperationCause.SignIn => "Sign in through Git, or fetch this repository by itself to be asked. Then try again.",
+            OperationCause.Offline => "The remote cannot be reached. Check the connection and the address of the remote.",
+            OperationCause.Refused => "The remote refused the push. Your commits are still on this computer. See the notice in the repository.",
+            OperationCause.Conflicts => "Open the repository and resolve the conflicts, or abort.",
+            OperationCause.Unfinished => "A merge, rebase or pick is unfinished. Finish or abort it in the repository first.",
+            OperationCause.Changed => "The repository was not as expected, so RepoLark stopped. Refresh it and review it first.",
+            OperationCause.Skipped => "The repository was not ready to pull. Open it to see its branch and changes.",
+            OperationCause.Access => "RepoLark could not read or write there. Check access to the folder.",
+            _ => Check(now.Kind)
+        },
+        _ => null
+    };
+
+    private static string Check(OperationKind kind) => kind switch
+    {
+        OperationKind.Stage or OperationKind.Unstage => "Check which files are staged before trying again.",
+        OperationKind.Commit or OperationKind.UndoCommit => "Check History for the commit before trying again.",
+        OperationKind.Discard or OperationKind.RestoreDiscarded or OperationKind.SaveCopy =>
+            "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
+        OperationKind.SwitchBranch or OperationKind.CreateBranch or OperationKind.RemoveBranch =>
+            "Check the current branch and your changes before trying again.",
+        OperationKind.DeleteBranches or OperationKind.RestoreBranches => "Check the list in Branches before trying again.",
+        OperationKind.CherryPick or OperationKind.UndoCherryPick or OperationKind.Revert or OperationKind.Resolve
+            or OperationKind.Finish or OperationKind.Abort =>
+            "Check the current branch, History and any conflicts before trying again.",
+        OperationKind.Fetch or OperationKind.Pull => "Open the repository and check its remote and branch before trying again.",
+        OperationKind.Push or OperationKind.Publish or OperationKind.ReplaceCommits or OperationKind.MergeStage =>
+            "Fetch, then compare with the remote branch before trying again.",
+        OperationKind.Clone => "Check the address and the folder before trying again.",
+        _ => "Check the folder before trying again."
+    };
+}

@@ -249,6 +249,7 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
 internal sealed class AppState
 {
     public RepositoryOperations Operations { get; } = new();
+    public OperationFeed Activity { get; } = new();
     private readonly Dictionary<RepositoryItem, (long Generation, Task Work)> _pending = [];
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
