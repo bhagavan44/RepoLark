@@ -175,7 +175,8 @@ available yet.
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
    to the local branch you choose and commits the change there; **Undo** takes it
    back and switches you back. **Revert** stages the opposite change with Git's
-   message, for you to review and commit. Both need a working tree without
+   message, for you to review and commit. For a merge, both ask which parent to
+   compare it with. Both need a working tree without
    uncommitted changes to tracked files. If the change conflicts, resolve it in
    **Changes** or abort it. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.

@@ -2442,9 +2442,10 @@ public class WindowTests
             return [];
         }
 
-        public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token)
+        public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token,
+            int? mainline = null)
         {
-            await WriteAsync($"cherry-pick {commit.ShortId} {branch}", token);
+            await WriteAsync($"cherry-pick {commit.ShortId} {branch}{(mainline == null ? "" : $" parent {mainline}")}", token);
             if (PickError != null) throw PickError;
             var before = Head;
             Head = "22222222";
@@ -2457,9 +2458,9 @@ public class WindowTests
             Head = picked.Made.Parent!;
         }
 
-        public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token)
+        public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token, int? mainline = null)
         {
-            await WriteAsync($"revert {commit.ShortId}", token);
+            await WriteAsync($"revert {commit.ShortId}{(mainline == null ? "" : $" parent {mainline}")}", token);
             if (PickError != null) throw PickError;
             Files = [new("reverted.txt", "D.")];
         }
