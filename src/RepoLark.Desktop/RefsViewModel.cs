@@ -26,6 +26,7 @@ internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent,
     public string SwitchName => $"Switch to {Name}";
     public string Tip { get; init; } = "";
     public string StartName => $"New branch from {Name}";
+    public string MoreName => $"More actions for {Name}";
     public string Automation => (IsCurrent ? $"{Name}, current branch, {Comparison}" : $"{Name}, {Comparison}")
         + (IsProtected ? ", protected" : "");
 
@@ -68,6 +69,10 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public BranchStart? Start { get; init; }
     public string StartText => Kind == RefKind.Tag ? "New branch…" : "Check out…";
     public string StartName => Kind == RefKind.Tag ? $"New branch from {ToolTip}" : $"Check out {ToolTip}";
+    public string? TargetText => Kind == RefKind.Tag ? Start?.Commit[..Math.Min(8, Start.Commit.Length)] : null;
+    // A tag on something else than a commit can still be deleted.
+    public bool HasMore => Kind == RefKind.Tag || Start != null;
+    public string MoreName => $"More actions for {ToolTip}";
     public List<RefNode> Children { get; } = [];
 
     [ObservableProperty]

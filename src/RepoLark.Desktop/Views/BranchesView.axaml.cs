@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -32,11 +33,57 @@ public partial class BranchesView : UserControl
 
     private void RefKeyDown(object? sender, KeyEventArgs e)
     {
+        if ((e.Key == Key.Apps || e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
+            && Refs.SelectedItem is RefNode { HasMore: true } node && (DataContext as RefsViewModel)?.CanAct == true)
+        {
+            ShowMenu(node, Refs.TreeContainerFromItem(node) ?? Refs);
+            e.Handled = true;
+            return;
+        }
         // Enter on a button inside a row presses that button.
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || e.Source is Button
             || Refs.SelectedItem is not RefNode { Start: { } start }) return;
         StartRequested?.Invoke(start, Refs.TreeContainerFromItem(Refs.SelectedItem) ?? Refs);
         e.Handled = true;
+    }
+
+    internal event Action<string, Control>? RenameRequested;
+    internal event Action<string, Control>? DeleteRequested;
+    internal event Action<BranchStart, Control>? TagRequested;
+    internal event Action<string, Control>? DeleteTagRequested;
+
+    // The menu of the row it was last opened for.
+    internal MenuFlyout? RowMenu { get; private set; }
+
+    private void MoreClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: { } row } button) ShowMenu(row, button);
+    }
+
+    private void ShowMenu(object row, Control at)
+    {
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        void Add(string text, Action chosen)
+        {
+            var item = new MenuItem { Header = text };
+            // The menu gives the focus back to the row as it closes, so what the item opens comes after that.
+            item.Click += (_, _) => Dispatcher.UIThread.Post(chosen);
+            menu.Items.Add(item);
+        }
+        if (row is BranchRow branch)
+        {
+            Add("Rename…", () => RenameRequested?.Invoke(branch.Name, at));
+            Add("New tag…", () => TagRequested?.Invoke(new(branch.Tip, "refs/heads/" + branch.Name), at));
+            Add("Delete…", () => DeleteRequested?.Invoke(branch.Name, at));
+        }
+        else if (row is RefNode { HasMore: true } node)
+        {
+            if (node.Start is { } start) Add("New tag…", () => TagRequested?.Invoke(start, at));
+            if (node.Kind == RefKind.Tag) Add("Delete tag…", () => DeleteTagRequested?.Invoke(node.Name, at));
+        }
+        else return;
+        RowMenu = menu;
+        menu.ShowAt(at);
     }
 
     private void SwitchClicked(object? sender, RoutedEventArgs e)

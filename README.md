@@ -196,7 +196,7 @@ available yet.
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
    to the local branch you choose and commits the change there; **Undo** takes it
    back and switches you back. **New branch…** makes a branch that starts at the
-   commit, as described under **Branches** below. **Revert** stages the opposite change with Git's
+   commit, and **New tag…** tags it, as described under **Branches** below. **Revert** stages the opposite change with Git's
    message, for you to review and commit. For a merge, both ask which parent to
    compare it with. Both need a working tree without
    uncommitted changes to tracked files. If the change conflicts, resolve it in
@@ -235,7 +235,20 @@ available yet.
    whether to follow it. Nothing is made when the name is taken, when what it starts
    from has moved, or when switching would write over a file. A branch that another
    working tree has checked out cannot be switched to. **Undo** removes the new
-   branch and takes you back, unless it has new commits. **Stashes** lists stashes. Both views
+   branch and takes you back, unless it has new commits.
+   **⋯** beside a branch or tag, or **Shift+F10** on a tag or remote branch, has the rest.
+   **Rename…** gives a local branch another name. It keeps its settings, so it still follows
+   the remote branch it did, under that branch's own name, and every working tree that has it checked
+   out stays on it. **Delete…** first shows the exact tip, the last commit shared with the
+   default branch, what it follows and where it is checked out. It deletes only a branch that
+   is merged into the remote's default branch, not checked out in any working tree, not the default
+   branch and not a workflow stage, and otherwise says why not. **New tag…**, also beside a
+   commit in **History**, names that commit. With a message the tag is annotated, and signed if
+   your Git settings say so; without one it is lightweight. An existing tag is never moved. The
+   list shows the commit each tag comes down to. **Delete tag…** shows the tag and its target
+   and waits for you to confirm. All of this stays on this computer: remote branches and tags are
+   never renamed or deleted, and tags are not pushed. Each offers **Undo**, and is refused when the
+   branch, tag or commit is no longer what you were shown. **Stashes** lists stashes. Both views
    have a filter.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
@@ -268,7 +281,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or create, switch or delete branches. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or create, switch, rename or delete branches and local tags. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

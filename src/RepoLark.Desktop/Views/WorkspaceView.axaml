@@ -96,6 +96,8 @@
         </Grid>
         <local:ErrorNote x:Name="Problem" />
         <local:RefusedPushView x:Name="Refused" IsVisible="False" />
+        <local:RefFormView x:Name="RefForm" IsVisible="False" />
+        <local:RefReviewView x:Name="RefReview" IsVisible="False" />
         <local:NewBranchView x:Name="NewBranch" IsVisible="False" />
         <local:PullReviewView x:Name="PullReview" IsVisible="False" />
         <local:PushReviewView x:Name="PushReview" IsVisible="False" />

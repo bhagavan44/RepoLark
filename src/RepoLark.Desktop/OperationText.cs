@@ -19,6 +19,11 @@ internal static class OperationText
         OperationKind.RemoveBranch => "Undo new branch",
         OperationKind.DeleteBranches => "Delete merged branches",
         OperationKind.RestoreBranches => "Restore branches",
+        OperationKind.RenameBranch => "Rename branch",
+        OperationKind.DeleteBranch => "Delete branch",
+        OperationKind.CreateTag => "Create tag",
+        OperationKind.DeleteTag => "Delete tag",
+        OperationKind.RestoreTag => "Restore tag",
         OperationKind.CherryPick => "Cherry-pick",
         OperationKind.UndoCherryPick => "Undo cherry-pick",
         OperationKind.Revert => "Revert",
@@ -52,6 +57,11 @@ internal static class OperationText
             OperationKind.RemoveBranch => "Removing the new branch",
             OperationKind.DeleteBranches => "Deleting merged branches",
             OperationKind.RestoreBranches => "Restoring branches",
+            OperationKind.RenameBranch => "Renaming the branch",
+            OperationKind.DeleteBranch => "Deleting the branch",
+            OperationKind.CreateTag => "Creating the tag",
+            OperationKind.DeleteTag => "Deleting the tag",
+            OperationKind.RestoreTag => "Restoring the tag",
             OperationKind.CherryPick => "Cherry-picking",
             OperationKind.UndoCherryPick => "Undoing the cherry-pick",
             OperationKind.Revert => "Reverting",
@@ -132,7 +142,9 @@ internal static class OperationText
             "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
         OperationKind.SwitchBranch or OperationKind.CreateBranch or OperationKind.RemoveBranch =>
             "Check the current branch and your changes before trying again.",
-        OperationKind.DeleteBranches or OperationKind.RestoreBranches => "Check the list in Branches before trying again.",
+        OperationKind.DeleteBranches or OperationKind.RestoreBranches or OperationKind.RenameBranch or OperationKind.DeleteBranch
+            or OperationKind.CreateTag or OperationKind.DeleteTag or OperationKind.RestoreTag =>
+            "Check the list in Branches before trying again.",
         OperationKind.CherryPick or OperationKind.UndoCherryPick or OperationKind.Revert or OperationKind.Resolve
             or OperationKind.Finish or OperationKind.Abort =>
             "Check the current branch, History and any conflicts before trying again.",

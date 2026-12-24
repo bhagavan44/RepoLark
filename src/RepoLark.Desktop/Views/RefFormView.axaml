@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.RefFormView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="AtText" Foreground="{DynamicResource Muted}" FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
+      <TextBox x:Name="NameBox" Width="360" HorizontalAlignment="Left" KeyDown="NameKeyDown" />
+      <TextBlock x:Name="NameProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                 Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+      <TextBox x:Name="MessageBox" PlaceholderText="Message (optional)" AcceptsReturn="True" TextWrapping="Wrap"
+               Width="560" HorizontalAlignment="Left" AutomationProperties.Name="Message of the new tag" />
+      <TextBlock x:Name="EffectText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Accept" Classes="primary" Click="AcceptClicked" />
+        <Button x:Name="Cancel" Content="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

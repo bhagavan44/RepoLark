@@ -53,6 +53,7 @@ public partial class WorkspaceView : UserControl
         Branches.CleanupRequested += async () => await DeleteMergedAsync();
         WireConflicts();
         WireRefusal();
+        WireRefs();
         WireNewBranch();
         WirePullReview();
         WirePushReview();
@@ -219,6 +220,7 @@ public partial class WorkspaceView : UserControl
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
+        RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
         PushReview.Ready = !busy && Sync() != null;
@@ -347,6 +349,7 @@ public partial class WorkspaceView : UserControl
                 Watch(repository);
                 HideBar();
                 ForgetRefusal();
+                CloseRefForms();
                 NewBranch.Close();
                 ClosePullReview();
                 ForgetPushes();
@@ -451,6 +454,7 @@ public partial class WorkspaceView : UserControl
         LocalView.WorkingHint.Text = status.Files.Count == 0
             ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
         ShowSync(status);
+        UpdateRefForms();
         UpdateNewBranch();
         UpdatePullReview();
         UpdatePushReview();

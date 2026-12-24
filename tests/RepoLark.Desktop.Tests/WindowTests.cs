@@ -2576,9 +2576,10 @@ public class WindowTests
                 MissingCurrent || NoCommits ? null : RefOverride ?? Branch?.Branch ?? (Files == null ? "feature/sidebar" : Current),
                 (RemoteNames?.GetValueOrDefault(trustedRoot.Name)
                     ?? ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"])
-                    .Select(name => new RemoteBranch("origin", name)).ToArray(), ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"])
+                    .Select(name => new RemoteBranch("origin", name)).ToArray(), Tags, Stashes, ["libs/core"])
                 { Commits = RefCommits });
 
+        public IReadOnlyList<string> Tags { get; set; } = ["v1.2.4", "v1.0.0"];
         // Where refs point, by full name. None can be branched from until a test says.
         public Dictionary<string, string> RefCommits { get; set; } = [];
 
