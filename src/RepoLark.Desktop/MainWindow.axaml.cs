@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using RepoLark.Core;
 using RepoLark.Git;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -16,6 +17,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<RepositoryTab, RepositoryTabView> _views = [];
     private readonly AppState _state;
+    private readonly SqliteWorkspaceStore? _database;
     private readonly ShellViewModel _shell;
     private IRepositoryReader? _reader;
     private IRepositoryWriter? _writer;
@@ -36,6 +38,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _discards = discards;
+        _database = store as SqliteWorkspaceStore;
+        Closing += FlushWorkspace;
         _state = new(store, settings, workflows);
         _shell = new(_state);
         _state.Operations.Visible = item => Sidebar.List.ContainerFromItem(item) != null;
@@ -57,6 +61,7 @@ public partial class MainWindow : Window
         WireSettings();
         WireWorkflows();
         WireReleases();
+        WireLocate();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
         {
@@ -96,6 +101,25 @@ public partial class MainWindow : Window
         if (reader != null) UseGit(reader, reader as IRepositoryWriter);
     }
 
+    private bool _flushing;
+    private async void FlushWorkspace(object? sender, WindowClosingEventArgs e)
+    {
+        if (e.Cancel || _database == null) return;
+        var pending = _database.FlushAsync();
+        if (pending.IsCompleted) return;
+        e.Cancel = true;
+        if (_flushing) return;
+        _flushing = true;
+        try { await pending; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusBar.Warn("Could not save changes. Check the workspace before closing again.");
+            return;
+        }
+        finally { _flushing = false; }
+        Close();
+    }
+
     // The view of the active repository tab, or null on the home tab.
     internal RepositoryTabView? ActiveView => _shell.ActiveTab is RepositoryTab tab ? _views.GetValueOrDefault(tab) : null;
 
@@ -119,10 +143,27 @@ public partial class MainWindow : Window
         if (_reader == null) return;
         try
         {
-            await _state.RefreshAsync(items, _reader, _lifetime.Token);
+            var batch = items.ToArray();
+            var started = DateTimeOffset.UtcNow;
+            await _state.RefreshAsync(batch, _reader, _lifetime.Token);
+            // Only what this pass read: an entry it skipped keeps its older time.
+            RecordChecks(batch.Where(i => i.Problem == null && i.CheckedAt >= started).ToArray());
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    private async void RecordChecks(IReadOnlyList<RepositoryItem> items)
+    {
+        if (_database == null || items.Count == 0) return;
+        try
+        {
+            await _database.RecordChecksAsync(items.Select(i => i.Path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusBar.Warn("Cannot save the last refresh time. Check workspace access.");
         }
     }
 
@@ -169,6 +210,7 @@ public partial class MainWindow : Window
             // Without a status, the read from launch is still on its way.
             var moved = tab.Item.Status is { } last && last.Head != status.Head;
             _state.Remember(tab.Item, status);
+            RecordChecks([tab.Item]);
             if (added) _shell.Save(); // A tab is saved once its repository is trusted.
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
@@ -183,6 +225,8 @@ public partial class MainWindow : Window
                 if (open != view && affected.Contains(other.Item)) open.Workspace.Changed(null);
             RefreshRepositories(affected);
         };
+        view.Workspace.DraftStore = _database;
+        view.Workspace.DraftWarning = () => StatusBar.Warn("Cannot load or save the commit draft. Keep a copy before closing.");
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.AssignedTo = () => _state.WorkflowOf(tab.Item);
@@ -320,6 +364,16 @@ public partial class MainWindow : Window
 
     private void HandleShortcut(object? sender, KeyEventArgs e)
     {
+        if (ScanPanel.IsVisible || ReviewPanel.IsVisible || LocatePanel.IsVisible)
+        {
+            if (e.Key == Key.Escape)
+            {
+                if (LocatePanel.IsVisible) CancelLocate();
+                else CancelReview();
+                e.Handled = true;
+            }
+            return;
+        }
         var command = CommandModifiers;
         // Tab switching uses Ctrl on macOS as well, where Cmd+Tab belongs to the system.
         if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))

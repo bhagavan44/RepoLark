@@ -30,7 +30,7 @@ public partial class MainWindow
             ScanFolders();
         };
         Home.AddFolder.Click += async (_, _) => await PickAndAddFolderAsync();
-        Home.FirstScan.Click += async (_, _) => await PickAndAddFolderAsync();
+        WireReview();
     }
 
     private async Task<string?> PickOneFolderAsync(string title) =>

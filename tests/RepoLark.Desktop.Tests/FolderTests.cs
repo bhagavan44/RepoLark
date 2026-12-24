@@ -131,6 +131,51 @@ public sealed class FolderTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task OnlyReviewedAndApprovedTreesAreReadAndRestored()
+    {
+        var one = Repository("code", "one");
+        var two = Repository("code", "two");
+        foreach (var path in new[] { one, two })
+            File.WriteAllText(Path.Combine(path, ".git", "HEAD"), "ref: refs/heads/main");
+        var store = new Store();
+        var reader = new WindowTests.Reader { Files = [] };
+        var window = new MainWindow(reader, store);
+        window.Show();
+        try
+        {
+            await window.ReviewAsync([At("code"), one]);
+            var review = Assert.IsType<ScanReview>(window.ScanPanel.DataContext);
+            Assert.Equal(2, review.Choices.Count);
+            Assert.Equal(0, reader.Calls);
+            Assert.Empty(reader.Summaries);
+            Assert.Empty(store.State.Repositories);
+            foreach (var choice in review.Choices) choice.Selected = true;
+            void Click(Avalonia.Controls.Button button) =>
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            Click(window.ReviewSelection);
+            await WindowTests.WaitFor(() => window.ScanTrust.TrustButton.IsEnabled);
+            Assert.Equal(0, reader.Calls);
+            Click(window.ScanTrust.TrustButton);
+            await WindowTests.WaitFor(() => window.ScanTrust.TrustButton.IsEnabled && window.ScanTrust.Folder == two);
+            Click(window.ScanTrust.CancelButton);
+            Assert.Equal(1, reader.Calls);
+            Assert.Equal(["one"], reader.Summaries);
+            var restored = new AppState(store);
+            Assert.Equal(one, Assert.Single(restored.Repositories).Path);
+            Assert.Empty(restored.Folders);
+            Assert.False(restored.IsTrusted(restored.Get(two)));
+            Assert.Equal("ref: refs/heads/main", File.ReadAllText(Path.Combine(two, ".git", "HEAD")));
+            await window.ReviewAsync([At("code")]);
+            var choiceLeft = Assert.Single(review.Choices);
+            choiceLeft.Selected = true;
+            File.Delete(Path.Combine(two, ".git", "HEAD"));
+            Assert.Null(review.Approve(choiceLeft.Candidate));
+            Assert.Equal(1, reader.Calls);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task WarnsAboutAFolderThatHoldsFarMoreThanProjects()
     {
         var folder = new FolderViewModel();

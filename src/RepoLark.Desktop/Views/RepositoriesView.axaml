@@ -106,6 +106,8 @@
               <TextBlock Text="Add repository" />
             </StackPanel>
           </Button>
+          <Button x:Name="Scan" Classes="header" Content="Scan" IsEnabled="{Binding #AddFolder.IsEnabled}"
+                  ToolTip.Tip="Find working trees and choose which to trust" />
           <Button x:Name="AddFolder" Classes="header primary" IsEnabled="False">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.Plus}" />
@@ -143,7 +145,7 @@
               <local:LineIcon Data="{x:Static local:Icons.Folder}" />
               <StackPanel Grid.Column="1">
                 <TextBlock Text="Open one repository" FontWeight="SemiBold" />
-                <TextBlock Classes="about" Text="Choose a folder you already have" />
+                <TextBlock Classes="about" Text="Choose repositories to review before trusting them" />
               </StackPanel>
             </Grid>
           </Button>
@@ -174,6 +176,8 @@
         </ListBox>
       </WrapPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+        <ComboBox x:Name="Group" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group, Mode=TwoWay}" Width="150"
+                  MinHeight="34" IsVisible="{Binding HasGroups}" AutomationProperties.Name="Show one group" />
         <TextBlock Text="Sort" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
         <ComboBox x:Name="Sort" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort, Mode=TwoWay}" Width="190"
                   MinHeight="34" AutomationProperties.Name="Sort repositories" />
@@ -239,7 +243,7 @@
                       <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" FontSize="14"
                                    Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Folder}" ToolTip.Tip="{Binding Path}" FontSize="12"
+                        <TextBlock Text="{Binding Place}" ToolTip.Tip="{Binding Path}" FontSize="12"
                                    Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
                     </Grid>
@@ -252,11 +256,25 @@
                                  Foreground="{DynamicResource Deleted}"
                                  IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
-                    <Panel Grid.Column="2">
-                      <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsClean}" />
-                      <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsDirty}" FontWeight="SemiBold"
-                                 Foreground="{DynamicResource Modified}" />
-                    </Panel>
+                    <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center" Background="Transparent">
+                      <ToolTip.Tip>
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding ChangeCounts}"
+                                     IsVisible="{Binding ChangeCounts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <TextBlock Text="{Binding CheckedTime}" />
+                        </StackPanel>
+                      </ToolTip.Tip>
+                      <Panel>
+                        <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsClean}" />
+                        <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsDirty}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Modified}" />
+                        <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsUnknown}"
+                                   Foreground="{DynamicResource Faint}" />
+                      </Panel>
+                      <TextBlock Classes="cell" Text="{Binding ChangesNote}" FontSize="12" Foreground="{DynamicResource Faint}"
+                                 TextTrimming="CharacterEllipsis"
+                                 IsVisible="{Binding ChangesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
                     <StackPanel Grid.Column="3" Spacing="1" VerticalAlignment="Center">
                       <Panel>
                         <TextBlock Classes="cell" Text="{Binding RemoteState}" IsVisible="{Binding IsRemoteQuiet}" />
@@ -273,15 +291,18 @@
                     <TextBlock Grid.Column="4" Classes="cell" Text="{Binding LastCommitAge}" ToolTip.Tip="{Binding LastCommitTime}" />
                     <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" Margin="10,0" HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
-                      <Button Classes="small open" Content="{Binding OpenText}" FontWeight="SemiBold" Click="OpenItem"
-                              AutomationProperties.Name="{Binding OpenDescription}" />
+                      <Button Classes="small open" Content="{Binding ActionText}" FontWeight="SemiBold" Click="OpenItem"
+                              AutomationProperties.Name="{Binding ActionDescription}" />
                       <Button Classes="iconButton" AutomationProperties.Name="{Binding ActionName, StringFormat='More actions for {0}'}"
                               ToolTip.Tip="More actions">
                         <local:LineIcon Data="{x:Static local:Icons.More}" />
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Locate…" Click="LocateItem" IsVisible="{Binding IsUnavailable}"
+                                      ToolTip.Tip="Choose where this repository is now, and review it before trusting it." />
+                            <MenuItem Header="Set group…" Click="GroupItem" />
                             <MenuItem Header="Remove from RepoLark" Click="ForgetItem"
-                                      ToolTip.Tip="Forget this repository and its trust. The folder stays on disk." />
+                                      ToolTip.Tip="Forget this repository, its trust and saved commit draft. The folder stays on disk." />
                           </MenuFlyout>
                         </Button.Flyout>
                       </Button>
@@ -302,6 +323,7 @@
         <Button x:Name="Pull" Classes="primary" Content="Pull" MinHeight="34" />
         <Button x:Name="Fetch" Classes="onMessage" Content="Fetch" MinHeight="34" />
         <Button x:Name="OpenSelected" Classes="onMessage" Content="Open in tabs" MinHeight="34" />
+        <Button x:Name="GroupSelected" Classes="onMessage" Content="Set group…" MinHeight="34" />
         <Button Classes="onMessage close" Command="{Binding ClearSelectionCommand}" AutomationProperties.Name="Clear selection">
           <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Close}" />
         </Button>
@@ -334,6 +356,47 @@
       <Button x:Name="StopWork" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" HorizontalAlignment="Left" />
       <Button x:Name="CloseWork" Content="Close" Command="{Binding CloseCommand}" IsVisible="{Binding IsIdle}" HorizontalAlignment="Left" />
     </StackPanel>
+  </Border>
+
+  <!-- Put repositories in a group -->
+  <Border x:Name="GroupPanel" Classes="scrim" IsVisible="{Binding IsOpen}" x:DataType="local:GroupViewModel">
+    <Border Classes="card" Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+      <Border.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+      </Border.KeyBindings>
+      <StackPanel Spacing="14">
+        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <StackPanel Spacing="6">
+          <TextBlock Text="Group name" FontWeight="SemiBold" />
+          <TextBox x:Name="GroupName" Text="{Binding Name, Mode=TwoWay}" PlaceholderText="Work"
+                   AutomationProperties.Name="Group name">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </StackPanel>
+        <ScrollViewer MaxHeight="120" IsVisible="{Binding Existing.Count}">
+          <ItemsControl ItemsSource="{Binding Existing}" AutomationProperties.Name="Existing groups">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="6" LineSpacing="6" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Button Classes="small" Content="{Binding .}" CommandParameter="{Binding .}"
+                        Command="{Binding $parent[ItemsControl].((local:GroupViewModel)DataContext).PickCommand}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="GroupSave" Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+          <Button x:Name="GroupRemove" Content="Remove from group" Command="{Binding RemoveCommand}" IsVisible="{Binding IsGrouped}" />
+          <Button Content="Cancel" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
   </Border>
 
   <!-- Clone -->

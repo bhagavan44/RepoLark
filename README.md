@@ -18,7 +18,11 @@ available yet.
    including repositories added later, so choose one that only holds your own
    projects. RepoLark looks four levels down, and skips hidden folders, dependency
    folders such as `node_modules` and linked folders. To stop, remove the folder under
-   **Settings**.
+   **Settings**. Use **Scan** to review individual working trees across one or
+   more folders, including nested projects. Select the ones to inspect and choose
+   **Review selected**. Each tree has its own trust prompt. **Skip** leaves it
+   untouched. **Esc** cancels the rest. Scanning runs no Git commands and never
+   grants trust to the parent folder.
 2. Before running Git in a new folder, RepoLark asks whether you trust it, and
    shows the folder, the remote and the names of its hooks. **View hooks** shows
    what they say. These are read from the repository's files, so nothing in it
@@ -35,7 +39,7 @@ available yet.
    leaves the table.
 
    **Remove from RepoLark** in the **⋯** menu forgets a
-   repository and its trust, and leaves the folder on disk. One inside a trusted
+   repository, its trust and its saved commit draft. The folder stays on disk. One inside a trusted
    folder stays off the list until you add it again.
 
    Trust covers where a repository leads, not only its path. If a repository you
@@ -49,6 +53,24 @@ available yet.
    repository that has diverged, has uncommitted changes to tracked files, needs you
    to sign in, or has no remote branch to follow. Fetching a single ticked repository
    may open your credential manager. Fetching all or several never does.
+
+   To organize the list, select **Set group…** in a row's **⋯** menu, or tick
+   several repositories and select it below the table. A repository is in one group
+   at most, and a group lasts while it has a member. The group box beside **Sort**
+   combines with the chips and the search.
+
+   **Local changes** counts files, then conflicts, staged, unstaged and untracked
+   ones. A file staged and then edited counts as both staged and unstaged.
+   **Unknown** means the repository has not been read, which is not the same as
+   **None**. When a read fails, the last result stays with the time it was taken;
+   **Stale** lists these and the repositories not read yet.
+
+   **Missing** lists repositories whose folder is gone or now leads elsewhere.
+   RepoLark runs no Git there. **Locate…** asks where one is now and shows the trust
+   prompt again before reading it. Its pin, group and workflow move with it, and so
+   does its commit draft when the Git directory is the same one that moved. One
+   found by a trusted folder stays listed after it disappears only while it is
+   pinned, grouped or open.
 
    **Clone** copies a repository into a new folder and opens it in a tab, which asks
    for trust like any other folder.
@@ -247,16 +269,27 @@ without touching your files, so changes that were cherry-picked or squashed acro
 A change that was reverted on the stage it was made on still is. Only the newest 500 candidates on
 each stage are tried, and the check needs Git 2.40 or later.
 
+## Commit drafts
+
+The summary, description and commit type are saved locally as you type, separately
+for each verified worktree. Drafts are plain text in the workspace database.
+Avoid putting secrets in them. A failed or uncertain commit keeps the message
+for review. A confirmed commit clears only the version submitted.
+
+## Workspace storage
+
+RepoLark saves trusted worktrees, tabs, folder exclusions and preferences in
+`RepoLark/workspace.db` under the local application data folder. On first
+launch it imports `workspace.json` and `settings.json` in one transaction and
+keeps both files unchanged. Later launches use the database. If it cannot be
+opened, the app starts with an empty temporary workspace. Close other instances,
+back up the data folder and check access before restarting. Removing the database
+would also remove newer trust decisions and could restore an old trust list.
+
 ## Run locally
 
 Install the .NET 10 SDK, and Git 2.25 or later on your PATH. Staging and unstaging
-need that version. A desktop launch also looks in standard installation folders
-and checks that Git has the required commands. Choose a full Git installation
-in Settings if a command is missing. After approval, RepoLark checks Git's
-working tree, Git directory and shared directory against the inspected paths.
-Open a changed repository again to review where it leads.
-
-From the repository root, run
+need that version. From the repository root, run
 
 ```sh
 dotnet restore RepoLark.sln

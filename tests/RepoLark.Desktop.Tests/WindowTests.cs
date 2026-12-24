@@ -1498,7 +1498,7 @@ public class WindowTests
     {
         var more = InRow<Button>(window, name, b => b.Flyout != null);
         more.Flyout!.ShowAt(more);
-        var item = Assert.IsType<MenuItem>(Assert.Single(((MenuFlyout)more.Flyout!).Items));
+        var item = Assert.Single(((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>(), i => Equals(i.Header, "Remove from RepoLark"));
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         more.Flyout!.Hide();
     }

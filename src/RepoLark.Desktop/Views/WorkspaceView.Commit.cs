@@ -14,6 +14,8 @@ public partial class WorkspaceView
         if (push ? !model.CanCommitAndPush : !model.CanCommit) return;
         var open = LocalView.Open;
         var message = model.Message;
+        var binding = _draft;
+        var submitted = binding?.Revision;
         var draft = new Draft(model.Summary, model.Description, model.CommitType);
         var files = model.StagedCount == 1 ? "1 file" : $"{model.StagedCount:N0} files";
         var shown = _status;
@@ -40,7 +42,8 @@ public partial class WorkspaceView
                 before = current.Head ?? "";
                 undo = await Writer!.CommitAsync(repository, message, operation.Token);
                 committed = true;
-                model.ClearDraft();
+                if (binding != null) await binding.SubmittedAsync(submitted);
+                else if (draft == new Draft(model.Summary, model.Description, model.CommitType)) model.ClearDraft();
             }
         }
         catch (OperationCanceledException)
