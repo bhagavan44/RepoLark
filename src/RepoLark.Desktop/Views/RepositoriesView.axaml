@@ -106,6 +106,8 @@
               <TextBlock Text="Add repository" />
             </StackPanel>
           </Button>
+          <Button x:Name="Scan" Classes="header" Content="Scan" IsEnabled="{Binding #AddFolder.IsEnabled}"
+                  ToolTip.Tip="Find working trees and choose which to trust" />
           <Button x:Name="AddFolder" Classes="header primary" IsEnabled="False">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.Plus}" />
@@ -143,7 +145,7 @@
               <local:LineIcon Data="{x:Static local:Icons.Folder}" />
               <StackPanel Grid.Column="1">
                 <TextBlock Text="Open one repository" FontWeight="SemiBold" />
-                <TextBlock Classes="about" Text="Choose a folder you already have" />
+                <TextBlock Classes="about" Text="Choose repositories to review before trusting them" />
               </StackPanel>
             </Grid>
           </Button>

@@ -339,6 +339,15 @@ public partial class MainWindow : Window
 
     private void HandleShortcut(object? sender, KeyEventArgs e)
     {
+        if (ScanPanel.IsVisible || ReviewPanel.IsVisible)
+        {
+            if (e.Key == Key.Escape)
+            {
+                CancelReview();
+                e.Handled = true;
+            }
+            return;
+        }
         var command = CommandModifiers;
         // Tab switching uses Ctrl on macOS as well, where Cmd+Tab belongs to the system.
         if (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
