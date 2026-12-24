@@ -2247,7 +2247,7 @@ public class WindowTests
         }
     }
 
-    internal sealed class Reader : IRepositoryReader, IRepositoryWriter, IRemoteReader
+    internal sealed class Reader : IRepositoryReader, IRepositoryWriter, IRemoteReader, IBranchComparer
     {
         public IReadOnlyList<GitRemote> Remotes { get; set; } = [];
         public Task<IReadOnlyList<GitRemote>> RemotesAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Remotes);
@@ -2596,6 +2596,13 @@ public class WindowTests
 
         public Task<IReadOnlyList<Commit>> IncomingAsync(Repository trustedRoot, string head, string upstream,
             CancellationToken token) => Task.FromResult(Incoming);
+
+        // What comparing two branches finds. Without one, their side has the incoming commits.
+        public Func<string, string, CancellationToken, Task<BranchComparison>>? Compare { get; set; }
+
+        public Task<BranchComparison> CompareAsync(Repository trustedRoot, string ours, string theirs, CancellationToken token) =>
+            Compare?.Invoke(ours, theirs, token)
+            ?? Task.FromResult(new BranchComparison(ours, theirs) { Behind = Incoming.Count, OnlyTheirs = Incoming });
 
         public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token)
         {
