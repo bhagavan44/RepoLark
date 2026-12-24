@@ -51,6 +51,27 @@ public partial class RepositoriesView : UserControl
         FirstClone.Click += (_, _) => OpenClone();
     }
 
+    private GroupViewModel? _groups;
+
+    internal void Attach(GroupViewModel groups)
+    {
+        GroupPanel.DataContext = _groups = groups;
+        groups.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(GroupViewModel.IsOpen)) return;
+            Page.IsEnabled = !groups.IsOpen;
+            if (!groups.IsOpen) Search.Focus();
+        };
+        GroupSelected.Click += (_, _) => OpenGroups(((RepositoryListViewModel)DataContext!).Selected);
+    }
+
+    private void OpenGroups(IReadOnlyList<RepositoryItem> items)
+    {
+        if (items.Count == 0) return;
+        _groups!.Open(items);
+        GroupName.Focus(NavigationMethod.Tab);
+    }
+
     internal void Attach(NewRepositoryViewModel repository)
     {
         NewPanel.DataContext = repository;
@@ -85,10 +106,19 @@ public partial class RepositoriesView : UserControl
     internal event Action<RepositoryItem>? OpenRequested;
     internal event Action<RepositoryItem>? ForgetRequested;
     internal event Action<RepositoryItem>? PinRequested;
+    internal event Action<RepositoryItem>? LocateRequested;
 
     private static RepositoryItem ItemOf(object? sender) => (RepositoryItem)((Control)sender!).DataContext!;
 
-    private void OpenItem(object? sender, RoutedEventArgs e) => OpenRequested?.Invoke(ItemOf(sender));
+    private void OpenItem(object? sender, RoutedEventArgs e)
+    {
+        var item = ItemOf(sender);
+        (item.IsMissing ? LocateRequested : OpenRequested)?.Invoke(item);
+    }
+
+    private void LocateItem(object? sender, RoutedEventArgs e) => LocateRequested?.Invoke(ItemOf(sender));
+
+    private void GroupItem(object? sender, RoutedEventArgs e) => OpenGroups([ItemOf(sender)]);
 
     // The four columns are Select, Pin, Open and More, in visual order.
     private void NavigateRows(object? sender, KeyEventArgs e)

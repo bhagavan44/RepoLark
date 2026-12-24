@@ -55,6 +55,38 @@ public sealed class RepositoryScannerTests : IDisposable
     }
 
     [Fact]
+    public void ExplicitReviewFindsNestedAndLinkedTreesOnceAndReportsUnreadablePaths()
+    {
+        string Tree(params string[] parts)
+        {
+            var root = Repository(parts);
+            File.WriteAllText(Path.Combine(root, ".git", "HEAD"), "ref: refs/heads/main");
+            return root;
+        }
+        var parent = Tree("code", "parent");
+        var child = Tree("code", "parent", "child");
+        Tree("code", "obj", "generated");
+        Tree("code", "custom", "ignored");
+        var linked = Directory.CreateDirectory(At("code", "linked")).FullName;
+        var data = Directory.CreateDirectory(At("linked-data")).FullName;
+        File.WriteAllText(Path.Combine(data, "HEAD"), "ref: refs/heads/other");
+        File.WriteAllText(Path.Combine(data, "commondir"), Path.Combine(parent, ".git"));
+        File.WriteAllText(Path.Combine(linked, ".git"), "gitdir: " + data);
+        Link(At("code", "link-loop"), At("code"));
+        var report = RepositoryScanner.Discover([At("code"), parent, At("missing")], 2, ["custom"],
+            TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { parent, child, linked }.Order(), report.Candidates.Select(c => c.Path).Order());
+        Assert.Contains(report.Notices, n => n.Contains("link-loop"));
+        Assert.Contains(report.Notices, n => n.Contains("missing"));
+        Assert.Equal(Assert.Single(report.Candidates, c => c.Path == parent).Target.CommonDirectory,
+            Assert.Single(report.Candidates, c => c.Path == linked).Target.CommonDirectory);
+        var shallow = RepositoryScanner.Discover([At("code")], 1, ["custom"], TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(shallow.Candidates, c => c.Path == child);
+        Assert.Throws<OperationCanceledException>(() =>
+            RepositoryScanner.Discover([At("code")], 4, [], new CancellationToken(true)));
+    }
+
+    [Fact]
     public void NeverFollowsALinkOutOfTheFolder()
     {
         var outside = Repository("outside", "private");

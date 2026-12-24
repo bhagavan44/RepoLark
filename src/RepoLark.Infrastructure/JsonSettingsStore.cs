@@ -97,6 +97,12 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     private static void Write(string file, AppSettings settings)
     {
         var values = File.Exists(file) ? Read(file) : new();
+        ApplyLocal(values, settings);
+        JsonFile.Replace(file, Encoding.UTF8.GetBytes(values.ToJsonString(Indented)));
+    }
+
+    internal static void ApplyLocal(JsonObject values, AppSettings settings)
+    {
         Set(values, settings);
         // Only here: exports and imports never carry a program to run, a folder on this computer, or leave to
         // overwrite work on a remote.
@@ -107,7 +113,6 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             { ["Repository"] = entry.Repository, ["Commit"] = entry.Commit }).ToArray());
         values[nameof(AppSettings.GitPath)] = settings.GitPath;
         values[nameof(AppSettings.CloneFolder)] = settings.CloneFolder;
-        JsonFile.Replace(file, Encoding.UTF8.GetBytes(values.ToJsonString(Indented)));
     }
 
     // An unreadable file gives no values. A file that is not a JSON object is copied aside first.
@@ -130,7 +135,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         return new();
     }
 
-    private static AppSettings Parse(JsonObject values)
+    internal static AppSettings Parse(JsonObject values)
     {
         var defaults = new AppSettings();
         return new()
