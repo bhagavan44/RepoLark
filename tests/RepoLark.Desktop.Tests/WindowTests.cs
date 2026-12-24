@@ -2311,6 +2311,16 @@ public class WindowTests
             return copy;
         }
 
+        public async Task<DiscardRecord> DiscardUnstagedAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+            CancellationToken token)
+        {
+            Shown = shown;
+            await WriteAsync($"discard unstaged {copy.File.Path}", token);
+            _discarded.Push([.. Files!]);
+            Files = Files!.Select(f => f.Path == copy.File.Path ? f with { Code = $"{f.Code[0]}." } : f).ToArray();
+            return copy;
+        }
+
         public async Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk,
             bool staged, CancellationToken token)
         {

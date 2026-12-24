@@ -125,9 +125,12 @@ public interface IRepositoryWriter
         CancellationToken token);
     // Reads everything a discard of this file can change, to be saved before discarding.
     Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token);
-    // Both discards throw StaleDiffException, and change nothing, when the file is no longer what was copied
+    // The discards throw StaleDiffException, and change nothing, when the file is no longer what was copied
     // or shown. They return the copy with what they left behind.
     Task<DiscardRecord> DiscardFileAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+        CancellationToken token);
+    // Puts a file that also has staged changes back to what is staged. The index stays as it is.
+    Task<DiscardRecord> DiscardUnstagedAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
         CancellationToken token);
     Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk, bool staged,
         CancellationToken token);

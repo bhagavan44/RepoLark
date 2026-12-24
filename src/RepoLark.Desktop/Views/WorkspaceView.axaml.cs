@@ -58,6 +58,7 @@ public partial class WorkspaceView : UserControl
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
+        LocalView.DiscardUnstagedRequested += async file => await DiscardAsync(file, null, false, unstagedOnly: true);
         LocalView.CommitRequested += async push => await CommitAsync(push);
         LocalView.FileSelected += async entry =>
         {

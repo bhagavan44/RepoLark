@@ -17,21 +17,23 @@ public partial class WorkspaceView
 
     internal Func<(bool Ask, int KeepDays)> DiscardRules { get; set; } = () => (false, 7);
 
-    private async Task DiscardAsync(FileChange file, DiffHunk? hunk, bool staged)
+    private async Task DiscardAsync(FileChange file, DiffHunk? hunk, bool staged, bool unstagedOnly = false)
     {
         if (Writer == null || Repository == null) return;
         HideBar();
         // Taken now: the diff can be read again, or closed, while the user decides.
         var shown = LocalView.WorkingDiff.Shown;
         var offset = LocalView.WorkingDiff.Offset;
-        var what = hunk == null ? $"changes in {file.DisplayPath}" : $"one hunk in {file.DisplayPath}";
+        var what = unstagedOnly ? $"unstaged changes in {file.DisplayPath}"
+            : hunk == null ? $"changes in {file.DisplayPath}" : $"one hunk in {file.DisplayPath}";
         if (DiscardRules().Ask)
-            Ask($"Discard {what}?", "Discard", () => CopyAndDiscardAsync(file, hunk, staged, shown, offset, what));
-        else await CopyAndDiscardAsync(file, hunk, staged, shown, offset, what);
+            Ask($"Discard {what}?", "Discard",
+                () => CopyAndDiscardAsync(file, hunk, staged, unstagedOnly, shown, offset, what));
+        else await CopyAndDiscardAsync(file, hunk, staged, unstagedOnly, shown, offset, what);
     }
 
-    private async Task CopyAndDiscardAsync(FileChange file, DiffHunk? hunk, bool staged, DiffShown? shown,
-        Avalonia.Vector offset, string what)
+    private async Task CopyAndDiscardAsync(FileChange file, DiffHunk? hunk, bool staged, bool unstagedOnly,
+        DiffShown? shown, Avalonia.Vector offset, string what)
     {
         DiscardRecord? copy = null;
         var repository = Repository!;
@@ -44,19 +46,21 @@ public partial class WorkspaceView
             copy = read;
         }, "", "");
         LocalView.CommitProblem.Text = null;
-        if (copied) await RunDiscardAsync(copy!, hunk, staged, shown, offset, what);
+        if (copied) await RunDiscardAsync(copy!, hunk, staged, unstagedOnly, shown, offset, what);
         // A copy that cannot be made leaves the choice to the user.
         else
             Ask($"RepoLark could not keep a copy. Discard {what} anyway? This cannot be undone.", "Discard",
-                () => RunDiscardAsync(DiscardRecord.Without(file), hunk, staged, shown, offset, what));
+                () => RunDiscardAsync(DiscardRecord.Without(file), hunk, staged, unstagedOnly, shown, offset, what));
     }
 
-    private async Task RunDiscardAsync(DiscardRecord copy, DiffHunk? hunk, bool staged, DiffShown? shown,
-        Avalonia.Vector offset, string what)
+    private async Task RunDiscardAsync(DiscardRecord copy, DiffHunk? hunk, bool staged, bool unstagedOnly,
+        DiffShown? shown, Avalonia.Vector offset, string what)
     {
         var repository = Repository!;
         DiscardRecord? record = null;
-        var done = await ChangeAsync("Discarding…", async token => record = hunk == null
+        var done = await ChangeAsync("Discarding…", async token => record =
+                unstagedOnly ? await Writer!.DiscardUnstagedAsync(repository, copy, shown, token)
+                : hunk == null
                 ? await Writer!.DiscardFileAsync(repository, copy, shown, token)
                 : await Writer!.DiscardHunkAsync(repository, copy, hunk, staged, token),
             Discards != null && copy.Paths.Count > 0

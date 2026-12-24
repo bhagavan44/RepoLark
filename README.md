@@ -120,8 +120,9 @@ available yet.
    and nested repositories have to be staged with Git.
    **Discard file** above a diff puts the file back to the last commit, staged and
    unstaged changes alike, and deletes a new file. **Discard** on a box takes back
-   only those lines. RepoLark saves a copy first and offers **Undo** until you
-   dismiss the message or open another repository. Undo does not overwrite a file
+   only those lines. When a file has both staged and unstaged changes, **Discard
+   unstaged** goes back to what is staged and leaves that staged. RepoLark saves
+   a copy first and offers **Undo** until you dismiss the message or open another repository. Undo does not overwrite a file
    you have changed since: it writes the old version beside it, ending in
    `.restored`. If no copy can be saved, RepoLark asks before discarding.
    **Settings > Safety** can make it ask every time, and sets how long copies are
