@@ -65,6 +65,24 @@ public sealed class SqliteWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public async Task InvalidSummaryCacheCanBeRebuiltWithoutChangingTrust()
+    {
+        var store = await SqliteWorkspaceStore.OpenAsync(Database, Token);
+        await using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Database};Pooling=False"))
+        {
+            await db.OpenAsync(Token);
+            await using var command = db.CreateCommand();
+            command.CommandText = "DROP TABLE summaries; CREATE TABLE summaries(broken TEXT);";
+            await command.ExecuteNonQueryAsync(Token);
+        }
+        await Assert.ThrowsAsync<IOException>(() => store.RecordChecksAsync([_root.FullName]));
+        await store.SaveAsync(new WorkspaceState { Folders = [_root.FullName] });
+        await store.ClearSummariesAsync();
+        await store.RecordChecksAsync([_root.FullName]);
+        Assert.Equal([_root.FullName], (await SqliteWorkspaceStore.OpenAsync(Database, Token)).Load().Folders);
+    }
+
+    [Fact]
     public async Task DamagedDatabaseDoesNotReimportOldTrustOrOverwriteTheFile()
     {
         await File.WriteAllTextAsync(Database, "broken database", Token);
