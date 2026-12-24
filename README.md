@@ -181,6 +181,14 @@ available yet.
    changed that file, following it through renames and showing its name at each one.
    There, and in a search by path, a merge is listed only when its result differs
    from every parent.
+   **Line authors** beside it shows the whole file with the commit that last changed
+   each line, as `git blame` finds it: at the commit you are reading, or from
+   **Changes** at HEAD, without your uncommitted changes. A run of lines from one
+   commit names it once. The arrow and page keys move between lines, and the selected
+   line's commit opens beside them. **←** returns to the same place in the file. In a
+   shallow clone, lines that may be older are marked. Binary files, and files over
+   2 MiB or 50,000 lines, are not shown. RepoLark follows a `.mailmap` but ignores
+   `blame.ignoreRevsFile`. Going to another view or tab stops the read.
    Select a commit to see its details beside the list: its full ID, and its
    changed files with the lines added and removed. Opening a file gives its diff
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
