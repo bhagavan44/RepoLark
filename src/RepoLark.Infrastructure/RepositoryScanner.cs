@@ -1,4 +1,9 @@
+using RepoLark.Core;
+
 namespace RepoLark.Infrastructure;
+
+public sealed record ScanCandidate(string Path, RepositoryTarget Target);
+public sealed record ScanReport(IReadOnlyList<ScanCandidate> Candidates, IReadOnlyList<string> Notices);
 
 // Finds repositories by looking for .git. It never runs Git, so nothing in a folder runs by being scanned.
 public static class RepositoryScanner
@@ -12,33 +17,88 @@ public static class RepositoryScanner
         new(["node_modules", "bower_components", "vendor", "target", "$RECYCLE.BIN", "System Volume Information"],
             StringComparer.OrdinalIgnoreCase);
 
-    // Stops at a repository, and never follows a link out of the folder.
-    public static IReadOnlyList<string> Scan(string folder, CancellationToken token = default)
+    // Folder trust keeps its original boundary. Explicit review also looks for nested working trees.
+    public static IReadOnlyList<string> Scan(string folder, CancellationToken token = default) =>
+        Walk([folder], Depth, Skipped, false, null, token).ToArray();
+
+    public static ScanReport Discover(IEnumerable<string> roots, int depth, IEnumerable<string> exclude,
+        CancellationToken token = default)
     {
-        var found = new List<string>();
-        var waiting = new Queue<(string Path, int Level)>([(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), 0)]);
-        while (waiting.Count > 0 && found.Count < Limit)
+        ArgumentOutOfRangeException.ThrowIfNegative(depth);
+        var skip = new HashSet<string>(Skipped, StringComparer.OrdinalIgnoreCase)
+            { "bin", "obj", "build", "dist", "out", "coverage", "packages", "__pycache__" };
+        skip.UnionWith(exclude);
+        var notices = new List<string>();
+        var found = new List<ScanCandidate>();
+        foreach (var path in Walk(roots, depth, skip, true, notices, token))
         {
             token.ThrowIfCancellationRequested();
-            var (path, level) = waiting.Dequeue();
+            try
+            {
+                if (RepositoryInspector.Locate(path) is { } target)
+                    found.Add(new(path, target));
+                else notices.Add($"Cannot verify Git directory: {path}");
+            }
+            catch (Exception ex) when (CannotRead(ex)) { notices.Add($"Cannot inspect: {path}"); }
+        }
+        return new(found, notices);
+    }
+
+    private static bool CannotRead(Exception ex) => ex is IOException or UnauthorizedAccessException
+        or System.Security.SecurityException or ArgumentException or NotSupportedException;
+
+    private static IEnumerable<string> Walk(IEnumerable<string> roots, int depth, HashSet<string> skip,
+        bool nested, List<string>? notices, CancellationToken token)
+    {
+        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var waiting = new Queue<(string Path, int Level)>();
+        foreach (var root in roots)
+        {
+            token.ThrowIfCancellationRequested();
+            waiting.Enqueue((Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)), 0));
+        }
+        var count = 0;
+        while (waiting.TryDequeue(out var entry))
+        {
+            token.ThrowIfCancellationRequested();
+            var (path, level) = entry;
+            if (nested)
+            {
+                var resolved = Resolve(path);
+                if (resolved.Contains('\0')) { notices?.Add($"Cannot resolve: {path}"); continue; }
+                if (!seen.Add(resolved)) continue;
+            }
             if (IsRepository(path))
             {
-                found.Add(path);
-                continue;
+                yield return path;
+                if (++count >= Limit)
+                {
+                    notices?.Add($"Stopped at {Limit} repositories. Scan a smaller folder for more.");
+                    yield break;
+                }
+                if (!nested) continue;
             }
-            if (level == Depth) continue;
+            if (level >= depth) continue;
             try
             {
                 foreach (var child in new DirectoryInfo(path).EnumerateDirectories())
-                    if (!child.Attributes.HasFlag(FileAttributes.ReparsePoint) && !child.Name.StartsWith('.') && !Skipped.Contains(child.Name))
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (child.Name.StartsWith('.') || skip.Contains(child.Name)) continue;
+                    try
+                    {
+                        if (child.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        {
+                            notices?.Add($"Skipped linked folder: {child.FullName}");
+                            continue;
+                        }
                         waiting.Enqueue((child.FullName, level + 1));
+                    }
+                    catch (Exception ex) when (CannotRead(ex)) { notices?.Add($"Cannot inspect: {child.FullName}"); }
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            {
-                // A folder that cannot be read holds nothing that can be listed.
-            }
+            catch (Exception ex) when (CannotRead(ex)) { notices?.Add($"Cannot open: {path}"); }
         }
-        return found;
     }
 
     // A directory, or the file a worktree or submodule has in its place.

@@ -18,7 +18,11 @@ available yet.
    including repositories added later, so choose one that only holds your own
    projects. RepoLark looks four levels down, and skips hidden folders, dependency
    folders such as `node_modules` and linked folders. To stop, remove the folder under
-   **Settings**.
+   **Settings**. Use **Scan** to review individual working trees across one or
+   more folders, including nested projects. Select the ones to inspect and choose
+   **Review selected**. Each tree has its own trust prompt. **Skip** leaves it
+   untouched. **Esc** cancels the rest. Scanning runs no Git commands and never
+   grants trust to the parent folder.
 2. Before running Git in a new folder, RepoLark asks whether you trust it, and
    shows the folder, the remote and the names of its hooks. **View hooks** shows
    what they say. These are read from the repository's files, so nothing in it
