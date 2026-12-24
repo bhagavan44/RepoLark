@@ -202,6 +202,8 @@ public partial class MainWindow : Window
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
         view.Workspace.Item = tab.Item;
+        view.Workspace.DraftStore = _database;
+        view.Workspace.DraftWarning = () => StatusBar.Warn("Cannot load or save the commit draft. Keep a copy before closing.");
         view.Workspace.Sync = () => RemoteSync;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.AssignedTo = () => _state.WorkflowOf(tab.Item);

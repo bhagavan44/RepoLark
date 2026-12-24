@@ -57,7 +57,14 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                     Write(tx, values);
                     beforeCommit?.Invoke();
                 }
-                else if (version != 1) throw new IOException("This workspace needs a different RepoLark version.");
+                if (version < 2)
+                    tx.Execute("""
+                        CREATE TABLE drafts(root TEXT, git_dir TEXT, common_dir TEXT, created INTEGER,
+                            revision TEXT NOT NULL, summary TEXT, description TEXT, kind TEXT NOT NULL,
+                            PRIMARY KEY(root,git_dir,common_dir,created));
+                        PRAGMA user_version=2;
+                        """);
+                else if (version != 2) throw new IOException("This workspace needs a different RepoLark version.");
                 store._workspace = Read(tx);
                 store._settings = Parse(tx.Query("SELECT value FROM preferences WHERE id=1", r => r.GetString(0)).Single());
                 token.ThrowIfCancellationRequested();
