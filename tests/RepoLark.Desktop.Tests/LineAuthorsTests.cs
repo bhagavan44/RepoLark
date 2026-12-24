@@ -188,6 +188,48 @@ public class LineAuthorsTests
         }
     }
 
+    // Opening a commit that is not the selected one closes the lists, so the lines have to name theirs in time.
+    [AvaloniaFact]
+    public async Task TheLinesStayWhileTheirOwnCommitIsOpened()
+    {
+        var (window, workspace, _, _) = await OpenAsync();
+        try
+        {
+            await ShowCommitDiff(window, workspace);
+            Click(workspace.CommitLineAuthors);
+            var view = await Shown(window, workspace);
+            var (history, details) = (workspace.HistoryView, workspace.HistoryView.Details);
+            var named = new List<bool>();
+            ((ICommitList)view).CommitSelected += commit => named.Add(Equals(((ICommitList)view).Selected?.Commit, commit));
+            view.Lines.ScrollIntoView(200);
+            window.UpdateLayout();
+            view.Lines.SelectedIndex = 200;
+            // On to other commits while the first is still being read.
+            view.Lines.SelectedIndex = 204;
+            view.Lines.SelectedIndex = 206;
+            var commit = ((LineRow)view.Lines.SelectedItem!).Commit;
+            await WindowTests.WaitFor(() => !workspace.IsBusy && Equals(details.DataContext, commit));
+            Assert.Same(view, history.Top);
+            Assert.All(named, Assert.True);
+            Assert.NotEmpty(named);
+            window.UpdateLayout();
+            var offset = Scroller(view.Lines).Offset;
+            Assert.True(offset.Y > 0);
+
+            await ShowDiff(window, workspace);
+            Assert.Same(view, history.Top);
+            Click(history.Back);
+            window.UpdateLayout();
+            Assert.True(view.IsEffectivelyVisible);
+            Assert.Equal(offset, Scroller(view.Lines).Offset);
+            Assert.True(view.Lines.ContainerFromIndex(206)!.IsFocused);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
     [InlineData(ThemePreference.Dark)]
