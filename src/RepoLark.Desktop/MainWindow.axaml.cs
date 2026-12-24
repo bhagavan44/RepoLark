@@ -53,6 +53,7 @@ public partial class MainWindow : Window
             }
         };
         WireRemote();
+        WireNewRepository();
         WireFolders();
         WireSettings();
         WireWorkflows();
