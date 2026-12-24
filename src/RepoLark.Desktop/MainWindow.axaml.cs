@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using RepoLark.Core;
 using RepoLark.Git;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -16,6 +17,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<RepositoryTab, RepositoryTabView> _views = [];
     private readonly AppState _state;
+    private readonly SqliteWorkspaceStore? _database;
     private readonly ShellViewModel _shell;
     private IRepositoryReader? _reader;
     private IRepositoryWriter? _writer;
@@ -36,6 +38,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _discards = discards;
+        _database = store as SqliteWorkspaceStore;
+        Closing += FlushWorkspace;
         _state = new(store, settings, workflows);
         _shell = new(_state);
         TabStrip.DataContext = Sidebar.DataContext = _shell;
@@ -95,6 +99,25 @@ public partial class MainWindow : Window
         if (reader != null) UseGit(reader, reader as IRepositoryWriter);
     }
 
+    private bool _flushing;
+    private async void FlushWorkspace(object? sender, WindowClosingEventArgs e)
+    {
+        if (e.Cancel || _database == null) return;
+        var pending = _database.FlushAsync();
+        if (pending.IsCompleted) return;
+        e.Cancel = true;
+        if (_flushing) return;
+        _flushing = true;
+        try { await pending; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusBar.Warn("Could not save changes. Check the workspace before closing again.");
+            return;
+        }
+        finally { _flushing = false; }
+        Close();
+    }
+
     // The view of the active repository tab, or null on the home tab.
     internal RepositoryTabView? ActiveView => _shell.ActiveTab is RepositoryTab tab ? _views.GetValueOrDefault(tab) : null;
 
@@ -118,7 +141,14 @@ public partial class MainWindow : Window
         if (_reader == null) return;
         try
         {
-            await _state.RefreshAsync(items, _reader, _lifetime.Token);
+            var batch = items.ToArray();
+            await _state.RefreshAsync(batch, _reader, _lifetime.Token);
+            if (_database != null && batch.Length != 0)
+                await _database.RecordChecksAsync(batch.Where(i => i.Problem == null && i.Status != null).Select(i => i.Path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusBar.Warn("Cannot save the last refresh time. Check workspace access.");
         }
         catch (OperationCanceledException)
         {
