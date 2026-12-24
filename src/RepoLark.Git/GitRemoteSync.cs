@@ -76,7 +76,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
                     throw new RefusedException($"{source} and {target} conflict in {string.Join(", ", unmerged.Take(5))}"
                         + $"{(unmerged.Length > 5 ? " and others" : "")}. Nothing was merged or pushed.");
                 throw new GitException("The merge was stopped. Nothing was pushed.",
-                    GitMessage.Sanitize($"{result.Errors}\n{Encoding.UTF8.GetString(result.Output)}".Trim()));
+                    GitMessage.Sanitize($"{result.Errors}\n{Encoding.UTF8.GetString(result.Output)}".Trim())) { ExitCode = result.Exit };
             }
             // No force: the remote refuses if the target moved meanwhile. Hooks for a push run here too.
             await NetworkAsync(folder, interactive, progress, token, push: true,
@@ -152,7 +152,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             var unmerged = (await RunAsync(root, CancellationToken.None, "ls-files", "-u", "-z")).Output.Length > 0;
             if (unmerged) return false;
             var report = GitMessage.Sanitize($"{result.Errors}\n{Encoding.UTF8.GetString(result.Output)}".Trim());
-            throw new GitException("Git command failed.", report);
+            throw new GitException("Git command failed.", report) { ExitCode = result.Exit };
         });
 
     public Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token) =>
@@ -357,7 +357,8 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     private async Task<(byte[] Output, int Exit)> RunAsync(string root, CancellationToken token, string[] arguments, int alsoAllowed)
     {
         var result = await StartAsync(root, Prepare(root, arguments), null, token);
-        if (result.Exit != 0 && result.Exit != alsoAllowed) throw new GitException("Git command failed.", result.Errors);
+        if (result.Exit != 0 && result.Exit != alsoAllowed)
+            throw new GitException("Git command failed.", result.Errors) { ExitCode = result.Exit };
         return (result.Output, result.Exit);
     }
 
@@ -385,7 +386,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         var report = GitMessage.Sanitize(Encoding.UTF8.GetString(result.Output));
         var refused = push && report.Split('\n').Any(line => line.StartsWith('!'));
         var detail = GitMessage.Sanitize(push ? $"{report}\n{result.Errors}" : result.Errors);
-        throw new SyncException(refused ? SyncFailure.Refused : Classify(detail), detail);
+        throw new SyncException(refused ? SyncFailure.Refused : Classify(detail), detail) { ExitCode = result.Exit };
     }
 
     private static readonly string[] SignInSigns =
