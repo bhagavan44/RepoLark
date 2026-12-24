@@ -34,6 +34,11 @@ public sealed record PullState(string? Branch, string? Head, string? Remote)
     public bool InProgress { get; init; }
     public int Ahead { get; init; }
     public int Behind { get; init; }
+    // Both sides have commits, and none in common.
+    public bool Unrelated { get; init; }
+    // Null when there are not two commits to compare.
+    public BranchRelation? Relation => Head == null || UpstreamHead == null ? null
+        : BranchComparison.Classify(Ahead, Behind, !Unrelated);
 }
 
 // A merge of one branch of a remote into another, at the commits the user was shown.
@@ -59,7 +64,7 @@ public interface IRemoteSync
     Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, bool allowUncommitted, CancellationToken token);
     // Brings in the upstream commits of a branch that has diverged, by merging or by rebasing onto them.
     // Returns false when that stopped on conflicts, and null, having changed nothing, when the repository no
-    // longer matches the state. Refused with uncommitted changes.
+    // longer matches the state. Refused with uncommitted changes, and when the two share no commit.
     Task<bool?> IntegrateAsync(Repository trustedRoot, PullState state, bool rebase, CancellationToken token);
     // Pushes the current branch to its upstream. Never forces.
     Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
