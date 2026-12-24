@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.0](https://github.com/bhagavan44/RepoLark/compare/v1.3.0...v1.4.0) (2026-12-24)
+
+
+### Features
+
+* build macOS disk images and a Debian package ([#104](https://github.com/bhagavan44/RepoLark/issues/104)) ([e318bbc](https://github.com/bhagavan44/RepoLark/commit/e318bbc8b94b6d7af7bb1df6832faf7d12aaaf8422f0239bc9863f04b98401e9)), refs [#35](https://github.com/bhagavan44/RepoLark/issues/35)
+* create a repository in an empty folder ([#102](https://github.com/bhagavan44/RepoLark/issues/102)) ([6fd1f10](https://github.com/bhagavan44/RepoLark/commit/6fd1f106d0cdc4b75906fa4dfe49143fc590cb1ee5d10e6f3e7b327c2b009d6e)), refs [#26](https://github.com/bhagavan44/RepoLark/issues/26)
+* detect interrupted Git operations and refuse incompatible writes ([#103](https://github.com/bhagavan44/RepoLark/issues/103)) ([0f8eb7e](https://github.com/bhagavan44/RepoLark/commit/0f8eb7e4b8475721998ef5ef02ac9e3583c3432932fd49b2597949677fbf8584))
+* group repositories, filter by state and locate missing ones ([#101](https://github.com/bhagavan44/RepoLark/issues/101)) ([51124e9](https://github.com/bhagavan44/RepoLark/commit/51124e9ca93438e91f34f0c81507be47f00d7ad61229b21909c8e95c6b19134a))
+
+
+### Documentation
+
+* restore the Git lookup and verification notes in the README ([#108](https://github.com/bhagavan44/RepoLark/issues/108)) ([7b25d41](https://github.com/bhagavan44/RepoLark/commit/7b25d411302a8f92931dfb6e9741f8a1e36a85742d7fd31570ce34ae7d530424))
+
 ## [1.3.0](https://github.com/bhagavan44/RepoLark/compare/v1.2.1...v1.3.0) (2026-12-24)
 
 
