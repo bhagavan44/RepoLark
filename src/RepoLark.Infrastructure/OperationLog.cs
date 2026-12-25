@@ -26,6 +26,7 @@ public sealed partial class OperationLog
         new BoundedChannelOptions(Waiting) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
     private readonly Task _writing;
     private readonly TaskCompletionSource<IReadOnlyList<OperationKind>> _interrupted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _alone = new(TaskCreationOptions.RunContinuationsAsynchronously);
     // Held open for as long as this run lasts, which is how other runs know that it is not over.
     private FileStream? _running;
 
@@ -37,6 +38,9 @@ public sealed partial class OperationLog
 
     // What earlier runs of the app had begun and did not see the end of.
     public Task<IReadOnlyList<OperationKind>> Interrupted => _interrupted.Task;
+
+    // Whether no other run that has done anything was going on when this one started. False when nobody can tell.
+    public Task<bool> Alone => _alone.Task;
 
     public static string DefaultPath => Path.Combine(Path.GetDirectoryName(JsonWorkspaceStore.DefaultPath)!, "logs");
 
@@ -84,13 +88,15 @@ public sealed partial class OperationLog
     private async Task WriteAsync()
     {
         IReadOnlyList<OperationKind> interrupted = [];
+        var others = true;
         try
         {
-            interrupted = CloseInterrupted();
+            interrupted = CloseInterrupted(out others);
         }
         catch (Exception ex) when (IsFailure(ex))
         {
         }
+        _alone.SetResult(!others);
         _interrupted.SetResult(interrupted);
         await foreach (var line in _lines.Reader.ReadAllAsync())
         {

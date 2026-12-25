@@ -9,7 +9,7 @@ public static partial class TemporaryFolders
     // Far longer than any of them is in use, also by another RepoLark that is running.
     private static readonly TimeSpan Unused = TimeSpan.FromDays(1);
 
-    // Only what has a name that RepoLark gives and was made as a folder there. A link is left alone.
+    // Call it only while no other RepoLark is running. Only what has a name that RepoLark gives and was made as a folder there. A link is left alone.
     public static void RemoveLeftovers(string? temporary = null, TimeProvider? clock = null)
     {
         var before = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime - Unused;

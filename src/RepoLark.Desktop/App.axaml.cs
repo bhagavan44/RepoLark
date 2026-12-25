@@ -19,7 +19,6 @@ public sealed partial class App : Application
     private static async void OpenWindow(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var (store, problem) = await StartUp.OpenWorkspaceAsync(SqliteWorkspaceStore.DefaultPath);
-        _ = Task.Run(() => TemporaryFolders.RemoveLeftovers());
         var discards = new DiscardStore(DiscardStore.DefaultPath);
         if (store != null)
         {
@@ -30,6 +29,10 @@ public sealed partial class App : Application
             workflows: new JsonWorkflowStore(JsonWorkflowStore.DefaultPath));
         var log = new OperationLog(OperationLog.DefaultPath);
         window.Shell.State.Activity.Changed += log.Record;
+        _ = Task.Run(async () =>
+        {
+            if (await log.Alone) TemporaryFolders.RemoveLeftovers();
+        });
         // An outcome that is not written by then would look like an interruption at the next launch.
         desktop.Exit += (_, _) => log.CloseAsync().Wait(TimeSpan.FromSeconds(2));
         desktop.MainWindow = window;

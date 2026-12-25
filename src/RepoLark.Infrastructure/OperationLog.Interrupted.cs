@@ -30,8 +30,9 @@ public sealed partial class OperationLog
     }
 
     // Gives what earlier runs left open its last line, and returns the kinds that had begun. Nothing is done again.
-    private IReadOnlyList<OperationKind> CloseInterrupted()
+    private IReadOnlyList<OperationKind> CloseInterrupted(out bool others)
     {
+        others = false;
         if (!Directory.Exists(_folder)) return [];
         var open = new Dictionary<(string Run, long Operation), (int Repository, OperationKind Kind, bool Began)>();
         for (var age = _files - 1; age >= 0; age--)
@@ -50,7 +51,7 @@ public sealed partial class OperationLog
         var over = open.Keys.Select(key => key.Run).Distinct().Where(IsOver).ToHashSet();
         // The others that crashed had nothing under way.
         foreach (var mark in Directory.GetFiles(_folder, "*" + Mark))
-            if (Path.GetFileNameWithoutExtension(mark) is var run && IsRun(run)) IsOver(run);
+            if (Path.GetFileNameWithoutExtension(mark) is var run && IsRun(run) && !IsOver(run)) others = true;
         var found = open.Where(pair => over.Contains(pair.Key.Run)).ToArray();
         foreach (var ((run, operation), (repository, kind, _)) in found)
             Append(Line(run, operation, repository, kind, nameof(Interrupted)));
