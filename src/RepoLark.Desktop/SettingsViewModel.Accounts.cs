@@ -8,8 +8,29 @@ internal sealed partial class SettingsViewModel
     public Func<Uri, Task<bool>> OpenLink { get; set; } = _ => Task.FromResult(false);
 
     private SettingGroup AccountGroup() => new("Accounts for pull requests",
-        _accounts.Offered.Select(SettingRow (entry) => AccountFor(entry.Host, entry.Type)).ToArray(),
+        [.. _accounts.Offered.Select(entry => AccountFor(entry.Host, entry.Type)), _addOrganization ??= new(AddOrganization)],
         "Optional. Without one, RepoLark never contacts these hosts except through Git, and everything else works the same.");
+
+    private AddOrganizationRow? _addOrganization;
+
+    // Shows the form for its token. Nothing is asked of the host before there is one.
+    private bool AddOrganization(string typed)
+    {
+        if (HostedRepository.AzureAccount(typed) is not { } organization)
+        {
+            Say("Enter the name of an organization, or its address, such as dev.azure.com/contoso.");
+            return false;
+        }
+        _accounts.Offer(organization);
+        var row = AccountFor(organization, HostType.AzureDevOps);
+        if (row.IsConnected) Say($"{organization} is connected already.");
+        else
+        {
+            row.OpenCommand.Execute(null);
+            Say($"Paste a token to connect {organization}.");
+        }
+        return true;
+    }
 
     private AccountRow AccountFor(string host, HostType type)
     {

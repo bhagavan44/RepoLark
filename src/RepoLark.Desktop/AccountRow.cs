@@ -44,8 +44,11 @@ internal sealed partial class AccountRow : SettingRow
     public string OpenName => IsConnected ? $"Replace the token for {Label}" : $"Connect {Label}";
     public string DisconnectName => $"Disconnect {Label}";
     public string TokenName => $"Access token for {Label}";
-    public string Permissions => "Paste a fine-grained personal access token for the repositories you want to see here. It needs Pull requests: "
-        + "Read and write, and Metadata: Read. With Checks and Commit statuses: Read, RepoLark also shows whether checks passed.";
+    public string Permissions => _type == HostType.AzureDevOps
+        ? "Paste a personal access token for this organization. Under Custom defined it needs Code: Read & write. With Build: Read, "
+            + "RepoLark also shows pipelines. A token for all of your organizations can be pasted for each of them."
+        : "Paste a fine-grained personal access token for the repositories you want to see here. It needs Pull requests: "
+            + "Read and write, and Metadata: Read. With Checks and Commit statuses: Read, RepoLark also shows whether checks passed.";
     public string Kept => $"RepoLark keeps it in {_accounts.Vault.Name} and nowhere else.";
     public string KeepText => "Keep until RepoLark closes";
 
@@ -100,7 +103,7 @@ internal sealed partial class AccountRow : SettingRow
     }
 
     [RelayCommand]
-    private Task OpenTokens() => _open(new($"https://{Label}/settings/personal-access-tokens/new"));
+    private Task OpenTokens() => _open(new($"https://{Label}/{(_type == HostType.AzureDevOps ? "_usersSettings/tokens" : "settings/personal-access-tokens/new")}"));
 
     [RelayCommand]
     private async Task Connect()
@@ -178,4 +181,19 @@ internal sealed partial class AccountRow : SettingRow
         Refresh();
         _say($"Disconnected {account.Login}. The token was removed from this computer and still works elsewhere. Revoke it on {Name} to end it.");
     }
+}
+
+// Each organization on Azure DevOps has an account of its own, so it is named before it can be connected.
+internal sealed partial class AddOrganizationRow(Func<string, bool> add) : SettingRow("Azure DevOps organization")
+{
+    [ObservableProperty]
+    public partial string Address { get; set; } = "";
+
+    [RelayCommand]
+    private void Add()
+    {
+        if (add(Address)) Address = "";
+    }
+
+    public override bool Matches(string query) => base.Matches(query) || Contains("account token pull request", query);
 }
