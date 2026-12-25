@@ -26,6 +26,12 @@ try {
     . "$PSScriptRoot/Packages.ps1"
     if ($Runtime -like 'win-*') {
         Compress-Archive -Path "$output/*" -DestinationPath "artifacts/$name.zip" -Force
+        $compiler = Find-InnoSetup
+        if ($compiler) {
+            New-WindowsInstaller $compiler $output $version $name
+        } else {
+            Write-Warning 'No installer: it is built on Windows with Inno Setup 6.3 or later.'
+        }
     } elseif ($Runtime -like 'osx-*') {
         New-DiskImage $output $version $name
     } else {
