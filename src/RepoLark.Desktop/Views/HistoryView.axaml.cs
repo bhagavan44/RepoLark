@@ -70,13 +70,15 @@ public partial class HistoryView : UserControl
         && !(Details.IsVisible && Equals(Details.DataContext, row.Commit)) ? row.Commit : null;
 
     // While one commit or file is read, the list stays usable, so the arrow keys keep working.
-    internal void SetBusy(bool busy, bool listStays = false)
+    internal void SetBusy(bool busy, bool listStays = false, bool unasked = false)
     {
         Recover.IsEnabled = !busy || listStays;
         Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = Details.Actions.IsEnabled = !busy;
         Back.IsEnabled = !busy;
         if (Top != null) Top.CanGoBack = !busy;
-        Browser.IsEnabled = !busy || listStays;
+        Table.IsEnabled = More.IsEnabled = !busy || listStays;
+        // Typing goes on during a refresh that the user did not ask for.
+        Browser.IsEnabled = !busy || listStays || unasked;
     }
 
     private void ResetComparison()

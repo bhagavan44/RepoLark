@@ -210,4 +210,23 @@ public class AutomaticRefreshTests
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task WhatIsTypedToSearchTheHistoryArrives()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        try
+        {
+            workspace.Nav.SelectedIndex = 1;
+            await IdleAsync(window);
+            var filter = workspace.HistoryView.HistoryFilter;
+            Type(window, filter, "sebar");
+            filter.SelectionStart = filter.SelectionEnd = filter.CaretIndex = 1;
+            await ChangeAsync(sample, window, filter, "id");
+            Assert.Equal(("sidebar", 3), (filter.Text, filter.CaretIndex));
+            Assert.Equal(2, workspace.HistoryView.History.ItemCount);
+        }
+        finally { window.Close(); }
+    }
 }

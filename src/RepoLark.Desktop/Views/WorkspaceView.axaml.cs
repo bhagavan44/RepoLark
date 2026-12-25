@@ -235,7 +235,7 @@ public partial class WorkspaceView : UserControl
     private void SetBusy(bool busy, bool listStays = false)
     {
         if (!busy) LocalView.Model.Busy = false;
-        HistoryView.SetBusy(busy, listStays);
+        HistoryView.SetBusy(busy, listStays, _unasked);
         _refs.CanAct = !busy && Writer != null;
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
@@ -364,11 +364,6 @@ public partial class WorkspaceView : UserControl
             var worktrees = await ReadWorktreesAsync(repository, operation.Token);
             var submodules = await ReadSubmodulesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
-            if (Repository == repository && status.Head != null && _history != null)
-            {
-                history.Query = _history.Query;
-                history.Kind = _history.Kind;
-            }
             var keepHistory = Repository == repository && HistoryView.IsVisible;
             if (keepHistory)
             {
@@ -377,6 +372,12 @@ public partial class WorkspaceView : UserControl
             }
             operation.Token.ThrowIfCancellationRequested();
             if (revision != _revision) return;
+            // Not before, as typing goes on while the history is read.
+            if (Repository == repository && status.Head != null && _history != null)
+            {
+                history.Query = _history.Query;
+                history.Kind = _history.Kind;
+            }
             _history = history;
             _readAt = began;
             HistoryView.SetModel(history);
