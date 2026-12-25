@@ -5,6 +5,7 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RepoLark.Core;
 using RepoLark.Desktop;
@@ -160,9 +161,18 @@ internal static class Program
         window.Show();
         window.UpdateLayout();
         if (Rows(window.Home.List) == 0) throw new InvalidOperationException("The home page is empty.");
-        window.CaptureRenderedFrame()?.Dispose();
+        Draw(window);
         Console.WriteLine(Shown);
         window.Close();
+    }
+
+    // CaptureRenderedFrame first does all work that waits for the UI thread, such as what the reads after a start found.
+    // A desktop draws before that.
+    private static void Draw(Window window)
+    {
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Render);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var frame = window.GetLastRenderedFrame() ?? throw new InvalidOperationException("Nothing was drawn.");
     }
 
     private static int Rows(ItemsControl list) => list.GetRealizedContainers().Count(row => row.IsEffectivelyVisible);
@@ -263,7 +273,7 @@ internal static class Program
                     if (i >= 0) historyWaits.Add(thread.Stop());
                     if (i >= 0) history.Add(time);
                 }
-                var drawn = Clock(() => window.CaptureRenderedFrame()?.Dispose());
+                var drawn = Clock(() => Draw(window));
                 if (i >= 0) drawing.Add(drawn);
                 await Until(() => !workspace.IsBusy, "idle");
                 window.Close();
