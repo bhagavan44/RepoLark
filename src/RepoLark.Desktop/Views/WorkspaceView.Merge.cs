@@ -41,12 +41,13 @@ public partial class WorkspaceView
         MergeReview.CloseRequested += () => CloseMergeReview();
         MergeReview.Compare.CommitOpened += async commit => await OpenComparedAsync(commit);
         SizeChanged += (_, _) => MergeReview.Fit(Bounds.Height);
-        // One question at a time.
-        foreach (var other in new Control[] { RefForm, RefReview, NewBranch, PullReview, PushReview })
-            other.PropertyChanged += (_, e) =>
-            {
-                if (e.Property == IsVisibleProperty && other.IsVisible) CloseMergeReview();
-            };
+        // One question at a time. The notice of a refused push is none.
+        foreach (var other in ((Panel)MergeReview.Parent!).Children.OfType<UserControl>())
+            if (other != MergeReview && other != Refused)
+                other.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == IsVisibleProperty && other.IsVisible) CloseMergeReview();
+                };
     }
 
     private void CloseMergeReview()

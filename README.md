@@ -6,9 +6,9 @@ exactly what they are about to commit.
 
 Today you can track several local repositories, create and clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
-files. You can fetch, pull, push and publish a branch from its tab, and resolve
-conflicts. Merging or rebasing another branch yourself, and amending, are not
-available yet.
+files. You can fetch, pull, push and publish a branch from its tab, merge another
+branch and resolve conflicts. Rebasing onto another branch yourself, and amending,
+are not available yet.
 
 ## Inspect a repository
 
@@ -168,9 +168,14 @@ available yet.
    in a terminal, **Changes** lists the files to resolve. **Keep mine** and the
    **Take** button replace the whole file with one side, and ask first if you have
    edited it. **Open in editor** opens it in your text editor; once the conflict
-   markers are gone, **Mark resolved** stages it. **Undo choice** brings a conflict
+   markers are gone, **Mark resolved** stages it, and asks first while markers remain.
+   When one side deleted the file, **Keep file as it is** or, once it is gone from the
+   disk, **Accept deletion** takes its place. **Undo choice** brings a conflict
    back. **Finish merge** (or **Continue rebase**, and so on) completes the work,
-   and **Abort** returns to where you were. After a pull that conflicted, select
+   and **Abort** returns to where you were. It first names the resolutions and edits
+   you would lose, and is refused when it would also lose other work, such as files
+   you staged separately. A merge that a Git hook stopped is shown here too, to finish
+   or abort. After a pull that conflicted, select
    **Push** once you have finished.
 
    Until then RepoLark does not switch or create branches, cherry-pick, revert or
@@ -237,6 +242,12 @@ available yet.
    working tree has checked out cannot be switched to. **Undo** removes the new
    branch and takes you back, unless it has new commits.
    **⋯** beside a branch or tag, or **Shift+F10** on a tag or remote branch, has the rest.
+   **Merge into …**, beside another branch and in the comparison with the remote, shows what
+   merging it into the current branch would do: both parents, where they parted, the commits
+   and files coming in, whether it is a fast-forward or makes a merge commit, and which files
+   will conflict if your Git can tell (2.38 or later). It needs a working tree without uncommitted
+   changes to tracked files, writes over no untracked or ignored file, and merges only the commit
+   you were shown. It never squashes.
    **Rename…** gives a local branch another name. It keeps its settings, so it still follows
    the remote branch it did, under that branch's own name, and every working tree that has it checked
    out stays on it. **Delete…** first shows the exact tip, the last commit shared with the

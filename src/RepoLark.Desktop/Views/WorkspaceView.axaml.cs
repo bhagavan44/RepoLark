@@ -56,10 +56,10 @@ public partial class WorkspaceView : UserControl
         WireRefusal();
         WireRefs();
         WireNewBranch();
+        WireMerge();
         WirePullReview();
         WirePushReview();
         WireRemoteForm();
-        WireMerge();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -222,12 +222,12 @@ public partial class WorkspaceView : UserControl
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
+        MergeReview.Ready = !busy;
         RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
         PushReview.Ready = !busy && Sync() != null;
         RemoteForm.Ready = !busy && Writer != null;
-        MergeReview.Ready = !busy;
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
