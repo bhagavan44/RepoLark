@@ -88,10 +88,14 @@ available yet.
    your branch follows, or `origin`, and the arrow beside it lists them all with their
    addresses and last fetch. RepoLark hides user names, passwords and tokens there, and
    does not fetch from an address that runs a helper program. The next button names the next step:
-   **Pull**, **Push** or **Publish branch**. A pull fast-forwards, and Git
-   refuses one that would touch your uncommitted changes. When you and the remote
-   both have new commits, the button asks whether to merge or rebase, then pushes
-   the result. **Settings > Git** can make the choice for you. This needs a working
+   **Pull**, **Push** or **Publish branch**. **Pull** fetches, then lists the commits
+   and files coming in and waits for you to confirm. It only fast-forwards, to exactly
+   the commit you were shown, and is off while files it changes also have changes of
+   yours. When you and the remote both have new commits, the button shows what each
+   side has and where they parted, and offers to merge or rebase, then push the result.
+   Select a commit there to open its details in **History**. **Compare**, beside the
+   tabs, shows the same without fetching. Histories that share no commit are not
+   combined. **Settings > Git** can make the choice for you. This needs a working
    tree without uncommitted changes to tracked files. The counts are as of the
    last fetch. Hover over **Changes** for the totals, including untracked files
    and conflicts.

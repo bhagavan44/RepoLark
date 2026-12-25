@@ -135,6 +135,8 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             var now = await StateAsync(root, token);
             if (now != state || now.InProgress || now is not { Branch: not null, Head: not null, UpstreamHead: not null }
                 || now.Ahead == 0 || now.Behind == 0) return (bool?)null;
+            // A rebase would go ahead even then, and put one history on top of the other.
+            if (now.Unrelated) throw new RefusedException("The two branches share no commit, so RepoLark does not combine them.");
             if (now.Dirty) throw new RefusedException("Commit or discard your changes first.");
             // Git writes over an ignored file where a commit coming in adds one.
             var incoming = Encoding.UTF8.GetString((await RunAsync(root, token,
@@ -345,8 +347,11 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             : (await LinesAsync(root, token, 1, "rev-parse", "--verify", "--quiet", "@{upstream}^{commit}")).FirstOrDefault();
         var counts = upstream == null || status.Head == null ? ["0", "0"]
             : (await LinesAsync(root, token, 0, "rev-list", "--left-right", "--count", $"{status.Head}...{upstream}"))[0].Split('\t');
+        var unrelated = counts is not ["0", _] and not [_, "0"]
+            && (await LinesAsync(root, token, 1, "merge-base", status.Head!, upstream!)).Length == 0;
         return new(branch, status.Head, remote)
         {
+            Unrelated = unrelated,
             HasUpstream = merge != null,
             LocalUpstream = local,
             UpstreamHead = upstream,

@@ -29,7 +29,7 @@ public static class BulkPull
         : state.Remote == null ? PullSkip.NoRemote
         : state.Dirty ? PullSkip.Uncommitted
         : state.UpstreamHead == null ? PullSkip.UpstreamGone
-        : state is { Ahead: > 0, Behind: > 0 } ? PullSkip.Diverged
+        : state.Relation is BranchRelation.Diverged or BranchRelation.Unrelated ? PullSkip.Diverged
         : null;
 
     // Stopping ends the current fetch and starts nothing more. A fast-forward already under way finishes.
