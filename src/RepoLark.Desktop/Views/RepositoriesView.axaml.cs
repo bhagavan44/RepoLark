@@ -19,6 +19,22 @@ public partial class RepositoriesView : UserControl
         {
             if (Pages.SelectedIndex == 1) PageRequested?.Invoke();
         };
+        Scroller.SizeChanged += (_, _) => FitPage();
+        foreach (var part in Page.Children)
+            if (part != Table && part != Empty)
+            {
+                part.SizeChanged += (_, _) => FitPage();
+                part.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) FitPage(); };
+            }
+    }
+
+    // The page is as high as the window, and higher only to keep the head of the table and two rows. A set height keeps
+    // the rows virtualized inside a scrolling page.
+    private void FitPage()
+    {
+        var others = Page.Children.Where(part => part != Table && part != Empty && part.IsVisible).Sum(part => part.Bounds.Height);
+        var least = others + Page.RowSpacing * (Page.RowDefinitions.Count - 1) + 38 + 2 * 54;
+        Page.Height = Math.Max(Scroller.Bounds.Height - Page.Margin.Top - Page.Margin.Bottom, least);
     }
 
     // Asks for the Release flow page.

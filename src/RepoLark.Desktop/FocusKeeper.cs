@@ -52,9 +52,9 @@ internal sealed class FocusKeeper
 
     private static bool IsShown(Visual visual) => visual.IsEffectivelyVisible && TopLevel.GetTopLevel(visual) != null;
 
-    // The first stop in the smallest part around it that is still on screen.
+    // The first stop in the smallest part around it that is still on screen. Never a button, which the next Enter would press.
     private Control? Near() => _around.Where(IsShown).Select(part => part.GetVisualDescendants().OfType<Control>()
-        .FirstOrDefault(c => c is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true, TemplatedParent: null })).FirstOrDefault(c => c != null);
+        .FirstOrDefault(c => c is not Button and { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true, TemplatedParent: null })).FirstOrDefault(c => c != null);
 
     private void Await(Control? control)
     {
