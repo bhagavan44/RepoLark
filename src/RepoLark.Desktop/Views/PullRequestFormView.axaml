@@ -28,6 +28,26 @@
           <TextBox x:Name="TitleBox" PlaceholderText="Title" MaxLength="256" AutomationProperties.Name="Title of the pull request" />
           <TextBox x:Name="DescriptionBox" PlaceholderText="Description" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="160"
                    MaxLength="65536" AutomationProperties.Name="Description of the pull request" />
+          <TextBlock x:Name="DescriptionProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                     Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+          <StackPanel x:Name="ReviewerPart" Spacing="4" IsVisible="False">
+            <TextBlock Text="Reviewers" />
+            <ItemsControl x:Name="ReviewerList" AutomationProperties.Name="Reviewers">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="16" LineSpacing="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:ReviewerChoice">
+                  <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding ReadName}">
+                    <TextBlock Text="{Binding Name}" MaxWidth="280" TextTrimming="CharacterEllipsis" />
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="ReviewerNote" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+          </StackPanel>
           <CheckBox x:Name="DraftBox" Content="Create as a draft" IsCheckedChanged="DraftChanged" />
           <TextBlock x:Name="Note" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" IsVisible="False" />
           <local:CompareView x:Name="Compare" IsVisible="False" />

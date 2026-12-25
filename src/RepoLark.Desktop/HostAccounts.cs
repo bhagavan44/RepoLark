@@ -13,6 +13,8 @@ internal sealed class HostAccounts
     // Those the user keeps only until the app closes.
     private readonly Dictionary<string, HostAccount> _untilClosed = new(StringComparer.Ordinal);
     private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+    // Organizations the user named or opened a repository of, until the app closes.
+    private readonly HashSet<string> _organizations = new(StringComparer.Ordinal);
 
     public HostAccounts(AppState state)
     {
@@ -28,7 +30,7 @@ internal sealed class HostAccounts
 
     // Tests put their own here.
     public ITokenVault Vault { get; set; } = TokenVault.System();
-    public IReadOnlyList<IPullRequestHost> Hosts { get; set; } = [new GitHubPullRequests()];
+    public IReadOnlyList<IPullRequestHost> Hosts { get; set; } = [new GitHubPullRequests(), new AzurePullRequests()];
 
     public event Action? Changed;
 
@@ -42,24 +44,40 @@ internal sealed class HostAccounts
 
     public IPullRequestHost? Adapter(HostType type) => Hosts.FirstOrDefault(host => host.Type == type);
 
+    private static HostType TypeOf(string host) => HostedRepository.IsAzureAccount(host) ? HostType.AzureDevOps : HostType.GitHub;
+
     // The hosts to offer an account for: those that are known, those the user named, and any that has an account.
+    // Of servers of one's own, RepoLark only knows those of GitHub.
     public IReadOnlyList<(string Host, HostType Type)> Offered =>
     [
         .. new[] { ("github.com", HostType.GitHub) }
-            .Concat(_state.Settings.Hosts.Where(host => host.Type is { } type && Adapter(type) != null && host.Address != "github.com")
+            .Concat(_state.Settings.Hosts.Where(host => host is { Type: HostType.GitHub, Address: not "github.com" })
                 .OrderBy(host => host.Address, StringComparer.Ordinal).Select(host => (host.Address, host.Type!.Value)))
-            .Concat(_state.Settings.Accounts.Concat(_untilClosed.Values).Select(account => (account.Host, account.Type)))
+            .Concat(_state.Settings.Accounts.Concat(_untilClosed.Values).Select(account => (account.Host, account.Type))
+                .Concat(_organizations.Select(host => (host, HostType.AzureDevOps))).OrderBy(entry => entry.Item1, StringComparer.Ordinal))
             .DistinctBy(entry => entry.Item1)
     ];
 
+    // Lists an organization to connect. Asks it nothing.
+    public void Offer(string organization)
+    {
+        if (_organizations.Add(organization) && For(organization) == null) Changed?.Invoke();
+    }
+
+    public void OfferFrom(IEnumerable<RemoteAddress> addresses)
+    {
+        foreach (var address in addresses)
+            if (HostedRepository.Match(address, _state.Settings.Hosts) is { Type: HostType.AzureDevOps } found) Offer(found.AccountHost);
+    }
+
     // The repository an address leads to, when there is an account that can ask about it.
     public HostedRepository? Match(RemoteAddress address) =>
-        HostedRepository.Match(address, _state.Settings.Hosts) is { } found && Adapter(found.Type) != null && For(found.Host) != null ? found : null;
+        HostedRepository.Match(address, _state.Settings.Hosts) is { } found && Adapter(found.Type) != null && For(found.AccountHost) != null ? found : null;
 
     // Throws VaultException when the vault cannot be read, and HostException when it has no token any more.
     public async Task<HostToken> TokenAsync(string host)
     {
-        if (For(host) is not { } account) throw new HostException(HostType.GitHub, HostProblem.SignIn);
+        if (For(host) is not { } account) throw new HostException(TypeOf(host), HostProblem.SignIn);
         if (NeedsSignIn(host)) throw new HostException(account.Type, HostProblem.SignIn);
         if (_tokens.TryGetValue(host, out var known)) return known;
         var token = await Vault.ReadAsync(account);
@@ -120,6 +138,8 @@ internal sealed class HostAccounts
         _tokens.Remove(host);
         var saved = _state.Settings.Accounts.FirstOrDefault(account => account.Host == host);
         if (saved != null) await Vault.DeleteAsync(saved);
+        // Something can have asked for it while the vault was busy.
+        _tokens.Remove(host);
         _untilClosed.Remove(host);
         _refused.Remove(host);
         if (saved != null) _state.Settings = _state.Settings with { Accounts = new(_state.Settings.Accounts.Where(account => account.Host != host)) };

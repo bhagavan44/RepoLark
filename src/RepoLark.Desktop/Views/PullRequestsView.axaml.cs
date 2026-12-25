@@ -40,6 +40,11 @@ public partial class PullRequestsView : UserControl
     private void OpenClicked(object? sender, RoutedEventArgs e) => Follow(sender, request => request.Repository.PageOf(request.Number));
     private void ChecksClicked(object? sender, RoutedEventArgs e) => Follow(sender, request => request.Repository.ChecksOf(request.Number));
 
+    private void PolicyClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is PolicyRow { Page: { } page }) LinkRequested?.Invoke(page);
+    }
+
     private void Follow(object? sender, Func<PullRequest, Uri?> link)
     {
         if ((sender as Control)?.DataContext is PullRequestRow row && link(row.Request) is { } page) LinkRequested?.Invoke(page);

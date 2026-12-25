@@ -8,6 +8,7 @@
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="20,16,20,0">
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <ComboBox x:Name="RepositoryBox" MinWidth="200" MaxWidth="320" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Chosen, Mode=TwoWay}"
+                  PlaceholderText="Choose a repository"
                   SelectionChanged="RepositoryChosen" AutomationProperties.Name="Repository to show pull requests of">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="core:HostedRepository">
@@ -54,6 +55,27 @@
                     </Grid>
                     <TextBlock Text="{Binding Origin}" ToolTip.Tip="{Binding Origin}" FontSize="12" Foreground="{DynamicResource Muted}"
                                TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Reviewers}" IsVisible="{Binding Reviewers, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Policies}" IsVisible="{Binding Policies.Count}" AutomationProperties.Name="Policies and pipelines">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel ItemSpacing="14" LineSpacing="2" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:PolicyRow">
+                          <Panel>
+                            <TextBlock Text="{Binding Text}" IsVisible="{Binding HasNoPage}" Classes.added="{Binding Passed}" Classes.removed="{Binding Failed}"
+                                       FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Classes="link" IsVisible="{Binding HasPage}" Click="PolicyClicked" AutomationProperties.Name="{Binding OpenName}">
+                              <TextBlock Text="{Binding Text}" Classes.added="{Binding Passed}" Classes.removed="{Binding Failed}" FontSize="12"
+                                         TextWrapping="Wrap" />
+                            </Button>
+                          </Panel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Review}" IsVisible="{Binding Review, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
