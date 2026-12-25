@@ -150,6 +150,65 @@ public class RemoteWorkTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnotherTryFetchesOnlyWhatWasMissed(bool stopped)
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            Assert.False(window.Work.CanRetry);
+            if (stopped) sync.Wait = new();
+            else sync.SignIn = "docs-site";
+            Click(window.Home.FetchAll);
+            if (stopped) window.Work.StopCommand.Execute(null);
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.True(window.Work.CanRetry);
+            Assert.Equal(stopped ? "Fetch 3 repositories again" : "Fetch docs-site again", window.Work.RetryText);
+            window.UpdateLayout();
+            Assert.True(window.Home.RetryWork.IsEffectivelyVisible);
+            WindowTests.Capture(window, $"home-fetch-retry-{stopped}");
+
+            (sync.Wait, sync.SignIn) = (null, null);
+            sync.Fetches.Clear();
+            await window.Work.RetryCommand.ExecuteAsync(null);
+            Assert.False(window.Work.CanRetry);
+            Assert.Equal(stopped ? 3 : 1, sync.Fetches.Count);
+            // Only one repository by itself may show a sign-in window.
+            Assert.All(sync.Fetches, fetch => Assert.Equal(!stopped, fetch.Interactive));
+            Assert.All(window.Work.Rows, row => Assert.True(row.IsDone));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LinkedWorktreesAreFetchedOnceForEachRemote(bool differ)
+    {
+        var (window, sync, _) = Show();
+        try
+        {
+            foreach (var name in new[] { "api-gateway", "docs-site" })
+                window.Shell.State.Get(Folder(name)).Target = new(Folder(name), Folder(name + ".git"), Folder("shared.git"));
+            if (differ) sync.Remotes["docs-site"] = "fork";
+            Click(window.Home.FetchAll);
+            await WindowTests.WaitFor(() => !window.Work.IsRunning);
+            Assert.Equal(differ ? 3 : 2, sync.Fetches.Count);
+            Assert.Equal("Fetched 3 repositories", window.Work.Title);
+            var shared = window.Work.Rows.Where(row => row.Name != "mobile-app").Select(row => row.State).ToArray();
+            Assert.Equal(differ ? ["Fetched", "Fetched"] : ["Fetched", "Fetched with api-gateway"], shared);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void OpensTheTickedRepositoriesInTabs()
     {
@@ -273,6 +332,7 @@ public class RemoteWorkTests
     internal sealed class Sync : IRemoteSync
     {
         public string? Diverged, SignIn, Checked, ClonedTo;
+        public string Head = "a";
         public bool CloneFails;
         public TaskCompletionSource? Wait;
         public List<(string Name, bool Prune, bool Interactive)> Fetches { get; } = [];
@@ -287,9 +347,11 @@ public class RemoteWorkTests
             if (r.Name == SignIn) throw new SyncException(SyncFailure.SignIn, "fatal: Authentication failed");
             Fetches.Add((r.Name, prune, interactive));
             OnFetch?.Invoke();
-            return new("origin", false);
+            return new(Remotes.GetValueOrDefault(r.Name, "origin"), false);
         }
 
+        // The remote each repository follows, where it is not origin.
+        public Dictionary<string, string> Remotes { get; } = [];
         public List<string> RemotesFetched { get; } = [];
         public List<StageMerge> Merges { get; } = [];
         public Func<StageMerge, Task<bool>> Merge { get; set; } = _ => Task.FromResult(true);
@@ -310,7 +372,7 @@ public class RemoteWorkTests
         }
 
         public Task<PullState> ReadPullStateAsync(Repository r, CancellationToken token) =>
-            Task.FromResult(new PullState("refs/heads/main", "a", "origin")
+            Task.FromResult(new PullState("refs/heads/main", Head, Remotes.GetValueOrDefault(r.Name, "origin"))
                 { HasUpstream = true, UpstreamHead = "b", Behind = 3, Ahead = r.Name == Diverged ? 1 : 0 });
 
         public Task<int?> FastForwardAsync(Repository r, PullState state, bool allow, CancellationToken token)

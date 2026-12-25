@@ -78,16 +78,25 @@ public partial class WorkspaceView
         {
             if (moved) Report($"Committed {after![..7]}. {_lastRefresh}");
             var where = $" to {destination}";
-            // The push button's own rules, as they stand now that the repository was read again.
-            var pushed = push && moved && destination != null && destination == model.CommitTarget
-                && _step?.Kind is SyncKind.Push or SyncKind.Publish && await SyncAsync();
-            if (pushed) Tell($"Committed {files} and pushed{where}.");
-            else
+            void Say(string said)
             {
-                var said = push ? $"Committed {files}{where}, but did not push." : $"Committed {files}{where}.";
                 if (undo != null) Offer(said, "Undo", () => UndoCommitAsync(undo, draft));
                 else Tell(said);
             }
+            // The push button's own rules, as they stand now that the repository was read again.
+            if (push && moved && destination != null && destination == model.CommitTarget
+                && _step?.Kind is SyncKind.Push or SyncKind.Publish)
+            {
+                var notPushed = $"Committed {files}{where}, but did not push.";
+                var reviewed = _status!;
+                Ask($"Committed {files}{where}. {await PushQuestionAsync(repository, reviewed)}", "Push", async () =>
+                {
+                    if (_step?.Kind is SyncKind.Push or SyncKind.Publish && await SyncAsync(reviewed: reviewed))
+                        Tell($"Committed {files} and pushed{where}.");
+                    else Say(notPushed);
+                }, "Not now", () => Say(notPushed));
+            }
+            else Say(push ? $"Committed {files}{where}, but did not push." : $"Committed {files}{where}.");
         }
         else if (stale)
             LocalView.CommitProblem.Text = "The staged files changed outside RepoLark. Review them, then commit again.";
@@ -99,6 +108,33 @@ public partial class WorkspaceView
         else if (failure != null) ShowCommitProblem("Cannot commit. Your message is kept.", failure);
         else Report($"Commit canceled. {_lastRefresh}");
         if (!committed) Reopen(open);
+    }
+
+    // Names where the push goes and the commits it sends, which can include earlier ones.
+    private async Task<string> PushQuestionAsync(Repository repository, RepositoryStatus status)
+    {
+        if (_step?.Kind == SyncKind.Publish) return $"Publish {status.Branch} to the remote?";
+        const int most = 5;
+        var ahead = status.Ahead ?? 1;
+        var question = $"Push {Count(ahead)} to {status.Upstream}?";
+        try
+        {
+            if (Sync() is not { } sync || Reader == null) return question;
+            var state = await sync.ReadPullStateAsync(repository, _lifetime.Token);
+            if (state.Head != status.Head || state.UpstreamHead is not { } upstream) return question;
+            var commits = await Reader.IncomingAsync(repository, upstream, state.Head!, _lifetime.Token);
+            foreach (var commit in commits.Take(most)) question += $"\n{commit.ShortId} {commit.Subject}";
+            return ahead > most && commits.Count > most ? $"{question}\nand {ahead - most:N0} more" : question;
+        }
+        catch (OperationCanceledException)
+        {
+            return question;
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            // The count and the destination are still right.
+            return question;
+        }
     }
 
     private async Task UndoCommitAsync(CommitUndo undo, Draft draft)

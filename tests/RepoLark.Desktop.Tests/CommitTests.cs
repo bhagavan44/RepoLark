@@ -112,6 +112,51 @@ public class CommitTests
     }
 
     [AvaloniaTheory]
+    [InlineData("push")]
+    [InlineData("not now")]
+    [InlineData("moved")]
+    [InlineData("switched")]
+    public async Task CommitAndPushShowsWhatItSendsAndSendsNothingElse(string then)
+    {
+        var reader = new WindowTests.Reader
+        {
+            Files = [new("src/a.cs", "M.")], Current = "main", BranchMoves = true,
+            Branch = new("main", "", [], "00000000") { Upstream = "origin/main", Ahead = 1, Behind = 0 },
+            Incoming = [new(new string('1', 40), [], "Avery Chen", "2026-06-12", "Grow the tree"),
+                new(new string('2', 40), [], "Avery Chen", "2026-06-11", "Plant it")]
+        };
+        var sync = new RemoteWorkTests.Sync { Head = "11111111" };
+        var window = new MainWindow(reader, settings: new SettingsStore()) { RemoteSync = sync };
+        window.Show();
+        try
+        {
+            await window.OpenAsync(new("Projects/Orchard"));
+            var workspace = window.ActiveView!.Workspace;
+            var view = workspace.LocalView;
+            view.CommitSubject.Text = "Grow the tree";
+            reader.Branch = reader.Branch with { Ahead = 2 };
+            await Click(workspace, view.CommitPushButton);
+            await WindowTests.WaitFor(() => workspace.Bar.IsVisible);
+            Assert.Equal("Committed 1 file to main. Push 2 commits to origin/main?\n11111111 Grow the tree\n22222222 Plant it",
+                workspace.BarText.Text);
+            Assert.Equal(("Push", "Not now"), (workspace.BarAction.Content, workspace.BarKeep.Content));
+            window.UpdateLayout();
+            WindowTests.Capture(window, "commit-push-preview");
+
+            if (then == "moved") reader.Head = "33333333";
+            if (then == "switched") reader.Branch = reader.Branch with { Branch = "other" };
+            await Click(workspace, then == "not now" ? workspace.BarKeep : workspace.BarAction);
+            await WindowTests.WaitFor(() => workspace.BarDismiss.IsVisible);
+            Assert.Equal(then == "push" ? 1 : 0, sync.Pushes);
+            Assert.Single(reader.Writes);
+            Assert.Equal(then == "push" ? "Committed 1 file and pushed to main." : "Committed 1 file to main, but did not push.",
+                workspace.BarText.Text);
+            if (then is "moved" or "switched") Assert.Contains("Nothing was pushed", workspace.Problem.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task CommitAndPushOffersUndoOnlyWhenThePushFails(bool refused)
@@ -134,6 +179,10 @@ public class CommitTests
             await Click(workspace, view.CommitPushButton);
             await WindowTests.WaitFor(() => workspace.Bar.IsVisible);
             Assert.Equal("commit Grow the tree", reader.Writes[^1]);
+            Assert.Equal("Committed 1 file to feat/small-windows. Publish feat/small-windows to the remote?", workspace.BarText.Text);
+            Assert.Equal(0, sync.Published);
+            await Click(workspace, workspace.BarAction);
+            await WindowTests.WaitFor(() => workspace.BarDismiss.IsVisible);
             Assert.Equal(1, sync.Published);
             if (refused)
             {

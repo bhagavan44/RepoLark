@@ -44,10 +44,10 @@ public partial class CommitView : UserControl
     // A diff opened or closed, so the panel needs more room or less.
     internal event Action? ReviewChanged;
 
-    // The actions on one commit. Null writes nothing.
+    // The actions on one commit. The number is the parent a merge is compared with, from 1.
     internal event Action<Commit>? CopyRequested;
-    internal event Action<Commit, string>? CherryPickRequested;
-    internal event Action<Commit>? RevertRequested;
+    internal event Action<Commit, string, int?>? CherryPickRequested;
+    internal event Action<Commit, int?>? RevertRequested;
     internal event Action? CompareRequested;
 
     private void CompareClicked(object? sender, RoutedEventArgs e) => CompareRequested?.Invoke();
@@ -62,10 +62,14 @@ public partial class CommitView : UserControl
         {
             // A TextBlock keeps an underscore in a branch name from becoming an access key.
             var item = new MenuItem { Header = new TextBlock { Text = branch } };
-            item.Click += (_, _) =>
-            {
-                if (DataContext is Commit commit) CherryPickRequested?.Invoke(commit, branch);
-            };
+            if (DataContext is Commit { Parents.Length: > 1 } merge)
+                foreach (var choice in ParentChoices(merge, parent => CherryPickRequested?.Invoke(merge, branch, parent)))
+                    item.Items.Add(choice);
+            else
+                item.Click += (_, _) =>
+                {
+                    if (DataContext is Commit commit) CherryPickRequested?.Invoke(commit, branch, null);
+                };
             menu.Items.Add(item);
         }
         CherryPickButton.Flyout = menu;
@@ -74,6 +78,18 @@ public partial class CommitView : UserControl
             : "There is no other local branch");
     }
 
+    // A merge changed something different for each of its parents, so the user says which one is meant.
+    private static IEnumerable<MenuItem> ParentChoices(Commit merge, Action<int> chosen) =>
+        merge.Parents.Select((id, index) =>
+        {
+            var item = new MenuItem
+            {
+                Header = $"Changes since parent {index + 1}, {id[..8]} ({(index == 0 ? "merged into" : "merged in")})"
+            };
+            item.Click += (_, _) => chosen(index + 1);
+            return item;
+        });
+
     private void CopyClicked(object? sender, RoutedEventArgs e)
     {
         if (DataContext is Commit commit) CopyRequested?.Invoke(commit);
@@ -81,7 +97,8 @@ public partial class CommitView : UserControl
 
     private void RevertClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is Commit commit) RevertRequested?.Invoke(commit);
+        // A merge opens a menu of its parents instead.
+        if (DataContext is Commit { Parents.Length: < 2 } commit) RevertRequested?.Invoke(commit, null);
     }
 
     internal void Show(Commit commit, IReadOnlyList<FileChange> files, Commit? from, IReadOnlyList<RefChip> refs)
@@ -103,6 +120,14 @@ public partial class CommitView : UserControl
         Attribution.Text = $"{commit.Author}, {RelativeTime.Format(commit.When, DateTimeOffset.Now) ?? commit.Date} · {commit.ShortId}";
         // A comparison is of two commits, so there is no one commit to act on.
         CherryPickButton.IsVisible = RevertButton.IsVisible = from == null;
+        RevertButton.Flyout = null;
+        if (commit.Parents.Length > 1)
+        {
+            var parents = new MenuFlyout();
+            foreach (var choice in ParentChoices(commit, parent => RevertRequested?.Invoke(commit, parent))) parents.Items.Add(choice);
+            RevertButton.Flyout = parents;
+        }
+        RevertButton.Content = commit.Parents.Length > 1 ? "Revert…" : "Revert";
         var count = files.Count switch { 0 => "No changes", 1 => "1 changed file", _ => $"{files.Count:N0} changed files" };
         ToolTip.SetTip(Comparison, from == null ? commit.ParentIds : $"From {from.Id}\n{from.Subject}\nTo {commit.Id}");
         Comparison.Text = from != null ? $"{count} · {from.ShortId} → {commit.ShortId}" : commit.Parents.Length switch
