@@ -19,6 +19,7 @@ public abstract class CrashRecoveryTests : IDisposable
     private readonly string _remote;
     private readonly WorkspaceState _workspace;
     private string _hook = "";
+    private string? _git;
 
     protected CrashRecoveryTests()
     {
@@ -99,6 +100,15 @@ public abstract class CrashRecoveryTests : IDisposable
             while [ ! -e '{In("go")}' ]; do sleep 0.02; done
             """);
 
+    // Once Git itself is done with a command, before RepoLark hears of it.
+    protected void HoldAfter(string command) => ShellScript.Write(_git = _hook = At(".git/held-git"), $"""
+        git='{GitReader.Discover()}'
+        case " $* " in *' {command} '*) ;; *) exec "$git" "$@";; esac
+        "$git" "$@"
+        : > '{In("reached")}'
+        while [ ! -e '{In("go")}' ]; do sleep 0.02; done
+        """);
+
     protected void HoldRef(string reference, string point) =>
         Hold("reference-transaction", $"[ \"$1\" = {point} ] && grep -q ' {reference}'");
 
@@ -124,7 +134,7 @@ public abstract class CrashRecoveryTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The hooks are shell scripts.");
         await (await SqliteWorkspaceStore.OpenAsync(In("workspace.db"), Token)).SaveAsync(_workspace);
-        using var app = CrashedApp.Start([kind.ToString(), _data.FullName, _repo.Root, .. commits]);
+        using var app = CrashedApp.Start(_git, [kind.ToString(), _data.FullName, _repo.Root, .. commits]);
         await app.ReachedAsync(In("reached"), Token);
         await kill(app);
         File.Delete(_hook);

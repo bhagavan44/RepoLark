@@ -422,8 +422,7 @@ public sealed class EditCommitsTests : IDisposable
 
             // Staged behind the screen, so the edit itself has to notice.
             var old = Head;
-            Write(".git/hooks/pre-rebase", "#!/bin/sh\necho not on my watch >&2\nexit 1\n");
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(At(".git/hooks/pre-rebase"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            ShellScript.Write(At(".git/hooks/pre-rebase"), "echo not on my watch >&2\nexit 1");
             await Press(window, edit.Apply, () => edit.Problem.IsVisible);
             Assert.Equal(("Git could not edit the commits. Everything is as it was.", true), (edit.Problem.Text, edit.Problem.Detail!.Contains("not on my watch")));
             Assert.Equal((old, ""), (Head, Kept));

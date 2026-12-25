@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace RepoLark.Infrastructure;
 
 // Folders in the system's temporary folder that RepoLark deletes itself when it is done with them. A crash leaves
-// them there, with copies of files being merged inside.
+// them there, with copies of files being merged or a commit message inside.
 public static partial class TemporaryFolders
 {
     // Far longer than any of them is in use, also by another RepoLark that is running.
@@ -33,7 +33,7 @@ public static partial class TemporaryFolders
         }
     }
 
-    // Merged text, a question to Git, and the working tree of a merge into the next stage.
-    [GeneratedRegex("^(repolark-merge-[A-Za-z0-9]{6}|RepoLark-probe-[A-Za-z0-9]{6}|RepoLark-merge-[0-9a-f]{32})$")]
+    // Merged text, a message for a hook, a question to Git, and the working tree of a merge into the next stage.
+    [GeneratedRegex("^(repolark-(merge|message)-[A-Za-z0-9]{6}|RepoLark-probe-[A-Za-z0-9]{6}|RepoLark-merge-[0-9a-f]{32})$")]
     private static partial Regex Own();
 }

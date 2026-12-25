@@ -15,11 +15,17 @@ internal sealed class CrashedApp : IDisposable
 
     private CrashedApp(Process process) => _process = process;
 
-    public static CrashedApp Start(params string[] arguments)
+    // Stands in for Git, for what no hook can hold.
+    private const string GitVariable = "REPOLARK_CRASHED_GIT";
+
+    public static CrashedApp Start(params string[] arguments) => Start(null, arguments);
+
+    public static CrashedApp Start(string? git, string[] arguments)
     {
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,
             "RepoLark.IntegrationTests" + (OperatingSystem.IsWindows() ? ".exe" : ""))) { RedirectStandardError = true };
         foreach (var argument in arguments.Prepend(Argument)) start.ArgumentList.Add(argument);
+        if (git != null) start.Environment[GitVariable] = git;
         return new(Process.Start(start)!);
     }
 
@@ -87,7 +93,7 @@ internal sealed class CrashedApp : IDisposable
     private static async Task WriteAsync(OperationKind kind, string data, Repository repository, string[] commits)
     {
         var none = CancellationToken.None;
-        var git = GitReader.Discover()!;
+        var git = Environment.GetEnvironmentVariable(GitVariable) ?? GitReader.Discover()!;
         var (writer, reader, sync) = (new GitWriter(git), new GitReader(git), new GitRemoteSync(git));
         await SqliteWorkspaceStore.OpenAsync(Path.Combine(data, "workspace.db"));
         var feed = new OperationFeed();
@@ -110,6 +116,11 @@ internal sealed class CrashedApp : IDisposable
                 break;
             case OperationKind.Merge:
                 work = () => writer.MergeAsync(repository, new(new(commits[0], "refs/heads/dev"), "main", commits[1]), none);
+                break;
+            case OperationKind.EditCommits:
+                // The commits in their new order, after the first of the range.
+                var range = await writer.ReadRangeAsync(repository, commits[0], none);
+                work = () => writer.EditAsync(repository, new(range, commits[1..].Select(id => new EditStep(id, EditAction.Pick)).ToArray(), true), none);
                 break;
             case OperationKind.CreateStash:
                 var scope = await writer.PreviewStashAsync(repository, none);
