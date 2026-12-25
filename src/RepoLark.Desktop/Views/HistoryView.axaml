@@ -18,6 +18,11 @@
             <ColumnDefinition Width="*" MinWidth="78" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
+          <!-- The second row is for a narrow list. See FitSearch. -->
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
           <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
                    PlaceholderText="Search loaded commits" ToolTip.Tip="Search by subject, author, ID or ref"
                    AutomationProperties.Name="Search loaded commits" KeyDown="FilterKeyDown">
