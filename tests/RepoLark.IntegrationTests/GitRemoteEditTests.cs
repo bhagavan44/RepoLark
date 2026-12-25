@@ -316,15 +316,74 @@ public sealed class GitRemoteEditTests : IDisposable
     {
         var held = Path.Combine(_local.Root, ".git", "refs", "remotes", "origin", "topic.lock");
         File.WriteAllText(held, "");
-        var error = await Assert.ThrowsAsync<RemotePartlyException>(async () =>
-            await _writer.RenameRemoteAsync(Local, await Setup(), "upstream", Token));
+        var (setup, before) = (await Setup(), Everything());
+        var error = await Assert.ThrowsAnyAsync<GitException>(() => _writer.RenameRemoteAsync(Local, setup, "upstream", Token));
+        Assert.Contains("topic.lock", error.Detail);
         File.Delete(held);
+        if (error is not RemotePartlyException)
+        {
+            // Newer Git moves all branches or none, and RepoLark gives the remote its name back.
+            Assert.Contains("Nothing was changed", error.Message);
+            Assert.Equal(before, Everything());
+            Assert.Equal(["main", "topic"], (await _writer.RenameRemoteAsync(Local, setup, "upstream", Token)).After.Branches);
+            return;
+        }
         Assert.Contains("The remote is named upstream now", error.Message);
         Assert.Contains("of the 2 branches", error.Message);
         Assert.Equal("upstream", _local.Run("remote"));
         // The advice works.
         await _sync.FetchRemoteAsync(Local, "upstream", true, false, null, Token);
         Assert.Equal(["main", "topic"], (await Setup("upstream")).Branches);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARenameThatOnlyReachedTheRemoteItselfIsTakenBack(bool waiting)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Git is a shell script here.");
+        // What newer Git leaves when it cannot move the branches, with any Git.
+        var git = Path.Combine(_local.Root, ".git", "stopping-git");
+        File.WriteAllText(git, $"""
+            #!/bin/sh
+            [ "$*" = 'remote rename -- origin upstream' ] || exec '{_writer.Executable}' "$@"
+            '{_writer.Executable}' config --rename-section remote.origin remote.upstream
+            echo 'cannot move the branches' >&2
+            exit 128
+            """.ReplaceLineEndings("\n"));
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(git, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        // Going back would take this one along.
+        if (waiting) _local.Run("config", "branch.later.remote", "upstream");
+        var (setup, before) = (await Setup(), Everything());
+
+        var error = await Assert.ThrowsAnyAsync<GitException>(() => new GitWriter(git).RenameRemoteAsync(Local, setup, "upstream", Token));
+        Assert.Contains("cannot move the branches", error.Detail);
+        if (waiting)
+        {
+            Assert.IsType<RemotePartlyException>(error);
+            Assert.Contains("still have the name origin", error.Message);
+            Assert.DoesNotContain("Fetch", error.Message);
+            Assert.Equal("upstream", _local.Run("remote"));
+            Assert.Equal("upstream", _local.Run("config", "branch.later.remote"));
+        }
+        else
+        {
+            Assert.IsNotType<RemotePartlyException>(error);
+            Assert.Contains("Nothing was changed", error.Message);
+            Assert.Equal(before, Everything());
+        }
+    }
+
+    [Fact]
+    public async Task AnAliasThatAFetchMadeIsNoChange()
+    {
+        _local.Run("remote", "set-head", "origin", "--delete");
+        var setup = await Setup();
+        _local.Run("remote", "set-head", "origin", "main");
+        var renamed = await _writer.RenameRemoteAsync(Local, setup, "upstream", Token);
+        Assert.Equal(["main", "topic"], renamed.After.Branches);
+        await _writer.RemoveRemoteAsync(Local, renamed.After, Token);
+        Assert.DoesNotContain("refs/remotes", Refs());
     }
 
     [Fact]
