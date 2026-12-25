@@ -56,6 +56,43 @@ public class CombinedViewsTests
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task ThePreviewOfASplitDiffHasNoScrollBarForItsLines()
+    {
+        using var sample = new AccessibilitySample();
+        var path = Path.Combine(sample.Local, "model.bin");
+        File.WriteAllBytes(path, FileContentTests.Pointer([1, 2, 3]));
+        sample.Git(sample.Local, "add", "model.bin");
+        sample.Git(sample.Local, "commit", "--quiet", "-m", "Add a model");
+        File.WriteAllBytes(path, FileContentTests.Pointer([1, 2, 3, 4]));
+        var (window, workspace) = await OpenAsync(sample, new() { State = new() { SplitDiffs = true, WrapLines = false } });
+        try
+        {
+            var changes = workspace.LocalView;
+            var diff = changes.WorkingDiff;
+            changes.Select(changes.Model.Files.Single(entry => entry.File.Path == "model.bin"));
+            await Until(() => diff is { HasContent: true, ShowsContent: true, Contents.IsReading: false });
+            await IdleAsync(window);
+            Assert.False(diff.Sideways.IsVisible);
+            void Toggle()
+            {
+                diff.ContentToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.UpdateLayout();
+            }
+            Toggle();
+            Assert.Contains(diff.DiffLines.Items, row => row is SplitRow);
+            Assert.True(diff.Sideways.IsVisible);
+            Toggle();
+            Assert.True(diff.ShowsContent);
+            Assert.False(diff.Sideways.IsVisible);
+            // Another size fits the lines again, which are not on screen.
+            window.Width = 1500;
+            window.UpdateLayout();
+            Assert.False(diff.Sideways.IsVisible);
+        }
+        finally { window.Close(); }
+    }
 }
 
 file static class Texts
