@@ -12,7 +12,8 @@ public enum OperationKind
     Amend, UndoAmend, Reset, UndoReset, EditCommits, UndoEditCommits, CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
     Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository,
     AddRemote, RenameRemote, ChangeRemote, RemoveRemote,
-    AddWorktree, RemoveWorktree, ClearWorktrees
+    AddWorktree, RemoveWorktree, ClearWorktrees,
+    UpdateSubmodule
 }
 
 // Uncertain is a write that was stopped after it began, so nobody can say whether it took effect.
@@ -169,7 +170,8 @@ public sealed class OperationRun : IDisposable
     // These either clean up after themselves or change only what was last seen of a remote. The part of a pull
     // that changes the branch is never stopped.
     public static bool StopsCleanly(OperationKind kind) => kind is OperationKind.Fetch or OperationKind.Pull
-        or OperationKind.Clone or OperationKind.CreateRepository or OperationKind.SaveCopy;
+        or OperationKind.Clone or OperationKind.CreateRepository or OperationKind.SaveCopy
+        or OperationKind.UpdateSubmodule;
 
     internal void Cancel()
     {

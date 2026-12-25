@@ -58,6 +58,7 @@ internal static class OperationText
         OperationKind.AddWorktree => "Add worktree",
         OperationKind.RemoveWorktree => "Remove worktree",
         OperationKind.ClearWorktrees => "Clear missing worktrees",
+        OperationKind.UpdateSubmodule => "Update submodule",
         _ => kind.ToString()
     };
 
@@ -115,6 +116,7 @@ internal static class OperationText
             OperationKind.AddWorktree => "Adding the worktree",
             OperationKind.RemoveWorktree => "Removing the worktree",
             OperationKind.ClearWorktrees => "Clearing missing worktrees",
+            OperationKind.UpdateSubmodule => "Updating the submodule",
             _ => Title(now.Kind)
         };
         if (now.Canceling) return "Canceling…";
@@ -157,6 +159,7 @@ internal static class OperationText
             OperationKind.Fetch => "Remote branches may be partly up to date. Your branches and files were not touched.",
             OperationKind.Pull => "Your branch was not moved. Remote branches may be up to date already.",
             OperationKind.Clone or OperationKind.CreateRepository => "Nothing was left behind.",
+            OperationKind.UpdateSubmodule => "Its files were not touched. What was already fetched can still be there.",
             _ => "Nothing was changed."
         },
         OperationState.Failed => now.Cause switch
@@ -206,6 +209,7 @@ internal static class OperationText
             "Check the remotes in Branches before trying again.",
         OperationKind.AddWorktree or OperationKind.RemoveWorktree or OperationKind.ClearWorktrees =>
             "Check the worktrees in Branches, and the folder, before trying again.",
+        OperationKind.UpdateSubmodule => "Check the submodule in Branches before trying again.",
         OperationKind.Clone => "Check the address and the folder before trying again.",
         _ => "Check the folder before trying again."
     };

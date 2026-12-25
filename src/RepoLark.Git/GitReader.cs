@@ -62,28 +62,33 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         Task.Run(async () =>
         {
             var root = ValidateRoot(trustedRoot);
-            // Git can work somewhere else: core.worktree moves the files, and an incomplete .git makes it use a
-            // repository further up. At the top of its own working tree it answers only "true".
-            var place = Encoding.UTF8.GetString(await RunAsync(root, token,
-                "rev-parse", "--is-inside-work-tree", "--show-cdup"));
-            if (place.TrimEnd('\r', '\n') != "true")
-                throw new RepositoryRefusedException(
-                    "Git would not work on the files in this folder. Check that .git is complete and core.worktree is unset.");
-            if (trustedRoot.VerifyGitTarget is { } verify)
-            {
-                trustedRoot.Verify?.Invoke();
-                var paths = Encoding.UTF8.GetString(await RunAsync(root, token, "rev-parse",
-                    "--show-toplevel", "--absolute-git-dir", "--git-common-dir")).TrimEnd('\r', '\n').Split('\n');
-                if (paths.Length != 3 || paths.Any(string.IsNullOrWhiteSpace))
-                    throw new RepositoryRefusedException("Git reported ambiguous working tree paths.");
-                string Absolute(int i) => Path.GetFullPath(paths[i].TrimEnd('\r'), root);
-                verify(new(Absolute(0), Absolute(1), Absolute(2)));
-                trustedRoot.Verify?.Invoke();
-            }
+            await RequirePlaceAsync(trustedRoot, root, token);
             var output = await RunAsync(root, token, "--no-optional-locks", "-c", "core.fsmonitor=false",
                 "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all");
             return StatusParser.Parse(output, token);
         }, token);
+
+    private async Task RequirePlaceAsync(Repository trustedRoot, string root, CancellationToken token)
+    {
+        // Git can work somewhere else: core.worktree moves the files, and an incomplete .git makes it use a
+        // repository further up. At the top of its own working tree it answers only "true".
+        var place = Encoding.UTF8.GetString(await RunAsync(root, token,
+            "rev-parse", "--is-inside-work-tree", "--show-cdup"));
+        if (place.TrimEnd('\r', '\n') != "true")
+            throw new RepositoryRefusedException(
+                "Git would not work on the files in this folder. Check that .git is complete and core.worktree is unset.");
+        if (trustedRoot.VerifyGitTarget is { } verify)
+        {
+            trustedRoot.Verify?.Invoke();
+            var paths = Encoding.UTF8.GetString(await RunAsync(root, token, "rev-parse",
+                "--show-toplevel", "--absolute-git-dir", "--git-common-dir")).TrimEnd('\r', '\n').Split('\n');
+            if (paths.Length != 3 || paths.Any(string.IsNullOrWhiteSpace))
+                throw new RepositoryRefusedException("Git reported ambiguous working tree paths.");
+            string Absolute(int i) => Path.GetFullPath(paths[i].TrimEnd('\r'), root);
+            verify(new(Absolute(0), Absolute(1), Absolute(2)));
+            trustedRoot.Verify?.Invoke();
+        }
+    }
 
     public Task<RepositorySummary> SummaryAsync(Repository trustedRoot, CancellationToken token) =>
         Task.Run(async () =>
