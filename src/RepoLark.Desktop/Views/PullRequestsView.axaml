@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
+             x:Class="RepoLark.Desktop.PullRequestsView"
+             x:DataType="local:PullRequestsViewModel">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="20,16,20,0">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <ComboBox x:Name="RepositoryBox" MinWidth="200" MaxWidth="320" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Chosen, Mode=TwoWay}"
+                  SelectionChanged="RepositoryChosen" AutomationProperties.Name="Repository to show pull requests of">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="core:HostedRepository">
+              <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button x:Name="Read" Content="{Binding ReadText}" IsVisible="{Binding CanRead}" Click="ReadClicked" />
+        <Button x:Name="Stop" Content="Cancel" IsVisible="{Binding IsReading}" Click="StopClicked"
+                AutomationProperties.Name="Cancel reading pull requests" />
+      </WrapPanel>
+      <Button Grid.Column="1" x:Name="Create" Content="New pull request…" Click="CreateClicked" VerticalAlignment="Top"
+              ToolTip.Tip="See what it would hold first" />
+    </Grid>
+    <StackPanel Grid.Row="1" Spacing="8" Margin="20,10,20,0">
+      <local:ErrorNote x:Name="Problem" Text="{Binding Problem}" />
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasProblem}">
+        <Button x:Name="Again" Classes="small" Content="Try again" IsEnabled="{Binding CanRead}" Click="ReadClicked" />
+        <Button x:Name="OpenSettings" Classes="small" Content="Open settings" IsVisible="{Binding NeedsSettings}" Click="SettingsClicked" />
+      </StackPanel>
+      <TextBlock x:Name="Note" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap"
+                 FontSize="12" Foreground="{DynamicResource Muted}" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+    <TextBlock Grid.Row="2" x:Name="Hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,48" TextWrapping="Wrap" TextAlignment="Center"
+               Foreground="{DynamicResource Muted}" AutomationProperties.LiveSetting="Polite" />
+    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="20,8,20,16">
+        <ItemsControl x:Name="List" ItemsSource="{Binding Rows}" AutomationProperties.Name="Open pull requests">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:PullRequestRow">
+              <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,9">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                      <TextBlock Text="{Binding Number}" Foreground="{DynamicResource Muted}" FontFeatures="+tnum" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="pill" IsVisible="{Binding IsDraft}">
+                        <TextBlock Text="Draft" />
+                      </Border>
+                      <Button Grid.Column="2" Classes="link" Click="OpenClicked" HorizontalAlignment="Left" AutomationProperties.Name="{Binding OpenName}"
+                              ToolTip.Tip="{Binding Title}">
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                      </Button>
+                    </Grid>
+                    <TextBlock Text="{Binding Origin}" ToolTip.Tip="{Binding Origin}" FontSize="12" Foreground="{DynamicResource Muted}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Review}" IsVisible="{Binding Review, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
+                               Classes.added="{Binding Approved}" Classes.modified="{Binding Asked}" HorizontalAlignment="Right" />
+                    <Button Classes="link" Click="ChecksClicked" HorizontalAlignment="Right" AutomationProperties.Name="{Binding ChecksName}">
+                      <TextBlock Text="{Binding ChecksText}" Classes.added="{Binding Passed}" Classes.removed="{Binding Failed}"
+                                 Classes.modified="{Binding Running}" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="More" Content="Load more" IsVisible="{Binding CanLoadMore}" Click="MoreClicked" HorizontalAlignment="Center" Margin="0,12,0,0" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
