@@ -74,6 +74,7 @@ public partial class WorkspaceView : UserControl
         {
             if (Repository != null) await LoadAsync(Repository, selected: commit);
         };
+        WireSearch();
         HistoryView.MoreRequested += async () => await LoadAsync(Repository!, historyOnly: true);
         LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
@@ -88,6 +89,7 @@ public partial class WorkspaceView : UserControl
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
         };
+        WireOpen();
     }
 
     internal IRepositoryReader? Reader { get; set; }
@@ -152,6 +154,7 @@ public partial class WorkspaceView : UserControl
     internal void ShowCommit(HistoryRow row)
     {
         if (IsBusy || _history == null) return;
+        HistoryView.CloseLists();
         _history.ClearCommand.Execute(null); // A search or filter could hide the row.
         Show(View.History);
         HistoryView.History.ScrollIntoView(row);
@@ -240,6 +243,8 @@ public partial class WorkspaceView : UserControl
         FileChange? file = null, ChangeEntry? change = null)
     {
         if (_operation != null || Reader == null) return;
+        // A commit asked for from elsewhere would stay hidden under the list on top.
+        if (selected != null && HistoryView.Top is { } list && !Equals(list.Selected?.Commit, selected)) HistoryView.CloseLists();
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _operation = operation;
         var revision = ++_revision;
@@ -422,11 +427,15 @@ public partial class WorkspaceView : UserControl
             if (failed && next == null)
             {
                 details.Hide();
-                HistoryView.History.SelectedIndex = -1;
+                HistoryView.Deselect();
             }
             SetBusy(false);
             finished.SetResult();
-            if (next != null) Dispatcher.UIThread.Post(async () => await LoadAsync(repository, selected: next));
+            if (next != null) Dispatcher.UIThread.Post(async () =>
+            {
+                // It can move on once more before this runs.
+                if (Equals(HistoryView.Unread, next)) await LoadAsync(repository, selected: next);
+            });
             if (_stale) Dispatcher.UIThread.Post(CatchUp, DispatcherPriority.Background);
         }
     }

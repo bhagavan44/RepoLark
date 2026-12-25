@@ -409,8 +409,9 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         return code is 0 or 1 ? code == 0 : throw new GitException("Git command failed.", error);
     }
 
+    // read, when given, takes the output as it arrives, and the answer has none.
     private async Task<(int Code, byte[] Output, string Error)> ExecuteAsync(string directory, CancellationToken token,
-        int limit, string[] arguments, byte[]? input = null)
+        int limit, string[] arguments, byte[]? input = null, Action<ReadOnlySpan<byte>>? read = null)
     {
         token.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
@@ -429,16 +430,18 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         using var output = new MemoryStream();
         var buffer = new byte[65536];
         int size;
+        long total = 0;
         while ((size = await process.StandardOutput.BaseStream.ReadAsync(buffer)) > 0)
         {
-            if (output.Length + size > limit)
+            if ((total += size) > limit)
             {
                 Stop();
                 await process.WaitForExitAsync();
                 await Task.WhenAll(errors, feeding);
                 throw new InvalidDataException($"Git output exceeded {limit / 1024 / 1024} MiB.");
             }
-            output.Write(buffer, 0, size);
+            if (read == null) output.Write(buffer, 0, size);
+            else read(buffer.AsSpan(0, size));
         }
         await Task.WhenAll(errors, feeding, process.WaitForExitAsync());
         token.ThrowIfCancellationRequested();
