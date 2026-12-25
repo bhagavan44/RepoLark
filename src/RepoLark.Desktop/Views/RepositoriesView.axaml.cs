@@ -92,6 +92,7 @@ public partial class RepositoriesView : UserControl
         async void OpenNew()
         {
             var opening = repository.OpenAsync();
+            NewPanel.UpdateLayout(); // The first time, its controls are not there to take the focus until then.
             NewPanel.Folder.Focus(NavigationMethod.Tab);
             await opening;
         }

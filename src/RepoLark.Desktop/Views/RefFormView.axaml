@@ -11,7 +11,7 @@
       <TextBlock x:Name="NameProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
                  Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
       <TextBox x:Name="MessageBox" PlaceholderText="Message (optional)" AcceptsReturn="True" TextWrapping="Wrap"
-               Width="560" HorizontalAlignment="Left" AutomationProperties.Name="Message of the new tag" />
+               Width="560" MaxWidth="{Binding #Parts.Bounds.Width}" HorizontalAlignment="Left" AutomationProperties.Name="Message of the new tag" />
       <TextBlock x:Name="EffectText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
       <local:ErrorNote x:Name="Problem" />
       <WrapPanel ItemSpacing="8" LineSpacing="8">

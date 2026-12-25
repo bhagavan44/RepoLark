@@ -29,7 +29,8 @@
                KeyDown="BoxKeyDown" AutomationProperties.Name="Name of the remote" />
       <TextBlock x:Name="NameProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
                  Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
-      <TextBox x:Name="AddressBox" Width="480" HorizontalAlignment="Left" KeyDown="BoxKeyDown"
+      <TextBox x:Name="AddressBox" Width="480" MaxWidth="{Binding #Parts.Bounds.Width}" HorizontalAlignment="Left"
+               KeyDown="BoxKeyDown"
                PlaceholderText="https://… or git@host:path" AutomationProperties.Name="Address of the remote" />
       <TextBlock x:Name="AddressProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
                  Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />

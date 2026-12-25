@@ -47,8 +47,15 @@
         </FocusAdornerTemplate>
       </Setter>
     </Style>
+    <Style Selector="Grid.columns TextBlock.faint">
+      <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    </Style>
     <Style Selector="Border.ticked">
       <Setter Property="Background" Value="{DynamicResource Selection}" />
+      <!-- Faint text is too weak on the selection. -->
+      <Style Selector="^ Grid.columns TextBlock.faint">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      </Style>
     </Style>
     <Style Selector="TextBlock.state">
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
@@ -82,12 +89,12 @@
   <Panel>
   <Grid x:Name="Page" RowDefinitions="Auto,Auto,*,Auto" MaxWidth="1376" Margin="32,24,32,20" RowSpacing="18">
     <StackPanel Spacing="8">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
         <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="0" AutomationProperties.Name="Page">
           <ListBoxItem Content="Repositories" />
           <ListBoxItem Content="Release flow" />
         </ListBox>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
           <Button x:Name="FetchAll" Classes="header" IsEnabled="False">
             <StackPanel>
               <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
@@ -120,7 +127,7 @@
               <TextBlock Text="Add folder" />
             </StackPanel>
           </Button>
-        </StackPanel>
+        </WrapPanel>
       </Grid>
       <local:ErrorNote x:Name="Problem" HorizontalAlignment="Left" />
     </StackPanel>
@@ -168,8 +175,8 @@
       </Border>
     </ScrollViewer>
     <Grid Grid.Row="1" IsVisible="{Binding HasRepositories}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <WrapPanel ItemSpacing="12" LineSpacing="8">
-        <TextBox x:Name="Search" Width="340" Text="{Binding Query, Mode=TwoWay}" MinHeight="38"
+      <WrapPanel x:Name="Finders" ItemSpacing="12" LineSpacing="8">
+        <TextBox x:Name="Search" Width="340" MaxWidth="{Binding #Finders.Bounds.Width}" Text="{Binding Query, Mode=TwoWay}" MinHeight="38"
                  PlaceholderText="Search by name, branch or host" AutomationProperties.Name="Search repositories">
           <TextBox.KeyBindings>
             <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
@@ -258,8 +265,7 @@
                       <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="SemiBold" FontSize="14"
                                    Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Place}" ToolTip.Tip="{Binding Path}" FontSize="12"
-                                   Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="faint" Text="{Binding Place}" ToolTip.Tip="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
                     </Grid>
                     <!-- A failed read keeps the last branch and says what went wrong under it. -->
@@ -283,10 +289,9 @@
                         <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsClean}" />
                         <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsDirty}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource Modified}" />
-                        <TextBlock Classes="cell" Text="{Binding FilesText}" IsVisible="{Binding IsUnknown}"
-                                   Foreground="{DynamicResource Faint}" />
+                        <TextBlock Classes="cell faint" Text="{Binding FilesText}" IsVisible="{Binding IsUnknown}" />
                       </Panel>
-                      <TextBlock Classes="cell" Text="{Binding ChangesNote}" FontSize="12" Foreground="{DynamicResource Faint}"
+                      <TextBlock Classes="cell faint" Text="{Binding ChangesNote}" FontSize="12"
                                  TextTrimming="CharacterEllipsis"
                                  IsVisible="{Binding ChangesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
@@ -300,8 +305,7 @@
                         <TextBlock Classes="cell" Text="{Binding RemoteState}" FontWeight="SemiBold"
                                    Foreground="{DynamicResource Deleted}" IsVisible="{Binding IsRemoteFailed}" />
                       </Panel>
-                      <TextBlock Classes="cell" Text="{Binding Remote}" ToolTip.Tip="{Binding Remote}" FontSize="12"
-                                 Foreground="{DynamicResource Faint}" />
+                      <TextBlock Classes="cell faint" Text="{Binding Remote}" ToolTip.Tip="{Binding Remote}" FontSize="12" />
                     </StackPanel>
                     <TextBlock Grid.Column="4" Classes="cell" Text="{Binding LastCommitAge}" ToolTip.Tip="{Binding LastCommitTime}" />
                     <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" Margin="10,0" HorizontalAlignment="Right"

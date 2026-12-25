@@ -66,6 +66,9 @@ internal sealed partial class BoardFilter(string label) : ObservableObject
 
     [ObservableProperty]
     public partial int Count { get; set; }
+
+    // Read aloud for the chip.
+    public override string ToString() => $"{Label}, {Count}";
 }
 
 // Id is set on a commit that can be marked as not needed.

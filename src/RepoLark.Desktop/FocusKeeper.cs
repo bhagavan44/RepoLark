@@ -17,6 +17,7 @@ internal sealed class FocusKeeper
     private Visual[] _around = [];
     private NavigationMethod _method;
     private Control? _awaited;
+    private bool _waited;
 
     public FocusKeeper(Window window)
     {
@@ -40,23 +41,34 @@ internal sealed class FocusKeeper
         // The system takes the focus along with the window, and brings it back.
         if (_last == null || !_window.IsActive || !_window.IsVisible) return;
         if (_window.FocusManager?.GetFocusedElement() is Control now && now != _window) return;
-        if ((IsShown(_last) ? _last : Near()) is not { } target) return;
-        if (!target.IsEffectivelyEnabled) Await(target);
+        if (IsShown(_last) && !_last.IsEffectivelyEnabled && !_waited)
+        {
+            Await(_last);
+            return;
+        }
         // Without a ring for someone who clicked.
-        else target.Focus(_method == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Tab);
+        (IsShown(_last) && _last.IsEffectivelyEnabled ? _last : Near())?.Focus(_method == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Tab);
     }
 
     private static bool IsShown(Visual visual) => visual.IsEffectivelyVisible && TopLevel.GetTopLevel(visual) != null;
 
     // The first stop in the smallest part around it that is still on screen.
     private Control? Near() => _around.Where(IsShown).Select(part => part.GetVisualDescendants().OfType<Control>()
-        .FirstOrDefault(c => c is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, TemplatedParent: null })).FirstOrDefault(c => c != null);
+        .FirstOrDefault(c => c is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true, TemplatedParent: null })).FirstOrDefault(c => c != null);
 
     private void Await(Control? control)
     {
         if (_awaited != null) _awaited.PropertyChanged -= Changed;
-        _awaited = control;
-        if (_awaited != null) _awaited.PropertyChanged += Changed;
+        (_awaited, _waited) = (control, false);
+        if (control == null) return;
+        control.PropertyChanged += Changed;
+        // One that stays off, such as Commit when nothing is left to commit, is not worth waiting for.
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (_awaited != control) return;
+            _waited = true;
+            Restore();
+        }, TimeSpan.FromSeconds(1));
     }
 
     private void Changed(object? sender, AvaloniaPropertyChangedEventArgs e)

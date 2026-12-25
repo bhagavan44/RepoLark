@@ -177,7 +177,7 @@
                   </Border>
                 </UniformGrid>
                 <Border Classes="heading" IsVisible="{Binding IsHeading}">
-                  <TextBlock Classes="heading" Classes.open="{Binding Open}" Text="{Binding Heading}" />
+                  <TextBlock Classes="heading" Classes.open="{Binding Open}" Text="{Binding Heading}" ToolTip.Tip="{Binding Heading}" />
                 </Border>
                 <Border Classes="current" Width="2" HorizontalAlignment="Left" />
               </Panel>
@@ -204,7 +204,7 @@
                     </Border>
                   </Panel>
                   <Border Classes="heading" IsVisible="{Binding IsHeading}">
-                    <TextBlock Classes="heading" Classes.open="{Binding Open}" Text="{Binding Heading}" />
+                    <TextBlock Classes="heading" Classes.open="{Binding Open}" Text="{Binding Heading}" ToolTip.Tip="{Binding Heading}" />
                   </Border>
                   <Border Classes="current" Width="2" HorizontalAlignment="Left" />
                 </Panel>

@@ -34,7 +34,7 @@ public class AccessibilityTests
         if (card.IsKeyboardFocusWithin) audit.Walk(where);
         await Closed(audit, window, where, () => !card.IsVisible);
         if (opener() is { } from && audit.Focused != from) audit.Report($"[focus] {where}: closing it leaves the focus on {audit.Focused?.ToString() ?? "nothing"}, not on {from.Name ?? from.ToString()}");
-        if (!audit.HasPlace) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
+        if (!await PlacedAsync(audit)) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
         if (elsewhere is not { } other) return;
         await open();
         workspace.Nav.SelectedIndex = other;
@@ -42,9 +42,16 @@ public class AccessibilityTests
         if (!card.IsVisible) return;
         card.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Cancel").Focus(NavigationMethod.Tab);
         await Closed(audit, window, where, () => !card.IsVisible);
-        if (!audit.HasPlace) audit.Report($"[focus] {where}: with its opener gone, closing it leaves the focus nowhere");
+        if (!await PlacedAsync(audit)) audit.Report($"[focus] {where}: with its opener gone, closing it leaves the focus nowhere");
         workspace.Nav.SelectedIndex = view;
         await IdleAsync(window);
+    }
+
+    // A control that waits for Git gets the focus back when it is ready.
+    private static async Task<bool> PlacedAsync(AccessibilityAudit audit)
+    {
+        for (var i = 0; i < 200 && !audit.HasPlace; i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        return audit.HasPlace;
     }
 
     private static async Task ViewAsync(MainWindow window, int view)
@@ -135,7 +142,7 @@ public class AccessibilityTests
         audit.Look(where);
         if (panel.IsKeyboardFocusWithin) audit.Walk(where);
         await Closed(audit, window, where, () => !open());
-        if (!audit.HasPlace) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
+        if (!await PlacedAsync(audit)) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
     }
 
     [AvaloniaFact]
@@ -169,15 +176,15 @@ public class AccessibilityTests
             await IdleAsync(window);
             audit.Look("quick jump");
             await Closed(audit, window, "quick jump", () => !window.TitleBar.JumpFlyout.IsOpen);
-            if (!audit.HasPlace) audit.Report("[focus] quick jump: closing it leaves the focus nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] quick jump: closing it leaves the focus nowhere");
 
-            await Press(window, window.ActiveView.Workspace.Fetch, () => true);
+            await Press(window, window.ActiveView.Workspace.Fetch, () => ((ActivityViewModel)window.StatusBar.ActivityList.DataContext!).HasFinished);
             StartAt(window.StatusBar.Activity);
             window.StatusBar.ActivityFlyout.ShowAt(window.StatusBar.Activity);
             await IdleAsync(window);
             audit.Look("activity");
             await Closed(audit, window, "activity", () => !window.StatusBar.ActivityFlyout.IsOpen);
-            if (!audit.HasPlace) audit.Report("[focus] activity: closing it leaves the focus nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] activity: closing it leaves the focus nowhere");
 
             window.Shell.OpenSettings();
             await IdleAsync(window);
@@ -251,7 +258,7 @@ public class AccessibilityTests
             StartAt(workspace.HistoryView.Back);
             audit.Walk("commit diff");
             await Press(window, workspace.HistoryView.Back, () => workspace.HistoryView.Browser.IsVisible);
-            if (!audit.HasPlace) audit.Report("[focus] commit diff: Back leaves the focus nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] commit diff: Back leaves the focus nowhere");
             await CommitAsync(window, 1);
             await Press(window, workspace.HistoryView.CompareFrom, () => workspace.HistoryView.ComparePrompt.IsVisible);
             audit.Look("compare from");
@@ -265,12 +272,12 @@ public class AccessibilityTests
             await Until(() => recover.Entries.ItemCount > 0);
             recover.Entries.SelectedIndex = 0;
             await IdleAsync(window);
-            if (!audit.HasPlace) audit.Report("[focus] recover: opening it leaves the focus nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] recover: opening it leaves the focus nowhere");
             audit.Look("recover");
             StartAt(recover.Leave);
             audit.Walk("recover");
             await Press(window, recover.Leave, () => !recover.IsEffectivelyVisible);
-            if (!audit.HasPlace) audit.Report("[focus] recover: closing it leaves the focus nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] recover: closing it leaves the focus nowhere");
 
             await ViewAsync(window, 3);
             workspace.Stashes.StashList.SelectedIndex = 0;
@@ -311,7 +318,8 @@ public class AccessibilityTests
             await Choose(window, branches, "done", "Delete", () => workspace.RefReview.IsVisible);
             await Press(window, workspace.RefReview.Delete, () => !workspace.RefReview.IsVisible);
             await Until(() => workspace.Bar.IsVisible);
-            if (!audit.HasPlace) audit.Report("[focus] deleted branch: the focus is nowhere");
+            await IdleAsync(window);
+            if (!await PlacedAsync(audit)) audit.Report("[focus] deleted branch: the focus is nowhere");
             audit.Look("undo message");
             await Choose(window, branches, "feature/login", "Rename", () => workspace.RefForm.IsVisible);
             workspace.RefForm.NameBox.Text = "feature/signin";
@@ -319,7 +327,7 @@ public class AccessibilityTests
             audit.Press(PhysicalKey.Enter);
             await Until(() => !workspace.RefForm.IsVisible && !workspace.IsBusy);
             await IdleAsync(window);
-            if (!audit.HasPlace) audit.Report("[focus] renamed branch: the focus is nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] renamed branch: the focus is nowhere");
         }
         finally { window.Close(); }
         audit.Verify();
@@ -344,7 +352,10 @@ public class AccessibilityTests
             await Press(window, workspace.ResetReview.Cancel, () => !workspace.ResetReview.IsVisible);
             await CommitAsync(window, 1);
             await CardAsync(audit, window, "edit commits", workspace.EditCommits, () => details.EditButton,
-                () => Press(window, details.EditButton, () => workspace.EditCommits.IsVisible));
+                () => Press(window, details.EditButton, () => {
+                    audit.Require(details.Problem.Text == null, $"edit commits: {details.Problem.Text}");
+                    return workspace.EditCommits.IsVisible;
+                }));
 
             await ViewAsync(window, 0);
             var changes = workspace.LocalView;
@@ -413,7 +424,7 @@ public class AccessibilityTests
             await IdleAsync(window);
             await Press(window, workspace.SyncButton, () => workspace.PushReview.IsVisible);
             await Press(window, workspace.PushReview.Push, () => workspace.Refused.IsVisible);
-            if (!audit.HasPlace) audit.Report("[focus] refused push: the focus is nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] refused push: the focus is nowhere");
             audit.Look("refused push");
             StartAt(workspace.Refused.Pull);
             audit.Walk("refused push");
@@ -467,9 +478,10 @@ public class AccessibilityTests
             await Press(window, resolver.Edit, () => resolver.Editor.IsVisible);
             if (!resolver.Editor.IsFocused) audit.Report("[focus] resolve: Edit does not put the focus in the text");
             audit.Look("resolve by hand");
+            audit.Require(resolver.DropText.IsEffectivelyVisible, $"DropText {resolver.IsVisible} {resolver.Editing} {resolver.ResultArea.IsVisible} {resolver.Bounds} {resolver.Problem.Text}");
             await Press(window, resolver.DropText, () => !resolver.EditArea.IsVisible);
             await Press(window, resolver.Cancel, () => !resolver.IsVisible);
-            if (!audit.HasPlace) audit.Report("[focus] resolve: closing it leaves the focus nowhere");
+            if (!await PlacedAsync(audit)) audit.Report("[focus] resolve: closing it leaves the focus nowhere");
         }
         finally { window.Close(); }
         audit.Verify();

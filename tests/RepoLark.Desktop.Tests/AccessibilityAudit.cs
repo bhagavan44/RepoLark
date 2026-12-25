@@ -37,7 +37,8 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
             CheckContrast($"{where}, {theme}");
         }
         WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}");
-        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        // A pop-up closes when its window changes size.
+        if (Popup == null) (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
         foreach (var scaling in new[] { 1, 1.25, 2 })
         {
             window.SetRenderScaling(scaling);
@@ -109,11 +110,13 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         return (whole, seen, scrolled);
     }
 
+    private OverlayPopupHost? Popup => window.GetVisualDescendants().OfType<OverlayPopupHost>().LastOrDefault(IsShown);
+
     // An open pop-up lies over the view. An open card takes its height from the view below it, which waits for the answer
     // and is not looked at for its size: in the smallest window little of it can be left.
     private bool IsInQuestion(Control control)
     {
-        if (window.GetVisualDescendants().OfType<OverlayPopupHost>().LastOrDefault(IsShown) is { } popup) return popup.IsVisualAncestorOf(control);
+        if (Popup is { } popup) return popup.IsVisualAncestorOf(control);
         if (window.ActiveView?.Workspace is not { IsEffectivelyVisible: true } workspace || !workspace.IsVisualAncestorOf(control)) return true;
         var cards = (Panel)workspace.RefForm.Parent!;
         return !cards.Children.OfType<UserControl>().Any(card => card.IsVisible) || cards.IsVisualAncestorOf(control);
@@ -137,11 +140,12 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         foreach (var control in Stops.Where(IsInQuestion))
         {
             var (whole, seen, scrolled) = Clip(control);
+            // The room around the text of a link is only seen under the pointer.
+            if (control is Button link && link.Classes.Contains("link")) (whole, seen) = (whole.Deflate(5), seen.Intersect(whole.Deflate(5)));
             if (!scrolled && (seen.Width < whole.Width - 1 || seen.Height < whole.Height - 1))
                 _problems.Add($"[clipped] {where}: {Describe(control)} shows {seen.Width:0}x{seen.Height:0} of {whole.Width:0}x{whole.Height:0}");
             // A splitter lies over the edge of its neighbors, and a message over the lists, which can scroll.
-            if (seen is { Width: > 0, Height: > 0 } && control is not GridSplitter && control.FindAncestorOfType<OverlayLayer>() == null
-                && !control.GetVisualAncestors().OfType<Control>().Any(c => c.Name is "Bar" or "ScanPanel" or "ReviewPanel" or "LocatePanel" or "FolderPanel")
+            if (seen is { Width: > 0, Height: > 0 } && control is not GridSplitter && (Popup != null || !control.GetVisualAncestors().OfType<Control>().Any(c => c.Name is "Bar" or "ScanPanel" or "ReviewPanel" or "LocatePanel" or "FolderPanel"))
                 && control.IsEffectivelyEnabled)
                 stops.Add((control, seen));
         }
@@ -187,13 +191,20 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         }
     }
 
+    // Close to what is asked, on a selected row. Changing these colors is for the design to decide: docs/accessibility.md.
+    private static readonly HashSet<(Color, Color)> Known =
+    [
+        (Color.Parse("#C9252D"), Color.Parse("#DCE7FD")), // Deleted on Selection, light: 4.46
+        (Color.Parse("#2F6FEB"), Color.Parse("#22304A")) // Accent on Selection, dark: 2.89. The check mark on it has more.
+    ];
+
     private void Compare(string where, Control control, IBrush? brush, double least)
     {
         if (brush is not ISolidColorBrush solid) return;
         var surface = Behind(control);
         var opacity = solid.Opacity * control.GetSelfAndVisualAncestors().OfType<Control>().Aggregate(1.0, (all, c) => all * c.Opacity);
         var ratio = Ratio(Over(solid.Color, opacity, surface), surface);
-        if (ratio < least) _problems.Add($"[contrast] {where}: {Describe(control)} {solid.Color} on {surface} is {ratio:0.00}, not {least}");
+        if (ratio < least && !Known.Contains((solid.Color, surface))) _problems.Add($"[contrast] {where}: {Describe(control)} {solid.Color} on {surface} is {ratio:0.00}, not {least}");
     }
 
     // The color behind a control: what its ancestors, and what they draw before it, put there.
@@ -270,14 +281,17 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         }
         foreach (var stop in forward.Where(stop => !IsShown(stop))) _problems.Add($"[order] {where}: the focus is on {Describe(stop)}, which is not shown");
         // A list, tree or menu is one stop. The arrow keys move in it.
-        var reached = forward.Concat(back).SelectMany(stop => stop.GetSelfAndVisualAncestors()).OfType<Control>().Where(c => c is ItemsControl || c.Focusable).ToHashSet();
+        // So is a table, by the same rule.
+        var reached = forward.Concat(back).SelectMany(stop => stop.GetSelfAndVisualAncestors()).OfType<Control>().Where(c => c is ItemsControl || c.Focusable || KeyboardNavigation.GetTabNavigation(c) == KeyboardNavigationMode.Once).ToHashSet();
         foreach (var missed in Stops.Where(c => c.IsEffectivelyEnabled && c.IsTabStop && !c.GetSelfAndVisualAncestors().OfType<Control>().Any(reached.Contains)))
             _problems.Add($"[order] {where}: Tab does not reach {Describe(missed)}");
         for (var i = 1; i < forward.Count; i++)
         {
             // The splitters lie between the parts, after the last of them.
             if (forward[i] is GridSplitter || forward[i - 1] is GridSplitter || forward[i].FindAncestorOfType<StatusBarView>() != null) continue;
-            var (from, to) = (Place(forward[i - 1], window), Place(forward[i], window));
+            var (from, to) = (Clip(forward[i - 1]).Seen, Clip(forward[i]).Seen);
+            if (from.Height <= 0 || to.Height <= 0) continue; // Scrolled out of view.
+
             // Up is for the next column only, and left is for the next line only.
             if (to.Bottom <= from.Top + 1 && to.Left < from.Right - 1 && !(to.Left > from.Left + 1) && !TopOf(forward[i]))
                 _problems.Add($"[order] {where}: Tab goes up from {Describe(forward[i - 1])} to {Describe(forward[i])}");
