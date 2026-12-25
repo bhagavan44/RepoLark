@@ -12,9 +12,9 @@ public class GitRecoveryTests
 
     private static string PathOf(RepositoryFixture repo, string name) => Path.Combine(repo.Root, name);
 
-    private static Repository Prepare(RepositoryFixture repo, string format = "sha1")
+    private static Repository Prepare(RepositoryFixture repo, string format = "sha1", params string[] more)
     {
-        repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
+        repo.Run(["init", "--initial-branch=main", "--object-format=" + format, "--template=", .. more]);
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
                      ("commit.gpgSign", "false"), ("core.autocrlf", "false") })
             repo.Run("config", key, value);
@@ -167,10 +167,18 @@ public class GitRecoveryTests
     public async Task ALogFormatThatIsNotKnownIsNotGuessedAt()
     {
         using var repo = new RepositoryFixture();
-        var root = Prepare(repo);
-        // This Git ignores the name in a repository of the first format, so only the setting is tested here.
-        repo.Run("config", "extensions.refStorage", "reftable");
-        Assert.Equal(RefLogState.Unsupported, (await LogAsync(root)).State);
+        // Git can make such a repository since 2.45. Older ones ignore the name in a repository of the first format, so
+        // only the setting is tested with them.
+        var version = Version.Parse(string.Join('.', repo.Run("version").Split(' ')[2].Split('.').Take(2)));
+        var real = version >= new Version(2, 45);
+        var root = real ? Prepare(repo, more: "--ref-format=reftable") : Prepare(repo);
+        if (!real) repo.Run("config", "extensions.refStorage", "reftable");
+        foreach (var reference in new[] { "HEAD", "refs/heads/main" })
+        {
+            var page = await LogAsync(root, reference);
+            Assert.Equal((RefLogState.Unsupported, 0, null), (page.State, page.Entries.Count, page.Next));
+            Assert.Equal("first", page.Head!.Subject);
+        }
     }
 
     [Fact]
@@ -180,9 +188,11 @@ public class GitRecoveryTests
         var root = Prepare(repo);
         var tip = repo.Run("rev-parse", "HEAD");
         var zero = new string('0', 40);
+        // Newer Git drops entries older than 90 days from a log after a commit, once there are 100 of them.
+        var start = DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds();
         // Some messages are longer than one read.
         File.WriteAllLines(PathOf(repo, ".git/logs/HEAD"), Enumerable.Range(0, 250).Select(i =>
-            $"{(i == 0 ? zero : tip)} {tip} Fixture <test@example.invalid> {1735689600 + i} +0130\tstep {i} {new string('x', i % 50 == 0 ? 70_000 : 0)}"));
+            $"{(i == 0 ? zero : tip)} {tip} Fixture <test@example.invalid> {start + i} +0130\tstep {i} {new string('x', i % 50 == 0 ? 70_000 : 0)}"));
 
         var first = await LogAsync(root);
         repo.Run("commit", "--quiet", "--allow-empty", "-m", "Meanwhile");
@@ -192,7 +202,7 @@ public class GitRecoveryTests
         var all = new[] { first, second, third }.SelectMany(page => page.Entries).ToArray();
         Assert.Equal(Enumerable.Range(0, 250).Reverse(), all.Select(entry => int.Parse(entry.Recorded.Split(' ')[1])));
         Assert.Equal([100, 100, 50], new[] { first, second, third }.Select(page => page.Entries.Count));
-        Assert.Equal((TimeSpan.FromMinutes(90), 1735689600L), (all[^1].When!.Value.Offset, all[^1].When!.Value.ToUnixTimeSeconds()));
+        Assert.Equal((TimeSpan.FromMinutes(90), start), (all[^1].When!.Value.Offset, all[^1].When!.Value.ToUnixTimeSeconds()));
         Assert.All(all, entry => Assert.True(entry.Recorded.Length < 400));
 
         repo.Run("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all");
