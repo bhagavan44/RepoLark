@@ -48,8 +48,8 @@ public partial class NewBranchView : UserControl
         Parts.Spacing = compact ? 6 : 10;
     }
 
-    // Subject is the commit's message when it was picked in the history.
-    internal void Open(BranchStart start, string? subject, Control? opener)
+    // Subject is the commit's message when it was picked in the history. Switching to the branch is offered either way.
+    internal void Open(BranchStart start, string? subject, Control? opener, bool switching = true)
     {
         _opener = opener;
         Problem.Text = null;
@@ -58,7 +58,7 @@ public partial class NewBranchView : UserControl
         FollowText.Text = $"Follow {start.Name}, so Pull and Push use it";
         AutomationProperties.SetName(FollowBox, FollowText.Text);
         FollowBox.IsChecked = start.CanFollow;
-        SwitchBox.IsChecked = true;
+        SwitchBox.IsChecked = switching;
         ShowStart(start, subject);
         NameBox.Text = start.LocalName;
         IsVisible = true;

@@ -102,4 +102,9 @@ public partial class BranchesView : UserControl
     }
 
     private void CleanupClicked(object? sender, RoutedEventArgs e) => CleanupRequested?.Invoke();
+
+    // Commits that no branch has any more are looked for in another view.
+    internal event Action? RecoverRequested;
+
+    private void RecoverClicked(object? sender, RoutedEventArgs e) => RecoverRequested?.Invoke();
 }

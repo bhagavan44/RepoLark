@@ -26,6 +26,7 @@ public partial class HistoryView : UserControl
         Grid.SetColumnSpan(DetailPane, reading ? 2 : 1);
         DetailPane.BorderThickness = new(reading ? 0 : 1, 0, 0, 0);
         DetailPane.Width = reading ? double.NaN : Math.Clamp(Bounds.Width * 0.34, 240, PaneWidth);
+        FitRecover(reading);
     }
 
     internal Commit? ComparisonBase { get; private set; }
@@ -44,6 +45,8 @@ public partial class HistoryView : UserControl
         History.SelectedIndex = -1;
         FitPanes();
         IsVisible = visible;
+        if (visible) Recover.Deselect();
+        else CloseRecover();
     }
 
     internal void ShowCommit(Commit commit, IReadOnlyList<FileChange> files)
@@ -60,6 +63,7 @@ public partial class HistoryView : UserControl
     // While one commit or file is read, the list stays usable, so the arrow keys keep working.
     internal void SetBusy(bool busy, bool listStays = false)
     {
+        Recover.IsEnabled = !busy || listStays;
         Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = Details.Actions.IsEnabled = !busy;
         Back.IsEnabled = !busy;
         Browser.IsEnabled = !busy || listStays;
@@ -73,6 +77,13 @@ public partial class HistoryView : UserControl
 
     private void BackToHistory(object? sender, RoutedEventArgs e)
     {
+        if (Recovering)
+        {
+            // The commit stays open beside the list it came from.
+            Details.ClearDiff();
+            Recover.FocusList();
+            return;
+        }
         var index = History.SelectedIndex;
         ShowList(true);
         History.ScrollIntoView(index);
@@ -84,6 +95,7 @@ public partial class HistoryView : UserControl
     private void BeginComparison()
     {
         if (Details.DataContext is not Commit commit) return;
+        CloseRecover(); // The second commit is chosen in the history.
         BackToHistory(this, new());
         ComparisonBase = commit;
         CompareHint.Text = $"Comparing from {commit.ShortId} · Select a second commit";

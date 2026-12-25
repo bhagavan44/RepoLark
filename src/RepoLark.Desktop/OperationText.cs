@@ -14,6 +14,7 @@ internal static class OperationText
         OperationKind.SaveCopy => "Save a copy",
         OperationKind.Discard => "Discard",
         OperationKind.RestoreDiscarded => "Restore changes",
+        OperationKind.RemoveRecovery => "Remove kept commit",
         OperationKind.SwitchBranch => "Switch branch",
         OperationKind.CreateBranch => "Create branch",
         OperationKind.RemoveBranch => "Undo new branch",
@@ -26,7 +27,6 @@ internal static class OperationText
         OperationKind.RestoreTag => "Restore tag",
         OperationKind.Merge => "Merge",
         OperationKind.UndoMerge => "Undo merge",
-        OperationKind.RemoveRecovery => "Remove kept commit",
         OperationKind.CherryPick => "Cherry-pick",
         OperationKind.UndoCherryPick => "Undo cherry-pick",
         OperationKind.Revert => "Revert",
@@ -59,6 +59,7 @@ internal static class OperationText
             OperationKind.SaveCopy => "Saving a copy",
             OperationKind.Discard => "Discarding",
             OperationKind.RestoreDiscarded => "Restoring",
+            OperationKind.RemoveRecovery => "Removing the kept commit",
             OperationKind.SwitchBranch => "Switching branch",
             OperationKind.CreateBranch => "Creating the branch",
             OperationKind.RemoveBranch => "Removing the new branch",
@@ -71,7 +72,6 @@ internal static class OperationText
             OperationKind.RestoreTag => "Restoring the tag",
             OperationKind.Merge => "Merging",
             OperationKind.UndoMerge => "Undoing the merge",
-            OperationKind.RemoveRecovery => "Removing the kept commit",
             OperationKind.CherryPick => "Cherry-picking",
             OperationKind.UndoCherryPick => "Undoing the cherry-pick",
             OperationKind.Revert => "Reverting",
@@ -154,12 +154,12 @@ internal static class OperationText
         OperationKind.Commit or OperationKind.UndoCommit => "Check History for the commit before trying again.",
         OperationKind.Discard or OperationKind.RestoreDiscarded or OperationKind.SaveCopy =>
             "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
+        OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",
         OperationKind.SwitchBranch or OperationKind.CreateBranch or OperationKind.RemoveBranch =>
             "Check the current branch and your changes before trying again.",
         OperationKind.DeleteBranches or OperationKind.RestoreBranches or OperationKind.RenameBranch or OperationKind.DeleteBranch
             or OperationKind.CreateTag or OperationKind.DeleteTag or OperationKind.RestoreTag =>
             "Check the list in Branches before trying again.",
-        OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",
         OperationKind.CherryPick or OperationKind.UndoCherryPick or OperationKind.Revert or OperationKind.Resolve
             or OperationKind.Finish or OperationKind.Abort or OperationKind.Merge or OperationKind.UndoMerge =>
             "Check the current branch, History and any conflicts before trying again.",
