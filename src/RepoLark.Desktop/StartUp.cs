@@ -14,9 +14,9 @@ internal static class StartUp
         {
             return (await SqliteWorkspaceStore.OpenAsync(path), null);
         }
-        catch (WorkspaceException ex)
+        catch (IOException ex) when (ex.InnerException is WorkspaceFailure failure)
         {
-            return (null, Describe(ex.Problem, ex.File));
+            return (null, Describe(failure.Problem, failure.File));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

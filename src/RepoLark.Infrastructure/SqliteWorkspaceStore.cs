@@ -48,7 +48,6 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
             token.ThrowIfCancellationRequested();
             var directory = Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             var store = new SqliteWorkspaceStore(path, hooks);
-            string[] damaged = [];
             store.Transaction(tx =>
             {
                 var version = tx.Query("PRAGMA user_version", r => r.GetInt32(0)).Single();
@@ -75,7 +74,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                     hooks?.BeforeCommit?.Invoke();
                 }
                 else if (version is < 0 or > 4)
-                    throw new WorkspaceException(version < 0 ? WorkspaceProblem.Damaged : WorkspaceProblem.Newer, path);
+                    throw WorkspaceFailure.Of(version < 0 ? WorkspaceProblem.Damaged : WorkspaceProblem.Newer, path);
                 else if (version < 4)
                 {
                     KeepCopy(path);
@@ -88,14 +87,12 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                             PRIMARY KEY(root,git_dir,common_dir,created));
                         """);
                 if (version < 4) tx.Execute(CreateFetches);
-                var state = Read(tx);
-                var (checks, fetches) = (ReadChecks(tx, state), ReadFetches(tx));
-                (store._workspace, store.FetchTimes) = (checks ?? state, fetches ?? []);
-                damaged = [.. checks == null ? new[] { "summaries" } : [], .. fetches == null ? new[] { "fetches" } : []];
+                store._workspace = Read(tx);
                 store._settings = Parse(tx.Query("SELECT value FROM preferences WHERE id=1", r => r.GetString(0)).Single());
                 token.ThrowIfCancellationRequested();
             });
-            foreach (var cache in damaged) store.Rebuild(cache);
+            store.ReadCache("summaries", CreateSummaries, tx => store._workspace = ReadChecks(tx, store._workspace));
+            store.ReadCache("fetches", CreateFetches, tx => store.FetchTimes = ReadFetches(tx));
             return store;
         }, token);
 
@@ -108,7 +105,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         }
         catch (JsonException ex)
         {
-            throw new WorkspaceException(WorkspaceProblem.Damaged, file, ex);
+            throw WorkspaceFailure.Of(WorkspaceProblem.Damaged, file, ex);
         }
     }
 
@@ -137,16 +134,26 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         }
     }
 
-    // Starts a damaged cache again, empty. What is lost is read again from the repositories.
-    private void Rebuild(string cache)
+    // In a transaction of its own, as SQLite does not commit one that came across a damaged page. A cache never blocks
+    // startup. A damaged one starts again, empty, and what is lost is read again from the repositories.
+    private void ReadCache(string table, string create, Action<Session> read)
     {
         try
         {
-            Transaction(tx => tx.Execute($"DROP TABLE IF EXISTS {cache}; {(cache == "fetches" ? CreateFetches : CreateSummaries)}"));
+            Transaction(read);
         }
-        catch (IOException)
+        catch (IOException ex) when (ex.InnerException is WorkspaceFailure failure)
         {
-            // The rest of the workspace is fine without it.
+            // Another RepoLark can be using it.
+            if (failure.Problem != WorkspaceProblem.Damaged) return;
+            try
+            {
+                Transaction(tx => tx.Execute($"DROP TABLE IF EXISTS {table}; {create}"));
+            }
+            catch (IOException)
+            {
+                // The rest of the workspace is fine without it.
+            }
         }
     }
 
@@ -155,25 +162,16 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
     private static void Upgrade(Session tx) =>
         tx.Execute("ALTER TABLE worktrees ADD COLUMN grp TEXT; PRAGMA user_version=3;");
 
-    // The check times are a disposable cache, so a damaged one never blocks startup. Null when it is.
-    private static WorkspaceState? ReadChecks(Session tx, WorkspaceState state)
+    private static WorkspaceState ReadChecks(Session tx, WorkspaceState state)
     {
-        try
+        var checks = tx.Query("SELECT path,checked_at FROM summaries",
+            r => (Path: r.GetString(0), At: DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1))))
+            .ToDictionary(row => row.Path, row => row.At);
+        return state with
         {
-            var checks = tx.Query("SELECT path,checked_at FROM summaries",
-                r => (Path: r.GetString(0), At: DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(1))))
-                .ToDictionary(row => row.Path, row => row.At);
-            return state with
-            {
-                Repositories = state.Repositories
-                    .Select(r => checks.TryGetValue(r.Path, out var at) ? r with { CheckedAt = at } : r).ToArray()
-            };
-        }
-        catch (Exception ex) when (ex is SqliteException or InvalidCastException or InvalidOperationException
-            or FormatException or ArgumentException)
-        {
-            return null;
-        }
+            Repositories = state.Repositories
+                .Select(r => checks.TryGetValue(r.Path, out var at) ? r with { CheckedAt = at } : r).ToArray()
+        };
     }
 
     private static AppSettings Parse(string text) => JsonSettingsStore.Parse(
@@ -279,7 +277,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         catch (Exception ex) when (ex is SqliteException or JsonException or FormatException or InvalidOperationException
             or InvalidCastException or ArgumentException or OverflowException)
         {
-            throw new WorkspaceException(WorkspaceException.Of(ex), _path, ex);
+            throw WorkspaceFailure.Of(WorkspaceFailure.ProblemOf(ex), _path, ex);
         }
     }
 

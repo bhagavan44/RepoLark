@@ -13,20 +13,9 @@ public sealed partial class SqliteWorkspaceStore : IFetchTimeStore
 
     public IReadOnlyList<FetchTime> FetchTimes { get; private set; } = [];
 
-    // Like the check times, a damaged table never blocks startup. Null when it is.
-    private static IReadOnlyList<FetchTime>? ReadFetches(Session tx)
-    {
-        try
-        {
-            return tx.Query("SELECT common_dir,created,remote,fetched_at FROM fetches",
-                r => new FetchTime(r.GetString(0), r.GetInt64(1), r.GetString(2), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3))));
-        }
-        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidCastException
-            or InvalidOperationException or FormatException or ArgumentException)
-        {
-            return null;
-        }
-    }
+    private static IReadOnlyList<FetchTime> ReadFetches(Session tx) =>
+        tx.Query("SELECT common_dir,created,remote,fetched_at FROM fetches",
+            r => new FetchTime(r.GetString(0), r.GetInt64(1), r.GetString(2), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3))));
 
     public Task SaveFetchTimeAsync(FetchTime time) => Enqueue(tx =>
     {
