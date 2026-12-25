@@ -415,6 +415,7 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
 
         var start = GitProcess.Prepare(Executable, directory, arguments);
         start.Environment["GIT_NO_LAZY_FETCH"] = "1";
+        start.Environment["GIT_LFS_SKIP_SMUDGE"] = "1";
 
         using var process = Process.Start(start) ?? throw new IOException("Cannot start Git.");
         void Stop() => GitProcess.Stop(process);
