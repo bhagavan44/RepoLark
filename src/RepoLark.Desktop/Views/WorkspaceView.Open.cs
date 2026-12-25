@@ -163,9 +163,19 @@ public partial class WorkspaceView
 
     private async Task OpenPageAsync(Uri link)
     {
-        Problem.Text = null;
+        ForgetNotOpened(Problem);
         var open = OpenLink ?? (uri => TopLevel.GetTopLevel(this)!.Launcher.LaunchUriAsync(uri));
-        if (!await open(link)) Problem.Text = "Cannot open the browser.";
+        if (!await open(link)) SayNotOpened(Problem, "Cannot open the browser.");
+    }
+
+    // The last failure to open something. The notes also hold what other work had to say, which opening does not clear.
+    private string? _notOpened;
+
+    private void SayNotOpened(ErrorNote note, string text) => note.Text = _notOpened = text;
+
+    private void ForgetNotOpened(ErrorNote note)
+    {
+        if (_notOpened != null && note.Text == _notOpened) note.Text = null;
     }
 
     // Checked again on each use, as trust can be taken back while the tab is open.
@@ -183,10 +193,10 @@ public partial class WorkspaceView
     private async Task OpenWithAsync(Func<Task<string?>> open, string failed, ErrorNote note)
     {
         if (Repository == null) return;
-        note.Text = null;
+        ForgetNotOpened(note);
         if (!Trusted)
         {
-            note.Text = $"{failed} This repository is no longer trusted.";
+            SayNotOpened(note, $"{failed} This repository is no longer trusted.");
             return;
         }
         try
@@ -195,7 +205,7 @@ public partial class WorkspaceView
         }
         catch (Exception ex) when (IsFailure(ex))
         {
-            note.Text = $"{failed} {ex.Message}";
+            SayNotOpened(note, $"{failed} {ex.Message}");
         }
     }
 }
