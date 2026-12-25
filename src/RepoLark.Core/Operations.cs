@@ -9,7 +9,8 @@ public enum OperationKind
     SwitchBranch, CreateBranch, RemoveBranch, DeleteBranches, RestoreBranches,
     RenameBranch, DeleteBranch, CreateTag, DeleteTag, RestoreTag,
     CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
-    Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository
+    Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository,
+    AddRemote, RenameRemote, ChangeRemote, RemoveRemote
 }
 
 // Uncertain is a write that was stopped after it began, so nobody can say whether it took effect.

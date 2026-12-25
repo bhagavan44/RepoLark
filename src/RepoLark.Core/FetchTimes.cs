@@ -12,4 +12,6 @@ public interface IFetchTimeStore
     // Follows a repository that was moved. Nothing changes when to is another directory than from was.
     Task MoveFetchTimesAsync(string from, string to, long created);
     Task ForgetFetchTimesAsync(string commonDirectory);
+    // One remote was removed, or now has another name or address.
+    Task ForgetFetchTimeAsync(string commonDirectory, string remote);
 }
