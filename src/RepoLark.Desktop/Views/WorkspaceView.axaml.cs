@@ -55,6 +55,7 @@ public partial class WorkspaceView : UserControl
         WireConflicts();
         WireRefusal();
         WireRefs();
+        WireRecover();
         WireNewBranch();
         WireMerge();
         WirePullReview();
@@ -155,6 +156,7 @@ public partial class WorkspaceView : UserControl
         if (IsBusy || _history == null) return;
         _history.ClearCommand.Execute(null); // A search or filter could hide the row.
         Show(View.History);
+        HistoryView.CloseRecover();
         HistoryView.History.ScrollIntoView(row);
         HistoryView.History.SelectedItem = row;
     }
@@ -465,6 +467,7 @@ public partial class WorkspaceView : UserControl
         ShowSync(status);
         UpdateRefForms();
         UpdateNewBranch();
+        UpdateRecover();
         UpdatePullReview();
         UpdatePushReview();
         UpdateMergeReview();

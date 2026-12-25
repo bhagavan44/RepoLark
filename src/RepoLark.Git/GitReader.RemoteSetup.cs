@@ -117,7 +117,9 @@ public sealed partial class GitReader : IRemoteSetupReader
             // A place without a star would be read as a folder.
             .. places.Where(place => place.Contains('*')).Select(place => "--glob=" + place),
             .. places.Where(place => refs.Any(f => f[0] == place)),
-            "--not", .. places.Select(place => "--exclude=" + place), "--all"
+            "--not", .. places.Select(place => "--exclude=" + place),
+            // What RepoLark keeps for itself is on no branch or tag.
+            "--exclude=refs/repolark/*", "--all"
         ];
         var count = int.Parse(Encoding.ASCII.GetString(await RunAsync(root, token, ["rev-list", "--count", .. range])).Trim(),
             CultureInfo.InvariantCulture);

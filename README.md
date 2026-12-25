@@ -229,6 +229,19 @@ are not available yet.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
+   **Recover lost commits…**, in **Branches** and beside the empty details in **History**, lists what Git's
+   logs (reflogs) still know, 100 entries at a time: every commit HEAD was at in this working tree, or that
+   a local branch was at. Deleting a branch deletes its log, so look for its commits under HEAD. Each entry
+   says whether a branch or tag still has the commit, only the log does, or Git has deleted it. Passwords
+   and tokens in recorded addresses are hidden. Select an entry to see how its files differ from the
+   commit you are on. **Recover as a new branch…** makes a branch at exactly that commit, as described
+   below, and stays where you are unless you tick **Switch to it**.
+   **Kept by RepoLark** lists the commits that RepoLark kept before replacing them, such as with
+   **Replace commits**. They are private refs under `refs/repolark` on this computer, not shown as branches
+   or tags and not pushed. RepoLark never deletes one by itself: **Remove…** does, after asking.
+   Only commits can be recovered this way. Changes you never committed, even staged ones, and untracked files
+   are not listed. By default Git drops entries after about 90 days, or 30 for commits that no branch has, and
+   may then delete the commit. A repository that keeps its logs in the newer reftable format is not supported.
    **Branches** lists local branches. The current one shows how it compares with
    the branch it follows, and the others how they compare with the remote's
    default branch. **Switch** checks one out and takes uncommitted changes along;
@@ -306,7 +319,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, or edit remotes. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, edit remotes, or remove a commit that RepoLark kept. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

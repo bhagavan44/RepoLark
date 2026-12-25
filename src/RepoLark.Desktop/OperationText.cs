@@ -14,6 +14,7 @@ internal static class OperationText
         OperationKind.SaveCopy => "Save a copy",
         OperationKind.Discard => "Discard",
         OperationKind.RestoreDiscarded => "Restore changes",
+        OperationKind.RemoveRecovery => "Remove kept commit",
         OperationKind.SwitchBranch => "Switch branch",
         OperationKind.CreateBranch => "Create branch",
         OperationKind.RemoveBranch => "Undo new branch",
@@ -58,6 +59,7 @@ internal static class OperationText
             OperationKind.SaveCopy => "Saving a copy",
             OperationKind.Discard => "Discarding",
             OperationKind.RestoreDiscarded => "Restoring",
+            OperationKind.RemoveRecovery => "Removing the kept commit",
             OperationKind.SwitchBranch => "Switching branch",
             OperationKind.CreateBranch => "Creating the branch",
             OperationKind.RemoveBranch => "Removing the new branch",
@@ -152,6 +154,7 @@ internal static class OperationText
         OperationKind.Commit or OperationKind.UndoCommit => "Check History for the commit before trying again.",
         OperationKind.Discard or OperationKind.RestoreDiscarded or OperationKind.SaveCopy =>
             "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
+        OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",
         OperationKind.SwitchBranch or OperationKind.CreateBranch or OperationKind.RemoveBranch =>
             "Check the current branch and your changes before trying again.",
         OperationKind.DeleteBranches or OperationKind.RestoreBranches or OperationKind.RenameBranch or OperationKind.DeleteBranch

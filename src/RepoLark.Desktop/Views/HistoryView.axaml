@@ -99,12 +99,18 @@
                   HorizontalAlignment="Center" Margin="0,12,0,0" />
         </Grid>
       </Grid>
+      <local:RecoverView x:Name="Recover" IsVisible="False" />
       <!-- Beside the list, or over it while a diff is being read. -->
       <Border Grid.Column="1" x:Name="DetailPane" Width="340" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
         <Panel>
           <TextBlock x:Name="NoDetails" Text="Select a commit to see its details." Foreground="{DynamicResource Muted}"
                      IsVisible="{Binding !#Details.IsVisible}" TextWrapping="Wrap" TextAlignment="Center" Margin="24"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <!-- Also there before the first commit, when there is no list. -->
+          <Panel IsVisible="{Binding !#Details.IsVisible}" VerticalAlignment="Bottom" Margin="24,0,24,20">
+            <Button x:Name="RecoverLink" Classes="link" Content="Recover lost commits…" Click="RecoverClicked" IsVisible="False"
+                    HorizontalAlignment="Center" ToolTip.Tip="Find commits that no branch has any more" />
+          </Panel>
           <Grid RowDefinitions="Auto,*" IsVisible="{Binding #Details.IsVisible}">
             <Button x:Name="Back" Classes="small" Content="← History" Click="BackToHistory" HorizontalAlignment="Left"
                     Margin="16,10,16,0" IsVisible="False" />

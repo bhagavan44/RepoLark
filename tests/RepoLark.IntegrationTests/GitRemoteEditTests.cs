@@ -116,6 +116,9 @@ public sealed class GitRemoteEditTests : IDisposable
         _local.Run("update-ref", "refs/remotes/origin/experiment", commit);
         var setup = await Setup();
         Assert.Equal((1, "experiment"), (setup.OnlyHere, Assert.Single(setup.OnlyHereBranches)));
+        // One that RepoLark keeps for itself is still on no branch or tag.
+        _local.Run("update-ref", "refs/repolark/recovery/20261225T101500123Z-1a2b3c4d-reset", commit);
+        Assert.Equal(1, (await Setup()).OnlyHere);
         _local.Run("tag", "kept", commit);
         Assert.Equal(0, (await Setup()).OnlyHere);
         // What was shown is no longer so.
