@@ -19,6 +19,7 @@ internal sealed partial class HistoryViewModel(string? head, string? branch = nu
     public partial string Kind { get; set; } = "All commits";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSearchAll))]
     public partial string? Query { get; set; }
 
     [ObservableProperty]
@@ -33,6 +34,23 @@ internal sealed partial class HistoryViewModel(string? head, string? branch = nu
     // False until the first page arrives, and in a repository without commits.
     [ObservableProperty]
     public partial bool HasRows { get; private set; }
+
+    public string? Head => head;
+
+    // Another list of commits lies over this one, which keeps its rows, filters and place.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTools))]
+    public partial bool Covered { get; set; }
+
+    public bool ShowTools => !IsEmpty && !Covered;
+
+    // Whether there is text to search every commit for.
+    public bool CanSearchAll => !string.IsNullOrWhiteSpace(Query);
+
+    // The row of a commit from another list, with the labels known here. Leaving commits out would give a graph
+    // lines between commits that are not related, so it has none.
+    public HistoryRow Unlinked(Commit commit) => HistoryRow.Create(new(_labels?.TryGetValue(commit.Id, out var labels) == true
+        ? commit with { Labels = labels } : commit, 0, -1, [], []), head, branch);
 
     // The repository has no commits yet, so there is nothing to search.
     public bool IsEmpty => head == null;
