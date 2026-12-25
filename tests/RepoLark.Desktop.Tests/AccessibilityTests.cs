@@ -365,6 +365,60 @@ public class AccessibilityTests
     }
 
     [AvaloniaFact]
+    public async Task ImagesAndGitLfsFiles()
+    {
+        using var sample = new AccessibilitySample();
+        void Put(string path, byte[] content) => File.WriteAllBytes(Path.Combine(sample.Local, path), content);
+        var images = new[] { SkiaSharp.SKColors.SeaGreen, SkiaSharp.SKColors.RoyalBlue }.Select(color => FileContentTests.Draw(900, 600, color)).ToArray();
+        Put("icon.png", images[0]);
+        Put("broken.png", images[0]);
+        Put("model.bin", FileContentTests.Pointer(images[0]));
+        Put("drawing.svg", "<svg>\n<a/>\n</svg>\n"u8.ToArray());
+        sample.Git(sample.Local, "add", "icon.png", "broken.png", "model.bin", "drawing.svg");
+        sample.Git(sample.Local, "commit", "--quiet", "-m", "Add images");
+        Put("icon.png", images[1]);
+        Put("model.bin", FileContentTests.Pointer(images[1]));
+        Put("drawing.svg", "<svg>\n<b/>\n</svg>\n"u8.ToArray());
+        Put("broken.png", images[0][..200]);
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var changes = workspace.LocalView;
+            var diff = changes.WorkingDiff;
+            async Task OpenAsync(string path, bool preview = true)
+            {
+                changes.Select(changes.Model.Files.Single(entry => entry.File.Path == path));
+                await Until(() => changes.Open?.File.Path == path && diff.HasContent && !workspace.IsBusy && !diff.Contents.IsReading, path);
+                await IdleAsync(window);
+                Assert.Equal(preview, diff.ShowsContent);
+            }
+            void Check(string where)
+            {
+                StartAt(workspace.Refresh);
+                audit.Look(where);
+                audit.Walk(where);
+            }
+
+            await OpenAsync("icon.png");
+            Check("image");
+            diff.Contents.Zoom.SelectedIndex = 1;
+            await Until(() => !diff.Contents.IsReading);
+            await IdleAsync(window);
+            Check("image at its actual size");
+            // After the image, as Tab used to stay here.
+            await OpenAsync("model.bin");
+            Check("Git LFS file");
+            await OpenAsync("broken.png");
+            Check("damaged image");
+            await OpenAsync("drawing.svg", preview: false);
+            Check("SVG file");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
     public async Task FormsForBranchesAndTags()
     {
         using var sample = new AccessibilitySample();

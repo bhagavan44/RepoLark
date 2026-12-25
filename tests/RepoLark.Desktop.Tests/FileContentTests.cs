@@ -70,7 +70,7 @@ public sealed class FileContentTests : IDisposable
     }
 
     // A ring on nothing, so that what is behind it shows.
-    private static byte[] Draw(int width, int height, SKColor color, SKEncodedImageFormat format = SKEncodedImageFormat.Png, bool opaque = false)
+    internal static byte[] Draw(int width, int height, SKColor color, SKEncodedImageFormat format = SKEncodedImageFormat.Png, bool opaque = false)
     {
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, opaque ? SKAlphaType.Opaque : SKAlphaType.Premul));
         using (var canvas = new SKCanvas(bitmap))
@@ -106,7 +106,7 @@ public sealed class FileContentTests : IDisposable
     }
 
     private static string Oid(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content));
-    private static byte[] Pointer(byte[] content) =>
+    internal static byte[] Pointer(byte[] content) =>
         Encoding.UTF8.GetBytes($"version https://git-lfs.github.com/spec/v1\noid sha256:{Oid(content)}\nsize {content.Length}\n");
     private void Cache(byte[] content, byte[]? instead = null) =>
         Write($".git/lfs/objects/{Oid(content)[..2]}/{Oid(content)[2..4]}/{Oid(content)}", instead ?? content);
