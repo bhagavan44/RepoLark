@@ -539,7 +539,11 @@ RepoLark starts without it and says that it cannot run Git.
 These builds are for testing and no developer identity signs them. Check the
 download against its `.sha256` file first.
 
-- **Windows x64**: extract the ZIP and run `RepoLark.Desktop.exe`.
+- **Windows x64**: run `RepoLark-<version>-win-x64-setup.exe`. It installs for you
+  only, without an administrator, and adds RepoLark to the Start menu. The installer
+  is not signed either, so Microsoft Defender SmartScreen can stop it. After checking
+  the download, select **More info > Run anyway**. To install nothing, extract the ZIP
+  and run `RepoLark.Desktop.exe`.
 - **macOS**: open the DMG for your processor (`osx-arm64` for Apple Silicon,
   `osx-x64` for Intel) and drag RepoLark to Applications. The app has only an
   ad-hoc signature and is not notarized, so macOS blocks the first launch. Open
@@ -550,7 +554,8 @@ download against its `.sha256` file first.
   `sudo apt remove repolark`.
 - **Other Linux x64**: extract the tar.gz and run `RepoLark.Desktop`.
 
-Removing RepoLark leaves your repositories and settings in place.
+Removing RepoLark leaves your repositories and settings in place. See
+[install, upgrade and remove](docs/installation.md) for each system.
 
 Linux needs an X11 session, or Wayland with XWayland. .NET is included. The
 Debian package installs these system libraries: the C and C++ runtimes, ICU,
@@ -567,13 +572,20 @@ builds under `artifacts/`.
 
 | Target | Runtime | Output | Built on |
 | --- | --- | --- | --- |
-| Windows x64 | win-x64 | ZIP | Any host |
+| Windows x64 | win-x64 | ZIP and installer | Windows with Inno Setup for the installer |
 | macOS Apple Silicon | osx-arm64 | DMG with RepoLark.app | macOS |
 | macOS Intel | osx-x64 | DMG with RepoLark.app | macOS |
 | Linux x64 | linux-x64 | tar.gz and Debian package | Linux for the Debian package |
 
 The Debian package needs `dpkg-deb`. On another system the script writes the
-tar.gz only and says so.
+tar.gz only and says so. The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php)
+6.3 or later, and without it the script writes the ZIP only and says so.
+
+After a Release build and `publish.ps1`, `pwsh build/test-packages.ps1 -Runtime win-x64`
+or `linux-x64` installs an earlier version, upgrades it, interrupts and repairs that, and
+removes it. It compares settings, a commit draft and a repository before and after. On
+Windows, use an account that does not have RepoLark. On Linux it changes nothing outside a
+temporary folder. CI runs it on both.
 
 ## Build and verify a Microsoft Store update
 
