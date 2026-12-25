@@ -301,6 +301,7 @@ public partial class DiffView : UserControl
         DiffLines.ItemsSource = null;
         Notice.IsVisible = false;
         HunkNavigation.IsVisible = false;
+        ClearContent();
         if (!keepPath)
         {
             DiffPath.Text = null;
@@ -329,7 +330,7 @@ public partial class DiffView : UserControl
 
     private void UpdateHunks()
     {
-        HunkNavigation.IsVisible = _hunks.Length > 0;
+        HunkNavigation.IsVisible = _hunks.Length > 0 && !ShowsContent;
         var current = CurrentHunk();
         PreviousHunk.IsEnabled = current > 0;
         NextHunk.IsEnabled = current + 1 < _hunks.Length;

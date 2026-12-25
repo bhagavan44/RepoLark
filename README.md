@@ -259,8 +259,12 @@ Rebasing onto another branch yourself is not available yet.
    selection. Refreshing or leaving history also clears the starting commit.
    Select a changed file in either view to read its unified diff. The two columns
    on the left show line numbers before and after the change. Added lines
-   start with `+` and removed lines with `−`. Git reports binary changes without
-   showing file contents. For text changes, the **+** and **−** counts above the
+   start with `+` and removed lines with `−`. For a changed image, both versions are shown side by side with
+   their format, dimensions and size: PNG, JPEG, GIF (first frame), BMP, WebP and ICO, up to 20 MB and 40 megapixels.
+   **Actual size** works up to 10 megapixels, and the arrow keys then scroll the image. An SVG file stays a text diff. For a
+   file stored with Git LFS, RepoLark says whether the content is on disk or in the local Git LFS folder, whether it
+   matches the pointer, and which command gets it when it is missing. It never downloads the content or runs Git LFS
+   for that. **Show text diff** goes back to what Git reports. For text changes, the **+** and **−** counts above the
    diff total added and removed lines across all hunks. Use the arrow buttons to
    jump between hunks. Select a line to navigate from its hunk. **Wrap lines** is on
    at first. **Settings > Appearance** can also show spaces and tabs, and hide

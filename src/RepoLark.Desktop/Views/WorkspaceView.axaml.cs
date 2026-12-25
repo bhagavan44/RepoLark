@@ -67,6 +67,7 @@ public partial class WorkspaceView : UserControl
         WireStashes();
         WireWorktrees();
         WireSubmodules();
+        WireContents();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -296,6 +297,7 @@ public partial class WorkspaceView : UserControl
                 // The selection can move or clear while Git runs.
                 if (!LocalView.IsSelected(change)) return;
                 LocalView.WorkingDiff.Show(parsed);
+                ShowWorkingContents(repository, changed, staged, unstaged);
                 Report(_lastRefresh);
                 return;
             }
@@ -308,6 +310,7 @@ public partial class WorkspaceView : UserControl
                 var parsed = await Task.Run(() => ParsedDiff.Parse(patch, operation.Token), operation.Token);
                 operation.Token.ThrowIfCancellationRequested();
                 details.ShowDiff(parsed);
+                ShowCommitContents(repository, target, file, details.BaseId, patch);
                 Report(_lastRefresh);
                 return;
             }
@@ -421,6 +424,12 @@ public partial class WorkspaceView : UserControl
             if (change != null && ex is InvalidDataException && LocalView.IsSelected(change))
             {
                 LocalView.WorkingDiff.ShowNotice(error);
+                return;
+            }
+            if (change != null && ex is GitException && await UsesLfsAsync(repository, change.File) && LocalView.IsSelected(change))
+            {
+                LocalView.WorkingDiff.ShowNotice("Git cannot compare this file, as the filter set for it did not run.");
+                ShowWorkingContents(repository, change.File, LfsPointer.FirstLine);
                 return;
             }
             var note = Repository == null ? PendingProblem : area ?? (readingHistory ? HistoryView.Problem : Problem);
