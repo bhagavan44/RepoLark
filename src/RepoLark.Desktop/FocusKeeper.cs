@@ -47,8 +47,13 @@ internal sealed class FocusKeeper
             return;
         }
         // Without a ring for someone who clicked.
-        (IsShown(_last) && _last.IsEffectivelyEnabled ? _last : Near())?.Focus(_method == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Tab);
+        (IsShown(_last) && _last.IsEffectivelyEnabled ? Selected(_last) : Near())?.Focus(_method == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Tab);
     }
+
+    // An arrow key can choose the next item of a list that is turned off right after it, before the focus gets there.
+    private static Control Selected(Control last) =>
+        last is ListBoxItem { IsSelected: false, Parent: ListBox { SelectionMode: SelectionMode.Single } list }
+            && list.ContainerFromIndex(list.SelectedIndex) is { } chosen && IsShown(chosen) ? chosen : last;
 
     private static bool IsShown(Visual visual) => visual.IsEffectivelyVisible && TopLevel.GetTopLevel(visual) != null;
 

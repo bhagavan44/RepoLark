@@ -54,10 +54,12 @@ internal sealed class AccessibilitySample : IDisposable
     }
 
     // Commits that only the remote has.
-    public void Arrive(params (string Path, string Text)[] files)
+    public void Arrive(params (string Path, string Text)[] files) => ArriveOn("main", files);
+
+    public void ArriveOn(string branch, params (string Path, string Text)[] files)
     {
         var other = Path.Combine(_root.FullName, "other");
-        Git(_root.FullName, "clone", "--quiet", Remote, other);
+        Git(_root.FullName, "clone", "--quiet", "--branch", branch, Remote, other);
         foreach (var (path, text) in files) File.WriteAllText(Path.Combine(other, path), text);
         Git(other, "add", "--all");
         Git(other, "-c", "user.name=Sam", "-c", "user.email=sam@example.invalid", "commit", "--quiet", "-m", "Explain Orchard");
