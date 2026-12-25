@@ -246,6 +246,7 @@ public partial class MainWindow : Window
         view.Workspace.Discards = _discards;
         view.Workspace.DiscardRules = () => (_state.Settings.AskBeforeDiscarding, _state.Settings.KeepDiscardedDays);
         view.Workspace.WrapChanged += wrap => _state.Settings = _state.Settings with { WrapLines = wrap };
+        view.Workspace.SplitChanged += split => _state.Settings = _state.Settings with { SplitDiffs = split };
         view.Workspace.ListFilesAsTree(_state.FilesAsTree);
         view.Workspace.FilesAsTreeChanged += tree =>
         {
@@ -306,6 +307,7 @@ public partial class MainWindow : Window
         Resources["CodeTabWidth"] = settings.TabWidth;
         Resources["CodeWrap"] = settings.WrapLines;
         Resources["CodeShowSpaces"] = settings.ShowSpaces;
+        Resources["CodeSplit"] = settings.SplitDiffs;
         foreach (var view in _views.Values)
         {
             view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;

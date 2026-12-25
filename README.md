@@ -199,6 +199,9 @@ available yet.
    jump between hunks. Select a line to navigate from its hunk. **Wrap lines** is on
    at first. **Settings > Appearance** can also show spaces and tabs, and hide
    changes that only affect spacing. Hunks cannot be staged while those are hidden.
+   **Split view** puts the old lines beside the new ones. Both sides scroll
+   together, sideways too with **Left** and **Right** when lines do not wrap.
+   A diff narrower than 600 units stays unified.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
