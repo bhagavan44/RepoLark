@@ -55,6 +55,9 @@ internal static class OperationText
         OperationKind.RenameRemote => "Rename remote",
         OperationKind.ChangeRemote => "Change remote address",
         OperationKind.RemoveRemote => "Remove remote",
+        OperationKind.AddWorktree => "Add worktree",
+        OperationKind.RemoveWorktree => "Remove worktree",
+        OperationKind.ClearWorktrees => "Clear missing worktrees",
         _ => kind.ToString()
     };
 
@@ -109,6 +112,9 @@ internal static class OperationText
             OperationKind.RenameRemote => "Renaming the remote",
             OperationKind.ChangeRemote => "Changing the address",
             OperationKind.RemoveRemote => "Removing the remote",
+            OperationKind.AddWorktree => "Adding the worktree",
+            OperationKind.RemoveWorktree => "Removing the worktree",
+            OperationKind.ClearWorktrees => "Clearing missing worktrees",
             _ => Title(now.Kind)
         };
         if (now.Canceling) return "Canceling…";
@@ -198,6 +204,8 @@ internal static class OperationText
             "Fetch, then compare with the remote branch before trying again.",
         OperationKind.AddRemote or OperationKind.RenameRemote or OperationKind.ChangeRemote or OperationKind.RemoveRemote =>
             "Check the remotes in Branches before trying again.",
+        OperationKind.AddWorktree or OperationKind.RemoveWorktree or OperationKind.ClearWorktrees =>
+            "Check the worktrees in Branches, and the folder, before trying again.",
         OperationKind.Clone => "Check the address and the folder before trying again.",
         _ => "Check the folder before trying again."
     };
