@@ -77,7 +77,8 @@ public sealed partial class GitReader : IRemoteSetupReader
             var (urls, pushUrls) = (Values("url"), Values("pushurl"));
             static string? Editable(string[] stored) => stored is [var only] && RemoteAddresses.Check(only) == null ? only : null;
             var facts = names.Select(n => "remote " + n).Concat(own.Select(s => $"own {s.Key}\n{s.Value}")).Concat(all.Select(s => $"all {s.Key}\n{s.Value}"))
-                .Concat(refs.Select(f => "ref " + string.Join('\n', f))).Concat(followers.Select(f => "follower " + f))
+                // Newer Git makes an alias such as origin/HEAD by itself when it fetches.
+                .Concat(branches.Select(f => "ref " + string.Join('\n', f))).Concat(followers.Select(f => "follower " + f))
                 // Rewriting rules, and other branches that have the commits, are not among the settings above.
                 .Concat(remote.FetchUrls.Concat(remote.PushUrls).Select(u => $"address {u.Display}")).Append($"only here {count}");
             return new RemoteSetup(name, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', facts)))), remote)

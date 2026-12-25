@@ -280,7 +280,9 @@ public sealed partial class GitWriter : ICommitEditor
     // Goes on after conflicts were resolved. Returns false when a later commit conflicts too.
     private async Task<bool> ContinueEditAsync(Repository repository, StoppedPlan plan, CancellationToken token)
     {
-        if (plan.Again)
+        // Older Git tries again what a hook refused. Newer Git takes it as done, which is well for changes, as they are still
+        // staged. A message would be left out without a word: it brings no changes, so no conflict can have stopped it.
+        if (plan.Again || plan.Done.LastOrDefault().Word == "fixup -C")
             throw new RefusedException("Something other than a conflict stopped Git, as when a hook refuses a commit, and it cannot go on from there by itself. "
                 + $"Abort to go back to {plan.Edit.Before[..8]}, or finish the rebase in a terminal.");
         foreach (var (_, commit) in plan.Left.Where(line => line.Word == "fixup -C"))
