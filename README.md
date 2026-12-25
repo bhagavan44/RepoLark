@@ -238,6 +238,15 @@ Rebasing onto another branch yourself is not available yet.
    recovery brings those back. It is refused when it would write over an untracked or ignored file or change a submodule,
    or when Git cannot tell everything it would change. The commit the branch was at is kept (see **Kept by RepoLark**
    below). **Undo** is offered only when it puts back exactly what was there. A reset never touches a remote.
+   **Edit commits from here…** reorders, combines or rewords that commit and all after it on the current branch, up to
+   100. Move a commit with the buttons or **Alt+Up** and **Alt+Down**, and edit the message below the lists. Nothing is
+   written until you select **Edit commits**. Before that it shows the commits now and afterwards, which get new IDs,
+   the first conflict it expects, and which branches and tags stay on the old commits. If a remote had any of them at
+   the last fetch you have to confirm, and RepoLark never forces a push for you. No commit can be dropped. It needs a
+   working tree without uncommitted changes to tracked files, and refuses merge commits, commits whose parents are cut
+   off by a shallow clone and plans that would leave a commit empty. On a conflict, continue or abort in **Changes**,
+   also after a restart. Aborting puts back the branch, what was staged and your files. The commit you were on is kept,
+   and **Undo** goes back to it until the branch moves or the new commits are pushed.
    Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Filter files by path or change type. Path searches ignore case and include
@@ -267,9 +276,9 @@ Rebasing onto another branch yourself is not available yet.
    commit you are on. **Recover as a new branch…** makes a branch at exactly that commit, as described
    below, and stays where you are unless you tick **Switch to it**.
    **Kept by RepoLark** lists the commits that RepoLark kept before replacing them, with
-   **Amend**, **Reset** or **Replace commits**. They are private refs under `refs/repolark` on this computer, not shown as branches
+   **Amend**, **Reset**, **Edit commits** or **Replace commits**. They are private refs under `refs/repolark` on this computer, not shown as branches
    or tags and not pushed. **Remove…** deletes one, after asking. RepoLark deletes one by itself only
-   when the amend or reset it was made for did not happen.
+   when the amend, reset or edit it was made for did not happen.
    Only commits can be recovered this way. Changes you never committed, even staged ones, and untracked files
    are not listed. By default Git drops entries after about 90 days, or 30 for commits that no branch has, and
    may then delete the commit. A repository that keeps its logs in the newer reftable format is not supported.
@@ -352,7 +361,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, reset, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, edit remotes, or remove a commit that RepoLark kept. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, reset, edit commits, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, edit remotes, or remove a commit that RepoLark kept. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

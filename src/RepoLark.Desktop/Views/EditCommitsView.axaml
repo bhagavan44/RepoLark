@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.EditCommitsView">
+  <UserControl.Styles>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="TextBlock.side">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock#Blocked">
+      <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+    </Style>
+    <Style Selector="TextBlock#Blocked.hint">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="Row" x:DataType="local:EditRow">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding Tip}"
+            AutomationProperties.Name="{Binding Automation}">
+        <TextBlock Text="{Binding Id}" FontSize="12" Foreground="{DynamicResource Faint}" FontFeatures="+tnum"
+                   VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Subject}" Margin="{Binding Indent}" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Muted}"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <!-- What does not fit scrolls, and the answers stay in view. -->
+    <Grid x:Name="Rows" RowDefinitions="*,Auto">
+      <ScrollViewer x:Name="Scroller">
+        <StackPanel x:Name="Parts" Spacing="10">
+          <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                     TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+            <TextBlock Classes="side" Text="Now, the latest first" />
+            <ListBox Grid.Row="1" x:Name="Now" AutomationProperties.Name="Commits as they are now, the latest first"
+                     ItemTemplate="{StaticResource Row}" />
+            <TextBlock Grid.Column="1" Classes="side" Text="Afterwards, the latest first" />
+            <ListBox Grid.Column="1" Grid.Row="1" x:Name="Order" SelectionChanged="RowSelected"
+                     AutomationProperties.Name="Commits afterwards, the latest first"
+                     ItemTemplate="{StaticResource Row}" />
+          </Grid>
+          <WrapPanel x:Name="Moves" ItemSpacing="8" LineSpacing="8">
+            <Button x:Name="Up" Classes="small" Content="Move up" Click="UpClicked" ToolTip.Tip="Later in the history (Alt+Up)" />
+            <Button x:Name="Down" Classes="small" Content="Move down" Click="DownClicked" ToolTip.Tip="Earlier in the history (Alt+Down)" />
+            <Button x:Name="Combine" Classes="small" Content="Combine with the one below" Click="CombineClicked"
+                    ToolTip.Tip="Make one commit of this and the one before it" />
+            <Button x:Name="Separate" Classes="small" Content="Separate" Click="SeparateClicked" ToolTip.Tip="Make it a commit of its own again" />
+            <Button x:Name="Restart" Classes="small" Content="Start over" Click="RestartClicked" ToolTip.Tip="Back to the commits as they are now" />
+          </WrapPanel>
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="MessageTitle" Classes="side" ToolTip.Tip="{Binding #MessageTitle.Text}" />
+            <TextBox x:Name="MessageBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="110"
+                     AutomationProperties.LabeledBy="{Binding #MessageTitle}" />
+          </StackPanel>
+          <ItemsControl x:Name="Facts" AutomationProperties.Name="What this does">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:RefFact">
+                <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+                  <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontFeatures="+tnum" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border x:Name="Shared" Classes="warning" IsVisible="False">
+            <StackPanel Spacing="6">
+              <TextBlock x:Name="SharedText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <CheckBox x:Name="Confirm" Content="Change them anyway" IsCheckedChanged="ConfirmChanged" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel x:Name="Answers" Grid.Row="1">
+        <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+        <local:ErrorNote x:Name="Problem" />
+        <WrapPanel x:Name="Buttons" ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="Apply" Classes="primary" Content="Edit commits" Click="ApplyClicked" />
+          <Button x:Name="Again" Content="Review again" Click="AgainClicked" />
+          <Button x:Name="Cancel" Content="Cancel" Click="CancelClicked" />
+        </WrapPanel>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

@@ -48,6 +48,7 @@ public partial class WorkspaceView
         UpdateMergeReview();
         UpdateAmend();
         UpdateReset();
+        UpdateEdit();
     }
 
     private Task<bool> ResolutionAsync(string progress, Func<CancellationToken, Task> write, string failed,
@@ -98,11 +99,19 @@ public partial class WorkspaceView
         if (Writer == null || Repository is not { } repository || LocalView.Conflicts.State is not { } state) return;
         HideBar();
         var finished = false;
+        StoppedEdit? edit = null;
         if (!await ResolutionAsync("Finishing…", async token =>
             {
+                if (state.Operation == GitOperation.Rebase) edit = await StoppedEditAsync(repository, token);
                 finished = await Writer.FinishAsync(repository, token);
                 if (!finished) Run?.Fail(OperationCause.Conflicts);
-            }, "Cannot finish. The repository is as it was.", OperationKind.Finish)) return;
+            }, state.Operation == GitOperation.Rebase ? "Git could not go on. See what it says, then continue again or abort."
+                : "Cannot finish. The repository is as it was.", OperationKind.Finish)) return;
+        if (finished && edit != null)
+        {
+            await TellFinishedAsync(repository, edit);
+            return;
+        }
         Report(!finished ? "The next commit has conflicts too."
             : state.Operation == GitOperation.Revert ? "The revert is staged. Review it, then commit."
             : $"Finished. {_lastRefresh}");
