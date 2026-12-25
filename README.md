@@ -339,6 +339,14 @@ Rebasing onto another branch yourself is not available yet.
    locked or has changes, untracked files, submodules or something unfinished, and files that Git ignores have
    to be confirmed by name. Git is never forced. The repository stays in RepoLark's list as missing until you
    choose **Forget**. **Clear missing entries…** shows and clears only entries whose folder is gone.
+   **Submodules** lists each submodule with the commit the repository records, the one checked out, its state and where
+   it comes from. Git runs inside one only after you open and trust it, so until then its changes are not looked for.
+   **Update…**, or **Update submodules…** for several, shows what would happen first: the commits, every address and
+   which one is contacted. Only the ones you tick are cloned or moved to their recorded commit, one after another, and
+   never the submodules inside them. One with changes, or files in the way, is left alone, and commits on no branch are
+   kept in it. An address that differs from `.gitmodules` needs a tick of its own, and is not changed. A submodule
+   that is set to run a command, or whose path or name leads out of the repository, is refused. One from a folder on
+   this computer needs `git config protocol.file.allow always` first.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Up to four reads share the available
@@ -370,7 +378,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, reset, edit commits, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, add, remove or clear worktrees, edit remotes, or remove a commit that RepoLark kept. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, reset, edit commits, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, add, remove or clear worktrees, update submodules, edit remotes, or remove a commit that RepoLark kept. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

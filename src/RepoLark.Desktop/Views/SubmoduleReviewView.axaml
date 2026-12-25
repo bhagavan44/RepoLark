@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.SubmoduleReviewView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="Items" AutomationProperties.Name="Submodules to update">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:SubmoduleItem">
+              <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="0,6" Margin="0,0,12,0">
+                <StackPanel Spacing="4">
+                  <CheckBox IsChecked="{Binding IsChosen}" IsEnabled="{Binding CanChoose}" AutomationProperties.Name="{Binding ChooseName}">
+                    <!-- A TextBlock keeps an underscore in a path from becoming an access key. -->
+                    <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <TextBlock Text="{Binding Outcome}" IsVisible="{Binding Outcome, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             TextWrapping="Wrap" FontFeatures="+tnum" Margin="28,0,0,0" AutomationProperties.LiveSetting="Polite" />
+                  <local:ErrorNote Text="{Binding Failure}" Detail="{Binding FailureDetail}" Margin="28,0,0,0" />
+                  <TextBlock Text="{Binding Blocked}" IsVisible="{Binding Blocked, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             TextWrapping="Wrap" Margin="28,0,0,0" Foreground="{DynamicResource Modified}" />
+                  <ItemsControl ItemsSource="{Binding Facts}" IsVisible="{Binding ShowsFacts}" Margin="28,0,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="local:RefFact">
+                        <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+                          <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                          <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontFeatures="+tnum" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <CheckBox x:Name="Confirm" IsCheckedChanged="ConfirmChanged" AutomationProperties.Name="{Binding #ConfirmText.Text}">
+        <TextBlock x:Name="ConfirmText" TextWrapping="Wrap" />
+      </CheckBox>
+      <TextBlock x:Name="Outdated" Text="Something changed since you reviewed this. Review it again." TextWrapping="Wrap" IsVisible="False"
+                 Foreground="{DynamicResource Modified}" AutomationProperties.LiveSetting="Polite" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Accept" Classes="primary" Click="AcceptClicked" />
+        <Button x:Name="Again" Click="AgainClicked" />
+        <Button x:Name="StopOne" Content="Stop this one" Click="StopOneClicked" />
+        <Button x:Name="StopAll" Content="Stop all" Click="StopAllClicked" />
+        <Button x:Name="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
