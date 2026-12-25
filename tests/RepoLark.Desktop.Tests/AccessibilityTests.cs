@@ -596,4 +596,50 @@ public class AccessibilityTests
         finally { window.Close(); }
         audit.Verify();
     }
+
+    [AvaloniaFact]
+    public async Task SubmodulesAndTheirReview()
+    {
+        using var sample = new AccessibilitySample();
+        string InMain(params string[] arguments) => sample.Git(sample.Local, ["-c", "protocol.file.allow=always", .. arguments]);
+        InMain("config", "protocol.file.allow", "always");
+        foreach (var name in new[] { "seeds", "soil", "tools" })
+        {
+            sample.Git(sample.Folder, "clone", "--quiet", "--bare", sample.Remote, name + ".git");
+            InMain("submodule", "--quiet", "add", $"{sample.Folder}/{name}.git", "libs/" + name);
+        }
+        sample.Git(Path.Combine(sample.Local, "libs", "tools"), "checkout", "--quiet", "HEAD~1");
+        foreach (var name in new[] { "seeds", "soil" })
+        {
+            InMain("submodule", "--quiet", "deinit", "--force", "libs/" + name);
+            Directory.Delete(Path.Combine(sample.Local, ".git", "modules", "libs", name), recursive: true);
+        }
+        InMain("config", "submodule.libs/seeds.url", $"{sample.Folder}/tools.git");
+        Directory.Delete(Path.Combine(sample.Folder, "soil.git"), recursive: true);
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            await ViewAsync(window, 2);
+            var (list, review) = (workspace.Branches.SubmoduleList, workspace.SubmoduleReview);
+            list.BringIntoView();
+            await IdleAsync(window);
+            audit.Look("submodules");
+            await CardAsync(audit, window, "update submodules", review, () => list.Update, () => Press(window, list.Update, () => review.IsVisible), elsewhere: 0);
+            Control One() => list.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Update submodule libs/tools");
+            await CardAsync(audit, window, "blocked submodule", review, One, () => Press(window, (Button)One(), () => review.IsVisible), elsewhere: 0);
+            await Press(window, list.Update, () => review.IsVisible);
+            foreach (var item in review.Shown.Where(item => item.CanChoose)) item.IsChosen = true;
+            await IdleAsync(window);
+            audit.Look("submodules chosen");
+            review.Confirm.IsChecked = true;
+            await Press(window, review.Accept, () => review.Again.IsVisible);
+            audit.Look("submodules partly updated");
+            audit.Walk("submodules partly updated");
+            await Closed(audit, window, "submodules partly updated", () => !review.IsVisible);
+            if (!await PlacedAsync(audit)) audit.Report("[focus] submodules partly updated: closing it leaves the focus nowhere");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
 }
