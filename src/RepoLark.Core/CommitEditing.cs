@@ -66,8 +66,8 @@ public sealed record EditRequest(EditRange Reviewed, IReadOnlyList<EditStep> Ste
 // First is the oldest commit that is new.
 public sealed record EditUndo(string? Branch, string Before, string After, string First);
 
-// Conflicts and Stopped leave the repository part way.
-public enum EditEnd { Done, Conflicts, Stopped }
+// Conflicts leave the repository part way.
+public enum EditEnd { Done, Conflicts }
 
 // Kept holds the commit the branch was at.
 public sealed record EditResult(EditEnd End, RecoveryRef Kept)
