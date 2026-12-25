@@ -57,6 +57,53 @@ public class GitDiscardTests
         Assert.Equal(staged, repo.Run("rev-parse", ":file.txt"));
     }
 
+    [Theory]
+    [InlineData("edited")]
+    [InlineData("deleted")]
+    [InlineData("new")]
+    [InlineData("renamed")]
+    public async Task DiscardingUnstagedWorkLeavesTheIndexAndOtherFilesAlone(string kind)
+    {
+        using var repo = new RepositoryFixture();
+        var root = Prepare(repo);
+        var path = kind is "new" or "renamed" ? "[new] file.txt" : "file.txt";
+        if (kind == "renamed") repo.Run("mv", "file.txt", path);
+        if (kind != "renamed") Write(repo, path, Lines("\n", 2));
+        repo.Run("--literal-pathspecs", "add", "--", path);
+        if (kind == "deleted") File.Delete(At(repo, path));
+        else Write(repo, path, Lines("\n", 2, 38));
+        Write(repo, "hello world.txt", "other\n");
+        var index = repo.Run("ls-files", "--stage");
+        var staged = Lines("\n", kind == "renamed" ? [] : [2]);
+        var status = Status(repo);
+
+        var copy = await Writer.CopyAsync(root, await FileAsync(root, path), Token);
+        var record = await Writer.DiscardUnstagedAsync(root, copy, null, Token);
+        Assert.Equal(staged, Read(repo, path));
+        Assert.Equal(index, repo.Run("ls-files", "--stage"));
+        Assert.Equal("other\n", Read(repo, "hello world.txt"));
+
+        Assert.Empty(await Writer.RestoreAsync(root, record, Token));
+        Assert.Equal(status, Status(repo));
+        Assert.Equal(index, repo.Run("ls-files", "--stage"));
+    }
+
+    [Fact]
+    public async Task DiscardingUnstagedWorkRefusesWhatChangedOrHasNothingStaged()
+    {
+        using var repo = new RepositoryFixture();
+        var root = Prepare(repo);
+        Write(repo, "file.txt", Lines("\n", 2));
+        var plain = await Writer.CopyAsync(root, await FileAsync(root, "file.txt"), Token);
+        await Assert.ThrowsAsync<InvalidDataException>(() => Writer.DiscardUnstagedAsync(root, plain, null, Token));
+        repo.Run("add", "file.txt");
+        Write(repo, "file.txt", Lines("\n", 2, 38));
+        var copy = await Writer.CopyAsync(root, await FileAsync(root, "file.txt"), Token);
+        Write(repo, "file.txt", Lines("\n", 2, 39));
+        await Assert.ThrowsAsync<StaleDiffException>(() => Writer.DiscardUnstagedAsync(root, copy, null, Token));
+        Assert.Equal(Lines("\n", 2, 39), Read(repo, "file.txt"));
+    }
+
     [Fact]
     public async Task DiscardsNewBinaryDeletedAndRenamedFiles()
     {

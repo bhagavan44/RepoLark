@@ -11,27 +11,31 @@ public partial class WorkspaceView
 {
     // What the bar's button does.
     private Func<Task>? _barAction;
+    // What to do when the user turns down a question.
+    private Action? _barKept;
 
     // Where copies are saved. Without one, a discard asks first and cannot be undone.
     internal IDiscardStore? Discards { get; set; }
 
     internal Func<(bool Ask, int KeepDays)> DiscardRules { get; set; } = () => (false, 7);
 
-    private async Task DiscardAsync(FileChange file, DiffHunk? hunk, bool staged)
+    private async Task DiscardAsync(FileChange file, DiffHunk? hunk, bool staged, bool unstagedOnly = false)
     {
         if (Writer == null || Repository == null) return;
         HideBar();
         // Taken now: the diff can be read again, or closed, while the user decides.
         var shown = LocalView.WorkingDiff.Shown;
         var offset = LocalView.WorkingDiff.Offset;
-        var what = hunk == null ? $"changes in {file.DisplayPath}" : $"one hunk in {file.DisplayPath}";
+        var what = unstagedOnly ? $"unstaged changes in {file.DisplayPath}"
+            : hunk == null ? $"changes in {file.DisplayPath}" : $"one hunk in {file.DisplayPath}";
         if (DiscardRules().Ask)
-            Ask($"Discard {what}?", "Discard", () => CopyAndDiscardAsync(file, hunk, staged, shown, offset, what));
-        else await CopyAndDiscardAsync(file, hunk, staged, shown, offset, what);
+            Ask($"Discard {what}?", "Discard",
+                () => CopyAndDiscardAsync(file, hunk, staged, unstagedOnly, shown, offset, what));
+        else await CopyAndDiscardAsync(file, hunk, staged, unstagedOnly, shown, offset, what);
     }
 
-    private async Task CopyAndDiscardAsync(FileChange file, DiffHunk? hunk, bool staged, DiffShown? shown,
-        Avalonia.Vector offset, string what)
+    private async Task CopyAndDiscardAsync(FileChange file, DiffHunk? hunk, bool staged, bool unstagedOnly,
+        DiffShown? shown, Avalonia.Vector offset, string what)
     {
         DiscardRecord? copy = null;
         var repository = Repository!;
@@ -44,19 +48,21 @@ public partial class WorkspaceView
             copy = read;
         }, "", "");
         LocalView.CommitProblem.Text = null;
-        if (copied) await RunDiscardAsync(copy!, hunk, staged, shown, offset, what);
+        if (copied) await RunDiscardAsync(copy!, hunk, staged, unstagedOnly, shown, offset, what);
         // A copy that cannot be made leaves the choice to the user.
         else
             Ask($"RepoLark could not keep a copy. Discard {what} anyway? This cannot be undone.", "Discard",
-                () => RunDiscardAsync(DiscardRecord.Without(file), hunk, staged, shown, offset, what));
+                () => RunDiscardAsync(DiscardRecord.Without(file), hunk, staged, unstagedOnly, shown, offset, what));
     }
 
-    private async Task RunDiscardAsync(DiscardRecord copy, DiffHunk? hunk, bool staged, DiffShown? shown,
-        Avalonia.Vector offset, string what)
+    private async Task RunDiscardAsync(DiscardRecord copy, DiffHunk? hunk, bool staged, bool unstagedOnly,
+        DiffShown? shown, Avalonia.Vector offset, string what)
     {
         var repository = Repository!;
         DiscardRecord? record = null;
-        var done = await ChangeAsync("Discarding…", async token => record = hunk == null
+        var done = await ChangeAsync("Discarding…", async token => record =
+                unstagedOnly ? await Writer!.DiscardUnstagedAsync(repository, copy, shown, token)
+                : hunk == null
                 ? await Writer!.DiscardFileAsync(repository, copy, shown, token)
                 : await Writer!.DiscardHunkAsync(repository, copy, hunk, staged, token),
             Discards != null && copy.Paths.Count > 0
@@ -91,16 +97,17 @@ public partial class WorkspaceView
     private void Tell(string text) => ShowBar(text);
 
     // A question before something that cannot wait to be undone. The safe answer has the focus.
-    private void Ask(string text, string action, Func<Task> run)
+    private void Ask(string text, string action, Func<Task> run, string keep = "Keep", Action? kept = null)
     {
         Offer(text, action, run);
+        (BarKeep.Content, _barKept) = (keep, kept);
         (BarKeep.IsVisible, BarDismiss.IsVisible) = (true, false);
         Dispatcher.UIThread.Post(() => BarKeep.Focus(), DispatcherPriority.Background);
     }
 
     private void ShowBar(string text)
     {
-        _barAction = null;
+        (_barAction, _barKept) = (null, null);
         BarText.Text = text;
         BarAction.IsVisible = false;
         (BarKeep.IsVisible, BarDismiss.IsVisible) = (false, true);
@@ -109,7 +116,7 @@ public partial class WorkspaceView
 
     private void HideBar()
     {
-        _barAction = null;
+        (_barAction, _barKept) = (null, null);
         Bar.IsVisible = false;
     }
 
@@ -133,10 +140,19 @@ public partial class WorkspaceView
 
     private void BarClosed(object? sender, RoutedEventArgs e) => HideBar();
 
+    private void BarKept(object? sender, RoutedEventArgs e) => TurnDown();
+
+    private void TurnDown()
+    {
+        var kept = _barKept;
+        HideBar();
+        kept?.Invoke();
+    }
+
     private void BarKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;
-        HideBar();
+        TurnDown();
         e.Handled = true;
     }
 }

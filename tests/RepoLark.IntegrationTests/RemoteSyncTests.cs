@@ -470,6 +470,61 @@ public sealed class RemoteSyncTests : IDisposable
         public void Report(string value) => lines.Add(value);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClonesIntoAPathWithSpacesAndUnicodeAndFollowsTheRemote(bool empty)
+    {
+        using var bare = new RepositoryFixture();
+        bare.Run("init", "--bare", "--initial-branch=trunk", "--object-format=sha1", "--template=");
+        if (!empty) _other.Run("push", "--quiet", bare.Root, "main:trunk");
+        var folder = Path.Combine(_local.Root, "my copies", "\u6771\u4eac caf\u00e9");
+        Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
+
+        await _sync.CloneAsync(bare.Root, folder, false, null, Token);
+        Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(folder)!));
+        var copy = new Repository(folder);
+        // Read twice, as a restart would.
+        for (var i = 0; i < 2; i++)
+        {
+            var status = await new GitReader(GitReader.Discover()!).ReadAsync(copy, Token);
+            Assert.Equal((empty ? "trunk · No commits" : "trunk", empty ? null : Head(_other)), (status.Branch, status.Head));
+            var state = await _sync.ReadPullStateAsync(copy, Token);
+            Assert.Equal(("origin", !empty, 0), (state.Remote, state.UpstreamHead != null, state.Behind));
+            Assert.True(state.HasUpstream);
+        }
+        Assert.Equal(bare.Root, _local.Run("-C", folder, "remote", "get-url", "origin"));
+    }
+
+    [Fact]
+    public async Task AFailedSignInOrATakenDestinationLeavesNoClone()
+    {
+        var parent = Path.Combine(_local.Root, "copies");
+        Directory.CreateDirectory(parent);
+        var folder = Path.Combine(parent, "copy");
+        using var server = new Server(refuseSignIn: true);
+        var refused = await Assert.ThrowsAsync<SyncException>(() => _sync.CloneAsync(server.Url, folder, false, null, Token));
+        Assert.Equal(SyncFailure.SignIn, refused.Kind);
+        Assert.Empty(Directory.GetFileSystemEntries(parent));
+
+        // Someone makes the folder while the clone runs.
+        var taken = new Taken(() =>
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "keep.txt"), "keep\n");
+        });
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            _sync.CloneAsync(new Uri(_remote.Root).AbsoluteUri, folder, false, taken, Token));
+        Assert.Equal([folder], Directory.GetFileSystemEntries(parent));
+        Assert.Equal([Path.Combine(folder, "keep.txt")], Directory.GetFileSystemEntries(folder));
+    }
+
+    private sealed class Taken(Action take) : IProgress<string>
+    {
+        private Action? _take = take;
+        public void Report(string value) => Interlocked.Exchange(ref _take, null)?.Invoke();
+    }
+
     [Fact]
     public async Task CloneNeverTouchesAnExistingFolderAndLeavesNothingBehind()
     {

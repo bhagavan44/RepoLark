@@ -1,3 +1,4 @@
+using System.Globalization;
 using RepoLark.Core;
 
 namespace RepoLark.Git;
@@ -7,9 +8,9 @@ namespace RepoLark.Git;
 public sealed partial class GitWriter
 {
     public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch,
-        CancellationToken token)
+        CancellationToken token, int? mainline = null)
     {
-        var from = await ReadyToApplyAsync(trustedRoot, commit, token);
+        var from = await ReadyToApplyAsync(trustedRoot, commit, mainline, token);
         var target = "refs/heads/" + branch;
         if (target == from) throw new RefusedException($"{branch} is the branch you are on.");
         var back = from["refs/heads/".Length..];
@@ -17,7 +18,7 @@ public sealed partial class GitWriter
         try
         {
             var before = await LineAsync(trustedRoot, token, "rev-parse", "--verify", "HEAD");
-            await ApplyAsync(trustedRoot, "cherry-pick", commit, [], token);
+            await ApplyAsync(trustedRoot, "cherry-pick", commit, mainline, [], token);
             var after = await LineAsync(trustedRoot, CancellationToken.None, "rev-parse", "--verify", "HEAD");
             return new(new(target, before, after!), back);
         }
@@ -73,10 +74,10 @@ public sealed partial class GitWriter
     }
 
     // Stages the opposite of the commit and leaves committing it to the user.
-    public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token)
+    public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token, int? mainline = null)
     {
-        await ReadyToApplyAsync(trustedRoot, commit, token);
-        await ApplyAsync(trustedRoot, "revert", commit, ["--no-commit"], token);
+        await ReadyToApplyAsync(trustedRoot, commit, mainline, token);
+        await ApplyAsync(trustedRoot, "revert", commit, mainline, ["--no-commit"], token);
         // Without this, discarding the staged changes would leave Git waiting for the revert to finish.
         await RunAsync(trustedRoot, [], CancellationToken.None, "revert", "--quit");
     }
@@ -106,9 +107,13 @@ public sealed partial class GitWriter
         (await OutputAsync(repository, token, "status", "--porcelain", "--untracked-files=no")).Length > 0;
 
     // Returns the branch HEAD is on.
-    private async Task<string> ReadyToApplyAsync(Repository repository, Commit commit, CancellationToken token)
+    private async Task<string> ReadyToApplyAsync(Repository repository, Commit commit, int? mainline, CancellationToken token)
     {
         if (!IsCommitId(commit.Id)) throw new InvalidDataException("Not a commit ID.");
+        if (commit.Parents.Length > 1 && mainline == null)
+            throw new RefusedException("This is a merge. Choose which parent to compare it with.");
+        if (mainline != null && (commit.Parents.Length < 2 || mainline < 1 || mainline > commit.Parents.Length))
+            throw new InvalidDataException("The commit has no such parent.");
         return await ReadyAsync(repository, token);
     }
 
@@ -126,13 +131,13 @@ public sealed partial class GitWriter
     }
 
     // The tree was clean, so whatever a failed run left behind is its own and can be taken away.
-    private async Task ApplyAsync(Repository repository, string command, Commit commit, string[] options,
+    private async Task ApplyAsync(Repository repository, string command, Commit commit, int? mainline, string[] options,
         CancellationToken token)
     {
         try
         {
             await RunAsync(repository, [], token,
-                [command, .. options, .. commit.Parents.Length > 1 ? new[] { "--mainline", "1" } : [], commit.Id]);
+                [command, .. options, .. mainline is { } parent ? new[] { "--mainline", parent.ToString(CultureInfo.InvariantCulture) } : [], commit.Id]);
         }
         catch (Exception ex) when (ex is GitException or OperationCanceledException)
         {
