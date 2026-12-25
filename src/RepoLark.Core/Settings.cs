@@ -88,6 +88,8 @@ public sealed record AppSettings
     public bool WrapLines { get; init; } = true;
     public bool ShowSpaces { get; init; }
     public bool HideSpacingChanges { get; init; }
+    // Whether diffs show the old and new lines side by side, where there is room.
+    public bool SplitDiffs { get; init; }
     // How long copies of discarded work are kept.
     public int KeepDiscardedDays { get; init; } = 7;
     public bool AskBeforeDiscarding { get; init; }
