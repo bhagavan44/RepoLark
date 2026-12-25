@@ -47,6 +47,10 @@ public partial class ChangesView : UserControl
         {
             if (_open != null) DiscardRequested?.Invoke(_open.File, null, false);
         };
+        WorkingDiff.DiscardUnstagedRequested += () =>
+        {
+            if (_open != null) DiscardUnstagedRequested?.Invoke(_open.File);
+        };
         var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
         Model.CommitShortcut = command == KeyModifiers.Meta ? "⌘Enter" : "Ctrl+Enter";
         // Tunnel, so the description does not take the key as a new line.
@@ -147,6 +151,7 @@ public partial class ChangesView : UserControl
         // A conflict is resolved first, and another repository's folder is not this one's to delete.
         WorkingDiff.CanDiscard = ready && _open is { File: { Conflict: false } file }
             && !(file.Untracked && file.Path.EndsWith('/'));
+        WorkingDiff.CanDiscardUnstaged = _open is { File: { Conflict: false, Staged: true, Unstaged: true } } ? ready : null;
     }
 
     // Puts the conflict panel where the file list and commit box are, or takes it away.
@@ -203,6 +208,9 @@ public partial class ChangesView : UserControl
 
     // The file to discard. With a hunk, only that, and whether it is a staged one.
     internal event Action<FileChange, DiffHunk?, bool>? DiscardRequested;
+
+    // The file to put back to what is staged.
+    internal event Action<FileChange>? DiscardUnstagedRequested;
 
     // Whether to push after committing.
     internal event Action<bool>? CommitRequested;

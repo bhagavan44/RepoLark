@@ -75,6 +75,18 @@ public class DiscardTests
             Assert.Equal("Restored src/Sidebar.cs.", workspace.BarText.Text);
             Assert.False(workspace.BarAction.IsVisible);
 
+            // Only what is not staged.
+            await OpenFile(1);
+            Assert.False(view.WorkingDiff.DiscardUnstagedButton.IsVisible);
+            await OpenFile(0);
+            Assert.True(view.WorkingDiff.DiscardUnstagedButton.IsEffectivelyVisible);
+            WindowTests.Capture(window, $"{theme}-discard-unstaged");
+            await Click(view.WorkingDiff.DiscardUnstagedButton);
+            Assert.Equal("discard unstaged src/Sidebar.cs", reader.Writes[^1]);
+            Assert.Equal("Discarded unstaged changes in src/Sidebar.cs.", workspace.BarText.Text);
+            await Click(workspace.BarAction);
+            Assert.Equal("restore src/Sidebar.cs", reader.Writes[^1]);
+
             // One hunk, staged or not.
             await OpenFile(0);
             await Click(HunkDiscards()[0]);

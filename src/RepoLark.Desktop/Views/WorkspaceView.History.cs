@@ -14,7 +14,7 @@ public partial class WorkspaceView
         Tell($"Copied {commit.ShortId}.");
     }
 
-    private async Task CherryPickAsync(Commit commit, string branch)
+    private async Task CherryPickAsync(Commit commit, string branch, int? mainline)
     {
         if (Writer == null || Repository is not { } repository) return;
         HideBar();
@@ -23,7 +23,7 @@ public partial class WorkspaceView
             {
                 try
                 {
-                    picked = await Writer.CherryPickAsync(repository, commit, branch, token);
+                    picked = await Writer.CherryPickAsync(repository, commit, branch, token, mainline);
                 }
                 catch (ConflictsException ex)
                 {
@@ -81,7 +81,7 @@ public partial class WorkspaceView
     }
 
     // Stages the revert and takes the user to it, with Git's own message ready to commit.
-    private async Task RevertAsync(Commit commit)
+    private async Task RevertAsync(Commit commit, int? mainline)
     {
         if (Writer == null || Repository is not { } repository) return;
         HideBar();
@@ -90,7 +90,7 @@ public partial class WorkspaceView
             {
                 try
                 {
-                    await Writer.RevertAsync(repository, commit, token);
+                    await Writer.RevertAsync(repository, commit, token, mainline);
                 }
                 catch (ConflictsException)
                 {
@@ -104,7 +104,8 @@ public partial class WorkspaceView
         var model = LocalView.Model;
         // A message typed since stays.
         if (string.IsNullOrEmpty(model.Summary) && string.IsNullOrEmpty(model.Description))
-            (model.Summary, model.Description) = ($"Revert \"{commit.Subject}\"", $"This reverts commit {commit.Id}.");
+            (model.Summary, model.Description) = ($"Revert \"{commit.Subject}\"", $"This reverts commit {commit.Id}"
+                + (mainline is { } parent ? $", reversing\nchanges made to {commit.Parents[parent - 1]}." : "."));
         if (done) Report("The revert is staged. Review it, then commit.");
     }
 }

@@ -58,6 +58,7 @@ public partial class WorkspaceView : UserControl
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
         LocalView.HunkRequested += async (file, hunk, unstage) => await MoveHunkAsync(file, hunk, unstage);
         LocalView.DiscardRequested += async (file, hunk, staged) => await DiscardAsync(file, hunk, staged);
+        LocalView.DiscardUnstagedRequested += async file => await DiscardAsync(file, null, false, unstagedOnly: true);
         LocalView.CommitRequested += async push => await CommitAsync(push);
         LocalView.FileSelected += async entry =>
         {
@@ -72,10 +73,12 @@ public partial class WorkspaceView : UserControl
         LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         LocalView.WorkingDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
+        LocalView.WorkingDiff.SplitToggled += split => SplitChanged?.Invoke(split);
+        HistoryView.Details.CommitDiff.SplitToggled += split => SplitChanged?.Invoke(split);
         HistoryView.Details.CommitDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
         HistoryView.Details.CopyRequested += async commit => await CopyHashAsync(commit);
-        HistoryView.Details.CherryPickRequested += async (commit, branch) => await CherryPickAsync(commit, branch);
-        HistoryView.Details.RevertRequested += async commit => await RevertAsync(commit);
+        HistoryView.Details.CherryPickRequested += async (commit, branch, mainline) => await CherryPickAsync(commit, branch, mainline);
+        HistoryView.Details.RevertRequested += async (commit, mainline) => await RevertAsync(commit, mainline);
         HistoryView.Details.FileSelected += async file =>
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
@@ -105,6 +108,8 @@ public partial class WorkspaceView : UserControl
     internal event Action<bool>? FilesAsTreeChanged;
     // Raised when the user turns line wrapping on or off above a diff.
     internal event Action<bool>? WrapChanged;
+
+    internal event Action<bool>? SplitChanged;
 
     private bool _ignoreSpacing;
 
@@ -167,7 +172,7 @@ public partial class WorkspaceView : UserControl
     internal void Close()
     {
         _draft?.Dispose();
-        _watcher?.Dispose();
+        StopWatcher();
         _lifetime.Cancel();
     }
 

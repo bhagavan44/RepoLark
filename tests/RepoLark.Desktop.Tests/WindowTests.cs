@@ -2311,6 +2311,16 @@ public class WindowTests
             return copy;
         }
 
+        public async Task<DiscardRecord> DiscardUnstagedAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+            CancellationToken token)
+        {
+            Shown = shown;
+            await WriteAsync($"discard unstaged {copy.File.Path}", token);
+            _discarded.Push([.. Files!]);
+            Files = Files!.Select(f => f.Path == copy.File.Path ? f with { Code = $"{f.Code[0]}." } : f).ToArray();
+            return copy;
+        }
+
         public async Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk,
             bool staged, CancellationToken token)
         {
@@ -2351,6 +2361,8 @@ public class WindowTests
         public Exception? ResolveError { get; set; }
         // Set to say where the branch stands against its upstream.
         public RepositoryStatus? Branch { get; set; }
+        // Whether commits move that branch.
+        public bool BranchMoves { get; set; }
 
         public Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Conflicts);
 
@@ -2442,9 +2454,10 @@ public class WindowTests
             return [];
         }
 
-        public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token)
+        public async Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token,
+            int? mainline = null)
         {
-            await WriteAsync($"cherry-pick {commit.ShortId} {branch}", token);
+            await WriteAsync($"cherry-pick {commit.ShortId} {branch}{(mainline == null ? "" : $" parent {mainline}")}", token);
             if (PickError != null) throw PickError;
             var before = Head;
             Head = "22222222";
@@ -2457,9 +2470,9 @@ public class WindowTests
             Head = picked.Made.Parent!;
         }
 
-        public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token)
+        public async Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token, int? mainline = null)
         {
-            await WriteAsync($"revert {commit.ShortId}", token);
+            await WriteAsync($"revert {commit.ShortId}{(mainline == null ? "" : $" parent {mainline}")}", token);
             if (PickError != null) throw PickError;
             Files = [new("reverted.txt", "D.")];
         }
@@ -2611,7 +2624,7 @@ public class WindowTests
         {
             Calls++;
             if (Hold != null) await Hold.Task;
-            if (Branch != null) return Branch with { Files = Files ?? [] };
+            if (Branch != null) return Branch with { Files = Files ?? [], Head = BranchMoves ? Head : Branch.Head };
             if (FailStatus) throw Detail == null ? new IOException() : new GitException("Git command failed.", Detail);
             if (Files != null)
                 return new(NoCommits ? $"{Current} · No commits" : Current, "No upstream", Files,

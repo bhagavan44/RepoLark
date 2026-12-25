@@ -231,7 +231,7 @@ then a 44-unit view switcher:
 - **Branches** and **Stashes.** A filter above outlined rows and, for remotes,
   tags and submodules, a tree.
 
-A diff header narrower than 520 units moves its tools under the path.
+A diff header narrower than 640 units moves its tools under the path.
 
 ## Elevation & Depth
 
@@ -266,7 +266,9 @@ Icons are outlines on a 24-unit grid with a 1.8 stroke and round ends, drawn at
 - **Home table.** 60-unit rows with a pin, name over path, branch, local changes,
   sync, remote, last commit and actions. Pinned repositories come first.
 - **Diff.** 22-unit lines in four columns: old number, new number, sign and code.
-  Long lines scroll sideways. A 2-unit bar marks the selected line.
+  Long lines scroll sideways. A 2-unit bar marks the selected line. **Split view**
+  puts number, sign and code of the old line beside those of the new one, with
+  `Panel2` where a side has no line. Below 600 units the diff stays unified.
 - **Title bar.** The app menu, logo and name, then quick jump (at least 300 wide),
   the theme button and the window controls. Empty space drags the window.
   Windows has 46 × 40 caption buttons flush to the corner, Linux has 24-unit round
