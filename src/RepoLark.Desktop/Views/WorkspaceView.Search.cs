@@ -47,12 +47,21 @@ public partial class WorkspaceView
         return button;
     }
 
+    // Recover would hide the list. The history below it can still have to be read when that closes.
+    private async Task ReadyForListAsync()
+    {
+        await _reading;
+        if (!HistoryView.Recovering) return;
+        HistoryView.CloseRecover();
+        await _reading;
+    }
+
     // Lists the commits over the history. Going back returns to what was there, or to the changes for a working file.
     private async Task OpenSearchAsync(HistorySearchForm form, string? file, bool working = false)
     {
         var asked = ++_lists;
         // A commit still being read would open over the new list.
-        await _reading;
+        await ReadyForListAsync();
         if (asked != _lists || _lifetime.IsCancellationRequested || Repository is not { } repository
             || _status?.Head is not { } head || (Searcher ?? Reader as IHistorySearcher) is not { } searcher) return;
 

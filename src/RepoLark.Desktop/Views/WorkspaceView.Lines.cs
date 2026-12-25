@@ -56,7 +56,7 @@ public partial class WorkspaceView
     {
         var asked = ++_lists;
         // A commit still being read would open over the lines.
-        await _reading;
+        await ReadyForListAsync();
         if (asked != _lists || _lifetime.IsCancellationRequested || Repository is not { } repository
             || (LineReader ?? Reader as ILineAuthorReader) is not { } reader) return;
 

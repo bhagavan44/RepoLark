@@ -93,6 +93,51 @@ public class CombinedViewsTests
         }
         finally { window.Close(); }
     }
+
+    private static Commit Of(object row) => row is SearchRow found ? found.Row.Commit : ((LineRow)row).Commit;
+
+    // From Branches, where the history was not read yet, and from History.
+    [AvaloniaTheory]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    public async Task AFileOfARecoveredCommitLeadsToItsHistoryAndItsLines(bool lines, int from)
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        var (window, workspace) = await OpenAsync(sample, new());
+        try
+        {
+            var history = workspace.HistoryView;
+            await GoAsync(window, from);
+            await Press(window, from == 2 ? workspace.Branches.RecoverButton : history.RecoverLink, () => history.Recover.IsEffectivelyVisible);
+            await Until(() => history.Recover.Entries.ItemCount > 1);
+            var lost = sample.Git(sample.Local, "rev-parse", "feature/login");
+            var row = history.Recover.Entries.Items.Cast<RecoverRow>().First(row => row.Id == lost);
+            history.Recover.Entries.SelectedItem = row;
+            await Until(() => history.Details.IsVisible && !workspace.IsBusy);
+            await OpenFileAsync(window, history.Details);
+            await Press(window, lines ? workspace.CommitLineAuthors : workspace.CommitFileHistory, () => history.Top != null);
+            var list = (Control)history.Top!;
+            await Until(() => list is HistorySearchView { Model.Searching: false } or LineAuthorsView { Model.Reading: false });
+            await IdleAsync(window);
+            Assert.True(list.IsEffectivelyVisible);
+            Assert.False(history.Recovering);
+            await Until(() => list.IsKeyboardFocusWithin, $"the focus is on {window.FocusManager!.GetFocusedElement()}");
+
+            // Its commits are ordinary ones again, and the way back is the history.
+            var (results, back) = list is HistorySearchView search ? (search.Results, search.BackButton) : (((LineAuthorsView)list).Lines, ((LineAuthorsView)list).BackButton);
+            Assert.Equal("← History", back.Content);
+            results.SelectedIndex = results.SelectedIndex == 0 ? 1 : 0;
+            await Until(() => history.Details.IsVisible && !workspace.IsBusy);
+            await IdleAsync(window);
+            Assert.Null(history.Details.BaseId);
+            Assert.True(history.Details.BranchButton.IsEffectivelyVisible && history.Details.ResetButton.IsEffectivelyVisible);
+            await Press(window, back, () => history.Top == null);
+            await Until(() => history.History.IsEffectivelyVisible && history.History.ItemCount > 0);
+        }
+        finally { window.Close(); }
+    }
 }
 
 file static class Texts
