@@ -88,6 +88,9 @@ public sealed partial class GitWriter
                 conflicts.UnionWith(merged.Conflicts);
                 continue;
             }
+            // The first commit of a repository brings in all its files.
+            if (operation == GitOperation.Rebase && sides.Length == 0)
+                foreach (var path in await reader.TrackedAsync(root, id, token)) own[path] = null;
             foreach (var side in sides.Where(side => side.From != null))
                 foreach (var path in (await reader.RawAsync(root, token, "diff-tree", "-r", side.From!, side.To)).Keys) own[path] = null;
         }
