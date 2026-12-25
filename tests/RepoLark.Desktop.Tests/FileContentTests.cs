@@ -667,19 +667,20 @@ public sealed class FileContentTests : IDisposable
         {
             for (var i = 0; i < 40; i++)
             {
-                var diff = await OpenStillAsync($"{i % 4}.png");
-                Assert.Equal(2, ImagePreview.Live);
+                await OpenStillAsync($"{i % 4}.png", _ => Assert.Equal(2, ImagePreview.Live));
                 // The file changes on disk while it is on screen.
                 if (i % 10 != 9) continue;
                 Write($"{i % 4}.png", Draw(500, 300, SKColors.Green));
                 await workspace.LoadAsync(workspace.Repository!);
-                diff = await OpenStillAsync($"{i % 4}.png");
-                Assert.StartsWith("PNG · 500 × 300", Assert.Single(Pairs(diff)).New.Facts);
-                Assert.Equal(2, ImagePreview.Live);
+                await OpenStillAsync($"{i % 4}.png", diff =>
+                {
+                    Assert.StartsWith("PNG · 500 × 300", Assert.Single(Pairs(diff)).New.Facts);
+                    Assert.Equal(2, ImagePreview.Live);
+                });
             }
 
-            // The watcher can notice the change later, and closes the file for it.
-            async Task<DiffView> OpenStillAsync(string path)
+            // The watcher can notice the change later, and closes the file for it, so it is checked as soon as it shows.
+            async Task OpenStillAsync(string path, Action<DiffView> check)
             {
                 var diff = await OpenChangeAsync(window, workspace, path);
                 for (var tries = 0; tries < 20 && !diff.ShowsContent; tries++)
@@ -688,7 +689,7 @@ public sealed class FileContentTests : IDisposable
                     diff = await OpenChangeAsync(window, workspace, path);
                 }
                 Assert.True(diff.ShowsContent);
-                return diff;
+                check(diff);
             }
             workspace.Close();
             Assert.Equal(0, ImagePreview.Live);
