@@ -431,18 +431,18 @@ including those of tabs you closed. One that failed says what to check first. **
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
 a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, reset, edit commits, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, add, remove or clear worktrees, update submodules, edit remotes, or remove a commit that RepoLark kept. RepoLark
-limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
-
+limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
+
 
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what
 RepoLark shows when it starts, theme, interface size, how diffs are drawn, the
 repositories you trust, and the shortcuts. Changes are saved as you make them. Under **About**
 you can export, import or restore your settings. An export holds preferences only, never your
-trusted repositories.
+trusted repositories.
 
 
-
+
 **Settings > Git** reads and writes your global Git config, and only these keys: `user.name`,
 `user.email`, `commit.gpgsign` and `includeIf "gitdir:…"` rules for a different identity by folder.
 Each folder identity is kept in a `.gitconfig-repolark-…` file beside your global config. You can
