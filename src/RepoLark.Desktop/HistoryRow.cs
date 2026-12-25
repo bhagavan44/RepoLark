@@ -14,6 +14,10 @@ internal sealed record HistoryRow(GraphRow Graph, IReadOnlyList<RefChip> Refs)
     // The table has room for HEAD and one name. A last chip counts the others and lists them in its tooltip.
     public IReadOnlyList<RefChip> Chips { get; } = Shorten(Refs);
 
+    // One chip for all of them, where even those do not fit.
+    public RefChip? Chip { get; } = Refs.Count < 2 ? Refs.FirstOrDefault()
+        : new($"+{Refs.Count}", string.Join(Environment.NewLine, Refs.Select(r => r.Description)));
+
     public string Age => RelativeTime.Format(Commit.When, DateTimeOffset.Now) ?? Commit.Date;
     public string ExactTime => Commit.When?.LocalDateTime.ToString("f") ?? Commit.Date;
 

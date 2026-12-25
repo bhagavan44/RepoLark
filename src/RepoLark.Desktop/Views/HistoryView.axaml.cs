@@ -8,6 +8,8 @@ namespace RepoLark.Desktop;
 public partial class HistoryView : UserControl
 {
     private const double PaneWidth = 340;
+    // Below this, a row has no room for the author beside a readable message.
+    internal const double NarrowWidth = 480;
 
     public HistoryView()
     {
@@ -15,6 +17,7 @@ public partial class HistoryView : UserControl
         Details.ReviewChanged += FitPanes;
         Details.CompareRequested += BeginComparison;
         SizeChanged += (_, _) => FitPanes();
+        Browser.SizeChanged += (_, _) => History.Classes.Set("narrow", Browser.Bounds.Width < NarrowWidth);
         WireSearch();
     }
 

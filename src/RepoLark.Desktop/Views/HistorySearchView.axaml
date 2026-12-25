@@ -53,6 +53,16 @@
                IsVisible="{Binding !NoMatches}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                AutomationProperties.Name="Matching commits">
         <ListBox.Styles>
+          <!-- The message matters more than the author, whom the details and the name of the row have as well. -->
+          <Style Selector="ListBox.narrow TextBlock.author">
+            <Setter Property="IsVisible" Value="False" />
+          </Style>
+          <Style Selector="TextBlock.age">
+            <Setter Property="Width" Value="84" />
+          </Style>
+          <Style Selector="ListBox.narrow TextBlock.age">
+            <Setter Property="Width" Value="NaN" />
+          </Style>
           <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Height" Value="48" />
@@ -63,13 +73,13 @@
         </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="local:SearchRow">
-            <Grid ColumnDefinitions="*,92,84" Margin="0,0,10,0" AutomationProperties.Name="{Binding Automation}">
+            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,10,0" AutomationProperties.Name="{Binding Automation}">
               <StackPanel Spacing="2" Margin="12,0" VerticalAlignment="Center">
                 <!-- Aligned left, so the chips follow a short message and a long one gives way to them. -->
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+                <local:SubjectLine HorizontalAlignment="Left">
                   <TextBlock Text="{Binding Row.Commit.Subject}" ToolTip.Tip="{Binding Row.Commit.Subject}" FontWeight="Medium"
                              Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <ItemsControl Grid.Column="1" ItemsSource="{Binding Row.Chips}" VerticalAlignment="Center">
+                  <ItemsControl ItemsSource="{Binding Row.Chips}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
                         <StackPanel Orientation="Horizontal" Spacing="6" />
@@ -83,14 +93,17 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </Grid>
+                  <Border Classes="ref" DataContext="{Binding Row.Chip}" x:DataType="local:RefChip" ToolTip.Tip="{Binding Description}">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </Border>
+                </local:SubjectLine>
                 <TextBlock Text="{Binding Note}" ToolTip.Tip="{Binding Note}" FontSize="11" Foreground="{DynamicResource Muted}"
                            TextTrimming="CharacterEllipsis"
                            IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" Text="{Binding Row.Commit.Author}" ToolTip.Tip="{Binding Row.Commit.Author}" FontSize="12"
+              <TextBlock Grid.Column="1" Classes="author" Width="92" Text="{Binding Row.Commit.Author}" ToolTip.Tip="{Binding Row.Commit.Author}" FontSize="12"
                          Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2" Text="{Binding Row.Age}" ToolTip.Tip="{Binding Row.ExactTime}" FontSize="12" FontFeatures="+tnum"
+              <TextBlock Grid.Column="2" Classes="age" MaxWidth="84" Text="{Binding Row.Age}" ToolTip.Tip="{Binding Row.ExactTime}" FontSize="12" FontFeatures="+tnum"
                          Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
                          VerticalAlignment="Center" />
             </Grid>

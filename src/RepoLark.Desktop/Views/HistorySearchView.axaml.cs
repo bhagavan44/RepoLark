@@ -8,7 +8,11 @@ namespace RepoLark.Desktop;
 // The commits a search found, or the ones that changed a file, as a flat list over the history.
 public partial class HistorySearchView : UserControl, ICommitList
 {
-    public HistorySearchView() => InitializeComponent();
+    public HistorySearchView()
+    {
+        InitializeComponent();
+        SizeChanged += (_, _) => Results.Classes.Set("narrow", Bounds.Width < HistoryView.NarrowWidth);
+    }
 
     internal HistorySearchView(CommitSearchViewModel model, string back) : this()
     {
