@@ -11,6 +11,11 @@ public partial class WorkspaceView
     private async Task CommitAsync(bool push)
     {
         var model = LocalView.Model;
+        if (model.Amending)
+        {
+            await ReviewAmendAsync();
+            return;
+        }
         if (push ? !model.CanCommitAndPush : !model.CanCommit) return;
         var open = LocalView.Open;
         var message = model.Message;

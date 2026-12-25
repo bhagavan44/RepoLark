@@ -7,8 +7,8 @@ exactly what they are about to commit.
 Today you can track several local repositories, create and clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
 files. You can fetch, pull, push and publish a branch from its tab, merge another
-branch and resolve conflicts. Rebasing onto another branch yourself, and amending,
-are not available yet.
+branch and resolve conflicts. You can amend the latest commit, and the old one is kept.
+Rebasing onto another branch yourself is not available yet.
 
 ## Inspect a repository
 
@@ -162,7 +162,23 @@ are not available yet.
    and stages its changes again. It is not offered once the commit is pushed, or
    for a merge commit. Set **Settings > Git > Titles in repositories without a
    workflow** to **Conventional** to pick a type such as `feat` or `fix` beside the
-   summary. Amending is not available yet.
+   summary.
+
+   **Amend** replaces the latest commit. Turning it on shows that commit's message to
+   edit, apart from the message you were writing, which comes back unchanged when you
+   turn it off. An edited old message is not saved when you close the tab. **Review the
+   amend…** then shows the commit it replaces and its parents, what is staged on top,
+   the files of the new commit, and which remote branches had the old one at the last
+   fetch. If any did, or a push of it was cut off, you have to confirm: the remote then
+   has a commit your branch lacks. RepoLark never forces a push for you. Before anything
+   is written it checks that the branch, the staged files and the remote branches are
+   still as shown, and keeps the old commit (see **Kept by RepoLark** in step 7). Author
+   and date stay, and hooks and signing apply. If a hook refuses or you cancel, RepoLark
+   reads the branch again to say whether the commit was replaced, and keeps your message.
+   **Undo** goes back to the old commit with your changes staged, until the branch moves
+   or the new commit is pushed. Amend is off before the first commit and while a merge,
+   rebase, cherry-pick, revert or bisect is unfinished. A merge commit keeps all its
+   parents. A shallow clone whose latest commit lacks its parents is refused.
 
    When a merge, rebase, cherry-pick or revert stops on conflicts, whether here or
    in a terminal, **Changes** lists the files to resolve. **Keep mine** and the
@@ -233,9 +249,10 @@ are not available yet.
    and tokens in recorded addresses are hidden. Select an entry to see how its files differ from the
    commit you are on. **Recover as a new branch…** makes a branch at exactly that commit, as described
    below, and stays where you are unless you tick **Switch to it**.
-   **Kept by RepoLark** lists the commits that RepoLark kept before replacing them, such as with
-   **Replace commits**. They are private refs under `refs/repolark` on this computer, not shown as branches
-   or tags and not pushed. RepoLark never deletes one by itself: **Remove…** does, after asking.
+   **Kept by RepoLark** lists the commits that RepoLark kept before replacing them, with
+   **Amend** or **Replace commits**. They are private refs under `refs/repolark` on this computer, not shown as branches
+   or tags and not pushed. **Remove…** deletes one, after asking. RepoLark deletes one by itself only
+   when the amend it was made for did not happen.
    Only commits can be recovered this way. Changes you never committed, even staged ones, and untracked files
    are not listed. By default Git drops entries after about 90 days, or 30 for commits that no branch has, and
    may then delete the commit. A repository that keeps its logs in the newer reftable format is not supported.

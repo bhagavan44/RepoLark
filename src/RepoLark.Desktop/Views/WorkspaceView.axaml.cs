@@ -58,6 +58,7 @@ public partial class WorkspaceView : UserControl
         WireRecover();
         WireNewBranch();
         WireMerge();
+        WireAmend();
         WirePullReview();
         WirePushReview();
         WireRemoteForm();
@@ -225,6 +226,7 @@ public partial class WorkspaceView : UserControl
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
         MergeReview.Ready = !busy;
+        AmendReview.Ready = !busy;
         RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
@@ -467,6 +469,7 @@ public partial class WorkspaceView : UserControl
         UpdatePullReview();
         UpdatePushReview();
         UpdateMergeReview();
+        UpdateAmend();
         RepositoryOpened?.Invoke(status);
     }
 

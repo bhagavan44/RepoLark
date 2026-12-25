@@ -107,11 +107,11 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     [ObservableProperty]
     public partial string CommitType { get; set; } = CommitMessage.Types[0];
 
-    public bool ShowType => Titles == CommitTitles.Conventional;
+    public bool ShowType => Titles == CommitTitles.Conventional && !Amending;
     private string? Type => ShowType ? CommitType : null;
 
     // Characters left before the title gets cut off in logs.
-    public int Left => CommitMessage.Left(Type, Summary);
+    public int Left => Amending ? CommitMessage.Left(null, AmendSummary) : CommitMessage.Left(Type, Summary);
     public bool TooLong => Left < 0;
 
     // Whether the branch can be pushed after a commit, and what that would do or why it cannot.
@@ -121,7 +121,7 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanCommitAndPush { get; private set; }
 
-    public string? PushTip => Push.Tip;
+    public string? PushTip => Amending ? "Amend first, then push" : Push.Tip;
 
     // Set once the repository has something to write with.
     [ObservableProperty]
@@ -169,6 +169,7 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
             _closed.Clear();
             Clear();
             ClearDraft();
+            StopAmending();
         }
         _files = files;
         _detached = detached;
@@ -202,7 +203,7 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
         OnPropertyChanged(nameof(PushTip));
         UpdateActions();
     }
-    partial void OnCanWriteChanged(bool value) => UpdateActions();
+    partial void OnCanWriteChanged(bool value) => AmendStateChanged();
     partial void OnBusyChanged(bool value) => UpdateActions();
 
     [RelayCommand]
@@ -265,5 +266,6 @@ internal sealed partial class WorkingChangesViewModel : ObservableObject
             : string.IsNullOrWhiteSpace(Summary) ? ""
             : $"{CommitShortcut} to commit";
         CanCommitAndPush = CanCommit && Push.Allowed;
+        UpdateAmendActions();
     }
 }

@@ -384,7 +384,7 @@ public class GitAmendTests
         using var origin = new RepositoryFixture();
         using var repo = new RepositoryFixture();
         Prepare(origin);
-        repo.Run("clone", "--quiet", "--depth=1", "file://" + origin.Root, ".");
+        repo.Run("clone", "--quiet", "--depth=1", new Uri(origin.Root).AbsoluteUri, ".");
         var refused = await Assert.ThrowsAsync<RefusedException>(() => Writer.PreviewAmendAsync(new(repo.Root), Token));
         Assert.Contains("real parents", refused.Message);
     }

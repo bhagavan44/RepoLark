@@ -100,6 +100,8 @@ public partial class WorkspaceView
             }, "Cannot revert. Nothing was changed.", "", HistoryView.Problem);
         // A revert with conflicts gets its message ready too, for when it is finished.
         if (!done && !conflicted) return;
+        // What is staged now is for a commit of its own.
+        StopAmending();
         Show(View.Changes);
         var model = LocalView.Model;
         // A message typed since stays.

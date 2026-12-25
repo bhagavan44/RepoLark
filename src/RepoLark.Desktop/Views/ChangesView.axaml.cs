@@ -75,6 +75,16 @@ public partial class ChangesView : UserControl
 
     private void CommitAndPushClicked(object? sender, RoutedEventArgs e) => CommitRequested?.Invoke(true);
 
+    // Whether to start amending the latest commit, or to stop.
+    internal event Action<bool>? AmendRequested;
+
+    private void AmendClicked(object? sender, RoutedEventArgs e)
+    {
+        // The box shows whether the message boxes are those of an amend, which takes a read first.
+        Amend.SetCurrentValue(CheckBox.IsCheckedProperty, Model.Amending);
+        AmendRequested?.Invoke(!Model.Amending);
+    }
+
     private string? _protected;
 
     internal Func<string> SuggestBranch { get; set; } = () => "";
@@ -186,7 +196,7 @@ public partial class ChangesView : UserControl
         // Leaves room to read a diff beside the lists, and for the lists above the commit box in a short window.
         Panes.ColumnDefinitions[0].MaxWidth = Math.Clamp(Bounds.Width - 300, 320, 560);
         ChangePanel.Classes.Set("short", Bounds.Height < 400);
-        CommitDescription.Height = Bounds.Height < 440 ? 34 : Bounds.Height < 520 ? 52 : 76;
+        AmendDescription.Height = CommitDescription.Height = Bounds.Height < 440 ? 34 : Bounds.Height < 520 ? 52 : 76;
         CommitProblem.DetailHeight = Bounds.Height < 520 ? 34 : 102;
         ShowProtectedText();
     }
