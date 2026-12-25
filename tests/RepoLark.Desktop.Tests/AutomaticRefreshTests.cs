@@ -229,4 +229,111 @@ public class AutomaticRefreshTests
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task AnOpenCommitStaysAsItIsWhileItIsListed()
+    {
+        using var sample = new AccessibilitySample();
+        sample.Write("long.txt", string.Join('\n', Enumerable.Range(1, 300)));
+        sample.Write("other.txt", "other\n");
+        sample.Git(sample.Local, "add", "long.txt", "other.txt");
+        sample.Git(sample.Local, "commit", "--quiet", "-m", "Count", "--", "long.txt", "other.txt");
+        var (window, workspace) = await sample.OpenAsync();
+        try
+        {
+            var history = workspace.HistoryView;
+            var details = history.Details;
+            string? Chosen() => (history.History.SelectedItem as HistoryRow)?.Commit.Subject;
+            await CommitAsync(window, 0);
+
+            // In the list.
+            var row = history.History.ContainerFromIndex(0)!;
+            row.Focus(NavigationMethod.Tab);
+            var files = details.CommitFiles.ItemsSource;
+            sample.Git(sample.Local, "branch", "beside");
+            workspace.Changed(null);
+            await Until(() => workspace.IsBusy);
+            await Until(() => !workspace.IsBusy && details.CommitLabels.Items.Cast<RefChip>().Any(chip => chip.Name == "beside"), "the new branch is not among the labels");
+            await IdleAsync(window);
+            Assert.Same(files, details.CommitFiles.ItemsSource);
+            Assert.Equal("Count", Chosen());
+            Assert.True(history.History.ContainerFromIndex(0)!.IsFocused);
+
+            // In a diff, while a commit comes in above.
+            details.CommitFiles.SelectedIndex = 0;
+            await Until(() => details.CommitDiff is { IsVisible: true, HasContent: true } && !workspace.IsBusy);
+            await IdleAsync(window);
+            var diff = details.CommitDiff;
+            diff.DiffLines.SelectedIndex = 150;
+            diff.DiffLines.ScrollIntoView(150);
+            window.UpdateLayout();
+            var line = diff.DiffLines.ContainerFromIndex(150)!;
+            line.Focus(NavigationMethod.Tab);
+            var place = (diff.Offset, details.CommitFiles.Open);
+            Assert.True(place.Offset.Y > 0);
+            sample.Git(sample.Local, "commit", "--quiet", "--allow-empty", "-m", "Later");
+            await ChangeAsync(sample, window, line);
+            Assert.Equal(place, (diff.Offset, details.CommitFiles.Open));
+            Assert.Equal((150, "Count", 1), (diff.DiffLines.SelectedIndex, Chosen(), history.History.SelectedIndex));
+
+            // Another file, chosen while everything is read.
+            details.ClearDiff();
+            sample.Git(sample.Local, "branch", "aside");
+            workspace.Changed(null);
+            await Until(() => workspace.IsBusy);
+            details.CommitFiles.SelectedIndex = 1;
+            await Until(() => diff is { IsVisible: true, HasContent: true } && !workspace.IsBusy, "the file did not open");
+            Assert.Equal("other.txt", details.CommitFiles.Open?.Path);
+
+            // Another commit.
+            details.ClearDiff();
+            await IdleAsync(window);
+            sample.Git(sample.Local, "branch", "away");
+            workspace.Changed(null);
+            await Until(() => workspace.IsBusy);
+            history.History.SelectedIndex = 2;
+            await Until(() => !workspace.IsBusy && (details.DataContext as Commit)?.Subject == "Explain the sidebar", "the commit did not open");
+            Assert.True(details.IsVisible);
+
+            // One that is gone closes.
+            await CommitAsync(window, 0);
+            Assert.Equal("Later", Chosen());
+            sample.Git(sample.Local, "reset", "--quiet", "--soft", "HEAD~1");
+            await Until(() => !details.IsVisible && !workspace.IsBusy, "the commit is gone, and its details are not");
+            Assert.Null(Chosen());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task ALongHistoryKeepsItsPlace()
+    {
+        using var sample = new AccessibilitySample();
+        for (var i = 0; i < 220; i++) sample.Git(sample.Local, "commit", "--quiet", "--allow-empty", "-m", $"Step {i}");
+        var (window, workspace) = await sample.OpenAsync();
+        try
+        {
+            workspace.Nav.SelectedIndex = 1;
+            await IdleAsync(window);
+            var (history, list) = (workspace.HistoryView, workspace.HistoryView.History);
+            await Press(window, history.More, () => list.ItemCount > 210);
+            var loaded = list.ItemCount;
+            list.ScrollIntoView(205);
+            await IdleAsync(window);
+            list.SelectedIndex = 205;
+            await Until(() => history.Details.IsVisible && !workspace.IsBusy);
+            await IdleAsync(window);
+            list.ContainerFromIndex(205)!.Focus(NavigationMethod.Tab);
+            var (subject, y) = (((HistoryRow)list.SelectedItem!).Commit.Subject, list.Scroll!.Offset.Y);
+            sample.Git(sample.Local, "commit", "--quiet", "--allow-empty", "-m", "Later");
+            workspace.Changed(null);
+            await Until(() => ((HistoryRow)list.Items[0]!).Commit.Subject == "Later" && !workspace.IsBusy);
+            await IdleAsync(window);
+            Assert.True(list.ItemCount >= loaded);
+            Assert.Equal((206, subject, y + 48), (list.SelectedIndex, ((HistoryRow)list.SelectedItem!).Commit.Subject, list.Scroll.Offset.Y));
+            Assert.True(history.Details.IsVisible);
+            Assert.True(list.ContainerFromIndex(206)!.IsFocused);
+        }
+        finally { window.Close(); }
+    }
 }
