@@ -87,7 +87,7 @@ public partial class WorkspaceView
         if (_refusal is { } last && (status.Branch != last.Branch || status.Ahead == 0 || last.Behind && status.Behind == 0))
             ForgetRefusal();
         // The conflict screen takes over while something is stopped part way, and a review while it is open.
-        Refused.IsVisible = _refusal != null && _review == null && _push == null && _lost == null
+        Refused.IsVisible = _refusal != null && _review == null && _push == null && _lost == null && _merge == null
             && LocalView.Conflicts.State is not { Operation: not GitOperation.None };
         if (_refusal == null) return;
 

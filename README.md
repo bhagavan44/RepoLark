@@ -288,7 +288,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, or edit remotes. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, or edit remotes. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

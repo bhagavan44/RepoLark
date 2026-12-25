@@ -15,7 +15,10 @@ internal sealed record ComparedCommit(Commit Commit)
 
 internal sealed record ComparedFile(string Path, string Action, bool Overlaps)
 {
-    public string Automation => $"{Path}, {Action}{(Overlaps ? ", you changed it" : "")}";
+    // A merge will stop on it.
+    public bool Conflicts { get; init; }
+    public string? Mark => Conflicts ? "Conflict" : Overlaps ? "You changed it" : null;
+    public string Automation => Conflicts ? $"{Path}, conflict" : $"{Path}, {Action}{(Overlaps ? ", you changed it" : "")}";
 }
 
 // Two branches side by side: the commits only one of them has, and where they parted. With commits on their side
@@ -72,6 +75,16 @@ public partial class CompareView : UserControl
             Sides.ColumnDefinitions.Add(new(GridLength.Star));
         }
         ShowOverlap([]);
+    }
+
+    // What a merge brings in: the commits of the other side, and the files that change here.
+    internal void ShowMerge(MergePreview preview, string theirs)
+    {
+        Show(preview.Comparison with { Ahead = 0, OnlyOurs = [], Files = preview.Files }, "", theirs);
+        if (preview.Files is not { } files) return;
+        FilesTitle.Text = (preview.FileCount == 1 ? "1 file changes" : $"{preview.FileCount:N0} files change")
+            + (preview.FileCount > files.Count ? $", first {files.Count:N0} listed" : "");
+        Files.ItemsSource = files.Select(file => new ComparedFile(file.Path, file.Action, false) { Conflicts = file.Conflict }).ToArray();
     }
 
     // Marks the files that the user changed too, and puts them first.

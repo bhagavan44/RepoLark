@@ -47,6 +47,9 @@ public partial class BranchesView : UserControl
         e.Handled = true;
     }
 
+    // The branch that others can be merged into now. Null leaves merging out of the menu.
+    internal Func<string?> MergeTarget { get; set; } = () => null;
+    internal event Action<BranchStart, Control>? MergeRequested;
     internal event Action<string, Control>? RenameRequested;
     internal event Action<string, Control>? DeleteRequested;
     internal event Action<BranchStart, Control>? TagRequested;
@@ -70,14 +73,21 @@ public partial class BranchesView : UserControl
             item.Click += (_, _) => Dispatcher.UIThread.Post(chosen);
             menu.Items.Add(item);
         }
+        // An underscore in a menu marks a key, unless there are two.
+        void AddMerge(BranchStart source)
+        {
+            if (MergeTarget() is { } target) Add($"Merge into {target.Replace("_", "__")}…", () => MergeRequested?.Invoke(source, at));
+        }
         if (row is BranchRow branch)
         {
+            if (!branch.IsCurrent) AddMerge(new(branch.Tip, "refs/heads/" + branch.Name));
             Add("Rename…", () => RenameRequested?.Invoke(branch.Name, at));
             Add("New tag…", () => TagRequested?.Invoke(new(branch.Tip, "refs/heads/" + branch.Name), at));
             Add("Delete…", () => DeleteRequested?.Invoke(branch.Name, at));
         }
         else if (row is RefNode { HasMore: true } node)
         {
+            if (node is { Kind: RefKind.Branch, Start: { } remote }) AddMerge(remote);
             if (node.Start is { } start) Add("New tag…", () => TagRequested?.Invoke(start, at));
             if (node.Kind == RefKind.Tag) Add("Delete tag…", () => DeleteTagRequested?.Invoke(node.Name, at));
         }

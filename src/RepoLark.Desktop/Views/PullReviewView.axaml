@@ -16,6 +16,7 @@
                 Click="MergeClicked" />
         <Button x:Name="Rebase" Content="Rebase, then push" ToolTip.Tip="Rebase my commits on top of theirs, then push"
                 Click="RebaseClicked" />
+        <Button x:Name="MergeOnly" ToolTip.Tip="See what a merge would do first, and push later" Click="MergeOnlyClicked" />
         <Button x:Name="Again" Content="Review again" Click="AgainClicked" />
         <Button x:Name="Cancel" Click="CancelClicked" />
       </WrapPanel>

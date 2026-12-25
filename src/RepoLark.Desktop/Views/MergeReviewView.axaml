@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.MergeReviewView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontFeatures="+tnum" />
+      <ItemsControl x:Name="Facts">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="local:RefFact">
+            <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+              <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+              <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" ToolTip.Tip="{Binding Value}" FontFeatures="+tnum"
+                                   TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <local:CompareView x:Name="Compare" />
+      <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel x:Name="Buttons" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Merge" Classes="primary" Click="MergeClicked" />
+        <Button x:Name="Again" Content="Review again" Click="AgainClicked" />
+        <Button x:Name="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

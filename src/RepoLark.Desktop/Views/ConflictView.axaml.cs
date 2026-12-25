@@ -10,7 +10,12 @@ internal sealed record ConflictRow(ConflictFile File, string Take, string State,
     public string Path => File.Path;
     public bool Resolved => File.Resolved;
     public bool Open => !File.Resolved;
-    public bool CanMark => !File.Resolved && File.Markers == 0;
+    // Stages what is on disk now, whichever side that came from.
+    public string MarkText => File.Missing ? "Accept deletion" : File.MineDeleted || File.TheirsDeleted ? "Keep file as it is" : "Mark resolved";
+    public string MarkTip => File.Missing ? "Stage that the file is gone" : "Stage the file as it is now";
+    // Which of the two sides keeps a file that only one of them removed.
+    public string? DeletedHint => File.Resolved || File.MineDeleted == File.TheirsDeleted ? null
+        : File.MineDeleted ? $"Keep mine removes the file. {Take} keeps it." : $"Keep mine keeps the file. {Take} removes it.";
     public string Automation => $"{Path}, {State}";
     public string MineTip => File.MineDeleted ? "Removes the file, as your side did" : "Replaces the whole file with your version";
     public string TheirsTip => File.TheirsDeleted ? "Removes the file, as the other side did"
@@ -72,6 +77,8 @@ public partial class ConflictView : UserControl
             file.Resolved ? "Resolved"
             : file.MineDeleted ? "Removed by you"
             : file.TheirsDeleted ? "Removed on the other side"
+            : file.Missing ? "Deleted"
+            : file.TooLarge ? "Too large to check"
             : file.Binary ? "Not a text file"
             : file.Markers == 0 ? "No markers left"
             : file.Markers == 1 ? "1 conflict" : $"{file.Markers:N0} conflicts",
