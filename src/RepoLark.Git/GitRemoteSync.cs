@@ -250,8 +250,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         if (!Directory.Exists(folder)) return;
         try
         {
-            if (OperatingSystem.IsWindows()) Directory.Delete(folder, recursive: true);
-            else DeleteUnix(folder);
+            DeleteTree(folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -259,9 +258,9 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         }
     }
 
-    private static void DeleteUnix(string path)
+    // Git makes the files of its objects read-only, and Windows does not delete those.
+    private static void DeleteTree(string path)
     {
-        if (OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var attributes = File.GetAttributes(path);
         if (attributes.HasFlag(FileAttributes.ReparsePoint))
         {
@@ -272,15 +271,21 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
 
         if (attributes.HasFlag(FileAttributes.Directory))
         {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            foreach (var child in Directory.EnumerateFileSystemEntries(path)) DeleteUnix(child);
+            Unlock(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            foreach (var child in Directory.EnumerateFileSystemEntries(path)) DeleteTree(child);
             Directory.Delete(path);
         }
         else
         {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Unlock(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Delete(path);
         }
+    }
+
+    private static void Unlock(string path, UnixFileMode mode)
+    {
+        if (OperatingSystem.IsWindows()) File.SetAttributes(path, FileAttributes.Normal);
+        else File.SetUnixFileMode(path, mode);
     }
 
     private Task<T> InRepositoryAsync<T>(Repository repository, CancellationToken token, Func<string, Task<T>> work) =>
@@ -392,6 +397,8 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     private static readonly string[] SignInSigns =
     [
         "Authentication failed", "could not read Username", "could not read Password", "terminal prompts disabled",
+        // What newer versions of Git say where they may not ask.
+        "unable to get password from user",
         "Permission denied (publickey", "returned error: 401", "returned error: 403", "HTTP Basic: Access denied",
         "Cannot prompt because user interactivity has been disabled", "Host key verification failed"
     ];
