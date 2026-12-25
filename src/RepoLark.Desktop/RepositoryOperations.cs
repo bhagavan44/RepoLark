@@ -5,10 +5,31 @@ namespace RepoLark.Desktop;
 // Shared by the home list, sidebar and all workspace tabs in one window.
 internal sealed class RepositoryOperations
 {
-    private readonly List<(RepositoryItem? Item, TaskCompletionSource<IDisposable> Slot)> _waiting = [];
+    private readonly List<(RepositoryItem? Item, TaskCompletionSource<IDisposable> Slot, bool Background)> _waiting = [];
     private readonly Dictionary<string, SemaphoreSlim> _writers = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private int _available = 4;
+    private bool _paused;
+
+    // Holds back the reads nobody asked for, such as while the window is minimized. Those already running finish.
+    public bool Paused
+    {
+        get => _paused;
+        set
+        {
+            lock (_waiting)
+            {
+                _paused = value;
+                HandOut();
+            }
+        }
+    }
+
+    public bool HasWaiting
+    {
+        get { lock (_waiting) return _waiting.Count > 0; }
+    }
+
     public Func<RepositoryItem, bool>? Visible { get; set; }
 
     private sealed class Lease(Action release) : IDisposable
@@ -17,18 +38,18 @@ internal sealed class RepositoryOperations
         public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
     }
 
-    public async Task<IDisposable> ReadAsync(RepositoryItem? item, CancellationToken token)
+    public async Task<IDisposable> ReadAsync(RepositoryItem? item, CancellationToken token, bool background = false)
     {
         token.ThrowIfCancellationRequested();
         var slot = new TaskCompletionSource<IDisposable>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_waiting)
         {
-            if (_available > 0)
+            if (_available > 0 && !(background && _paused))
             {
                 _available--;
                 return new Lease(Release);
             }
-            _waiting.Add((item, slot));
+            _waiting.Add((item, slot, background));
         }
         using var registration = token.Register(() => slot.TrySetCanceled(token));
         return await slot.Task;
@@ -38,18 +59,27 @@ internal sealed class RepositoryOperations
     {
         lock (_waiting)
         {
-            while (_waiting.Count != 0)
-            {
-                // Re-evaluate priorities when a slot opens, including after a tab switch.
-                var index = _waiting.FindIndex(w => w.Item?.IsActive == true);
-                if (index < 0) index = _waiting.FindIndex(w => w.Item != null && Visible?.Invoke(w.Item) == true);
-                if (index < 0) index = 0;
-                var slot = _waiting[index].Slot;
-                _waiting.RemoveAt(index);
-                if (slot.TrySetResult(new Lease(Release))) return;
-            }
             _available++;
+            HandOut();
         }
+    }
+
+    // Call with the lock held.
+    private void HandOut()
+    {
+        while (_available > 0)
+        {
+            // Re-evaluate priorities when a slot opens, including after a tab switch.
+            var index = _waiting.FindIndex(w => w.Item?.IsActive == true && MayStart(w.Background));
+            if (index < 0) index = _waiting.FindIndex(w => w.Item != null && MayStart(w.Background) && Visible?.Invoke(w.Item) == true);
+            if (index < 0) index = _waiting.FindIndex(w => MayStart(w.Background));
+            if (index < 0) return;
+            var slot = _waiting[index].Slot;
+            _waiting.RemoveAt(index);
+            if (slot.TrySetResult(new Lease(Release))) _available--;
+        }
+
+        bool MayStart(bool background) => !background || !_paused;
     }
 
     public async Task<IDisposable> WriteAsync(RepositoryItem item, Func<bool> trusted,

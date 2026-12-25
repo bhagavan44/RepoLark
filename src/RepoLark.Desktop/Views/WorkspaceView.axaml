@@ -132,7 +132,7 @@
                    AutomationProperties.LiveSetting="Polite" />
         <Button Grid.Column="1" x:Name="BarAction" Classes="onMessage" VerticalAlignment="Center" Click="BarActed" />
         <Button Grid.Column="2" x:Name="BarKeep" Classes="onMessage" Content="Keep" VerticalAlignment="Center"
-                Click="BarClosed" />
+                Click="BarKept" />
         <Button Grid.Column="3" x:Name="BarDismiss" Classes="onMessage close" VerticalAlignment="Center" Click="BarClosed"
                 AutomationProperties.Name="Dismiss message">
           <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />

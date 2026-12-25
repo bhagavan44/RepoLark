@@ -1,7 +1,10 @@
+using RepoLark.Core;
+
 namespace RepoLark.Infrastructure;
 
 // Tells when a working tree changes. A burst of writes gives one call, a little after it settles. The paths
-// are relative, with '/', and null when too much happened to say which.
+// are relative, with '/', and null when too much happened to say which. What Git keeps for the working tree is always
+// under .git/, also when a linked worktree or a submodule keeps it somewhere else.
 public sealed class RepositoryWatcher : IDisposable
 {
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(300);
@@ -15,7 +18,7 @@ public sealed class RepositoryWatcher : IDisposable
         "rebase-merge", "rebase-apply", "sequencer"
     ];
 
-    private readonly FileSystemWatcher _files;
+    private readonly List<FileSystemWatcher> _files = [];
     private readonly Timer _timer;
     private readonly Lock _gate = new();
     private readonly Action<IReadOnlyCollection<string>?> _changed;
@@ -24,26 +27,60 @@ public sealed class RepositoryWatcher : IDisposable
     private bool _waiting, _disposed;
 
     // Throws when the folder cannot be watched.
-    public RepositoryWatcher(string root, Action<IReadOnlyCollection<string>?> changed)
+    public RepositoryWatcher(string root, Action<IReadOnlyCollection<string>?> changed, RepositoryTarget? target = null)
     {
         _changed = changed;
         _timer = new(_ => Tell());
-        _files = new(root) { IncludeSubdirectories = true, InternalBufferSize = 64 * 1024 };
-        // A folder is "changed" when what is in it is, which the file's own event already says.
-        _files.Changed += (_, e) =>
+        try
         {
-            if (!Directory.Exists(e.FullPath)) Add(e.Name);
-        };
-        _files.Created += (_, e) => Add(e.Name);
-        _files.Deleted += (_, e) => Add(e.Name);
-        _files.Renamed += (_, e) =>
+            Watch(root, true, name => name);
+            if (!KeepsGitElsewhere(target)) return;
+            // The objects are left out, so a large repository costs no more to watch than a small one.
+            Watch(target!.GitDirectory, false, name => $".git/{name}");
+            if (target.CommonDirectory != target.GitDirectory)
+                Watch(target.CommonDirectory, false, name => name == "packed-refs" ? $".git/{name}" : null);
+            var refs = Path.Combine(target.CommonDirectory, "refs");
+            if (Directory.Exists(refs)) Watch(refs, true, name => $".git/refs/{name}");
+        }
+        catch
         {
-            Add(e.OldName);
-            Add(e.Name);
-        };
-        _files.Error += (_, _) => Add(null);
-        _files.EnableRaisingEvents = true;
+            Dispose();
+            throw;
+        }
     }
+
+    // Whether the Git directory is outside the working tree's own .git.
+    public static bool KeepsGitElsewhere(RepositoryTarget? target) =>
+        target != null && target.GitDirectory != Path.Combine(target.WorkTree, ".git");
+
+    // Name turns a path in the folder into the one to report, or null to leave it out.
+    private void Watch(string folder, bool inside, Func<string, string?> name)
+    {
+        void Report(string? path)
+        {
+            if (path != null && name(path) is { } reported) Add(reported);
+        }
+
+        var files = new FileSystemWatcher(folder) { IncludeSubdirectories = inside, InternalBufferSize = 64 * 1024 };
+        _files.Add(files);
+        // A folder is "changed" when what is in it is, which the file's own event already says.
+        files.Changed += (_, e) =>
+        {
+            if (!Directory.Exists(e.FullPath)) Report(e.Name);
+        };
+        files.Created += (_, e) => Report(e.Name);
+        files.Deleted += (_, e) => Report(e.Name);
+        files.Renamed += (_, e) =>
+        {
+            Report(e.OldName);
+            Report(e.Name);
+        };
+        files.Error += (_, _) => Lose();
+        files.EnableRaisingEvents = true;
+    }
+
+    // The system dropped events, so anything can have changed.
+    internal void Lose() => Add(null);
 
     // Git's own locks and object files say nothing that the files and refs do not.
     internal static bool Matters(string path)
@@ -83,7 +120,7 @@ public sealed class RepositoryWatcher : IDisposable
     public void Dispose()
     {
         lock (_gate) _disposed = true;
-        _files.Dispose();
+        foreach (var files in _files) files.Dispose();
         _timer.Dispose();
     }
 }

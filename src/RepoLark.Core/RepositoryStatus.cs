@@ -100,11 +100,13 @@ public interface IRepositoryWriter
     Task UndoCommitAsync(Repository trustedRoot, CommitUndo undo, CancellationToken token);
     // Switches to the local branch and commits a copy of the commit there. Throws RefusedException, and leaves
     // the repository as it was, when the tree is not clean or the branch has it already. Throws ConflictsException,
-    // and leaves the conflicts to be resolved, when the change conflicts.
-    Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token);
+    // and leaves the conflicts to be resolved, when the change conflicts. A merge has a change for each parent, so
+    // mainline names one, from 1. It is refused without.
+    Task<CherryPick> CherryPickAsync(Repository trustedRoot, Commit commit, string branch, CancellationToken token,
+        int? mainline = null);
     Task UndoCherryPickAsync(Repository trustedRoot, CherryPick picked, CancellationToken token);
-    // Stages the opposite of the commit on the current branch, to be reviewed and committed.
-    Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token);
+    // Stages the opposite of the commit on the current branch, to be reviewed and committed. Mainline is as above.
+    Task RevertAsync(Repository trustedRoot, Commit commit, CancellationToken token, int? mainline = null);
     // Checks out a local branch, keeping uncommitted changes.
     Task<BranchSwitch> SwitchBranchAsync(Repository trustedRoot, string branch, CancellationToken token);
     Task UndoSwitchAsync(Repository trustedRoot, BranchSwitch switched, CancellationToken token);
@@ -123,9 +125,12 @@ public interface IRepositoryWriter
         CancellationToken token);
     // Reads everything a discard of this file can change, to be saved before discarding.
     Task<DiscardRecord> CopyAsync(Repository trustedRoot, FileChange file, CancellationToken token);
-    // Both discards throw StaleDiffException, and change nothing, when the file is no longer what was copied
+    // The discards throw StaleDiffException, and change nothing, when the file is no longer what was copied
     // or shown. They return the copy with what they left behind.
     Task<DiscardRecord> DiscardFileAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+        CancellationToken token);
+    // Puts a file that also has staged changes back to what is staged. The index stays as it is.
+    Task<DiscardRecord> DiscardUnstagedAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
         CancellationToken token);
     Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk, bool staged,
         CancellationToken token);

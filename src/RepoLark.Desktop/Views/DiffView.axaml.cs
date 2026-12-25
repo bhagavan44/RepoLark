@@ -54,15 +54,17 @@ internal sealed record HunkRow(DiffLine Line, DiffHunk Hunk) : DiffRow(Line)
     public bool CanApply => Blocked == null;
 }
 
-internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int Added, int Removed)
+internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int Added, int Removed)
 {
     // The diffs a working file's rows came from, which a discard checks again.
     public DiffShown? Shown { get; init; }
+    // The same lines as the split view pairs them.
+    public IReadOnlyList<DiffPair> Pairs { get; init; } = [];
     // What the pane says when there are no lines.
     public string Empty { get; init; } = "No text changes to show.";
 
     public static ParsedDiff Parse(string patch, CancellationToken token) =>
-        From(DiffLine.Parse(patch, token).Select(line => new DiffRow(line)).ToArray());
+        From(DiffLine.Parse(patch, token).Select(line => new DiffRow(line)).ToArray(), token);
 
     // The working diff of one file: a card for each staged and each unstaged hunk, in the order of the file.
     // A side that can only be moved whole is listed as Git wrote it.
@@ -106,24 +108,25 @@ internal sealed record ParsedDiff(IReadOnlyList<DiffRow> Lines, int[] Hunks, int
             }
         }
         var all = plain.Concat(cards.OrderBy(card => card.At).SelectMany(card => card.Rows)).ToArray();
-        return From(all) with
+        return From(all, token) with
         {
             Shown = new(staged, unstaged, ignoreSpacing),
             Empty = ignoreSpacing ? "No changes other than spacing." : "No text changes to show."
         };
     }
 
-    private static ParsedDiff From(IReadOnlyList<DiffRow> rows)
+    private static ParsedDiff From(IReadOnlyList<DiffRow> rows, CancellationToken token)
     {
-        var headers = new List<int>();
         int additions = 0, deletions = 0;
-        foreach (var (index, row) in rows.Index())
+        foreach (var row in rows)
         {
-            if (row.Line.IsHunkHeader) headers.Add(index);
-            else if (row.Line.Added) additions++;
+            if (row.Line.Added) additions++;
             else if (row.Line.Removed) deletions++;
         }
-        return new(rows, headers.ToArray(), additions, deletions);
+        return new(rows, additions, deletions)
+        {
+            Pairs = DiffPair.From(rows.Select(row => row.Line).ToArray(), token)
+        };
     }
 }
 
@@ -198,13 +201,14 @@ public partial class DiffView : UserControl
     {
         WrapLines.IsChecked = Wrap;
         DiffLines.Classes.Set("wrap", Wrap);
-        ScrollViewer.SetHorizontalScrollBarVisibility(DiffLines, Wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
+        ScrollViewer.SetHorizontalScrollBarVisibility(DiffLines, Wrap || _split ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto);
+        ResetSides();
     }
 
     private void ToggleWrap(object? sender, RoutedEventArgs e) => WrapToggled?.Invoke(WrapLines.IsChecked == true);
 
     private void ListRows() =>
-        DiffLines.ItemsSource = _rows.Select(row => row with { TabWidth = TabWidth, ShowSpaces = ShowSpaces }).ToArray();
+        DiffLines.ItemsSource = Arrange(_rows.Select(row => row with { TabWidth = TabWidth, ShowSpaces = ShowSpaces }).ToArray());
 
     // A hunk's button was pressed.
     internal event Action<HunkRow>? HunkRequested;
@@ -220,6 +224,14 @@ public partial class DiffView : UserControl
     internal bool CanDiscard
     {
         set => DiscardButton.IsEnabled = value;
+    }
+
+    internal event Action? DiscardUnstagedRequested;
+
+    // Shown only for a file with both staged and unstaged changes. Null when it is not one.
+    internal bool? CanDiscardUnstaged
+    {
+        set => (DiscardUnstagedButton.IsVisible, DiscardUnstagedButton.IsEnabled) = (value != null, value == true);
     }
 
     internal event Action<bool>? WrapToggled;
@@ -239,11 +251,12 @@ public partial class DiffView : UserControl
     // How far down the reader is.
     internal Vector Offset
     {
-        get => Scroller?.Offset ?? default;
+        get => (Scroller?.Offset ?? default) + new Vector(SideOffset, 0);
         set
         {
             UpdateLayout();
             if (Scroller is { } scroller) scroller.Offset = value;
+            SideOffset = value.X;
         }
     }
 
@@ -256,16 +269,17 @@ public partial class DiffView : UserControl
     {
         Clear();
         DiscardButton.IsVisible = working;
+        CanDiscardUnstaged = null;
         DiffPath.Text = path;
         ToolTip.SetTip(DiffPath, path);
     }
 
     internal void Show(ParsedDiff diff)
     {
-        _hunks = diff.Hunks;
         AddedCount.Text = $"+{diff.Added}";
         RemovedCount.Text = $"−{diff.Removed}";
         _rows = diff.Lines;
+        _pairs = diff.Pairs;
         Shown = diff.Shown;
         ListRows();
         Notice.IsVisible = diff.Lines.Count == 0;
@@ -287,6 +301,8 @@ public partial class DiffView : UserControl
     {
         _hunks = [];
         _rows = [];
+        _pairs = [];
+        Sideways.IsVisible = false;
         Shown = null;
         HasContent = false;
         DiffLines.ItemsSource = null;
@@ -301,7 +317,7 @@ public partial class DiffView : UserControl
 
     private void ArrangeHeader()
     {
-        var narrow = Bounds.Width < 520;
+        var narrow = Bounds.Width < 640;
         Grid.SetRow(Tools, narrow ? 1 : 0);
         Grid.SetColumn(Tools, narrow ? 0 : 2);
         Grid.SetColumnSpan(Tools, narrow ? 3 : 1);
@@ -341,6 +357,8 @@ public partial class DiffView : UserControl
     }
 
     private void Discard(object? sender, RoutedEventArgs e) => DiscardRequested?.Invoke();
+
+    private void DiscardUnstaged(object? sender, RoutedEventArgs e) => DiscardUnstagedRequested?.Invoke();
 
     private void Close(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }
