@@ -490,7 +490,59 @@ public sealed class GitEditTests : IDisposable
         Hook("prepare-commit-msg", "grep -q Four \"$1\" && { echo not Four >&2; exit 1; }; exit 0");
         Assert.Contains("not Four", (await Assert.ThrowsAsync<GitException>(() => Writer.FinishAsync(Root, Token))).Detail);
         Assert.Equal(["Base", "One", "Three", "Two"], Subjects());
+        var again = await Assert.ThrowsAnyAsync<Exception>(() => Writer.FinishAsync(Root, Token));
+        if (TriesAgain) Assert.Contains("cannot go on from there", Assert.IsType<RefusedException>(again).Message);
+        else Assert.Contains("not Four", Assert.IsType<GitException>(again).Detail);
+        Assert.Equal(["Base", "One", "Three", "Two"], Subjects());
+        await Writer.AbortAsync(Root, Token);
+        Assert.Equal(("Base One Two Three Four", ""), (string.Join(' ', Subjects()), Kept));
+    }
+
+    // Whether Git put what a hook refused back on its list, as it did before it took such a stop for a conflict.
+    private bool TriesAgain => File.ReadLines(At(".git/rebase-merge/git-rebase-todo")).FirstOrDefault() == File.ReadLines(At(".git/rebase-merge/done")).Last();
+
+    // Up to the last step, which a hook refuses.
+    private async Task RefuseLastAsync(string plan, string word, params (string, string)[] messages)
+    {
+        Prepare();
+        Assert.Equal(EditEnd.Conflicts, (await EditAsync("HEAD~2", plan, messages)).End);
+        File.WriteAllText(At("same.txt"), "3\n");
+        _repo.Run("add", "same.txt");
+        Assert.False(await Writer.FinishAsync(Root, Token));
+        File.WriteAllText(At("same.txt"), "2\n");
+        _repo.Run("add", "same.txt");
+        Hook("prepare-commit-msg", $"grep -q {word} \"$1\" && {{ echo not {word} >&2; exit 1; }}; exit 0");
+        Assert.Contains("not " + word, (await Assert.ThrowsAsync<GitException>(() => Writer.FinishAsync(Root, Token))).Detail);
+        File.Delete(At(".git/hooks/prepare-commit-msg"));
+    }
+
+    [Theory]
+    [InlineData("Three Two Four", "Base One Three Two Four")]
+    [InlineData("Three Two +Four", "Base One Three Two")]
+    public async Task ACommitThatAHookRefusedIsMadeOnceItMayBeOrLeftToTheUser(string plan, string after)
+    {
+        await RefuseLastAsync(plan, "Four");
+        var stopped = (await Writer.StoppedAsync(Root, Token))!;
+        if (TriesAgain)
+        {
+            await Assert.ThrowsAsync<RefusedException>(() => Writer.FinishAsync(Root, Token));
+            Assert.Equal(["Base", "One", "Three", "Two"], Subjects());
+            await Writer.AbortAsync(Root, Token);
+            Assert.Equal(("Base One Two Three Four", ""), (string.Join(' ', Subjects()), Kept));
+            return;
+        }
+        Assert.True(await Writer.FinishAsync(Root, Token));
+        Assert.Null((await Writer.CheckAsync(Root, stopped, Token)).Differs);
+        Assert.Equal((after, "4\n"), (string.Join(' ', Subjects()), File.ReadAllText(At("four.txt"))));
+    }
+
+    [Fact]
+    public async Task AMessageThatAHookRefusedIsNotLeftOut()
+    {
+        await RefuseLastAsync("Three Two +Four", "Both", ("Two", "Both"));
+        var stopped = Head;
         Assert.Contains("cannot go on from there", (await Assert.ThrowsAsync<RefusedException>(() => Writer.FinishAsync(Root, Token))).Message);
+        Assert.Equal(stopped, Head);
         await Writer.AbortAsync(Root, Token);
         Assert.Equal(("Base One Two Three Four", ""), (string.Join(' ', Subjects()), Kept));
     }
