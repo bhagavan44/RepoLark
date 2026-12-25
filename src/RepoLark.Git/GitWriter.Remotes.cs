@@ -37,17 +37,25 @@ public sealed partial class GitWriter : IRemoteEditor
 
         var detail = await StepsAsync(trustedRoot, token, "remote", "rename", "--", old, name);
         var after = await SetupAsync(trustedRoot, name);
+        var here = now.Branches.Concat(now.Others).ToHashSet(StringComparer.Ordinal);
+        if (after is { OwnRules: true, Branches.Count: 0, Others.Count: 0 } && here.Count > 0 && !waiting)
+        {
+            // Newer Git moves all branches or none. Then only the remote itself has the new name, and what it fetches
+            // into and what follows it have the old one, so giving it back restores everything.
+            await StepsAsync(trustedRoot, CancellationToken.None, "remote", "rename", "--", name, old);
+            after = await SetupAsync(trustedRoot, name);
+        }
         if (after == null)
         {
             if ((await SetupAsync(trustedRoot, old))?.Fingerprint == now.Fingerprint) throw NothingDone(detail);
             throw new RemotePartlyException($"Git stopped part way. {old} still has its name, but not all of its settings. Check it before trying again.", detail ?? "");
         }
-        var here = now.Branches.Concat(now.Others).ToHashSet(StringComparer.Ordinal);
         var missing = here.Except(after.Branches.Concat(after.Others)).Count();
         var lost = now.Followers.Except(after.Followers).ToArray();
         if (missing > 0 || lost.Length > 0)
             throw new RemotePartlyException($"Git stopped part way. The remote is named {name} now"
-                + (missing > 0 ? $", but {missing:N0} of the {here.Count:N0} branches remembered from it {(missing == 1 ? "was" : "were")} not moved. Fetch {name} to bring them back." : ".")
+                + (after.OwnRules ? $", but its fetch rules and the branches remembered from it still have the name {old}. Correct this in a terminal."
+                    : missing > 0 ? $", but {missing:N0} of the {here.Count:N0} branches remembered from it {(missing == 1 ? "was" : "were")} not moved. Fetch {name} to bring them back." : ".")
                 + (lost.Length > 0 ? $" No longer following it: {string.Join(", ", lost)}." : ""), detail ?? "");
         // Older Git leaves the push settings as they were.
         var left = now.Pushers.Except(after.Pushers).Select(branch => $"branch.{branch}.pushRemote")

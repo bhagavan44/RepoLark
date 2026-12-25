@@ -12,7 +12,8 @@ public class GitResetTests
     private static Repository Prepare(RepositoryFixture repo, string format = "sha1", string crlf = "false")
     {
         repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
-        foreach (var (key, value) in new[] { ("commit.gpgSign", "false"), ("core.autocrlf", crlf), ("core.safecrlf", "false"), ("core.hooksPath", ".git/hooks") })
+        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
+                     ("core.autocrlf", crlf), ("core.safecrlf", "false"), ("core.hooksPath", ".git/hooks") })
             repo.Run("config", key, value);
         Commit(repo, "First", ("a.txt", "one\n"), ("same.txt", "same\n"), ("mine.txt", "mine\n"), ("dir/deep.txt", "deep\n"), (".gitignore", "*.log\n"));
         Commit(repo, "Second", ("a.txt", "two\n"), ("b.txt", "b\n"));
