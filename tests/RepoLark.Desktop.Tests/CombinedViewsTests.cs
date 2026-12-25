@@ -138,6 +138,60 @@ public class CombinedViewsTests
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ActionsOnACommitOfAFileMeanThatCommit(bool lines)
+    {
+        using var sample = new AccessibilitySample();
+        // Everything is offered from a clean working tree.
+        sample.Git(sample.Local, "add", "--all");
+        sample.Git(sample.Local, "commit", "--quiet", "-m", "Write ideas down");
+        var (window, workspace) = await OpenAsync(sample, new());
+        try
+        {
+            await GoAsync(window, 1);
+            var (history, details) = (workspace.HistoryView, workspace.HistoryView.Details);
+            await Until(() => history.History.ItemCount > 0);
+            history.History.SelectedIndex = 0;
+            await Until(() => details.IsVisible && !workspace.IsBusy);
+            await OpenFileAsync(window, details, details.CommitFiles.Items.Cast<object>().ToList().FindIndex(file => file.ToString()!.Contains("Sidebar.cs")));
+            await Press(window, lines ? workspace.CommitLineAuthors : workspace.CommitFileHistory, () => history.Top != null);
+            await Until(() => history.Top is HistorySearchView { Model.Searching: false } or LineAuthorsView { Model.Reading: false });
+            await IdleAsync(window);
+
+            var expected = sample.Git(sample.Local, "log", "--format=%H", "--grep=Add the sidebar");
+            var results = history.Top is HistorySearchView search ? search.Results : ((LineAuthorsView)history.Top!).Lines;
+            results.SelectedItem = results.Items.Cast<object>().First(row => Of(row).Id == expected);
+            await Until(() => details.IsVisible && !workspace.IsBusy && (details.DataContext as Commit)?.Id == expected);
+            await IdleAsync(window);
+
+            await Press(window, details.BranchButton, () => workspace.NewBranch.IsVisible);
+            Assert.Equal(expected, workspace.NewBranch.Start!.Commit);
+            await Press(window, details.TagButton, () => workspace.RefForm.IsVisible);
+            Assert.Contains(expected[..8], workspace.RefForm.GetText());
+            await Press(window, details.ResetButton, () => workspace.ResetReview.IsVisible);
+            Assert.Contains(expected[..8], workspace.ResetReview.GetText());
+            await Press(window, details.EditButton, () => workspace.EditCommits.IsVisible);
+            Assert.Equal(expected, workspace.EditCommits.Steps[0].Commit);
+            await Press(window, workspace.EditCommits.Cancel, () => !workspace.EditCommits.IsVisible);
+            Commit? asked = null;
+            details.CherryPickRequested += (commit, _, _) => asked = commit;
+            ((MenuFlyout)details.CherryPickButton.Flyout!).Items.OfType<MenuItem>().First().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(expected, asked?.Id);
+            await IdleAsync(window);
+
+            // Without a writer, nothing is offered that writes.
+            workspace.Writer = null;
+            var other = results.Items.Cast<object>().First(row => Of(row).Id != expected);
+            results.SelectedItem = other;
+            await Until(() => details.IsVisible && !workspace.IsBusy && details.DataContext is Commit commit && commit.Id != expected);
+            Assert.All(new Control[] { details.BranchButton, details.TagButton, details.ResetButton, details.EditButton, details.CherryPickButton, details.RevertButton },
+                button => Assert.False(button.IsEffectivelyVisible));
+        }
+        finally { window.Close(); }
+    }
 }
 
 file static class Texts

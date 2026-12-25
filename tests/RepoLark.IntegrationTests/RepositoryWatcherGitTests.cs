@@ -112,4 +112,22 @@ public sealed class RepositoryWatcherGitTests : IDisposable
         _fixture.RunExpecting(128, "fetch", "origin");
         Assert.True(File.Exists(contacted));
     }
+
+    // The newest stash stays what it was, but Git writes its ref again all the same.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStashDroppedBelowTheTopIsReported(bool inLinked)
+    {
+        foreach (var text in new[] { "one\n", "two\n" })
+        {
+            File.WriteAllText(Path.Combine(_fixture.Root, "hello world.txt"), text);
+            _fixture.Run("stash", "push", "-q");
+        }
+        var folder = _fixture.Root;
+        if (inLinked) _fixture.Run("worktree", "add", "-q", "--detach", folder = Path.Combine(_other.FullName, "linked"));
+        using var watcher = new RepositoryWatcher(folder, _calls.Add, RepositoryInspector.Locate(folder));
+        _fixture.Run("stash", "drop", "-q", "stash@{1}");
+        Expect(".git/refs/stash");
+    }
 }

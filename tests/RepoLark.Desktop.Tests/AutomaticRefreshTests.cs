@@ -191,4 +191,23 @@ public class AutomaticRefreshTests
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task AStashDroppedInATerminalLeavesTheList()
+    {
+        using var sample = new AccessibilitySample();
+        sample.Git(sample.Local, "stash", "push", "--quiet", "-m", "Newest");
+        var (window, workspace) = await sample.OpenAsync();
+        try
+        {
+            workspace.Nav.SelectedIndex = 3;
+            await Until(() => workspace.IsWatching && workspace.Stashes.StashList.ItemCount == 2);
+            await IdleAsync(window);
+            // What was read just now is not told from a change in the same moment.
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            sample.Git(sample.Local, "stash", "drop", "--quiet", "stash@{1}");
+            await Until(() => workspace.Stashes.StashList.ItemCount == 1, "the dropped stash is still listed");
+        }
+        finally { window.Close(); }
+    }
 }
