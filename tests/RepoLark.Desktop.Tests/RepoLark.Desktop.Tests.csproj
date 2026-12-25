@@ -5,4 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/RepoLark.Desktop/RepoLark.Desktop.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../RepoLark.IntegrationTests/RepositoryFixture.cs" Link="RepositoryFixture.cs" />
+  </ItemGroup>
 </Project>
