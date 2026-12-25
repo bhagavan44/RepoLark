@@ -675,18 +675,25 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         var item = details.Item;
         IsIdle = false;
         details.Message = $"Fetching {merge.Remote}…";
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        using var run = state.Activity.Start(OperationKind.Fetch, item.Name, item.Path, stop.Cancel);
         try
         {
-            await sync.FetchRemoteAsync(item.Repository, merge.Remote, state.Settings.PruneOnFetch, true, null, Lifetime);
+            run.Begin();
+            await sync.FetchRemoteAsync(item.Repository, merge.Remote, state.Settings.PruneOnFetch, true, null, stop.Token);
+            run.Succeed();
             item.FetchedAt = Now();
             await ReadAsync(reader, item, workflow, Lifetime);
         }
         catch (OperationCanceledException)
         {
+            run.Stop();
+            details.Message = "Canceled. Nothing was merged.";
             return;
         }
         catch (Exception ex) when (IsFailure(ex))
         {
+            run.Fail(ex);
             Fail(details, ex);
             return;
         }
@@ -715,9 +722,14 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         IsIdle = false;
         details.Message = $"Merging {merge.Source} into {merge.Target}…";
         Status = details.Message;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        using var run = state.Activity.Start(OperationKind.MergeStage, item.Name, item.Path, stop.Cancel);
         try
         {
-            var done = await sync.MergeStageAsync(item.Repository, merge, true, null, Lifetime);
+            run.Begin();
+            var done = await sync.MergeStageAsync(item.Repository, merge, true, null, stop.Token);
+            if (done) run.Succeed();
+            else run.Fail(OperationCause.Changed);
             await ReadAsync(reader, item, workflow, Lifetime);
             IsIdle = true;
             Details = null;
@@ -728,9 +740,12 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         }
         catch (OperationCanceledException)
         {
+            run.Stop();
+            details.Message = $"Canceled. Check {merge.Target} on {merge.Remote} before trying again. The merge may have been pushed.";
         }
         catch (Exception ex) when (IsFailure(ex))
         {
+            run.Fail(ex);
             Fail(details, ex);
         }
         finally

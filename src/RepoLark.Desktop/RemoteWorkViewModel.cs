@@ -12,6 +12,9 @@ internal sealed partial class WorkRow(RepositoryItem item) : ObservableObject
 {
     public RepositoryItem Item { get; } = item;
     public string Name => Item.Name;
+    // Stops this repository alone. Stop in the panel stops them all.
+    public required CancellationTokenSource Cancel { get; init; }
+    public required OperationRun Run { get; init; }
 
     [ObservableProperty]
     public partial string State { get; private set; } = "Waiting";
@@ -105,34 +108,39 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
 
         async Task FetchRowAsync(WorkRow row, Dictionary<string, WorkRow> fetched)
         {
+            var own = row.Cancel.Token;
             try
             {
-                await slots.WaitAsync(token);
+                await slots.WaitAsync(own);
                 try
                 {
-                    using var lease = await state.Operations.WriteAsync(row.Item, () => state.IsTrusted(row.Item), token, token);
+                    using var lease = await state.Operations.WriteAsync(row.Item, () => state.IsTrusted(row.Item), own, own);
+                    row.Run.Begin();
                     row.Working("Fetching");
                     if (fetched.Count > 0
-                        && (await sync.ReadPullStateAsync(row.Item.Repository, token)).Remote is { } remote
+                        && (await sync.ReadPullStateAsync(row.Item.Repository, own)).Remote is { } remote
                         && fetched.TryGetValue(remote, out var same))
                     {
                         (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, same.Item.FetchedAt);
                         row.Done($"Fetched with {same.Name}");
+                        row.Run.Succeed();
                         return;
                     }
-                    var result = await sync.FetchAsync(row.Item.Repository, prune, interactive, Progress(row, "Fetching"), token);
+                    var result = await sync.FetchAsync(row.Item.Repository, prune, interactive, Progress(row, "Fetching"), own);
                     (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, DateTimeOffset.Now);
                     fetched[result.Remote] = row;
                     row.Done(result.PruneSkipped ? "Fetched, kept deleted branches" : "Fetched");
+                    row.Run.Succeed();
                 }
                 finally
                 {
                     slots.Release();
                 }
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            catch (OperationCanceledException) when (own.IsCancellationRequested)
             {
                 row.Skip("Not fetched");
+                row.Run.Stop();
             }
             catch (Exception ex) when (IsFailure(ex))
             {
@@ -162,27 +170,45 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         var context = SynchronizationContext.Current;
         var fetching = new Lines(line => Post(context, () =>
         {
-            if (current < Rows.Count && Step(line) is { } step) Rows[current].Working($"Pulling, {step}");
+            if (current >= Rows.Count) return;
+            Rows[current].Run.Report(line);
+            if (Step(line) is { } step) Rows[current].Working($"Pulling, {step}");
         }));
         foreach (var item in items)
         {
             if (token.IsCancellationRequested) break;
+            var row = Rows[current];
+            var own = row.Cancel.Token;
             try
             {
-                using var lease = await state.Operations.WriteAsync(item, () => state.IsTrusted(item), token, token);
-                await BulkPull.RunAsync(sync, [item.Repository], state.Settings.PruneOnFetch, done, fetching, token);
+                using var lease = await state.Operations.WriteAsync(item, () => state.IsTrusted(item), own, own);
+                row.Run.Begin();
+                await BulkPull.RunAsync(sync, [item.Repository], state.Settings.PruneOnFetch, done, fetching, own);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+            catch (OperationCanceledException) when (own.IsCancellationRequested) { }
             catch (Exception ex) when (IsFailure(ex))
             {
                 Fail(Rows[current++], ex);
             }
+            if (token.IsCancellationRequested) break;
+            // Canceled by itself, so the others go on.
+            if (current < Rows.Count && Rows[current] == row)
+            {
+                NotPulled(row);
+                if (++current < Rows.Count) Rows[current].Working("Pulling");
+            }
         }
-        foreach (var row in Rows.Skip(current)) row.Skip("Not pulled");
+        foreach (var row in Rows.Skip(current)) NotPulled(row);
         var pulled = Rows.Count(row => row.IsDone);
         var skipped = Rows.Count(row => row.IsSkipped || row.IsFailed);
         End($"Pulled {Count(pulled)}" + (skipped > 0 ? $", skipped {skipped:N0}" : ""), items);
         Report(Title);
+    }
+
+    private static void NotPulled(WorkRow row)
+    {
+        row.Skip("Not pulled");
+        row.Run.Stop();
     }
 
     private static void Show(WorkRow row, PullOutcome outcome)
@@ -191,6 +217,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         {
             row.Item.SignInNeeded = false;
             row.Done(count == 0 ? "Up to date" : count == 1 ? "1 commit pulled" : $"{count:N0} commits pulled");
+            row.Run.Succeed();
         }
         else if (outcome.Failed is { } failed) Fail(row, failed);
         else if (outcome.Skipped is { } reason)
@@ -209,6 +236,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
                 PullSkip.SignIn => "needs you to sign in",
                 _ => "changed while pulling"
             });
+            row.Run.Fail(reason == PullSkip.SignIn ? OperationCause.SignIn : OperationCause.Skipped);
         }
     }
 
@@ -221,6 +249,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         row.Fail(ex is SyncException { Kind: SyncFailure.SignIn } ? "Needs you to sign in"
             : ex is SyncException { Kind: SyncFailure.Offline } ? "Cannot reach the remote"
             : "Failed", (ex as GitException)?.Detail ?? ex.Message);
+        row.Run.Fail(ex);
     }
 
     private IRemoteSync? Start(IReadOnlyList<RepositoryItem> items, string title, bool pull)
@@ -229,7 +258,15 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         _stop = new();
         _missed = [];
         Rows.Clear();
-        foreach (var item in items) Rows.Add(new(item));
+        foreach (var item in items)
+        {
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            Rows.Add(new(item)
+            {
+                Cancel = stop,
+                Run = state.Activity.Start(pull ? OperationKind.Pull : OperationKind.Fetch, item.Name, item.Path, stop.Cancel)
+            });
+        }
         (Title, IsPull, IsRunning, IsOpen) = (title, pull, true, true);
         return sync;
     }
@@ -237,6 +274,11 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
     private void End(string title, IReadOnlyList<RepositoryItem> items)
     {
         (Title, IsRunning) = (title, false);
+        foreach (var row in Rows)
+        {
+            row.Run.Dispose();
+            row.Cancel.Dispose();
+        }
         _stop?.Dispose();
         _stop = null;
         Finished(items);
@@ -255,6 +297,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         // A line can arrive after the fetch ended, when the row already says how it went.
         return new Lines(line => Post(context, () =>
         {
+            row.Run.Report(line);
             if (Step(line) is { } step && !row.IsDone && !row.IsFailed && !row.IsSkipped) row.Working($"{verb}, {step}");
         }));
     }

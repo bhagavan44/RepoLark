@@ -92,7 +92,8 @@ public sealed class GitInitializer : IRepositoryInitializer
         await process.WaitForExitAsync(CancellationToken.None);
         var detail = await errors;
         token.ThrowIfCancellationRequested();
-        if (process.ExitCode != 0 && process.ExitCode != alsoAllowed) throw new GitException("Git command failed.", detail);
+        if (process.ExitCode != 0 && process.ExitCode != alsoAllowed)
+            throw new GitException("Git command failed.", detail) { ExitCode = process.ExitCode };
         return output;
     }
 }

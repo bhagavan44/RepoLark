@@ -42,7 +42,7 @@
             <DataTemplate x:DataType="local:BranchRow">
               <Border MinHeight="50" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,0"
                       AutomationProperties.Name="{Binding Automation}">
-                <Grid ColumnDefinitions="*,Auto,96" ColumnSpacing="14">
+                <Grid ColumnDefinitions="*,Auto,Auto,96" ColumnSpacing="14">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
                     <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding ToolTip}" FontSize="14" FontWeight="Medium"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -52,10 +52,15 @@
                   <TextBlock Grid.Column="1" Text="{Binding Comparison}" MaxWidth="320" FontFeatures="+tnum"
                              ToolTip.Tip="{Binding Comparison}" Foreground="{DynamicResource Muted}"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="Current" IsVisible="{Binding IsCurrent}" FontWeight="SemiBold"
+                  <Button Grid.Column="2" Classes="iconButton" Click="LocalStartClicked" VerticalAlignment="Center"
+                          IsEnabled="{Binding $parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct}"
+                          AutomationProperties.Name="{Binding StartName}" ToolTip.Tip="{Binding StartName}">
+                    <local:LineIcon Data="{x:Static local:Icons.Plus}" />
+                  </Button>
+                  <TextBlock Grid.Column="3" Text="Current" IsVisible="{Binding IsCurrent}" FontWeight="SemiBold"
                              Foreground="{DynamicResource AccentFg}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   <!-- The tooltip stays readable when the button is off, to say where the branch is checked out. -->
-                  <Button Grid.Column="2" Classes="small" Content="Switch" IsVisible="{Binding ShowSwitch}"
+                  <Button Grid.Column="3" Classes="small" Content="Switch" IsVisible="{Binding ShowSwitch}"
                           Click="SwitchClicked" HorizontalAlignment="Right" VerticalAlignment="Center"
                           AutomationProperties.Name="{Binding SwitchName}" ToolTip.Tip="{Binding ToolTip}"
                           ToolTip.ShowOnDisabled="True">
@@ -84,11 +89,14 @@
           </TreeView.Styles>
           <TreeView.DataTemplates>
             <TreeDataTemplate DataType="local:RefNode" ItemsSource="{Binding Children}">
-              <Grid ColumnDefinitions="Auto,*" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
+              <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
                     AutomationProperties.Name="{Binding Automation}">
                 <local:LineIcon Margin="0,0,6,0" Foreground="{DynamicResource Muted}" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Classes.section="{Binding IsSection}" />
+                <Button Grid.Column="2" Classes="small" Content="{Binding StartText}" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Click="RefStartClicked" Margin="8,1,4,1" AutomationProperties.Name="{Binding StartName}"
+                        IsEnabled="{Binding $parent[TreeView].((local:RefsViewModel)DataContext).CanAct}" />
               </Grid>
             </TreeDataTemplate>
           </TreeView.DataTemplates>

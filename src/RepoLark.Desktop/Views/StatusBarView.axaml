@@ -7,6 +7,11 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <Style Selector="FlyoutPresenter.activity">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MaxWidth" Value="460" />
+      <Setter Property="MaxHeight" Value="480" />
+    </Style>
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
     </Style>
@@ -23,6 +28,14 @@
         <Button Grid.Column="1" x:Name="Cancel" Classes="link" Content="Cancel" IsVisible="False" />
       </Grid>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" Margin="16,0,0,0">
+        <Button x:Name="Activity" x:DataType="local:ActivityViewModel" Classes="link" Content="{Binding ButtonText}"
+                AutomationProperties.Name="{Binding ButtonName}" ToolTip.Tip="What RepoLark did to your repositories since it started">
+          <Button.Flyout>
+            <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="activity">
+              <local:ActivityView x:Name="ActivityList" />
+            </Flyout>
+          </Button.Flyout>
+        </Button>
         <!-- The repository in the active tab -->
         <StackPanel x:Name="Head" Orientation="Horizontal" Spacing="16" x:DataType="local:RepositoryItem"
                     IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">

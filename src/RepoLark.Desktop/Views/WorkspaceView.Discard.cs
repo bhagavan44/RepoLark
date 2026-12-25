@@ -40,7 +40,7 @@ public partial class WorkspaceView
         DiscardRecord? copy = null;
         var repository = Repository!;
         // Saved before anything is touched.
-        var copied = await ChangeAsync("Saving a copy…", async token =>
+        var copied = await ChangeAsync(OperationKind.SaveCopy, "Saving a copy…", async token =>
         {
             if (Discards == null) throw new IOException("There is nowhere to keep a copy.");
             var read = await Writer!.CopyAsync(repository, file, token);
@@ -60,7 +60,7 @@ public partial class WorkspaceView
     {
         var repository = Repository!;
         DiscardRecord? record = null;
-        var done = await ChangeAsync("Discarding…", async token => record =
+        var done = await ChangeAsync(OperationKind.Discard, "Discarding…", async token => record =
                 unstagedOnly ? await Writer!.DiscardUnstagedAsync(repository, copy, shown, token)
                 : hunk == null
                 ? await Writer!.DiscardFileAsync(repository, copy, shown, token)
@@ -78,7 +78,7 @@ public partial class WorkspaceView
     {
         var repository = Repository!;
         IReadOnlyList<string> beside = [];
-        var done = await ChangeAsync("Restoring…",
+        var done = await ChangeAsync(OperationKind.RestoreDiscarded, "Restoring…",
             async token => beside = await Writer!.RestoreAsync(repository, record, token),
             $"Cannot restore. The copy is in {Discards!.Folder}.", "");
         if (!done) return;

@@ -43,8 +43,9 @@ public partial class WorkspaceView
         if (_status != null) ShowSync(_status);
     }
 
-    private Task<bool> ResolutionAsync(string progress, Func<CancellationToken, Task> write, string failed) =>
-        ChangeAsync(progress, write, failed, "Nothing was changed.", LocalView.Conflicts.Problem);
+    private Task<bool> ResolutionAsync(string progress, Func<CancellationToken, Task> write, string failed,
+        OperationKind kind = OperationKind.Resolve) =>
+        ChangeAsync(kind, progress, write, failed, "Nothing was changed.", LocalView.Conflicts.Problem);
 
     private async Task TakeSideAsync(string path, ConflictSide side, bool replaceEdits)
     {
@@ -57,8 +58,9 @@ public partial class WorkspaceView
             {
                 await Writer.ResolveAsync(repository, path, side, replaceEdits, token);
             }
-            catch (EditedException)
+            catch (EditedException ex)
             {
+                Run?.Fail(ex);
                 edited = true;
             }
         }, $"Cannot resolve {path}.");
@@ -72,8 +74,11 @@ public partial class WorkspaceView
         if (Writer == null || Repository is not { } repository || LocalView.Conflicts.State is not { } state) return;
         HideBar();
         var finished = false;
-        if (!await ResolutionAsync("Finishing…", async token => finished = await Writer.FinishAsync(repository, token),
-                "Cannot finish. The repository is as it was.")) return;
+        if (!await ResolutionAsync("Finishing…", async token =>
+            {
+                finished = await Writer.FinishAsync(repository, token);
+                if (!finished) Run?.Fail(OperationCause.Conflicts);
+            }, "Cannot finish. The repository is as it was.", OperationKind.Finish)) return;
         Report(!finished ? "The next commit has conflicts too."
             : state.Operation == GitOperation.Revert ? "The revert is staged. Review it, then commit."
             : $"Finished. {_lastRefresh}");
@@ -97,7 +102,7 @@ public partial class WorkspaceView
             {
                 await Writer.AbortAsync(repository, token);
                 if (back != null) await Writer.SwitchBranchAsync(repository, back, CancellationToken.None);
-            }, "Cannot abort. Check the repository with Git.")) return;
+            }, "Cannot abort. Check the repository with Git.", OperationKind.Abort)) return;
         Report(back == null ? "Aborted." : $"Aborted. You are back on {back}.");
     }
 
