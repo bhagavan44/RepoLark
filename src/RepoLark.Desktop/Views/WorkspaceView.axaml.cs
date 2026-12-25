@@ -82,6 +82,7 @@ public partial class WorkspaceView : UserControl
         {
             if (Repository != null) await LoadAsync(Repository, file: file);
         };
+        WireOpen();
     }
 
     internal IRepositoryReader? Reader { get; set; }

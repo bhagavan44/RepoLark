@@ -232,6 +232,16 @@ available yet.
    changed files (●) and commits ahead (↑) and behind (↓). The panel button folds
    the sidebar away. On the home tab, **F5** reads every repository again.
 
+The folder button in a repository's header opens it in your file manager or a
+terminal, or opens its remote's page in the browser. The page is offered for
+GitHub, GitLab, Azure DevOps, bitbucket.org and hosts you gave a type under
+**Settings > Hosts**, always over `https` and without any name or password from
+the address. **Open** above a diff opens that file in your text editor or shows it
+in the file manager; binary and too large files offer both beside the diff. A file
+of a commit opens as it is now. RepoLark never runs a file, and refuses a path
+that leads outside the repository. If a program is missing, it says which ones it
+looked for. On Linux, showing a file opens the folder it is in.
+
 RepoLark draws its own title bar. Drag it to move the window and double-click it to
 maximize. **Search repos, branches and commits** (**Ctrl+K**, **Cmd+K** on macOS) searches
 every known repository and, for the open tab, its branches and the commits already
