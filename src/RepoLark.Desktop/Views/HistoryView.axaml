@@ -50,7 +50,7 @@
           <Grid x:Name="SearchOffer" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="2,8,0,0" IsVisible="{Binding CanSearchAll}">
             <Button x:Name="SearchAll" Classes="small" Content="Search all commits" Click="SearchAllClicked"
                     ToolTip.Tip="Find this text in the message or ID of every commit (Enter)" />
-            <TextBlock Grid.Column="1" Text="Showing matches among the loaded commits." FontSize="12" Foreground="{DynamicResource Muted}"
+            <TextBlock Grid.Column="1" Text="Showing matches among the loaded commits." ToolTip.Tip="Showing matches among the loaded commits." FontSize="12" Foreground="{DynamicResource Muted}"
                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </Grid>
         </Panel>

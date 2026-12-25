@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -56,6 +57,13 @@ public partial class WorkspaceView
         await _reading;
     }
 
+    // To the button that led away from there.
+    private void BackToChanges(Button from)
+    {
+        Show(View.Changes);
+        from.Focus(NavigationMethod.Tab);
+    }
+
     // Lists the commits over the history. Going back returns to what was there, or to the changes for a working file.
     private async Task OpenSearchAsync(HistorySearchForm form, string? file, bool working = false)
     {
@@ -78,7 +86,7 @@ public partial class WorkspaceView
         model.Restarted += HistoryView.HideDetails;
         var back = working ? "← Changes" : HistoryView.BackText;
         if (working) Show(View.History);
-        HistoryView.Open(new HistorySearchView(model, back), working ? () => Show(View.Changes) : null);
+        HistoryView.Open(new HistorySearchView(model, back), working ? () => BackToChanges(WorkingFileHistory) : null);
         await model.SearchCommand.ExecuteAsync(null);
     }
 }

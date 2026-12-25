@@ -83,9 +83,10 @@ public partial class WorkspaceView
         Grid.SetRow(beside, 1);
         ((Grid)diff.Content!).Children.Add(beside);
 
-        void Update() => beside.IsVisible = diff.Notice.IsVisible && diff.Shown == null
+        // A narrow pane would cut them off, and Open above it has both too.
+        void Update() => beside.IsVisible = diff.Bounds.Width is 0 or >= 360 && (diff.Notice.IsVisible && diff.Shown == null
             || diff.DiffLines.IsVisible && diff.DiffLines.ItemsSource?.OfType<DiffRow>()
-                .Any(row => !row.IsCode && row.Line.Text.StartsWith("Binary files ", StringComparison.Ordinal)) == true;
+                .Any(row => !row.IsCode && row.Line.Text.StartsWith("Binary files ", StringComparison.Ordinal)) == true);
 
         diff.Notice.PropertyChanged += (_, e) =>
         {
@@ -95,6 +96,7 @@ public partial class WorkspaceView
         {
             if (e.Property == ItemsControl.ItemsSourceProperty || e.Property == IsVisibleProperty) Update();
         };
+        diff.SizeChanged += (_, _) => Update();
     }
 
     private static MenuItem MenuEntry(string header, Action click)

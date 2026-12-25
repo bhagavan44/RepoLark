@@ -94,8 +94,15 @@ public partial class HistoryView
         // While two commits are being compared, the next one selected is the second.
         if (ComparisonBase != null) Deselect();
         if (Top != null) Top.FocusList();
-        else History.Focus();
+        else FocusHistory();
         if (SelectedRow is { } row) CommitSelected?.Invoke(row.Commit);
+    }
+
+    // The list itself does not take the keyboard, and without a selection its first row does.
+    private void FocusHistory()
+    {
+        UpdateLayout();
+        (History.ContainerFromIndex(Math.Max(0, History.SelectedIndex)) ?? History.GetRealizedContainers().FirstOrDefault())?.Focus(NavigationMethod.Tab);
     }
 
     internal void CloseLists()

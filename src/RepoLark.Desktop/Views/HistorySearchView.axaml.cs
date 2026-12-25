@@ -59,7 +59,10 @@ public partial class HistorySearchView : UserControl, ICommitList
 
     void ICommitList.FocusList()
     {
-        if (Model.IsFile || Model.Rows.Count > 0) Results.Focus();
+        UpdateLayout();
+        // The list itself does not take the keyboard, and before the commits come there is only the way back.
+        if (Results.ContainerFromIndex(Math.Max(0, Results.SelectedIndex)) is { } row && row.Focus()) return;
+        if (Model.IsFile) BackButton.Focus();
         else SearchText.Focus();
     }
 

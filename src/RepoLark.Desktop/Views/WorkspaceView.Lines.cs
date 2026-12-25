@@ -69,7 +69,7 @@ public partial class WorkspaceView
         var model = new LineAuthorsViewModel(Read, commit => _history!.Unlinked(commit), path, commitId, _lifetime.Token) { Working = working };
         var back = working ? "← Changes" : HistoryView.BackText;
         if (working) Show(View.History);
-        HistoryView.Open(new LineAuthorsView(model, back), working ? () => Show(View.Changes) : null);
+        HistoryView.Open(new LineAuthorsView(model, back), working ? () => BackToChanges(WorkingLineAuthors) : null);
         await model.ReadCommand.ExecuteAsync(null);
     }
 }
