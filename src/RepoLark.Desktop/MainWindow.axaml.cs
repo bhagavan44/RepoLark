@@ -235,6 +235,7 @@ public partial class MainWindow : Window
             foreach (var (other, open) in _views.ToArray())
                 if (open != view && affected.Contains(other.Item)) open.Workspace.Changed(null);
             RefreshRepositories(affected);
+            OutdateParents(item);
         };
         WireWorktrees(tab, view.Workspace);
         WireSubmodules(view.Workspace);

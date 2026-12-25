@@ -289,4 +289,49 @@ public sealed class SubmoduleTests : IDisposable
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task ACommitInItsTabShowsInTheRepositoryAroundIt()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot start a script in the place of git.exe.");
+        Prepare();
+        Git(Main, "submodule", "--quiet", "update", "--init", "--", "libs/seeds");
+        Git(Inside("libs/tools"), "config", "user.name", "Fixture");
+        Git(Inside("libs/tools"), "config", "user.email", "test@example.invalid");
+        var (log, script) = (At("started"), At("git-watched"));
+        ShellScript.Write(script, $"printf '%s|%s\\n' \"$PWD\" \"$*\" >> '{log}'\nexec '{GitReader.Discover()}' \"$@\"");
+        var window = new MainWindow(new GitReader(script)) { RemoteSync = new GitRemoteSync(script) };
+        window.Show();
+        try
+        {
+            var workspace = await TabAsync(window, Main);
+            Assert.StartsWith("At another commit", Rows(workspace)[2].State);
+            var tools = await TabAsync(window, Inside("libs/tools"));
+            File.WriteAllText(Inside("libs/tools/b.txt"), "new\n");
+            Git(Inside("libs/tools"), "add", "b.txt");
+            tools.Reload();
+            await IdleAsync(window, tools);
+            window.Shell.ActiveTab = window.Shell.Tabs[1];
+            await IdleAsync(window, workspace);
+            workspace.Reload();
+            await Until(() => !workspace.IsBusy && Rows(workspace)[2].State.EndsWith("1 changed"));
+            // The watcher has said all it has to say.
+            await Task.Delay(700, Token);
+            await IdleAsync(window, workspace);
+
+            window.Shell.ActiveTab = window.Shell.Tabs[2];
+            await IdleAsync(window, tools);
+            var before = Git(Inside("libs/tools"), "rev-parse", "HEAD");
+            tools.Nav.SelectedIndex = 0;
+            tools.LocalView.Model.Summary = "Add b";
+            await Press(window, tools, tools.LocalView.CommitButton, () => Git(Inside("libs/tools"), "rev-parse", "HEAD") != before);
+            await Task.Delay(700, Token);
+            window.Shell.ActiveTab = window.Shell.Tabs[1];
+            await Until(() => !workspace.IsBusy && !Rows(workspace)[2].State.Contains("changed"));
+            Assert.Contains("ahead", Rows(workspace)[2].State);
+            // None of it ran in the one that is not trusted.
+            Assert.DoesNotContain(File.ReadAllLines(log), line => line.StartsWith(Inside("libs/seeds") + "|", StringComparison.Ordinal));
+        }
+        finally { window.Close(); }
+    }
 }

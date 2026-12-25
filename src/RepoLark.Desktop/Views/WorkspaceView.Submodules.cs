@@ -56,7 +56,8 @@ public partial class WorkspaceView
         else _operation?.Cancel();
     }
 
-    private static string SubmodulePath(Repository repository, string path) => Path.Combine([repository.RootPath, .. path.Split('/')]);
+    private static string SubmodulePath(Repository repository, string path) => SubmodulePath(repository.RootPath, path);
+    internal static string SubmodulePath(string root, string path) => Path.Combine([root, .. path.Split('/')]);
 
     // Git runs in a submodule only once the user has opened and trusted it. A trusted folder around it is not enough, as
     // what is in a submodule came from somewhere else.
