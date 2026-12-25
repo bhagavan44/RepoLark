@@ -3,14 +3,12 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RepoLark.Core;
-using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
 // Fetch, the sync button, and keeping up with changes made outside RepoLark.
 public partial class WorkspaceView
 {
-    private RepositoryWatcher? _watcher;
     private SyncStep? _step;
     // Changes seen while the view could not take them. All is set when it is not known which.
     private readonly HashSet<string> _changed = new(StringComparer.Ordinal);
@@ -217,22 +215,6 @@ public partial class WorkspaceView
         return false;
     }
 
-    private bool ReadSince(string path) => Path.Exists(path) && File.GetLastWriteTimeUtc(path) < _readAt;
-
-    private void Watch(Repository repository)
-    {
-        _watcher?.Dispose();
-        _watcher = null;
-        try
-        {
-            _watcher = new(repository.RootPath, paths => Dispatcher.UIThread.Post(() => Changed(paths)));
-        }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
-        {
-            // Without a watcher, F5 and Refresh still read the repository.
-        }
-    }
-
     // The window came back to the front. A terminal can have started or finished something meanwhile, and in a
     // linked worktree the record of it is outside the folder that is watched.
     internal void Refocused()
@@ -246,8 +228,9 @@ public partial class WorkspaceView
     {
         if (_lifetime.IsCancellationRequested) return;
         _stale = true;
-        if (paths == null)
+        if (paths == null || _changed.Count + paths.Count > ChangeLimit)
         {
+            _changed.Clear();
             _revision++;
             _allChanged = true;
         }
@@ -260,11 +243,21 @@ public partial class WorkspaceView
     internal async void CatchUp()
     {
         if (!_stale || _refreshing || _operation != null || Repository == null || Reader == null || !IsEffectivelyVisible
+            || State?.Operations.Paused == true
             || _lifetime.IsCancellationRequested) return;
         _refreshing = true;
         var paths = _changed.ToHashSet();
         var all = _allChanged;
         var recheck = _recheck;
+        var began = DateTime.UtcNow;
+        // Puts back what was not taken in, unless a full read has covered it since.
+        void Keep()
+        {
+            _recheck |= recheck;
+            if (_readAt >= began) return;
+            _allChanged |= all;
+            _changed.UnionWith(paths);
+        }
         _changed.Clear();
         _stale = _allChanged = _recheck = false;
         try
@@ -276,14 +269,15 @@ public partial class WorkspaceView
             // Something the user started meanwhile reads the repository itself.
             if (revision != _revision || _operation != null || _status is not { } shown)
             {
-                (_stale, _recheck) = (true, _recheck || recheck);
+                _stale = true;
+                Keep();
                 return;
             }
             var open = LocalView.Open;
             // The watcher reports late, so RepoLark's own fetch or push arrives after the read that followed it.
             // Reading again for that would disable the buttons just as the user reaches for one.
             var refs = paths.Any(path => (path.StartsWith(".git/refs/", StringComparison.Ordinal) || path == ".git/packed-refs")
-                && !ReadSince(Path.Combine(repository.RootPath, path)));
+                && !ReadSince(repository, path));
             // Something stopped or finished outside RepoLark changes what has to be shown.
             var operation = (recheck || paths.Any(path => path.StartsWith(".git/MERGE_HEAD", StringComparison.Ordinal)
                 || path.StartsWith(".git/rebase-", StringComparison.Ordinal) || path.StartsWith(".git/CHERRY_PICK_HEAD", StringComparison.Ordinal)
@@ -293,7 +287,8 @@ public partial class WorkspaceView
                 && !Equals(await Reader.ConflictsAsync(repository, _lifetime.Token), LocalView.Conflicts.State);
             if (revision != _revision || _operation != null)
             {
-                (_stale, _recheck) = (true, _recheck || recheck);
+                _stale = true;
+                Keep();
                 return;
             }
             if (all || refs || operation || conflicted || status.Head != shown.Head || status.Branch != shown.Branch || status.Upstream != shown.Upstream
@@ -321,6 +316,7 @@ public partial class WorkspaceView
         catch (Exception ex) when (IsFailure(ex))
         {
             // The next change, or Refresh, reads again and says what is wrong.
+            Keep();
         }
         finally
         {
