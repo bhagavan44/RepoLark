@@ -318,6 +318,8 @@ public sealed class RemoteCrashTests : CrashRecoveryTests
     [Fact]
     public async Task AFetchThatStoppedChangedNoBranchAndCanBeDoneAgain()
     {
+        // Newer Git makes this alias when a fetch finds none, even beside a branch it cannot write.
+        Git("remote", "set-head", "origin", "main");
         var (head, seen) = (Id("HEAD"), Id("origin/main"));
         HoldRef("refs/remotes/origin/main", Locked);
         await CrashAsync(OperationKind.Fetch);
