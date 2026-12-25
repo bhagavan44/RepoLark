@@ -11,6 +11,8 @@ internal static class OperationText
         OperationKind.Unstage => "Unstage",
         OperationKind.Commit => "Commit",
         OperationKind.UndoCommit => "Undo commit",
+        OperationKind.Amend => "Amend commit",
+        OperationKind.UndoAmend => "Undo amend",
         OperationKind.SaveCopy => "Save a copy",
         OperationKind.Discard => "Discard",
         OperationKind.RestoreDiscarded => "Restore changes",
@@ -56,6 +58,8 @@ internal static class OperationText
             OperationKind.Unstage => "Unstaging",
             OperationKind.Commit => "Committing",
             OperationKind.UndoCommit => "Undoing the commit",
+            OperationKind.Amend => "Amending the commit",
+            OperationKind.UndoAmend => "Undoing the amend",
             OperationKind.SaveCopy => "Saving a copy",
             OperationKind.Discard => "Discarding",
             OperationKind.RestoreDiscarded => "Restoring",
@@ -152,6 +156,8 @@ internal static class OperationText
     {
         OperationKind.Stage or OperationKind.Unstage => "Check which files are staged before trying again.",
         OperationKind.Commit or OperationKind.UndoCommit => "Check History for the commit before trying again.",
+        OperationKind.Amend or OperationKind.UndoAmend =>
+            "Check History for the latest commit before trying again. The old one is under Recover lost commits.",
         OperationKind.Discard or OperationKind.RestoreDiscarded or OperationKind.SaveCopy =>
             "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
         OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",
