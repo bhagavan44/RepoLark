@@ -228,11 +228,11 @@ internal static class Program
             return window;
         }
 
-        var stalls = new List<(string What, double Ms)>();
+        var stalls = new List<(string What, List<double> Waits)>();
         foreach (var cold in forgets ? new[] { true, false } : [false])
         {
             var (status, history, drawing) = (new List<double>(), new List<double>(), new List<double>());
-            double statusStall = 0, historyStall = 0;
+            var (statusWaits, historyWaits) = (new List<double>(), new List<double>());
             // One more than counted: the first builds the views for the first time.
             for (var i = -1; i < runs; i++)
             {
@@ -247,7 +247,7 @@ internal static class Program
                         await Until(() => window.ActiveView!.Workspace is { IsBusy: false, Body.IsVisible: true }, "status");
                         window.UpdateLayout();
                     });
-                    if (i >= 0) statusStall = Math.Max(statusStall, thread.Stop());
+                    if (i >= 0) statusWaits.Add(thread.Stop());
                     if (i >= 0) status.Add(time);
                 }
                 var workspace = window.ActiveView!.Workspace;
@@ -260,7 +260,7 @@ internal static class Program
                         await Until(() => workspace.HistoryView.History.ItemCount >= 200 && Rows(workspace.HistoryView.History) > 0, "history");
                         window.UpdateLayout();
                     });
-                    if (i >= 0) historyStall = Math.Max(historyStall, thread.Stop());
+                    if (i >= 0) historyWaits.Add(thread.Stop());
                     if (i >= 0) history.Add(time);
                 }
                 var drawn = Clock(() => window.CaptureRenderedFrame()?.Dispose());
@@ -271,8 +271,8 @@ internal static class Program
             Row($"Open a repository until its status is laid out, {Name(cold)}", 2000, status);
             Row($"Open History until 200 rows are listed and laid out, {Name(cold)}", 2000, history);
             Row($"Draw that window without a graphics card, {Name(cold)}", null, drawing);
-            stalls.Add(($"opening a repository, {Name(cold)}", statusStall));
-            stalls.Add(($"opening History, {Name(cold)}", historyStall));
+            stalls.Add(($"Longest wait of a key press while opening a repository, {Name(cold)}", statusWaits));
+            stalls.Add(($"Longest wait of a key press while opening History, {Name(cold)}", historyWaits));
         }
 
         {
@@ -280,21 +280,23 @@ internal static class Program
             var state = window.Shell.State;
             await Until(() => state.Repositories.All(item => item.Status != null), "first refresh");
             var refresh = new List<double>();
-            using (var thread = new UiThread())
+            var waits = new List<double>();
+            for (var i = 0; i < runs; i++)
             {
-                for (var i = 0; i < runs; i++)
-                {
-                    refresh.Add(await ClockAsync(() => state.RefreshAsync(state.Repositories, git, CancellationToken.None)));
-                    if (state.Repositories.FirstOrDefault(item => item.Problem != null) is { } failed) throw new InvalidOperationException(failed.Problem);
-                }
-                stalls.Add(($"refreshing {fixture.Small.Length} repositories", thread.Stop()));
+                using var thread = new UiThread();
+                var asked = DateTimeOffset.UtcNow;
+                refresh.Add(await ClockAsync(() => state.RefreshAsync(state.Repositories, git, CancellationToken.None)));
+                waits.Add(thread.Stop());
+                if (state.Repositories.FirstOrDefault(item => item.Problem != null || item.CheckedAt < asked) is { } failed)
+                    throw new InvalidOperationException($"{failed.Name} was not read. {failed.Problem}");
             }
+            stalls.Add(($"Longest wait of a key press while refreshing {fixture.Small.Length} repositories", waits));
             Row($"Refresh {fixture.Small.Length} small repositories, warm", 15_000, refresh);
             window.Close();
         }
 
-        Write("\nLongest wait of a key press in any run, without drawing. Target: 100 ms.\n\n| While | Milliseconds |\n| --- | ---: |");
-        foreach (var (what, ms) in stalls) Write(string.Create(CultureInfo.InvariantCulture, $"| {what} | {ms:0.0} |"));
+        // Without drawing, which a desktop does on another thread.
+        foreach (var (what, waits) in stalls) Row(what, 100, waits);
 
         await CycleAsync(git, fixture);
     }
