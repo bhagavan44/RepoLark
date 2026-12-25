@@ -247,7 +247,7 @@ internal static class Program
                         await Until(() => window.ActiveView!.Workspace is { IsBusy: false, Body.IsVisible: true }, "status");
                         window.UpdateLayout();
                     });
-                    if (i >= 0) statusStall = Math.Max(statusStall, thread.LongestMs);
+                    if (i >= 0) statusStall = Math.Max(statusStall, thread.Stop());
                     if (i >= 0) status.Add(time);
                 }
                 var workspace = window.ActiveView!.Workspace;
@@ -260,7 +260,7 @@ internal static class Program
                         await Until(() => workspace.HistoryView.History.ItemCount >= 200 && Rows(workspace.HistoryView.History) > 0, "history");
                         window.UpdateLayout();
                     });
-                    if (i >= 0) historyStall = Math.Max(historyStall, thread.LongestMs);
+                    if (i >= 0) historyStall = Math.Max(historyStall, thread.Stop());
                     if (i >= 0) history.Add(time);
                 }
                 var drawn = Clock(() => window.CaptureRenderedFrame()?.Dispose());
@@ -287,7 +287,7 @@ internal static class Program
                     refresh.Add(await ClockAsync(() => state.RefreshAsync(state.Repositories, git, CancellationToken.None)));
                     if (state.Repositories.FirstOrDefault(item => item.Problem != null) is { } failed) throw new InvalidOperationException(failed.Problem);
                 }
-                stalls.Add(($"refreshing {fixture.Small.Length} repositories", thread.LongestMs));
+                stalls.Add(($"refreshing {fixture.Small.Length} repositories", thread.Stop()));
             }
             Row($"Refresh {fixture.Small.Length} small repositories, warm", 15_000, refresh);
             window.Close();

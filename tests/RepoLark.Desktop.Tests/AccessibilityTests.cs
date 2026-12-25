@@ -75,6 +75,36 @@ public class AccessibilityTests
         await IdleAsync(window);
     }
 
+    // An audit that finds nothing says nothing, so it is shown one of each first.
+    [AvaloniaFact]
+    public async Task TheAuditFindsWhatIsWrong()
+    {
+        var window = await ShowAsync();
+        try
+        {
+            var audit = new AccessibilityAudit(window);
+            var panel = (Panel)window.Home.Add.Parent!;
+            panel.Children.Add(new Button { Width = 30 });
+            panel.Children.Add(new TextBlock { Text = "Too faint", Foreground = Avalonia.Media.Brushes.Gray });
+            panel.Children.Add(new Border { ClipToBounds = true, Width = 20, Child = new TextBlock { Width = 90, Text = "Cut off here" } });
+            panel.Children.Add(new TextBlock { Width = 40, Text = "Shortened without a tooltip", TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
+            panel.Children.Add(new Panel { Children = { new Button { Content = "Under" }, new Button { Content = "Over" } } });
+            var dot = new Border { Width = 9, Height = 9 };
+            dot.Bind(Border.BackgroundProperty, dot.GetResourceObservable("Deleted"));
+            panel.Children.Add(new Panel { Children = { dot } });
+            var hold = new Button { Content = "Hold" };
+            hold.KeyDown += (_, e) => e.Handled = e.Key == Key.Tab;
+            panel.Children.Add(hold);
+            await IdleAsync(window);
+            audit.Look("sample");
+            StartAt(window.Home.FirstOpen);
+            audit.Walk("sample");
+            Assert.All(new[] { "name", "contrast", "clipped", "shortened", "overlap", "color", "trap" },
+                kind => Assert.Contains(audit.Problems, problem => problem.StartsWith($"[{kind}]", StringComparison.Ordinal)));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task HomeAndItsPanels()
     {
@@ -529,6 +559,39 @@ public class AccessibilityTests
             await Press(window, resolver.DropText, () => !resolver.EditArea.IsVisible);
             await Press(window, resolver.Cancel, () => !resolver.IsVisible);
             if (!await PlacedAsync(audit)) audit.Report("[focus] resolve: closing it leaves the focus nowhere");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task FormsForWorktrees()
+    {
+        using var sample = new AccessibilitySample();
+        var linked = sample.Local + "-linked";
+        sample.Git(sample.Local, "worktree", "add", "--quiet", "--detach", linked);
+        sample.Git(sample.Local, "worktree", "add", "--quiet", "--detach", sample.Local + "-gone");
+        Directory.Delete(sample.Local + "-gone", recursive: true);
+        Directory.CreateDirectory(Path.Combine(linked, "bin"));
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            await ViewAsync(window, 2);
+            var list = workspace.Branches.WorktreeList;
+            var form = workspace.WorktreeForm;
+            await CardAsync(audit, window, "add worktree", form, () => list.Add, () => Press(window, list.Add, () => form.IsVisible && form.Accept.IsEnabled), elsewhere: 0);
+            await Press(window, list.Add, () => form.IsVisible);
+            form.Fresh.IsChecked = true;
+            form.FolderBox.Text = sample.Local;
+            await Until(() => form.InputProblem.IsVisible);
+            await IdleAsync(window);
+            audit.Look("add worktree problem");
+            await Press(window, form.Cancel, () => !form.IsVisible);
+            var review = workspace.WorktreeReview;
+            Control Remove() => list.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == $"Remove worktree {linked}" && b.IsVisible);
+            await CardAsync(audit, window, "remove worktree", review, Remove, () => Press(window, (Button)Remove(), () => review.IsVisible), elsewhere: 0);
+            await CardAsync(audit, window, "clear worktrees", review, () => list.Clear, () => Press(window, list.Clear, () => review.IsVisible), elsewhere: 0);
         }
         finally { window.Close(); }
         audit.Verify();

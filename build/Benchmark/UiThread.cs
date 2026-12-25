@@ -17,7 +17,13 @@ internal sealed class UiThread : IDisposable
         _thread.Start();
     }
 
-    public double LongestMs => Stopwatch.GetElapsedTime(0, Volatile.Read(ref _longest)).TotalMilliseconds;
+    // The longest wait in milliseconds. A question still open now counts as well: this runs on the thread it waits for.
+    public double Stop()
+    {
+        _stop.Cancel();
+        _thread.Join();
+        return Stopwatch.GetElapsedTime(0, _longest).TotalMilliseconds;
+    }
 
     private void Ask()
     {
@@ -33,18 +39,17 @@ internal sealed class UiThread : IDisposable
             }
             catch (OperationCanceledException)
             {
-                // Still waiting at the end counts as well.
+                // Stopped.
             }
             var waited = Stopwatch.GetTimestamp() - asked;
-            if (waited > _longest) Volatile.Write(ref _longest, waited);
+            if (waited > _longest) _longest = waited;
             Thread.Sleep(2);
         }
     }
 
     public void Dispose()
     {
-        _stop.Cancel();
-        _thread.Join();
+        Stop();
         _stop.Dispose();
     }
 }
