@@ -78,6 +78,32 @@ public class HistoryActionTests
             Assert.True(workspace.LocalView.IsVisible);
             Assert.Equal($"Revert \"{commit.Subject}\"", workspace.LocalView.CommitSubject.Text);
             Assert.Contains(commit.Id, workspace.LocalView.CommitDescription.Text);
+
+            // A merge asks which parent it is compared with.
+            workspace.LocalView.CommitSubject.Text = workspace.LocalView.CommitDescription.Text = "";
+            workspace.Nav.SelectedIndex = 1;
+            await Idle();
+            await Select(199);
+            commit = (Commit)details.DataContext!;
+            var writes = reader.Writes.Count;
+            Click(details.RevertButton);
+            await Idle();
+            Assert.Equal(writes, reader.Writes.Count);
+            var parents = Assert.IsType<MenuFlyout>(details.RevertButton.Flyout).Items.Cast<MenuItem>().ToArray();
+            Assert.Equal([$"Changes since parent 1, {commit.Parents[0][..8]} (merged into)",
+                $"Changes since parent 2, {commit.Parents[1][..8]} (merged in)"], parents.Select(p => p.Header));
+            WindowTests.Capture(window, $"{theme}-history-merge");
+            var onto = Assert.IsType<MenuFlyout>(details.CherryPickButton.Flyout).Items.Cast<MenuItem>()
+                .Single(i => ((TextBlock)i.Header!).Text == "main");
+            ((MenuItem)onto.Items[1]!).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await Idle();
+            Assert.Equal($"cherry-pick {commit.ShortId} main parent 2", reader.Writes[^1]);
+            await Select(199);
+            parents = Assert.IsType<MenuFlyout>(details.RevertButton.Flyout).Items.Cast<MenuItem>().ToArray();
+            parents[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await Idle();
+            Assert.Equal($"revert {commit.ShortId} parent 1", reader.Writes[^1]);
+            Assert.Contains($"changes made to {commit.Parents[0]}", workspace.LocalView.CommitDescription.Text);
         }
         finally
         {
