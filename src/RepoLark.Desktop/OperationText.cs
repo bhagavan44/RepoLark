@@ -26,6 +26,7 @@ internal static class OperationText
         OperationKind.RestoreTag => "Restore tag",
         OperationKind.Merge => "Merge",
         OperationKind.UndoMerge => "Undo merge",
+        OperationKind.RemoveRecovery => "Remove kept commit",
         OperationKind.CherryPick => "Cherry-pick",
         OperationKind.UndoCherryPick => "Undo cherry-pick",
         OperationKind.Revert => "Revert",
@@ -70,6 +71,7 @@ internal static class OperationText
             OperationKind.RestoreTag => "Restoring the tag",
             OperationKind.Merge => "Merging",
             OperationKind.UndoMerge => "Undoing the merge",
+            OperationKind.RemoveRecovery => "Removing the kept commit",
             OperationKind.CherryPick => "Cherry-picking",
             OperationKind.UndoCherryPick => "Undoing the cherry-pick",
             OperationKind.Revert => "Reverting",
@@ -157,6 +159,7 @@ internal static class OperationText
         OperationKind.DeleteBranches or OperationKind.RestoreBranches or OperationKind.RenameBranch or OperationKind.DeleteBranch
             or OperationKind.CreateTag or OperationKind.DeleteTag or OperationKind.RestoreTag =>
             "Check the list in Branches before trying again.",
+        OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",
         OperationKind.CherryPick or OperationKind.UndoCherryPick or OperationKind.Revert or OperationKind.Resolve
             or OperationKind.Finish or OperationKind.Abort or OperationKind.Merge or OperationKind.UndoMerge =>
             "Check the current branch, History and any conflicts before trying again.",
