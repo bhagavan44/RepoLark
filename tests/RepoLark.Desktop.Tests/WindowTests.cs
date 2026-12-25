@@ -2382,9 +2382,9 @@ public class WindowTests
             return Task.CompletedTask;
         }
 
-        public Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token)
+        public Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token, bool withMarkers = false)
         {
-            Resolutions.Add($"Mark {path}");
+            Resolutions.Add($"Mark {path}{(withMarkers ? " with markers" : "")}");
             Settle(path, true);
             return Task.CompletedTask;
         }

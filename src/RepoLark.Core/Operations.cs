@@ -7,7 +7,7 @@ public enum OperationKind
 {
     Stage, Unstage, Commit, UndoCommit, SaveCopy, Discard, RestoreDiscarded,
     SwitchBranch, CreateBranch, RemoveBranch, DeleteBranches, RestoreBranches,
-    RenameBranch, DeleteBranch, CreateTag, DeleteTag, RestoreTag,
+    RenameBranch, DeleteBranch, CreateTag, DeleteTag, RestoreTag, Merge, UndoMerge,
     CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
     Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository,
     AddRemote, RenameRemote, ChangeRemote, RemoveRemote

@@ -70,11 +70,20 @@ public sealed partial class GitReader
         var file = new ConflictFile(path, resolved) { MineDeleted = mineDeleted, TheirsDeleted = theirsDeleted };
         if (resolved) return file;
         var full = new FileInfo(Path.Combine(root, path));
-        if (!full.Exists || full.LinkTarget != null) return file;
-        if (full.Length > MarkerLimit) return file with { Binary = true };
+        if (full.LinkTarget != null) return file;
+        if (!full.Exists) return file with { Missing = true };
+        if (full.Length > MarkerLimit) return file with { Binary = true, TooLarge = true };
         var text = File.ReadAllText(full.FullName);
         return text.Contains('\0') ? file with { Binary = true }
-            : file with { Markers = text.Split('\n').Count(line => line.StartsWith("<<<<<<<", StringComparison.Ordinal)) };
+            : file with { Markers = Markers(text) };
+    }
+
+    // Half of a conflict can be left as well, so the start and the end are both looked for.
+    private static int Markers(string text)
+    {
+        var lines = text.Split('\n');
+        return Math.Max(lines.Count(line => line.StartsWith("<<<<<<<", StringComparison.Ordinal)),
+            lines.Count(line => line.StartsWith(">>>>>>> ", StringComparison.Ordinal) || line.TrimEnd('\r') == ">>>>>>>"));
     }
 
     // For each path, the blob and mode Git holds for each side.

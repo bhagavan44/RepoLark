@@ -37,6 +37,10 @@ public sealed record ConflictFile(string Path, bool Resolved)
 {
     public int Markers { get; init; }
     public bool Binary { get; init; }
+    // Too long to look for markers in.
+    public bool TooLarge { get; init; }
+    // Unresolved, and not on disk. Staging it now accepts the deletion.
+    public bool Missing { get; init; }
     // One side removed the file, so there is nothing to merge line by line.
     public bool MineDeleted { get; init; }
     public bool TheirsDeleted { get; init; }

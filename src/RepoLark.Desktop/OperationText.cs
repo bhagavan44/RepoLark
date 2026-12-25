@@ -24,6 +24,8 @@ internal static class OperationText
         OperationKind.CreateTag => "Create tag",
         OperationKind.DeleteTag => "Delete tag",
         OperationKind.RestoreTag => "Restore tag",
+        OperationKind.Merge => "Merge",
+        OperationKind.UndoMerge => "Undo merge",
         OperationKind.CherryPick => "Cherry-pick",
         OperationKind.UndoCherryPick => "Undo cherry-pick",
         OperationKind.Revert => "Revert",
@@ -66,6 +68,8 @@ internal static class OperationText
             OperationKind.CreateTag => "Creating the tag",
             OperationKind.DeleteTag => "Deleting the tag",
             OperationKind.RestoreTag => "Restoring the tag",
+            OperationKind.Merge => "Merging",
+            OperationKind.UndoMerge => "Undoing the merge",
             OperationKind.CherryPick => "Cherry-picking",
             OperationKind.UndoCherryPick => "Undoing the cherry-pick",
             OperationKind.Revert => "Reverting",
@@ -154,7 +158,7 @@ internal static class OperationText
             or OperationKind.CreateTag or OperationKind.DeleteTag or OperationKind.RestoreTag =>
             "Check the list in Branches before trying again.",
         OperationKind.CherryPick or OperationKind.UndoCherryPick or OperationKind.Revert or OperationKind.Resolve
-            or OperationKind.Finish or OperationKind.Abort =>
+            or OperationKind.Finish or OperationKind.Abort or OperationKind.Merge or OperationKind.UndoMerge =>
             "Check the current branch, History and any conflicts before trying again.",
         OperationKind.Fetch or OperationKind.Pull => "Open the repository and check its remote and branch before trying again.",
         OperationKind.Push or OperationKind.Publish or OperationKind.ReplaceCommits or OperationKind.MergeStage =>

@@ -144,12 +144,14 @@ public interface IRepositoryWriter
     // Makes a conflicted file the given side's version and stages it, also when it was resolved before.
     // Throws EditedException, and changes nothing, when that would lose edits made by hand.
     Task ResolveAsync(Repository trustedRoot, string path, ConflictSide side, bool replaceEdits, CancellationToken token);
-    // Stages a file the user put right. Refused while it still has conflict markers.
-    Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token);
+    // Stages a file the user put right, or its deletion when it is gone. Refused while it still has conflict markers,
+    // or is too large to look for them, unless the user said to stage it with them.
+    Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token, bool withMarkers = false);
     // Takes a resolved file back to conflicted. Edits made by hand are kept.
     Task ReopenAsync(Repository trustedRoot, string path, CancellationToken token);
     // Finishes what is stopped once every file is resolved. False when the next commit has conflicts of its own.
     Task<bool> FinishAsync(Repository trustedRoot, CancellationToken token);
+    // Puts everything back as it was. Refused, changing nothing, when that would lose work the operation did not make.
     Task AbortAsync(Repository trustedRoot, CancellationToken token);
     // Returns the names of copies written beside files that have changed since the discard.
     Task<IReadOnlyList<string>> RestoreAsync(Repository trustedRoot, DiscardRecord record, CancellationToken token);
