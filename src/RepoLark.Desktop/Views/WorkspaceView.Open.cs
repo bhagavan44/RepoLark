@@ -27,6 +27,22 @@ public partial class WorkspaceView
         var commit = HistoryView.Details.CommitDiff;
         AddOpenTools(working, () => LocalView.Open?.File.Path);
         AddOpenTools(commit, () => HistoryView.Details.CommitFiles.Open?.Path);
+
+        FetchedText.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        FetchedText.Bind(ToolTip.TipProperty, FetchedText.GetObservable(TextBlock.TextProperty));
+        var header = (Grid)OpenButton.Parent!;
+        header.SizeChanged += (_, _) => FitHeader(header);
+        foreach (var part in header.Children.Skip(1)) part.SizeChanged += (_, _) => FitHeader(header);
+    }
+
+    // The buttons need more than a small window has at larger text. The time of the last fetch gives way first, then the branch.
+    private void FitHeader(Grid header)
+    {
+        var fetched = FetchedText.IsVisible ? FetchedText.Bounds.Width : 0;
+        var others = header.Children.Skip(1).Sum(part => part.Bounds.Width) + header.ColumnSpacing * (header.Children.Count - 1);
+        var room = Math.Max(0, Math.Floor(header.Bounds.Width - others + Branch.Bounds.Width + fetched));
+        Branch.MaxWidth = Math.Clamp(room, 40, 150);
+        FetchedText.MaxWidth = Math.Max(0, room - Branch.Bounds.Width);
     }
 
     // A button above the diff, and two beside the notice of a file whose content cannot be shown.
