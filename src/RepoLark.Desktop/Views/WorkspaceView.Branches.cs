@@ -12,7 +12,7 @@ public partial class WorkspaceView
         BranchSwitch? switched = null;
         var changed = _status?.Files.Count ?? 0;
         var tip = _refs.Report.Branches.FirstOrDefault(branch => branch.Name == name)?.Tip;
-        var done = await ChangeAsync($"Switching to {name}…",
+        var done = await ChangeAsync(OperationKind.SwitchBranch, $"Switching to {name}…",
             async token => switched = await Writer.SwitchBranchAsync(repository, name, token, tip),
             $"Cannot switch to {name}. Nothing was changed.", "", Branches.Problem, refs: true);
         if (!done) return;
@@ -34,7 +34,7 @@ public partial class WorkspaceView
     private async Task UndoSwitchAsync(BranchSwitch switched)
     {
         var repository = Repository!;
-        var done = await ChangeAsync("Switching back…",
+        var done = await ChangeAsync(OperationKind.SwitchBranch, "Switching back…",
             token => Writer!.UndoSwitchAsync(repository, switched, token),
             "Cannot switch back. Check the repository, then try again.", "", Branches.Problem, refs: true);
         if (done) Tell(switched.Detached ? $"Back on commit {switched.From[..8]}." : $"Back on {switched.From}.");
@@ -47,7 +47,7 @@ public partial class WorkspaceView
         if (listed.Count == 0) return;
         HideBar();
         IReadOnlyList<DeletedBranch> deleted = [];
-        var done = await ChangeAsync("Deleting merged branches…",
+        var done = await ChangeAsync(OperationKind.DeleteBranches, "Deleting merged branches…",
             async token => deleted = await Writer.DeleteMergedAsync(repository, baseRef, listed, token),
             "Cannot delete the merged branches. Check the list, then try again.", "", Branches.Problem);
         // Some can have gone even when a later one failed, and HEAD has not moved to show it.
@@ -65,7 +65,7 @@ public partial class WorkspaceView
     {
         var repository = Repository!;
         IReadOnlyList<string> taken = [];
-        var done = await ChangeAsync("Restoring branches…",
+        var done = await ChangeAsync(OperationKind.RestoreBranches, "Restoring branches…",
             async token => taken = await Writer!.RestoreBranchesAsync(repository, deleted, token),
             "Cannot restore every branch. Check the list.", "", Branches.Problem);
         await LoadAsync(repository);

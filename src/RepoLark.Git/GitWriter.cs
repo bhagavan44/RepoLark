@@ -111,6 +111,6 @@ public sealed partial class GitWriter(string executable) : IRepositoryWriter
             if (process.ExitCode == 0) return;
             var detail = errors.IsCompletedSuccessfully ? errors.Result : "";
             if (detail.Length == 0 && output.IsCompletedSuccessfully) detail = output.Result;
-            throw new GitException("Git command failed.", detail);
+            throw new GitException("Git command failed.", detail) { ExitCode = process.ExitCode };
         }, token);
 }

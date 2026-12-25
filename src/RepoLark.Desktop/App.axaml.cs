@@ -35,6 +35,7 @@ public sealed partial class App : Application
         }
         var window = new MainWindow(store: store, settings: store, discards: discards,
             workflows: new JsonWorkflowStore(JsonWorkflowStore.DefaultPath));
+        window.Shell.State.Activity.Changed += new OperationLog(OperationLog.DefaultPath).Record;
         desktop.MainWindow = window;
         window.Show();
         if (store == null)

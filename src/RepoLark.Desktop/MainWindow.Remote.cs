@@ -24,6 +24,7 @@ public partial class MainWindow
     private void WireRemote()
     {
         _clone.Sync = () => RemoteSync;
+        _clone.Activity = _state.Activity;
         _clone.PickFolder = () => PickOneFolderAsync("Choose where to put the copy");
         _clone.DefaultParent = () => _state.Settings.CloneFolder ?? _state.Folders.FirstOrDefault() ?? "";
         // The new copy opens in a tab, which asks for trust like any other folder.

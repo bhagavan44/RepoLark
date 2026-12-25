@@ -22,7 +22,7 @@ public partial class WorkspaceView
         var destination = model.CommitTarget;
         if (!await ReadyToWriteAsync()) return;
         HideBar();
-        using var operation = BeginWrite("Committing…");
+        using var operation = BeginWrite(OperationKind.Commit, "Committing…");
         var repository = Repository!;
         Exception? failure = null;
         var stale = false;
@@ -47,8 +47,10 @@ public partial class WorkspaceView
             if (!stale)
             {
                 before = current.Head ?? "";
+                operation.Run?.Begin();
                 undo = await Writer!.CommitAsync(repository, message, operation.Token);
                 committed = true;
+                operation.Run?.Succeed();
                 if (binding != null) await binding.SubmittedAsync(submitted);
                 else if (draft == new Draft(model.Summary, model.Description, model.CommitType)) model.ClearDraft();
             }
@@ -62,6 +64,7 @@ public partial class WorkspaceView
         }
 
         EndWrite();
+        var known = _status;
         await LoadAsync(repository);
         // A commit canceled or failed late can still have been made.
         var after = _status?.Head;
@@ -69,10 +72,16 @@ public partial class WorkspaceView
         if (!committed && before != null && (moved || after == null && before.Length != 0))
         {
             // HEAD may have moved in a different process. Never push an unconfirmed commit.
+            operation.Run?.Lose();
             LocalView.CommitProblem.Text = "Commit outcome unknown. Check history before trying again. Your message is kept.";
             Reopen(open);
             return;
         }
+
+        if (stale) operation.Run?.Fail(OperationCause.Changed);
+        else if (failure != null) operation.Run?.Fail(failure);
+        // Only a new read can tell that a stopped commit was not made. A closed tab does not read again.
+        else if (!committed) operation.Run?.Stop(unchanged: !ReferenceEquals(_status, known));
 
         if (committed)
         {
@@ -140,7 +149,7 @@ public partial class WorkspaceView
     private async Task UndoCommitAsync(CommitUndo undo, Draft draft)
     {
         var repository = Repository!;
-        var done = await ChangeAsync("Undoing the commit…", token => Writer!.UndoCommitAsync(repository, undo, token),
+        var done = await ChangeAsync(OperationKind.UndoCommit, "Undoing the commit…", token => Writer!.UndoCommitAsync(repository, undo, token),
             "Cannot undo the commit. Check the repository, then try again.", "");
         if (!done) return;
         var model = LocalView.Model;

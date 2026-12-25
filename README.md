@@ -252,7 +252,11 @@ Windows and Linux, the menu bar on macOS) adds a repository, refreshes, closes t
 tab and can follow the system theme again. RepoLark remembers the choice.
 Errors appear next to the area that failed, with Git's own message when a Git
 command caused them. RepoLark removes credentials from that message and never runs
-a command it suggests. The status bar shows progress with a **Cancel** button. **Tab** moves between controls and the arrow keys move within
+a command it suggests. The status bar shows progress with a **Cancel** button. **Activity** beside it lists
+what is running, with a **Cancel** for each, and the last 100 operations since RepoLark started,
+including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
+means a write was stopped after it began, so look before you repeat it: RepoLark never does.
+**Tab** moves between controls and the arrow keys move within
 a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or create, switch or delete branches. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
@@ -320,6 +324,13 @@ keeps both files unchanged. Later launches use the database. If it cannot be
 opened, the app starts with an empty temporary workspace. Close other instances,
 back up the data folder and check access before restarting. Removing the database
 would also remove newer trust decisions and could restore an old trust list.
+
+## Diagnostics
+
+RepoLark notes each operation in `RepoLark/logs` under the local application data folder: the time, what kind
+of operation it was, its state and duration, why it failed as one of a few fixed words, and Git's exit code.
+Repositories appear only as numbers that start again at each launch. Paths, names, addresses, messages and
+Git's output are never written. There are at most four files of 256 KiB, and you can delete them at any time.
 
 ## Run locally
 

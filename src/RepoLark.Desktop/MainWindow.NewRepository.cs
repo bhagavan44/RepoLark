@@ -25,6 +25,7 @@ public partial class MainWindow
     private void WireNewRepository()
     {
         _newRepository.Initializer = () => Initializer;
+        _newRepository.Activity = _state.Activity;
         _newRepository.PickFolder = () => PickOneFolderAsync("Choose an empty folder");
         _newRepository.Created = AddNewRepositoryAsync;
         Home.Attach(_newRepository);

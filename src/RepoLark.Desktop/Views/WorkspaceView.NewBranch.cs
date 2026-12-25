@@ -43,7 +43,7 @@ public partial class WorkspaceView
         var name = request.Name;
         var changed = _status?.Files.Count ?? 0;
         CreatedBranch? created = null;
-        var done = await ChangeAsync($"Creating {name}…",
+        var done = await ChangeAsync(OperationKind.CreateBranch, $"Creating {name}…",
             async token => created = await Writer.CreateBranchAtAsync(repository, request, token),
             $"Cannot create {name}. Check what Git says, then try again.", "", NewBranch.Problem, refs: true);
         if (!done) return;
@@ -62,7 +62,7 @@ public partial class WorkspaceView
     private async Task UndoCreateBranchAsync(CreatedBranch created)
     {
         var repository = Repository!;
-        var done = await ChangeAsync($"Removing {created.Name}…",
+        var done = await ChangeAsync(OperationKind.RemoveBranch, $"Removing {created.Name}…",
             token => Writer!.UndoCreateBranchAtAsync(repository, created, token),
             $"Cannot remove {created.Name}. Check the repository, then try again.", "", Problem, refs: true);
         if (!done) return;

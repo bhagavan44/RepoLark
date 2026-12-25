@@ -10,6 +10,8 @@ public partial class StatusBarView : UserControl
         Platform.Text = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux";
     }
 
+    internal Flyout ActivityFlyout => (Flyout)Activity.Flyout!;
+
     // Nothing on the home tab, or before the repository's first read.
     internal void ShowRepository(RepositoryItem? item) => Head.DataContext = item;
 
