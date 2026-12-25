@@ -7,19 +7,20 @@
     <local:ErrorNote x:Name="Problem" Margin="20,16,20,0" />
     <Grid Grid.Row="1" x:Name="Split" ColumnDefinitions="*,Auto">
       <!-- The table header and every row share their columns. The minimums keep a hash and an age readable. -->
-      <Grid x:Name="Browser" RowDefinitions="Auto,Auto,*" Margin="10,8">
-        <TextBlock Grid.RowSpan="3" x:Name="NoHistory" Text="{Binding Summary}" IsVisible="{Binding IsEmpty}"
+      <Grid x:Name="Browser" RowDefinitions="Auto,Auto,Auto,*" Margin="10,8">
+        <TextBlock Grid.RowSpan="4" x:Name="NoHistory" Text="{Binding Summary}" IsVisible="{Binding IsEmpty}"
                    Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <Grid x:Name="HistorySearch" Margin="2,0" ColumnSpacing="8" IsVisible="{Binding !IsEmpty}">
+        <Grid x:Name="HistorySearch" Margin="2,0" ColumnSpacing="8" IsVisible="{Binding ShowTools}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="4*" MaxWidth="360" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" MinWidth="78" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <TextBox x:Name="HistoryFilter" Text="{Binding Query, Mode=TwoWay}"
                    PlaceholderText="Search loaded commits" ToolTip.Tip="Search by subject, author, ID or ref"
-                   AutomationProperties.Name="Search loaded commits">
+                   AutomationProperties.Name="Search loaded commits" KeyDown="FilterKeyDown">
             <TextBox.KeyBindings>
               <KeyBinding Gesture="Escape" Command="{Binding ClearQueryCommand}" />
             </TextBox.KeyBindings>
@@ -34,15 +35,28 @@
           <TextBlock Grid.Column="3" x:Name="HistoryCount" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}" FontSize="12" FontFeatures="+tnum"
                      Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
                      HorizontalAlignment="Right" VerticalAlignment="Center" />
+          <Button Grid.Column="4" x:Name="SearchFilters" Classes="iconButton" ToolTip.Tip="Search all commits by author, date or path"
+                  AutomationProperties.Name="Search all commits by author, date or path">
+            <local:LineIcon Data="{x:Static local:Icons.Sliders}" />
+          </Button>
         </Grid>
-        <Border Grid.Row="1" x:Name="ComparePrompt" Classes="prompt" Margin="0,12,0,0" IsVisible="False">
+        <!-- The box above only filters what is loaded. This reads the rest. -->
+        <Panel Grid.Row="1" IsVisible="{Binding ShowTools}">
+          <Grid x:Name="SearchOffer" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="2,8,0,0" IsVisible="{Binding CanSearchAll}">
+            <Button x:Name="SearchAll" Classes="small" Content="Search all commits" Click="SearchAllClicked"
+                    ToolTip.Tip="Find this text in the message or ID of every commit (Enter)" />
+            <TextBlock Grid.Column="1" Text="Showing matches among the loaded commits." FontSize="12" Foreground="{DynamicResource Muted}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </Grid>
+        </Panel>
+        <Border Grid.Row="2" x:Name="ComparePrompt" Classes="prompt" Margin="0,12,0,0" IsVisible="False">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <TextBlock x:Name="CompareHint" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button Grid.Column="1" x:Name="CancelCompare" Classes="small" Content="Cancel comparison" Click="CancelComparison" />
           </Grid>
         </Border>
         <!-- Aligned to the top, so a short list ends after its last row and Load more follows it. -->
-        <Grid Grid.Row="2" RowDefinitions="*,Auto" VerticalAlignment="Top" Margin="0,6,0,0">
+        <Grid Grid.Row="3" RowDefinitions="*,Auto" VerticalAlignment="Top" Margin="0,6,0,0" IsVisible="{Binding !Covered}">
           <Panel x:Name="Table" IsVisible="{Binding HasRows}">
               <TextBlock x:Name="NoHistoryMatches" Text="{Binding NoMatchesText}" IsVisible="{Binding NoMatches}"
                          Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center"
@@ -98,6 +112,8 @@
           <Button Grid.Row="1" x:Name="More" Content="Load more" Click="Older" IsVisible="{Binding HasMore}"
                   HorizontalAlignment="Center" Margin="0,12,0,0" />
         </Grid>
+        <!-- Other lists of commits, such as search results, the newest on top. -->
+        <Panel Grid.Row="3" x:Name="Lists" IsVisible="{Binding Covered}" />
       </Grid>
       <!-- Beside the list, or over it while a diff is being read. -->
       <Border Grid.Column="1" x:Name="DetailPane" Width="340" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">

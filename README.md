@@ -173,6 +173,19 @@ available yet.
    another page. **Esc** clears the search. **Clear** resets both filters and restores
    the full graph.
    Refresh keeps the filters and reloads the first page.
+   **Search all commits**, or **Enter** in the search box, looks through every
+   commit reachable from HEAD instead: for the text in messages, or at the start of
+   an ID. The sliders button adds an author, dates and a changed file or folder.
+   Everything is matched as typed, not as a pattern. Dates are commit dates. A path
+   also finds commits on a side branch whose change did not survive the merge.
+   Results are a flat list without a graph, since commits in between are missing.
+   Selecting one opens the same details, and **←** returns to the history as you left
+   it. If the branch moves, RepoLark offers to search again. In a shallow clone it
+   says that older commits are missing and does not fetch them.
+   **File history** above a diff, here or in **Changes**, lists the commits that
+   changed that file, following it through renames and showing its name at each one.
+   There, and in a search by path, a merge is listed only when its result differs
+   from every parent.
    Select a commit to see its details beside the list: its full ID, and its
    changed files with the lines added and removed. Opening a file gives its diff
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
