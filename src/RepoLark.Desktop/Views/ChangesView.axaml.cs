@@ -235,8 +235,16 @@ public partial class ChangesView : UserControl
 
     internal void ShowDiff(bool visible)
     {
-        WorkingDiff.IsVisible = visible;
-        WorkingEmpty.IsVisible = !visible;
+        WorkingDiff.IsVisible = visible && !Resolver.IsVisible;
+        WorkingEmpty.IsVisible = !visible && !Resolver.IsVisible;
+    }
+
+    // Puts the conflict editor where the diff is. The diff is kept up to date behind it.
+    internal void ShowResolver(bool visible)
+    {
+        Resolver.IsVisible = visible;
+        Conflicts.Locked = visible;
+        ShowDiff(_open != null);
     }
 
     internal void CloseDiff()

@@ -183,7 +183,15 @@ Rebasing onto another branch yourself is not available yet.
    When a merge, rebase, cherry-pick or revert stops on conflicts, whether here or
    in a terminal, **Changes** lists the files to resolve. **Keep mine** and the
    **Take** button replace the whole file with one side, and ask first if you have
-   edited it. **Open in editor** opens it in your text editor; once the conflict
+   edited it. **Resolve here…** shows your version and theirs side by side with the
+   result below. For each conflict, take either version, take both in either order, or
+   edit the text; Alt+Down and Alt+Up go to the next and previous one left, and
+   **Before** shows the lines as they were. **Save** writes the file, with **Undo**, and
+   leaves the last two steps to you: mark it resolved, then finish. It refuses to save
+   when the file or its sides changed meanwhile, and **Cancel** leaves the file as it
+   was. It works on UTF-8 text up to 5 MiB that no Git filter rewrites, and keeps line
+   endings. For other files, take a side or use your editor.
+   **Open in editor** opens the file in your text editor; once the conflict
    markers are gone, **Mark resolved** stages it, and asks first while markers remain.
    When one side deleted the file, **Keep file as it is** or, once it is gone from the
    disk, **Accept deletion** takes its place. **Undo choice** brings a conflict

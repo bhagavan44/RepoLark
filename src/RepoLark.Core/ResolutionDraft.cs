@@ -13,8 +13,9 @@ public sealed record DraftPart(MergePart Part, LineChoice Choice, IReadOnlyList<
 // The choices made for one conflicted file. Nothing is written until the text is saved.
 public sealed class ResolutionDraft
 {
-    // More than this is not taken into a text box, which lays out all of its text at every key.
-    public const int EditLimit = 100_000;
+    // More than this is not taken into a text box, which lays out all of its text at every key: 0.2 s for 50 KB
+    // and 5 s for 300 KB when measured.
+    public const int EditLimit = 30_000;
 
     private readonly List<DraftPart> _parts;
 

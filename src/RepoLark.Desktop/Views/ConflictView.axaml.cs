@@ -18,6 +18,12 @@ internal sealed record ConflictRow(ConflictFile File, string Take, string State,
     // Which of the two sides keeps a file that only one of them removed.
     public string? DeletedHint => File.Resolved || File.MineDeleted == File.TheirsDeleted ? null
         : File.MineDeleted ? $"Keep mine removes the file. {Take} keeps it." : $"Keep mine keeps the file. {Take} removes it.";
+    public bool CanTryHere => Open && HasFile;
+    // Why the file cannot be resolved line by line, as far as the list knows. Null when it can be tried.
+    public string? NotHere => File.MineDeleted || File.TheirsDeleted ? "Only one side still has this file, so there are no lines to choose between"
+        : File.TooLarge ? "Too large to resolve here. Take a side or open it in your editor"
+        : File.Binary ? "Not a text file. Take a side or open it in your editor" : null;
+    public string HereTip => NotHere ?? "Choose between the two versions conflict by conflict";
     public string Automation => $"{Path}, {State}";
     public string MineTip => File.MineDeleted ? "Removes the file, as your side did" : "Replaces the whole file with your version";
     public string TheirsTip => File.TheirsDeleted ? "Removes the file, as the other side did"
@@ -37,6 +43,7 @@ public partial class ConflictView : UserControl
     internal event Action<string>? MarkRequested;
     internal event Action<string>? ReopenRequested;
     internal event Action<string>? OpenRequested;
+    internal event Action<string>? ResolveRequested;
     internal event Action? FinishRequested;
     internal event Action? AbortRequested;
 
@@ -54,8 +61,20 @@ public partial class ConflictView : UserControl
         set
         {
             _enabled = value;
-            Files.IsEnabled = Abort.IsEnabled = value;
-            Finish.IsEnabled = value && State is { Unresolved: 0 };
+            Files.IsEnabled = Abort.IsEnabled = value && !_locked;
+            Finish.IsEnabled = value && !_locked && State is { Unresolved: 0 };
+        }
+    }
+
+    private bool _locked;
+
+    // On while one file is being resolved beside the list. Its choices would be lost by going on with another.
+    internal bool Locked
+    {
+        set
+        {
+            _locked = value;
+            Ready = _enabled;
         }
     }
 
@@ -145,6 +164,7 @@ public partial class ConflictView : UserControl
     private void TakeTheirs(object? sender, RoutedEventArgs e) => SideRequested?.Invoke(PathOf(sender), ConflictSide.Theirs);
     private void Mark(object? sender, RoutedEventArgs e) => MarkRequested?.Invoke(PathOf(sender));
     private void Reopen(object? sender, RoutedEventArgs e) => ReopenRequested?.Invoke(PathOf(sender));
+    private void ResolveHere(object? sender, RoutedEventArgs e) => ResolveRequested?.Invoke(PathOf(sender));
     private void OpenFile(object? sender, RoutedEventArgs e) => OpenRequested?.Invoke(PathOf(sender));
     private void FinishClicked(object? sender, RoutedEventArgs e) => FinishRequested?.Invoke();
     private void AbortClicked(object? sender, RoutedEventArgs e) => AbortRequested?.Invoke();

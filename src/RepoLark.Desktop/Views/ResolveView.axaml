@@ -1,0 +1,229 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.ResolveView"
+             TabWidth="{DynamicResource CodeTabWidth}" ShowSpaces="{DynamicResource CodeShowSpaces}"
+             LineHeight="{DynamicResource CodeLineHeight}" CodeSize="{DynamicResource CodeFontSize}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.paneTitle">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="16,6" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- Every row is one line high in both lists. That is what keeps them level when they scroll. -->
+    <Style Selector="ListBox.lines">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Style Selector="^ ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="{DynamicResource CodeLineHeight}" />
+      </Style>
+      <Style Selector="^ ListBoxItem:selected Border.current">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+      </Style>
+      <Style Selector="^ TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource CodeFont}" />
+        <Setter Property="FontSize" Value="{DynamicResource CodeFontSize}" />
+        <Setter Property="FontFeatures" Value="-liga, -calt" />
+        <Setter Property="LineHeight" Value="{DynamicResource CodeLineHeight}" />
+      </Style>
+      <Style Selector="^ TextBlock.number">
+        <Setter Property="Width" Value="{DynamicResource CodeNumberWidth}" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      </Style>
+      <Style Selector="^ TextBlock.sign">
+        <Setter Property="TextAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^ TextBlock.heading">
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="16,0" />
+        <Setter Property="Foreground" Value="{DynamicResource Added}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      </Style>
+      <Style Selector="^ TextBlock.heading.open">
+        <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+      </Style>
+      <Style Selector="^ Border.heading">
+        <Setter Property="Background" Value="{DynamicResource HunkBg}" />
+      </Style>
+      <Style Selector="^ Border.pane.added">
+        <Setter Property="Background" Value="{DynamicResource AddedBg}" />
+      </Style>
+      <Style Selector="^ Border.pane.removed">
+        <Setter Property="Background" Value="{DynamicResource DeletedBg}" />
+      </Style>
+      <Style Selector="^ Border.pane.conflict">
+        <Setter Property="Background" Value="{DynamicResource WarnBg}" />
+      </Style>
+      <Style Selector="^ Border.pane.empty">
+        <Setter Property="Background" Value="{DynamicResource Panel2}" />
+      </Style>
+      <Style Selector="^ Border.second">
+        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+      </Style>
+      <!-- Which of the panes show -->
+      <Style Selector="^ Border.base">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^.yours Border.theirs, ^.theirs Border.yours, ^.base Border.yours, ^.base Border.theirs">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^.base Border.base">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,10">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock x:Name="PathText" FontWeight="SemiBold" TextTrimming="PrefixCharacterEllipsis" />
+            <TextBlock x:Name="LeftText" FontSize="12" Foreground="{DynamicResource Muted}" FontFeatures="+tnum" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <Button Grid.Column="1" x:Name="Cancel" Classes="small" Content="Cancel" VerticalAlignment="Top" Click="CancelClicked"
+                  AutomationProperties.Name="Cancel resolving this file" ToolTip.Tip="Leave the file as it is (Esc)" />
+          <Button Grid.Column="2" x:Name="Save" Classes="small primary" Content="Save" VerticalAlignment="Top" Click="SaveClicked"
+                  AutomationProperties.Name="Save the result to the file" ToolTip.Tip="Write the result to the file. Mark it resolved afterwards" />
+        </Grid>
+        <TextBlock x:Name="StartedFrom" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" IsVisible="False"
+                   Text="Started from the file as it is on disk, with your edits in it." />
+        <WrapPanel x:Name="Actions" ItemSpacing="6" LineSpacing="6">
+          <Button x:Name="Previous" Classes="iconButton" Click="PreviousClicked" AutomationProperties.Name="Previous unresolved conflict"
+                  ToolTip.Tip="Previous unresolved conflict (Alt+Up)">
+            <local:LineIcon Data="{x:Static local:Icons.ChevronUp}" />
+          </Button>
+          <Button x:Name="Next" Classes="iconButton" Click="NextClicked" AutomationProperties.Name="Next unresolved conflict"
+                  ToolTip.Tip="Next unresolved conflict (Alt+Down)">
+            <local:LineIcon Data="{x:Static local:Icons.ChevronDown}" />
+          </Button>
+          <Button x:Name="TakeMine" Classes="small" Content="Take yours" Click="MineClicked" />
+          <Button x:Name="TakeTheirs" Classes="small" Content="Take theirs" Click="TheirsClicked" />
+          <Button x:Name="TakeBoth" Classes="small" AutomationProperties.Name="Take both versions">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="Take both" VerticalAlignment="Center" />
+              <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem x:Name="MineFirst" Header="Yours, then theirs" Click="MineFirstClicked" />
+                <MenuItem x:Name="TheirsFirst" Header="Theirs, then yours" Click="TheirsFirstClicked" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button x:Name="Edit" Classes="small" Content="Edit" Click="EditClicked" ToolTip.ShowOnDisabled="True" />
+          <Button x:Name="Undo" Classes="small" Content="Undo" Click="UndoClicked" ToolTip.Tip="Take back the choice or edit made here"
+                  AutomationProperties.Name="Undo the choice or edit made here" />
+        </WrapPanel>
+        <!-- One pane at a time where two would be too narrow. -->
+        <ListBox x:Name="Panes" Classes="segmented" SelectionChanged="PaneChosen" AutomationProperties.Name="Version to show">
+          <ListBoxItem x:Name="SidesPane" Content="Both sides" />
+          <ListBoxItem x:Name="MinePane" Content="Yours" />
+          <ListBoxItem x:Name="TheirsPane" Content="Theirs" />
+          <ListBoxItem x:Name="BasePane" Content="Before" ToolTip.Tip="The lines before either side changed them" />
+          <ListBoxItem x:Name="ResultPane" Content="Result" />
+        </ListBox>
+        <local:ErrorNote x:Name="Problem" />
+      </StackPanel>
+    </Border>
+    <TextBlock Grid.Row="1" x:Name="Reading" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+               TextAlignment="Center" Foreground="{DynamicResource Muted}" />
+    <Grid Grid.Row="1" x:Name="Body" RowDefinitions="*,*,Auto">
+      <Grid x:Name="SidesArea" RowDefinitions="Auto,*">
+        <UniformGrid Rows="1" x:Name="Titles">
+          <TextBlock x:Name="MineTitle" Classes="paneTitle" ToolTip.Tip="{Binding #MineTitle.Text}" />
+          <TextBlock x:Name="TheirsTitle" Classes="paneTitle" ToolTip.Tip="{Binding #TheirsTitle.Text}" />
+          <TextBlock x:Name="BaseTitle" Classes="paneTitle" Text="Before both changes. Lines around the conflicts are as merged"
+                     ToolTip.Tip="{Binding #BaseTitle.Text}" />
+        </UniformGrid>
+        <ListBox Grid.Row="1" x:Name="Sides" Classes="lines" SelectionChanged="RowChosen" AutomationProperties.Name="The two sides">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:ResolveRow">
+              <Panel AutomationProperties.Name="{Binding SidesName}" Background="Transparent">
+                <UniformGrid Rows="1" IsVisible="{Binding !IsHeading}">
+                  <Border Classes.conflict="{Binding InConflict}" Classes="pane yours" Classes.added="{Binding Mine.Added}" Classes.removed="{Binding Mine.Removed}" Classes.empty="{Binding Mine.Empty}">
+                    <Grid ColumnDefinitions="Auto,20,*">
+                      <TextBlock Classes="number" Text="{Binding Mine.Number}" />
+                      <TextBlock Grid.Column="1" Classes="sign" Text="{Binding Mine.Sign}" />
+                      <Panel Grid.Column="2" ClipToBounds="True">
+                        <TextBlock Classes="code" Text="{Binding Mine.Text}" Margin="{Binding $parent[local:ResolveView].Shift}" />
+                      </Panel>
+                    </Grid>
+                  </Border>
+                  <Border Classes.conflict="{Binding InConflict}" Classes="pane theirs second" Classes.added="{Binding Theirs.Added}" Classes.removed="{Binding Theirs.Removed}" Classes.empty="{Binding Theirs.Empty}">
+                    <Grid ColumnDefinitions="Auto,20,*">
+                      <TextBlock Classes="number" Text="{Binding Theirs.Number}" />
+                      <TextBlock Grid.Column="1" Classes="sign" Text="{Binding Theirs.Sign}" />
+                      <Panel Grid.Column="2" ClipToBounds="True">
+                        <TextBlock Classes="code" Text="{Binding Theirs.Text}" Margin="{Binding $parent[local:ResolveView].Shift}" />
+                      </Panel>
+                    </Grid>
+                  </Border>
+                  <Border Classes.conflict="{Binding InConflict}" Classes="pane base" Classes.added="{Binding Base.Added}" Classes.removed="{Binding Base.Removed}" Classes.empty="{Binding Base.Empty}">
+                    <Grid ColumnDefinitions="Auto,20,*">
+                      <TextBlock Classes="number" Text="{Binding Base.Number}" />
+                      <TextBlock Grid.Column="1" Classes="sign" Text="{Binding Base.Sign}" />
+                      <Panel Grid.Column="2" ClipToBounds="True">
+                        <TextBlock Classes="code" Text="{Binding Base.Text}" Margin="{Binding $parent[local:ResolveView].Shift}" />
+                      </Panel>
+                    </Grid>
+                  </Border>
+                </UniformGrid>
+                <Border Classes="heading" IsVisible="{Binding IsHeading}">
+                  <TextBlock Classes="heading" Classes.open="{Binding Open}" Text="{Binding Heading}" />
+                </Border>
+                <Border Classes="current" Width="2" HorizontalAlignment="Left" />
+              </Panel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+      <Border Grid.Row="1" x:Name="ResultArea" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock x:Name="ResultTitle" Classes="paneTitle" Text="Result" />
+          <ListBox Grid.Row="1" x:Name="Result" Classes="lines" SelectionChanged="RowChosen" AutomationProperties.Name="Result">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:ResolveRow">
+                <Panel AutomationProperties.Name="{Binding ResultName}" Background="Transparent">
+                  <Panel IsVisible="{Binding !IsHeading}">
+                    <Border Classes.conflict="{Binding InConflict}" Classes="pane result" Classes.added="{Binding Result.Added}" Classes.removed="{Binding Result.Removed}" Classes.empty="{Binding Result.Empty}">
+                      <Grid ColumnDefinitions="Auto,20,*">
+                        <TextBlock Classes="number" Text="{Binding Result.Number}" />
+                        <TextBlock Grid.Column="1" Classes="sign" Text="{Binding Result.Sign}" />
+                        <Panel Grid.Column="2" ClipToBounds="True">
+                          <TextBlock Classes="code" Text="{Binding Result.Text}" Margin="{Binding $parent[local:ResolveView].Shift}" />
+                        </Panel>
+                      </Grid>
+                    </Border>
+                  </Panel>
+                  <Border Classes="heading" IsVisible="{Binding IsHeading}">
+                    <TextBlock Classes="heading" Classes.open="{Binding Open}" Text="{Binding Heading}" />
+                  </Border>
+                  <Border Classes="current" Width="2" HorizontalAlignment="Left" />
+                </Panel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Grid Grid.Row="1" x:Name="EditArea" IsVisible="False" RowDefinitions="*,Auto" RowSpacing="8" Margin="16,0,16,10">
+            <TextBox x:Name="Editor" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="0" Padding="10,6" VerticalContentAlignment="Top"
+                     FontFamily="{DynamicResource CodeFont}" FontSize="{DynamicResource CodeFontSize}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+              <Button x:Name="UseText" Classes="small primary" Content="Use this text" Click="UseTextClicked" />
+              <Button x:Name="DropText" Classes="small" Content="Cancel edit" Click="DropTextClicked" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+      <ScrollBar Grid.Row="2" x:Name="Sideways" Orientation="Horizontal" AllowAutoHide="False" SmallChange="40"
+                 AutomationProperties.Name="Scroll long lines" />
+    </Grid>
+  </Grid>
+</UserControl>

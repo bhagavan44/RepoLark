@@ -228,6 +228,7 @@ public partial class WorkspaceView : UserControl
         _refs.CanAct = !busy && Writer != null;
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
+        LocalView.Resolver.Ready = !busy;
         Refused.Ready = !busy;
         MergeReview.Ready = !busy;
         AmendReview.Ready = !busy;

@@ -46,6 +46,8 @@
                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}">
               <Button Classes="small" Content="Keep mine" IsVisible="{Binding Open}" Click="KeepMine" ToolTip.Tip="{Binding MineTip}" />
               <Button Classes="small" Content="{Binding TakeLabel}" IsVisible="{Binding Open}" Click="TakeTheirs" ToolTip.Tip="{Binding TheirsTip}" />
+              <Button Classes="small" Content="Resolve here…" IsVisible="{Binding CanTryHere}" IsEnabled="{Binding NotHere, Converter={x:Static ObjectConverters.IsNull}}"
+                      Click="ResolveHere" ToolTip.Tip="{Binding HereTip}" ToolTip.ShowOnDisabled="True" />
               <Button Classes="small" Content="Open in editor" IsVisible="{Binding HasFile}" Click="OpenFile" />
               <Button Classes="small" Content="{Binding MarkText}" IsVisible="{Binding Open}" Click="Mark"
                       ToolTip.Tip="{Binding MarkTip}" />
