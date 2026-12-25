@@ -13,6 +13,8 @@ internal static class OperationText
         OperationKind.UndoCommit => "Undo commit",
         OperationKind.Amend => "Amend commit",
         OperationKind.UndoAmend => "Undo amend",
+        OperationKind.Reset => "Reset",
+        OperationKind.UndoReset => "Undo reset",
         OperationKind.SaveCopy => "Save a copy",
         OperationKind.Discard => "Discard",
         OperationKind.RestoreDiscarded => "Restore changes",
@@ -64,6 +66,8 @@ internal static class OperationText
             OperationKind.UndoCommit => "Undoing the commit",
             OperationKind.Amend => "Amending the commit",
             OperationKind.UndoAmend => "Undoing the amend",
+            OperationKind.Reset => "Resetting",
+            OperationKind.UndoReset => "Undoing the reset",
             OperationKind.SaveCopy => "Saving a copy",
             OperationKind.Discard => "Discarding",
             OperationKind.RestoreDiscarded => "Restoring",
@@ -168,6 +172,8 @@ internal static class OperationText
         OperationKind.Commit or OperationKind.UndoCommit => "Check History for the commit before trying again.",
         OperationKind.Amend or OperationKind.UndoAmend =>
             "Check History for the latest commit before trying again. The old one is under Recover lost commits.",
+        OperationKind.Reset or OperationKind.UndoReset =>
+            "Check History and Changes before trying again. The commit the branch was at is under Recover lost commits.",
         OperationKind.Discard or OperationKind.RestoreDiscarded or OperationKind.SaveCopy =>
             "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
         OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",

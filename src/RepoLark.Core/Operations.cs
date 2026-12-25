@@ -9,7 +9,7 @@ public enum OperationKind
     RemoveRecovery, CreateStash, ApplyStash, PopStash, UndoStash,
     SwitchBranch, CreateBranch, RemoveBranch, DeleteBranches, RestoreBranches,
     RenameBranch, DeleteBranch, CreateTag, DeleteTag, RestoreTag, Merge, UndoMerge,
-    Amend, UndoAmend, CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
+    Amend, UndoAmend, Reset, UndoReset, CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
     Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository,
     AddRemote, RenameRemote, ChangeRemote, RemoveRemote
 }
