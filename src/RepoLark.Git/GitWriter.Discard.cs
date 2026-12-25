@@ -69,6 +69,22 @@ public sealed partial class GitWriter
             return await StampedAsync(trustedRoot, copy, token);
         }, token);
 
+    // Puts the file back to what is staged, which stays staged.
+    public Task<DiscardRecord> DiscardUnstagedAsync(Repository trustedRoot, DiscardRecord copy, DiffShown? shown,
+        CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            var root = Root(trustedRoot);
+            var file = copy.File;
+            if (file.Conflict) throw new InvalidDataException("Resolve the conflict with Git.");
+            if (!file.Staged || !file.Unstaged) throw new InvalidDataException("The file has no staged changes to go back to.");
+            foreach (var path in Touched(file)) Resolve(root, path);
+            await UnchangedAsync(trustedRoot, copy, token);
+            if (shown != null) await StillShowsAsync(root, file, shown, token);
+            await RunAsync(trustedRoot, [], token, "--literal-pathspecs", "restore", "--worktree", "--", file.Path);
+            return await StampedAsync(trustedRoot, copy, token);
+        }, token);
+
     // Takes one hunk back out of the file. A staged hunk leaves the index too.
     public Task<DiscardRecord> DiscardHunkAsync(Repository trustedRoot, DiscardRecord copy, DiffHunk hunk, bool staged,
         CancellationToken token) =>
