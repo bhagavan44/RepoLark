@@ -132,6 +132,26 @@ public partial class HistoryView
         var filters = new SearchFiltersView { DataContext = _search };
         SearchFilters.Flyout = new Flyout { Content = filters, Placement = PlacementMode.BottomEdgeAlignedRight };
         filters.SearchRequested += SearchAllCommits;
+        HistorySearch.SizeChanged += (_, _) => FitSearch();
+    }
+
+    // In a narrow list, what filters the commits moves under the search box and the count, so that none covers another.
+    private void FitSearch()
+    {
+        var narrow = HistorySearch.Bounds.Width < 400;
+        var columns = HistorySearch.ColumnDefinitions;
+        columns[0].MinWidth = narrow ? HistoryKind.Width : 0;
+        columns[3].MinWidth = narrow ? 52 : 78;
+        Grid.SetColumnSpan(HistoryFilter, narrow ? 2 : 1);
+        Grid.SetColumn(HistoryKind, narrow ? 0 : 1);
+        Grid.SetColumnSpan(ClearHistoryFilter, narrow ? 2 : 1);
+        Grid.SetColumn(HistoryCount, narrow ? 2 : 3);
+        Grid.SetColumnSpan(HistoryCount, narrow ? 3 : 1);
+        foreach (var part in new Control[] { HistoryKind, ClearHistoryFilter, SearchFilters })
+        {
+            Grid.SetRow(part, narrow ? 1 : 0);
+            part.Margin = new Thickness(0, narrow ? 8 : 0, 0, 0);
+        }
     }
 
     private void SearchAllClicked(object? sender, RoutedEventArgs e) => SearchAllCommits();
