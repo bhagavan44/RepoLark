@@ -218,6 +218,9 @@ available yet.
    jump between hunks. Select a line to navigate from its hunk. **Wrap lines** is on
    at first. **Settings > Appearance** can also show spaces and tabs, and hide
    changes that only affect spacing. Hunks cannot be staged while those are hidden.
+   **Split view** puts the old lines beside the new ones. Both sides scroll
+   together, sideways too with **Left** and **Right** when lines do not wrap.
+   A diff narrower than 600 units stays unified.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
@@ -253,7 +256,11 @@ available yet.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Up to four reads share the available
-   slots, with the active tab and visible sidebar rows first. Writes from linked
+   slots, with the active tab and visible rows first. The other repositories
+   then take turns, one every 30 seconds, and coming back to the window reads the
+   rows on screen again. The eight tabs used last watch their files. An older one
+   reads everything again when you return to it. While the window is minimized
+   nothing is read in the background. None of this contacts a remote. Writes from linked
    tabs wait for one another. Closing a tab drops queued writes and lets a Git
    write already in progress finish. Each repository opens in
    its own tab. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs and **Ctrl+W**
