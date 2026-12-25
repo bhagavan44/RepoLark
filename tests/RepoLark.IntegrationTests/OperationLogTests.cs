@@ -90,6 +90,8 @@ public sealed class OperationLogTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         using var repo = new RepositoryFixture();
         repo.Initialize();
+        repo.Run("config", "user.name", "Fixture");
+        repo.Run("config", "user.email", "test@example.invalid");
         var git = Assert.IsType<string>(GitReader.Discover());
         void Hook(string folder, string name)
         {
