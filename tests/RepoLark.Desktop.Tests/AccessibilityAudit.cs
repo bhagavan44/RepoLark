@@ -39,7 +39,7 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
             Settle();
             CheckContrast($"{where}, {theme}");
         }
-        WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}");
+        Capture(where);
         // A pop-up closes when its window changes size.
         if (Popup == null) (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
         foreach (var scaling in new[] { 1, 1.25, 2 })
@@ -52,10 +52,16 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         state.Settings = settings with { InterfaceSize = 125, CodeTextSize = 16, SidebarCollapsed = foldSidebar };
         Settle();
         CheckLayout($"{where}, larger text");
-        WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}-large");
+        Capture(where + " large");
         state.Settings = settings;
         (window.Width, window.Height) = (size.Width, size.Height);
         Settle();
+    }
+
+    // To look at by eye. Drawing takes longer than all of the checks.
+    private void Capture(string where)
+    {
+        if (Environment.GetEnvironmentVariable("REPOLARK_SCREENSHOTS") != null) WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}");
     }
 
     private void Settle()
@@ -128,9 +134,9 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
 
     // An open pop-up lies over the view. An open card takes its height from the view below it, which waits for the answer
     // and is not looked at for its size: in the smallest window little of it can be left.
-    private bool IsInQuestion(Control control)
+    private bool IsInQuestion(Control control, OverlayPopupHost? popup)
     {
-        if (Popup is { } popup) return popup.IsVisualAncestorOf(control);
+        if (popup != null) return popup.IsVisualAncestorOf(control);
         // The home page waits behind its own panels, which turn it off.
         if (window.Home.Page.IsVisualAncestorOf(control) && !window.Home.Page.IsEffectivelyEnabled) return false;
         if (window.ActiveView?.Workspace is not { IsEffectivelyVisible: true } workspace || !workspace.IsVisualAncestorOf(control)) return true;
@@ -140,9 +146,10 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
 
     private void CheckLayout(string where)
     {
+        var popup = Popup;
         foreach (var text in Shown.OfType<TextBlock>())
         {
-            if (TextOf(text).Length == 0 || !IsInQuestion(text)) continue;
+            if (TextOf(text).Length == 0 || !IsInQuestion(text, popup)) continue;
             var (whole, seen, scrolled) = Clip(text);
             if (!scrolled && (seen.Width < whole.Width - 1 || seen.Height < whole.Height - 1))
                 _problems.Add($"[clipped] {where}: {Describe(text)} shows {seen.Width:0}x{seen.Height:0} of {whole.Width:0}x{whole.Height:0}");
@@ -153,7 +160,7 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
                 _problems.Add($"[shortened] {where}: {Describe(text)} has no tooltip with the whole text");
         }
         var stops = new List<(Control Control, Rect Seen)>();
-        foreach (var control in Stops.Where(IsInQuestion))
+        foreach (var control in Stops.Where(stop => IsInQuestion(stop, popup)))
         {
             var (whole, seen, scrolled) = Clip(control);
             // The room around the text of a link is only seen under the pointer.
@@ -161,7 +168,7 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
             if (!scrolled && (seen.Width < whole.Width - 1 || seen.Height < whole.Height - 1))
                 _problems.Add($"[clipped] {where}: {Describe(control)} shows {seen.Width:0}x{seen.Height:0} of {whole.Width:0}x{whole.Height:0}");
             // A splitter lies over the edge of its neighbors, and a message over the lists, which can scroll.
-            if (seen is { Width: > 0, Height: > 0 } && control is not GridSplitter && (Popup != null || !control.GetVisualAncestors().OfType<Control>().Any(c => c.Name is "Bar" or "ScanPanel" or "ReviewPanel" or "LocatePanel" or "FolderPanel"))
+            if (seen is { Width: > 0, Height: > 0 } && control is not GridSplitter && (popup != null || !control.GetVisualAncestors().OfType<Control>().Any(c => c.Name is "Bar" or "ScanPanel" or "ReviewPanel" or "LocatePanel" or "FolderPanel"))
                 && control.IsEffectivelyEnabled)
                 stops.Add((control, seen));
         }
@@ -288,8 +295,8 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
     {
         var start = Focused;
         Assert.NotNull(start);
-        var forward = Around(RawInputModifiers.None);
-        var back = Around(RawInputModifiers.Shift);
+        var forward = Around(shift: false);
+        var back = Around(shift: true);
         if (forward == null || back == null)
         {
             _problems.Add($"[trap] {where}: Tab does not come back to {Describe(start)}");
@@ -319,13 +326,15 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
 
         bool TopOf(Control stop) => stop == forward[0] || stop.FindAncestorOfType<TitleBarView>() != null;
 
-        List<Control>? Around(RawInputModifiers modifiers)
+        List<Control>? Around(bool shift)
         {
             start!.Focus(NavigationMethod.Tab);
             var stops = new List<Control> { start };
             for (var i = 0; i < 400; i++)
             {
-                Press(PhysicalKey.Tab, modifiers);
+                // As a key press, without drawing a frame for each.
+                (Focused ?? window).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab, KeyModifiers = shift ? KeyModifiers.Shift : KeyModifiers.None });
+                window.UpdateLayout();
                 if (Focused is not { } next) continue; // Past the last one. The next press begins again.
                 if (next == start) return stops;
                 if (stops.Contains(next)) return SameList(next, start) ? stops : null;
