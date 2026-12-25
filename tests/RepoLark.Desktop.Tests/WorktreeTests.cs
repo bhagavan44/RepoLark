@@ -351,4 +351,52 @@ public sealed class WorktreeTests : IDisposable
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task ARemovalWaitsForABackgroundReadOfTheWorktree()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot start a script in the place of git.exe.");
+        Prepare();
+        var tree = At("sibling");
+        Git(Main, "worktree", "add", "--quiet", "-b", "sibling", tree);
+        var (log, gate, script) = (At("started"), At("gate"), At("git-watched"));
+        // The first Git in the worktree after the gate is there stays until it is let go.
+        ShellScript.Write(script, $"""
+            printf '%s|%s\n' "$PWD" "$*" >> '{log}'
+            if [ "$PWD" = '{tree}' ] && mv '{gate}' '{gate}.open' 2>/dev/null; then read -r go < '{gate}.open'; fi
+            exec '{GitReader.Discover()}' "$@"
+            """);
+        var store = new Store { State = new() { Repositories = [.. new[] { Main, tree }.Select(path => new SavedRepository(path, false, default, Target: RepositoryInspector.Locate(path)))] } };
+        var window = new MainWindow(new GitReader(script), store);
+        window.Show();
+        try
+        {
+            var workspace = await TabAsync(window, Main);
+            workspace.Writer = new GitWriter(script);
+            workspace.Reload();
+            await IdleAsync(window, workspace);
+            await Until(() => window.Shell.State.Repositories.All(item => item.Status != null) && !window.Shell.State.Operations.HasWaiting);
+            workspace.Nav.SelectedIndex = 2;
+            await IdleAsync(window, workspace);
+            var review = workspace.WorktreeReview;
+            await Press(window, workspace, Remove(workspace, tree), () => review.IsVisible);
+            using (var make = Process.Start("mkfifo", gate)) make.WaitForExit();
+            window.RefreshNext();
+            await Until(() => File.Exists(gate + ".open"));
+
+            review.Accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Task.Delay(300, Token);
+            Assert.True(Directory.Exists(tree));
+            Assert.DoesNotContain(File.ReadAllLines(log), line => line.Contains("worktree remove"));
+            window.RefreshNext(); // One that comes too late.
+            await File.WriteAllTextAsync(gate + ".open", "go\n", Token);
+            await Until(() => !Directory.Exists(tree) && !workspace.IsBusy);
+            var item = window.Shell.State.Get(tree);
+            await Until(() => item.IsMissing);
+            Assert.Equal("Folder not found", item.Problem);
+            var lines = File.ReadAllLines(log).ToList();
+            Assert.DoesNotContain(lines[lines.FindIndex(line => line.Contains("worktree remove"))..], line => line.StartsWith(tree + "|", StringComparison.Ordinal));
+        }
+        finally { window.Close(); }
+    }
 }
