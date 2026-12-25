@@ -29,6 +29,7 @@ public partial class WorkspaceView
         });
         LocalView.FileSelected += entry => WorkingFileHistory.IsVisible = _status?.Head != null
             && entry.File is not ({ Untracked: true } or { Conflict: false, Code: ['A', ..] });
+        WireLines();
     }
 
     private static Button AddFileHistory(DiffView diff, Func<Task> open)
@@ -66,7 +67,7 @@ public partial class WorkspaceView
             Form = form, File = file
         };
         model.Restarted += HistoryView.HideDetails;
-        var back = working ? "← Changes" : HistoryView.Top != null ? "← Results" : "← History";
+        var back = working ? "← Changes" : HistoryView.BackText;
         if (working) Show(View.History);
         HistoryView.Open(new HistorySearchView(model, back), working ? () => Show(View.Changes) : null);
         await model.SearchCommand.ExecuteAsync(null);
