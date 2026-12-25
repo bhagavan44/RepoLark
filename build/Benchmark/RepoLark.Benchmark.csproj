@@ -1,0 +1,13 @@
+<!-- Measures the desktop on a large repository. Not in the solution, so builds and tests stay free of it: docs/performance.md. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RepoLark.Desktop/RepoLark.Desktop.csproj" />
+  </ItemGroup>
+</Project>
