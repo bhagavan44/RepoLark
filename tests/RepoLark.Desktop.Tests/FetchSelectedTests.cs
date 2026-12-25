@@ -299,7 +299,9 @@ public sealed class FetchSelectedTests : IDisposable
         var folder = Directory.CreateDirectory(At("team")).FullName;
         _sample.Git(folder, "clone", "--quiet", _sample.Remote, "guest");
         var guest = Path.Combine(folder, "guest");
-        var window = await ShowAsync([Trusted(Clone("address")), Trusted(Clone("same")), Trusted(guest) with { FromFolder = true }], folder);
+        // The review shows both of its addresses in the same way.
+        _sample.Git(Clone("scheme"), "remote", "set-url", "origin", "https://127.0.0.1:1/team/scheme");
+        var window = await ShowAsync([Trusted(Clone("address")), Trusted(At("scheme")), Trusted(Clone("same")), Trusted(guest) with { FromFolder = true }], folder);
         try
         {
             await ReviewAsync(window);
@@ -308,12 +310,14 @@ public sealed class FetchSelectedTests : IDisposable
             _sample.Git(folder, "clone", "--quiet", "--separate-git-dir", At("guest.git"), _sample.Remote, "guest");
             window.Shell.State.Note(Item(window, "guest"));
             _sample.Git(At("address"), "remote", "set-url", "origin", At("another.git"));
+            _sample.Git(At("scheme"), "remote", "set-url", "origin", "http://127.0.0.1:1/team/scheme");
             File.Delete(Log);
             window.FetchReview.StartCommand.Execute(null);
             await DoneAsync(window);
-            Assert.Equal("Fetched 1 of 3 repositories: 2 changed since the review", window.Work.Title);
+            Assert.Equal("Fetched 1 of 4 repositories: 3 changed since the review", window.Work.Title);
             Assert.Equal(["same"], Fetched);
             Assert.Contains("address of origin changed", Row(window, "address").Reason);
+            Assert.Contains("address of origin changed", Row(window, "scheme").Reason);
         }
         finally { window.Close(); }
     }

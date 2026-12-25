@@ -77,6 +77,9 @@ public sealed record GitRemote(string Name, IReadOnlyList<RemoteAddress> FetchUr
     public bool IsDefault { get; init; }
     // The remote is set up to go through another program, whatever its address says.
     public bool UsesHelper { get; init; }
+    // Tells whether the address a fetch asks is still exactly the same one, also in what is not shown, such as http in
+    // place of https. It says nothing about the address and means nothing in another run of the app.
+    public string? FetchMark { get; init; }
 
     // Why it cannot be fetched, or null when it can.
     public string? Blocked => Name.StartsWith('-') ? "Its name starts with a hyphen."

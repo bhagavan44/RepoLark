@@ -13,5 +13,5 @@ internal sealed record FetchPlan(RepositoryItem Item, IReadOnlyList<RepositoryIt
     public static string NameOf(IReadOnlyList<RepositoryItem> entries) => string.Join(", ", entries.Select(entry => entry.ActionName));
 
     // A fetch asks only the first address.
-    public bool Matches(GitRemote? now) => now is { Blocked: null } && now.FetchUrls[0] == Remote.FetchUrls[0];
+    public bool Matches(GitRemote? now) => now is { Blocked: null } && now.FetchUrls[0] == Remote.FetchUrls[0] && now.FetchMark == Remote.FetchMark;
 }

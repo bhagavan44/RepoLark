@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using RepoLark.Core;
 
@@ -27,13 +28,20 @@ internal static class RemoteConfig
 
     private static async Task<GitRemote> ReadAsync(Run run, string name, HashSet<string> keys)
     {
-        async Task<IReadOnlyList<RemoteAddress>> AddressesAsync(params string[] push) =>
-            Lines(await AnswerAsync(run, 0, ["remote", "get-url", .. push, "--all", "--", name])).Select(RemoteAddress.Parse).ToArray();
+        async Task<string[]> AddressesAsync(params string[] push) =>
+            Lines(await AnswerAsync(run, 0, ["remote", "get-url", .. push, "--all", "--", name]));
         // Without an address of its own, Git answers with the remote's name.
         var fetch = keys.Contains($"remote.{name}.url") ? await AddressesAsync() : [];
-        var push = fetch.Count > 0 || keys.Contains($"remote.{name}.pushurl") ? await AddressesAsync("--push") : [];
-        return new(name, fetch, push) { UsesHelper = keys.Contains($"remote.{name}.vcs") };
+        var push = fetch.Length > 0 || keys.Contains($"remote.{name}.pushurl") ? await AddressesAsync("--push") : [];
+        return new(name, fetch.Select(RemoteAddress.Parse).ToArray(), push.Select(RemoteAddress.Parse).ToArray())
+        {
+            UsesHelper = keys.Contains($"remote.{name}.vcs"), FetchMark = fetch.Length == 0 ? null : Mark(fetch[0])
+        };
     }
+
+    // An address can hold a password, so its mark is made with a key that never leaves this process.
+    private static readonly byte[] MarkKey = RandomNumberGenerator.GetBytes(32);
+    private static string Mark(string address) => Convert.ToHexString(HMACSHA256.HashData(MarkKey, Encoding.UTF8.GetBytes(address)));
 
     // The ref here that remembers a branch of the remote, such as refs/remotes/origin/main, by the remote's own rules.
     // Null when it keeps none.
