@@ -10,6 +10,8 @@ namespace RepoLark.Infrastructure;
 public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsStore
 {
     private readonly string _connection;
+    private readonly string _path;
+    private readonly OpenHooks? _hooks;
     private readonly Lock _order = new();
     private Task _tail = Task.CompletedTask;
     private WorkspaceState _workspace = new();
@@ -17,23 +19,36 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
 
     public static string DefaultPath => Path.ChangeExtension(JsonWorkspaceStore.DefaultPath, ".db");
 
-    private SqliteWorkspaceStore(string path) => _connection = new SqliteConnectionStringBuilder
+    // The database as it was before the last upgrade. RepoLark writes it and never reads it.
+    public static string CopyOf(string path) => Path.ChangeExtension(path, ".before-upgrade.db");
+
+    private SqliteWorkspaceStore(string path, OpenHooks? hooks) =>
+        (_path, _hooks, _connection) = (path, hooks, ConnectionTo(path, SqliteOpenMode.ReadWriteCreate));
+
+    private static string ConnectionTo(string path, SqliteOpenMode mode) => new SqliteConnectionStringBuilder
     {
-        DataSource = path, Pooling = false, DefaultTimeout = 2
+        DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = 2
     }.ToString();
+
+    // Where a test can step in: with each connection, before each statement that writes, and at the end of the first import.
+    internal sealed record OpenHooks(Action<SqliteConnection>? Opened = null, Action<string>? Writing = null, Action? BeforeCommit = null);
 
     public WorkspaceState Load() => _workspace;
     AppSettings ISettingsStore.Load() => _settings;
 
     public static Task<SqliteWorkspaceStore> OpenAsync(string path, CancellationToken token = default) =>
-        OpenAsync(path, null, token);
+        OpenAsync(path, (OpenHooks?)null, token);
 
-    internal static Task<SqliteWorkspaceStore> OpenAsync(string path, Action? beforeCommit, CancellationToken token) =>
+    internal static Task<SqliteWorkspaceStore> OpenAsync(string path, Action beforeCommit, CancellationToken token) =>
+        OpenAsync(path, new OpenHooks(BeforeCommit: beforeCommit), token);
+
+    internal static Task<SqliteWorkspaceStore> OpenAsync(string path, OpenHooks? hooks, CancellationToken token) =>
         Task.Run(() =>
         {
             token.ThrowIfCancellationRequested();
             var directory = Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            var store = new SqliteWorkspaceStore(path);
+            var store = new SqliteWorkspaceStore(path, hooks);
+            string[] damaged = [];
             store.Transaction(tx =>
             {
                 var version = tx.Query("PRAGMA user_version", r => r.GetInt32(0)).Single();
@@ -41,9 +56,9 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                 {
                     var legacy = Path.Combine(directory.FullName, "workspace.json");
                     var settings = Path.Combine(directory.FullName, "settings.json");
-                    var state = File.Exists(legacy) ? JsonWorkspaceStore.Parse(File.ReadAllBytes(legacy)) : new();
+                    var imported = File.Exists(legacy) ? Import(legacy, file => JsonWorkspaceStore.Parse(File.ReadAllBytes(file))) : new();
                     var preferences = File.Exists(settings) ? settings : legacy;
-                    var values = File.Exists(preferences) ? Parse(File.ReadAllText(preferences)) : new AppSettings();
+                    var values = File.Exists(preferences) ? Import(preferences, file => Parse(File.ReadAllText(file))) : new AppSettings();
                     tx.Execute("""
                         CREATE TABLE worktrees(position INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL,
                             pinned INTEGER NOT NULL, last_used TEXT NOT NULL, from_folder INTEGER NOT NULL,
@@ -55,12 +70,17 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                         """);
                     version = 1;
                     Upgrade(tx);
-                    Write(tx, state);
+                    Write(tx, imported);
                     Write(tx, values);
-                    beforeCommit?.Invoke();
+                    hooks?.BeforeCommit?.Invoke();
                 }
-                else if (version < 3) Upgrade(tx);
-                else if (version is not (3 or 4)) throw new IOException("This workspace needs a different RepoLark version.");
+                else if (version is < 0 or > 4)
+                    throw new WorkspaceException(version < 0 ? WorkspaceProblem.Damaged : WorkspaceProblem.Newer, path);
+                else if (version < 4)
+                {
+                    KeepCopy(path);
+                    if (version < 3) Upgrade(tx);
+                }
                 if (version < 2)
                     tx.Execute("""
                         CREATE TABLE drafts(root TEXT, git_dir TEXT, common_dir TEXT, created INTEGER,
@@ -68,19 +88,75 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                             PRIMARY KEY(root,git_dir,common_dir,created));
                         """);
                 if (version < 4) tx.Execute(CreateFetches);
-                store._workspace = ReadChecks(tx, Read(tx));
-                store.FetchTimes = ReadFetches(tx);
+                var state = Read(tx);
+                var (checks, fetches) = (ReadChecks(tx, state), ReadFetches(tx));
+                (store._workspace, store.FetchTimes) = (checks ?? state, fetches ?? []);
+                damaged = [.. checks == null ? new[] { "summaries" } : [], .. fetches == null ? new[] { "fetches" } : []];
                 store._settings = Parse(tx.Query("SELECT value FROM preferences WHERE id=1", r => r.GetString(0)).Single());
                 token.ThrowIfCancellationRequested();
             });
+            foreach (var cache in damaged) store.Rebuild(cache);
             return store;
         }, token);
+
+    // Names the file, as it is not the database that has to be looked at.
+    private static T Import<T>(string file, Func<string, T> read)
+    {
+        try
+        {
+            return read(file);
+        }
+        catch (JsonException ex)
+        {
+            throw new WorkspaceException(WorkspaceProblem.Damaged, file, ex);
+        }
+    }
+
+    // Call before the first change. The upgrade is one transaction, so without this copy, as when there is no room
+    // for it, the database is still never left half upgraded.
+    private static void KeepCopy(string path)
+    {
+        var copy = CopyOf(path);
+        var pending = copy + ".tmp";
+        try
+        {
+            File.Delete(pending);
+            using (var from = new SqliteConnection(ConnectionTo(path, SqliteOpenMode.ReadOnly)))
+            using (var to = new SqliteConnection(ConnectionTo(pending, SqliteOpenMode.ReadWriteCreate)))
+            {
+                from.Open();
+                to.Open();
+                from.BackupDatabase(to);
+            }
+            File.Move(pending, copy, overwrite: true);
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(pending); }
+            catch (Exception again) when (again is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    // Starts a damaged cache again, empty. What is lost is read again from the repositories.
+    private void Rebuild(string cache)
+    {
+        try
+        {
+            Transaction(tx => tx.Execute($"DROP TABLE IF EXISTS {cache}; {(cache == "fetches" ? CreateFetches : CreateSummaries)}"));
+        }
+        catch (IOException)
+        {
+            // The rest of the workspace is fine without it.
+        }
+    }
+
+    private const string CreateSummaries = "CREATE TABLE summaries(path TEXT PRIMARY KEY, checked_at INTEGER NOT NULL);";
 
     private static void Upgrade(Session tx) =>
         tx.Execute("ALTER TABLE worktrees ADD COLUMN grp TEXT; PRAGMA user_version=3;");
 
-    // The check times are a disposable cache, so a damaged one never blocks startup.
-    private static WorkspaceState ReadChecks(Session tx, WorkspaceState state)
+    // The check times are a disposable cache, so a damaged one never blocks startup. Null when it is.
+    private static WorkspaceState? ReadChecks(Session tx, WorkspaceState state)
     {
         try
         {
@@ -96,7 +172,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         catch (Exception ex) when (ex is SqliteException or InvalidCastException or InvalidOperationException
             or FormatException or ArgumentException)
         {
-            return state;
+            return null;
         }
     }
 
@@ -106,7 +182,9 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
 
     private static void Write(Session tx, AppSettings settings)
     {
-        var values = new JsonObject();
+        // What a later version saved here stays, for when it is used again.
+        var values = tx.Query("SELECT value FROM preferences WHERE id=1", r => r.GetString(0)) is [var saved]
+            ? JsonNode.Parse(saved) as JsonObject ?? new() : new();
         JsonSettingsStore.ApplyLocal(values, settings);
         tx.Execute("INSERT OR REPLACE INTO preferences VALUES(1,$0)", values.ToJsonString());
     }
@@ -147,7 +225,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         };
         if (repos.Select(r => r.Path).Concat(state.Folders).Concat(state.Excluded).Concat(state.OpenTabs)
             .Any(path => !Path.IsPathFullyQualified(path) || path.Contains('\0')))
-            throw new IOException("Workspace contains an invalid path.");
+            throw new FormatException("Workspace contains an invalid path.");
         return state;
     }
 
@@ -168,8 +246,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
 
     public Task ClearSummariesAsync() => Enqueue(tx => tx.Execute("""
         DROP TABLE IF EXISTS summaries;
-        CREATE TABLE summaries(path TEXT PRIMARY KEY, checked_at INTEGER NOT NULL);
-        """));
+        """ + CreateSummaries));
 
     // Keep writes in request order even when several saves arrive during the same dispatcher turn.
     private Task Enqueue(Action<Session> write, Action? committed = null)
@@ -194,18 +271,19 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         {
             using var db = new SqliteConnection(_connection);
             db.Open();
+            _hooks?.Opened?.Invoke(db);
             using var transaction = db.BeginTransaction();
-            work(new Session(db, transaction));
+            work(new Session(db, transaction, _hooks?.Writing));
             transaction.Commit();
         }
         catch (Exception ex) when (ex is SqliteException or JsonException or FormatException or InvalidOperationException
             or InvalidCastException or ArgumentException or OverflowException)
         {
-            throw new IOException("Cannot open or save the workspace. Check for a lock or damaged data.", ex);
+            throw new WorkspaceException(WorkspaceException.Of(ex), _path, ex);
         }
     }
 
-    private sealed class Session(SqliteConnection db, SqliteTransaction transaction)
+    private sealed class Session(SqliteConnection db, SqliteTransaction transaction, Action<string>? writing)
     {
         private SqliteCommand Command(string sql, object?[] args)
         {
@@ -219,6 +297,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
 
         public void Execute(string sql, params object?[] args)
         {
+            writing?.Invoke(sql);
             using var command = Command(sql, args);
             command.ExecuteNonQuery();
         }

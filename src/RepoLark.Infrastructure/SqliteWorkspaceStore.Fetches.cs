@@ -13,8 +13,8 @@ public sealed partial class SqliteWorkspaceStore : IFetchTimeStore
 
     public IReadOnlyList<FetchTime> FetchTimes { get; private set; } = [];
 
-    // Like the check times, a damaged table never blocks startup.
-    private static IReadOnlyList<FetchTime> ReadFetches(Session tx)
+    // Like the check times, a damaged table never blocks startup. Null when it is.
+    private static IReadOnlyList<FetchTime>? ReadFetches(Session tx)
     {
         try
         {
@@ -24,7 +24,7 @@ public sealed partial class SqliteWorkspaceStore : IFetchTimeStore
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidCastException
             or InvalidOperationException or FormatException or ArgumentException)
         {
-            return [];
+            return null;
         }
     }
 
