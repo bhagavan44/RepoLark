@@ -8,7 +8,7 @@
                  TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
       <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontFeatures="+tnum" />
       <StackPanel x:Name="Choices" Spacing="8">
-        <TextBox x:Name="MessageBox" PlaceholderText="Message (optional)" MaxWidth="480" HorizontalAlignment="Stretch"
+        <TextBox x:Name="MessageBox" PlaceholderText="Message (optional)" Width="360" HorizontalAlignment="Left"
                  KeyDown="MessageKeyDown" AutomationProperties.Name="Message for the stash" />
         <CheckBox x:Name="UntrackedBox" IsCheckedChanged="UntrackedChanged" />
       </StackPanel>

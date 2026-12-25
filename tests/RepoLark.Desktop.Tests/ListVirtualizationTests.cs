@@ -187,7 +187,7 @@ public class ListVirtualizationTests(ITestOutputHelper output)
             void Measure(string step)
             {
                 window.UpdateLayout();
-                foreach (var list in new[] { side.List, stashes.StashList })
+                foreach (var list in new ItemsControl[] { side.List, stashes.StashList })
                 {
                     var rows = list.GetRealizedContainers().Count();
                     // Both row templates are at least 44 units tall. Allow overscan on both sides.

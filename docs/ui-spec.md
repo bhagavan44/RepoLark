@@ -109,7 +109,7 @@ Minimum window size: 960 × 600.
   - On a protected branch with changes, show the notice with "Move changes to a new branch" and disable "Commit and push".
 - **History**: commit graph, title, ref labels, author, time; the selected commit's details on the right with Copy hash, Cherry-pick to… and Revert.
 - **Branches**: a notice listing local branches already merged, with "Delete merged branches"; then each branch with its comparison and Switch. A ⋯ menu per row holds Rename, New tag and Delete; each opens a form or a preview under the header, and deleting shows the exact tip, merge base, upstream and worktree first. Below them, Remote addresses lists each remote with its fetch and push address, Fetch and a ⋯ menu for Rename, Change address and Remove; the form shows what is touched, says that nothing is contacted, and never shows a stored secret.
-- **Stashes**: list; empty state "No stashes in this repository."
+- **Stashes**: list; empty state "No stashes in this repository." The selected stash's files and diffs are on the right with Apply… and Pop…. These and Stash changes… open a review under the header with the exact files, and for the first two the conflicts to expect, whether staged changes are staged again, and what blocks it.
 - **Recover lost commits…**, a link in Branches and beside the empty History details: takes the place of the commit list and shows what Git's logs still know, or the commits RepoLark keeps. Each entry says whether a branch has the commit, only the log does, or it is deleted. The selected one is compared with HEAD and recovered as a new branch without switching to it.
 
 ### All repositories

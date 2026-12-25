@@ -470,12 +470,12 @@ public partial class WorkspaceView : UserControl
         ShowSync(status);
         UpdateRefForms();
         UpdateNewBranch();
+        UpdateStashForm();
         UpdateRecover();
         UpdatePullReview();
         UpdatePushReview();
         UpdateMergeReview();
         UpdateAmend();
-        UpdateStashForm();
         RepositoryOpened?.Invoke(status);
     }
 

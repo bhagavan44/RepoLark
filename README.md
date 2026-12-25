@@ -290,7 +290,13 @@ Rebasing onto another branch yourself is not available yet.
    and waits for you to confirm. All of this stays on this computer: remote branches and tags are
    never renamed or deleted, and tags are not pushed. Each offers **Undo**, and is refused when the
    branch, tag or commit is no longer what you were shown. **Stashes** lists stashes. Both views
-   have a filter.
+   have a filter. Select a stash to see its files, which part was staged, and their diffs.
+   **Stash changes…** lists what would be saved before anything is. Untracked files go in only when you
+   tick them, and ignored files never do. **Apply…** brings a stash back and keeps it. **Pop…** also
+   removes it from the list, but only once all of it is back: after a conflict or a failure the stash
+   stays. Both first show the files, the conflicts Git expects, whether staged changes can be staged
+   again, and what of yours is in the way. They act on the stash you were shown, wherever it is in the
+   list by then. **Undo** is offered when it can restore exactly what was there.
    **Remote addresses** lists where each remote fetches from and pushes to, without user
    names, passwords or tokens. **Add remote…** and the **⋯** beside each add, rename or
    remove one, or change its address. Each shows first which branches and settings it
@@ -329,7 +335,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, edit remotes, or remove a commit that RepoLark kept. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, edit remotes, or remove a commit that RepoLark kept. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what
