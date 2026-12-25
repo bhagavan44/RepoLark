@@ -64,7 +64,7 @@ public sealed class GitPushTests : IDisposable
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, name);
         File.WriteAllText(file, "#!/bin/sh\n" + script);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     [Fact]
