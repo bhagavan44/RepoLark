@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using RepoLark.Core;
 using RepoLark.Infrastructure;
@@ -22,6 +23,13 @@ public partial class RepositoryTabView : UserControl
         Trust.Folder = item.Path;
         Trust.IsVisible = !trusted;
         Workspace.IsVisible = trusted;
+    }
+
+    // Another tab came to the front, or this one did.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty) Workspace.HistoryView.NoteShown();
     }
 
     // Reads the repository the first time its tab is shown, so restored tabs cost nothing until then.
