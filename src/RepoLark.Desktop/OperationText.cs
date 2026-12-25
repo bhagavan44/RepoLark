@@ -17,6 +17,10 @@ internal static class OperationText
         OperationKind.Discard => "Discard",
         OperationKind.RestoreDiscarded => "Restore changes",
         OperationKind.RemoveRecovery => "Remove kept commit",
+        OperationKind.CreateStash => "Stash changes",
+        OperationKind.ApplyStash => "Apply stash",
+        OperationKind.PopStash => "Pop stash",
+        OperationKind.UndoStash => "Undo applied stash",
         OperationKind.SwitchBranch => "Switch branch",
         OperationKind.CreateBranch => "Create branch",
         OperationKind.RemoveBranch => "Undo new branch",
@@ -64,6 +68,10 @@ internal static class OperationText
             OperationKind.Discard => "Discarding",
             OperationKind.RestoreDiscarded => "Restoring",
             OperationKind.RemoveRecovery => "Removing the kept commit",
+            OperationKind.CreateStash => "Stashing",
+            OperationKind.ApplyStash => "Applying the stash",
+            OperationKind.PopStash => "Popping the stash",
+            OperationKind.UndoStash => "Undoing the applied stash",
             OperationKind.SwitchBranch => "Switching branch",
             OperationKind.CreateBranch => "Creating the branch",
             OperationKind.RemoveBranch => "Removing the new branch",
@@ -142,6 +150,8 @@ internal static class OperationText
             OperationCause.SignIn => "Sign in through Git, or fetch this repository by itself to be asked. Then try again.",
             OperationCause.Offline => "The remote cannot be reached. Check the connection and the address of the remote.",
             OperationCause.Refused => "The remote refused the push. Your commits are still on this computer. See the notice in the repository.",
+            OperationCause.Conflicts when now.Kind is OperationKind.ApplyStash or OperationKind.PopStash =>
+                "Open the repository and resolve the conflicts. The stash is still in the list.",
             OperationCause.Conflicts => "Open the repository and resolve the conflicts, or abort.",
             OperationCause.Unfinished => "A merge, rebase or pick is unfinished. Finish or abort it in the repository first.",
             OperationCause.Changed => "The repository was not as expected, so RepoLark stopped. Refresh it and review it first.",
@@ -161,6 +171,8 @@ internal static class OperationText
         OperationKind.Discard or OperationKind.RestoreDiscarded or OperationKind.SaveCopy =>
             "Check the file before trying again. RepoLark keeps a copy of discarded work when it can.",
         OperationKind.RemoveRecovery => "Check what RepoLark keeps under Recover commits before trying again.",
+        OperationKind.CreateStash or OperationKind.ApplyStash or OperationKind.PopStash or OperationKind.UndoStash =>
+            "Check both Changes and Stashes before trying again.",
         OperationKind.SwitchBranch or OperationKind.CreateBranch or OperationKind.RemoveBranch =>
             "Check the current branch and your changes before trying again.",
         OperationKind.DeleteBranches or OperationKind.RestoreBranches or OperationKind.RenameBranch or OperationKind.DeleteBranch

@@ -6,7 +6,7 @@ namespace RepoLark.Core;
 public enum OperationKind
 {
     Stage, Unstage, Commit, UndoCommit, SaveCopy, Discard, RestoreDiscarded,
-    RemoveRecovery,
+    RemoveRecovery, CreateStash, ApplyStash, PopStash, UndoStash,
     SwitchBranch, CreateBranch, RemoveBranch, DeleteBranches, RestoreBranches,
     RenameBranch, DeleteBranch, CreateTag, DeleteTag, RestoreTag, Merge, UndoMerge,
     Amend, UndoAmend, CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,

@@ -260,19 +260,11 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
 
             // Newest tags first, so releases are easy to find.
             tags.Sort((a, b) => NaturalCompare(b, a));
+            var stashes = await StashesAsync(root, token);
             return new RepositoryRefs(branches, current, remotes, tags,
-                await ReadStashesAsync(root, token), await ReadSubmodulesAsync(root, token)) { Commits = commits };
+                stashes.Select(stash => $"{stash.Name}: {stash.Message}").ToArray(), await ReadSubmodulesAsync(root, token))
+                { Commits = commits, StashEntries = stashes };
         }, token);
-
-    private async Task<string[]> ReadStashesAsync(string root, CancellationToken token)
-    {
-        var output = await RunAsync(root, token, "-c", "log.showSignature=false", "stash", "list", "-z",
-            "--format=%gd%x00%s");
-        var fields = Encoding.UTF8.GetString(output).Split('\0');
-        if (fields[^1] != "" || (fields.Length - 1) % 2 != 0) throw new InvalidDataException();
-        return Enumerable.Range(0, (fields.Length - 1) / 2)
-            .Select(i => $"{fields[i * 2]}: {fields[i * 2 + 1]}").ToArray();
-    }
 
     private async Task<string[]> ReadSubmodulesAsync(string root, CancellationToken token)
     {
