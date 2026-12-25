@@ -50,6 +50,9 @@ public partial class BranchesView : UserControl
     // The branch that others can be merged into now. Null leaves merging out of the menu.
     internal Func<string?> MergeTarget { get; set; } = () => null;
     internal event Action<BranchStart, Control>? MergeRequested;
+    // Whether a worktree can be made for this branch, or from another ref when it is null.
+    internal Func<string?, bool> OffersWorktree { get; set; } = _ => false;
+    internal event Action<BranchStart, Control>? WorktreeRequested;
     internal event Action<string, Control>? RenameRequested;
     internal event Action<string, Control>? DeleteRequested;
     internal event Action<BranchStart, Control>? TagRequested;
@@ -78,9 +81,14 @@ public partial class BranchesView : UserControl
         {
             if (MergeTarget() is { } target) Add($"Merge into {target.Replace("_", "__")}…", () => MergeRequested?.Invoke(source, at));
         }
+        void AddWorktree(string? local, BranchStart source)
+        {
+            if (OffersWorktree(local)) Add("Open in a new worktree…", () => WorktreeRequested?.Invoke(source, at));
+        }
         if (row is BranchRow branch)
         {
             if (!branch.IsCurrent) AddMerge(new(branch.Tip, "refs/heads/" + branch.Name));
+            AddWorktree(branch.Name, new(branch.Tip, "refs/heads/" + branch.Name));
             Add("Rename…", () => RenameRequested?.Invoke(branch.Name, at));
             Add("New tag…", () => TagRequested?.Invoke(new(branch.Tip, "refs/heads/" + branch.Name), at));
             Add("Delete…", () => DeleteRequested?.Invoke(branch.Name, at));
@@ -88,6 +96,7 @@ public partial class BranchesView : UserControl
         else if (row is RefNode { HasMore: true } node)
         {
             if (node is { Kind: RefKind.Branch, Start: { } remote }) AddMerge(remote);
+            if (node is { Kind: RefKind.Branch, Start: { } other }) AddWorktree(null, other);
             if (node.Start is { } start) Add("New tag…", () => TagRequested?.Invoke(start, at));
             if (node.Kind == RefKind.Tag) Add("Delete tag…", () => DeleteTagRequested?.Invoke(node.Name, at));
         }

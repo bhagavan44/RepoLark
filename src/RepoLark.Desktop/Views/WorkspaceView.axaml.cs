@@ -65,6 +65,7 @@ public partial class WorkspaceView : UserControl
         WirePushReview();
         WireRemoteForm();
         WireStashes();
+        WireWorktrees();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -241,6 +242,7 @@ public partial class WorkspaceView : UserControl
         PushReview.Ready = !busy && Sync() != null;
         RemoteForm.Ready = !busy && Writer != null;
         StashForm.Ready = !busy && Stasher != null;
+        WorktreeForm.Ready = WorktreeReview.Ready = !busy && Writer != null;
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -340,6 +342,7 @@ public partial class WorkspaceView : UserControl
             }
             var branches = await Reader.BranchesAsync(repository, operation.Token);
             var remotes = await ReadRemotesAsync(repository, operation.Token);
+            var worktrees = await ReadWorktreesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
             if (Repository == repository && status.Head != null && _history != null)
             {
@@ -372,6 +375,7 @@ public partial class WorkspaceView : UserControl
                 ForgetPushes();
                 CloseRemoteForm();
                 CloseStashForm();
+                CloseWorktreeCards();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -384,6 +388,7 @@ public partial class WorkspaceView : UserControl
             Pending.IsVisible = false;
             Body.IsVisible = true;
             TakeRemotes(remotes);
+            TakeWorktrees(worktrees);
             ShowFetched();
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);

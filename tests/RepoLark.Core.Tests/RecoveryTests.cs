@@ -10,6 +10,7 @@ public class RecoveryTests
     [InlineData(RecoveryKind.Amend, "amend")]
     [InlineData(RecoveryKind.Reset, "reset")]
     [InlineData(RecoveryKind.Rebase, "rebase")]
+    [InlineData(RecoveryKind.Worktree, "worktree")]
     public void ANameSaysWhenAndWhatFor(RecoveryKind kind, string word)
     {
         var now = new DateTimeOffset(2026, 12, 25, 12, 15, 0, 123, TimeSpan.FromHours(2));

@@ -72,6 +72,10 @@ under **Recover lost commits**.
 repository. RepoLark shows Git's message with the path. It never deletes the file, because another program could be using
 it. Close every Git program first, terminals and editors included, then delete the file yourself.
 
+**Half a worktree.** If RepoLark or the computer stops while a worktree is being added, **Worktrees** can list it as locked
+with the reason "initializing", and a new branch can be there already. Look at the folder first. If it has nothing of yours, run
+`git worktree unlock` with its path, then delete the folder and choose **Clear missing entries…**. RepoLark never does this by itself.
+
 **Temporary files.** At launch, RepoLark deletes its own folders in the system's temporary folder when they are more than
 a day old and no other RepoLark is at work. It does not look through your own folders, so these can stay after a
 crash:

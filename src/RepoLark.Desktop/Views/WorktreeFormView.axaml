@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.WorktreeFormView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock Text="Add a worktree" FontSize="16" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Choices" Spacing="8">
+          <WrapPanel ItemSpacing="20" LineSpacing="4">
+            <RadioButton x:Name="Existing" GroupName="WorktreeBranch" Content="A branch that is there" IsCheckedChanged="KindChanged" />
+            <RadioButton x:Name="Fresh" GroupName="WorktreeBranch" Content="A new branch" IsCheckedChanged="KindChanged" />
+          </WrapPanel>
+          <Grid ColumnDefinitions="104,*" ColumnSpacing="12">
+            <TextBlock x:Name="SourceLabel" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" x:Name="Source" HorizontalAlignment="Stretch" SelectionChanged="SourceChanged">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="local:WorktreeSource">
+                  <TextBlock Text="{Binding Text}" ToolTip.Tip="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <Grid x:Name="NamePart" ColumnDefinitions="104,*" ColumnSpacing="12">
+            <TextBlock Text="New branch" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" x:Name="NameBox" PlaceholderText="Branch name" KeyDown="BoxKeyDown"
+                     AutomationProperties.Name="Name of the new branch" />
+          </Grid>
+          <CheckBox x:Name="FollowBox" Margin="116,0,0,0" IsCheckedChanged="FollowChanged">
+            <!-- A TextBlock keeps an underscore in a branch name from becoming an access key. -->
+            <TextBlock x:Name="FollowText" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+          </CheckBox>
+          <Grid ColumnDefinitions="104,*,Auto" ColumnSpacing="12">
+            <TextBlock Text="Folder" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" x:Name="FolderBox" PlaceholderText="Full path of the new folder" KeyDown="BoxKeyDown"
+                     AutomationProperties.Name="Folder of the new worktree" />
+            <Button Grid.Column="2" x:Name="Choose" Content="Choose…" Click="ChooseClicked"
+                    AutomationProperties.Name="Choose where the folder goes" />
+          </Grid>
+          <TextBlock x:Name="InputProblem" Margin="116,0,0,0" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                     Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+          <ItemsControl x:Name="Facts">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:RefFact">
+                <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+                  <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+                  <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontFeatures="+tnum" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Accept" Classes="primary" Content="Add worktree" Click="AcceptClicked" />
+        <Button x:Name="Cancel" Content="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
