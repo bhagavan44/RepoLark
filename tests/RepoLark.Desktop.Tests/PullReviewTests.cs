@@ -347,6 +347,8 @@ public sealed class PullReviewTests : IDisposable
         Git(Other, "remote", "add", "origin", remote);
         Publish("a.txt", "first\n");
         Git(_root.FullName, "clone", "--quiet", remote, Local);
+        Git(Local, "config", "user.name", "Fixture");
+        Git(Local, "config", "user.email", "test@example.invalid");
         Publish("a.txt", "second\n");
         Git(Local, "fetch", "--quiet");
         var window = new MainWindow(new GitReader(GitReader.Discover()!), new Store())
