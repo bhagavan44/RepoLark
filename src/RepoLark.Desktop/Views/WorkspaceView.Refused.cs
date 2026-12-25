@@ -55,7 +55,9 @@ public partial class WorkspaceView
         try
         {
             Report("Checking what is on the remote…");
-            remote = (await sync.FetchAsync(repository, Prune(), interactive: false, progress, token)).Remote;
+            if (_sending?.Remote is { IsDefault: false } sent)
+                await sync.FetchRemoteAsync(repository, remote = sent.Name, Prune(), interactive: false, progress, token);
+            else remote = (await sync.FetchAsync(repository, Prune(), interactive: false, progress, token)).Remote;
             NoteFetched(remote);
             Run?.Succeed();
         }
@@ -69,6 +71,8 @@ public partial class WorkspaceView
             // The refusal is shown either way.
         }
         ForgetRefusal();
+        // One that did not go to the branch this one follows is shown in the review.
+        if (_sending is { Follows: true, FollowsTarget: false }) return;
         _refusal = new(_status!.Branch, remote, Behind: false);
         Refused.ShowMessage(message);
     }
@@ -83,7 +87,8 @@ public partial class WorkspaceView
         if (_refusal is { } last && (status.Branch != last.Branch || status.Ahead == 0 || last.Behind && status.Behind == 0))
             ForgetRefusal();
         // The conflict screen takes over while something is stopped part way, and a review while it is open.
-        Refused.IsVisible = _refusal != null && _review == null && LocalView.Conflicts.State is not { Operation: not GitOperation.None };
+        Refused.IsVisible = _refusal != null && _review == null && _push == null && _lost == null
+            && LocalView.Conflicts.State is not { Operation: not GitOperation.None };
         if (_refusal == null) return;
 
         var behind = status.Behind ?? 0;

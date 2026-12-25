@@ -65,6 +65,12 @@ public sealed record GitRemote(string Name, IReadOnlyList<RemoteAddress> FetchUr
         : FetchUrls.Count == 0 ? "It has no address to fetch from."
         : FetchUrls[0].Blocked;
 
+    // Why nothing can be pushed to it, or null when it can. One address of several is enough to stop it.
+    public string? PushBlocked => Name.StartsWith('-') ? "Its name starts with a hyphen."
+        : UsesHelper ? "It is set up to use a helper program."
+        : PushUrls.Count == 0 ? "It has no address to push to."
+        : PushUrls.Select(url => url.Blocked).FirstOrDefault(reason => reason != null);
+
     // The remote to talk to when none is named: the one the branch follows, else origin, else the only one.
     public static string? DefaultOf(IReadOnlyList<string> names, string? followed) =>
         followed != null && names.Contains(followed) ? followed

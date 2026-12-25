@@ -179,7 +179,7 @@ public class CommitTests
             await Click(workspace, view.CommitPushButton);
             await WindowTests.WaitFor(() => workspace.Bar.IsVisible);
             Assert.Equal("commit Grow the tree", reader.Writes[^1]);
-            Assert.Equal("Committed 1 file to feat/small-windows. Publish feat/small-windows to the remote?", workspace.BarText.Text);
+            Assert.Equal("Committed 1 file to feat/small-windows. Publish feat/small-windows to origin/feat/small-windows?", workspace.BarText.Text);
             Assert.Equal(0, sync.Published);
             await Click(workspace, workspace.BarAction);
             await WindowTests.WaitFor(() => workspace.BarDismiss.IsVisible);

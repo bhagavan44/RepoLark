@@ -97,13 +97,20 @@ public partial class WorkspaceView
                 && _step?.Kind is SyncKind.Push or SyncKind.Publish)
             {
                 var notPushed = $"Committed {files}{where}, but did not push.";
-                var reviewed = _status!;
-                Ask($"Committed {files}{where}. {await PushQuestionAsync(repository, reviewed)}", "Push", async () =>
+                if (await PlanAfterCommitAsync(repository) is { } plan)
+                    Ask($"Committed {files}{where}. {PushQuestion(plan)}", "Push", async () =>
+                    {
+                        if (await PushAsync(plan, follow: !plan.Follows)) Tell($"Committed {files} and pushed{where}.");
+                        else if (_unsettled.ContainsKey(plan.Branch))
+                            Tell($"Committed {files}{where}. Whether the push arrived is not known yet.");
+                        else Say(notPushed);
+                    }, "Not now", () => Say(notPushed));
+                else
                 {
-                    if (_step?.Kind is SyncKind.Push or SyncKind.Publish && await SyncAsync(reviewed: reviewed))
-                        Tell($"Committed {files} and pushed{where}.");
-                    else Say(notPushed);
-                }, "Not now", () => Say(notPushed));
+                    // There is more to it than one line can say, such as which remote to publish to.
+                    Say(notPushed);
+                    await StartPushAsync();
+                }
             }
             else Say(push ? $"Committed {files}{where}, but did not push." : $"Committed {files}{where}.");
         }
@@ -119,31 +126,27 @@ public partial class WorkspaceView
         if (!committed) Reopen(open);
     }
 
-    // Names where the push goes and the commits it sends, which can include earlier ones.
-    private async Task<string> PushQuestionAsync(Repository repository, RepositoryStatus status)
+    // Null when it takes the review to describe the push, or to say why there is none.
+    private async Task<PushPlan?> PlanAfterCommitAsync(Repository repository)
     {
-        if (_step?.Kind == SyncKind.Publish) return $"Publish {status.Branch} to the remote?";
-        const int most = 5;
-        var ahead = status.Ahead ?? 1;
-        var question = $"Push {Count(ahead)} to {status.Upstream}?";
         try
         {
-            if (Sync() is not { } sync || Reader == null) return question;
-            var state = await sync.ReadPullStateAsync(repository, _lifetime.Token);
-            if (state.Head != status.Head || state.UpstreamHead is not { } upstream) return question;
-            var commits = await Reader.IncomingAsync(repository, upstream, state.Head!, _lifetime.Token);
-            foreach (var commit in commits.Take(most)) question += $"\n{commit.ShortId} {commit.Subject}";
-            return ahead > most && commits.Count > most ? $"{question}\nand {ahead - most:N0} more" : question;
+            return await PlanPushAsync(repository, null, null) is var plan && IsPlain(plan) ? plan : null;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException || IsFailure(ex))
         {
-            return question;
+            return null;
         }
-        catch (Exception ex) when (IsFailure(ex))
-        {
-            // The count and the destination are still right.
-            return question;
-        }
+    }
+
+    // Names where the push goes and the commits it sends, which can include earlier ones.
+    private static string PushQuestion(PushPlan plan)
+    {
+        const int most = 5;
+        var (ahead, commits) = (plan.Comparison.Ahead, plan.Comparison.OnlyOurs);
+        var question = plan.Known == null ? $"Publish {plan.Branch} to {plan.Destination}?" : $"Push {Count(ahead)} to {plan.Destination}?";
+        foreach (var commit in commits.Take(most)) question += $"\n{commit.ShortId} {commit.Subject}";
+        return ahead > most && commits.Count > most ? $"{question}\nand {ahead - most:N0} more" : question;
     }
 
     private async Task UndoCommitAsync(CommitUndo undo, Draft draft)

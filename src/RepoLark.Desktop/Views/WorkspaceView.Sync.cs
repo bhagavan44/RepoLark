@@ -58,35 +58,15 @@ public partial class WorkspaceView
     private async void SyncNow(object? sender, RoutedEventArgs e) => await SyncAsync();
 
     // Does what the sync button says. Returns whether it worked. The menu of ways to pull opens at the anchor.
-    // A push the user was asked about sends only the branch and commit they were shown.
-    private async Task<bool> SyncAsync(Control? anchor = null, RepositoryStatus? reviewed = null)
+    private async Task<bool> SyncAsync(Control? anchor = null)
     {
-        async Task StillReviewedAsync(Repository repository, CancellationToken token)
-        {
-            if (reviewed == null) return;
-            var now = await Reader!.ReadAsync(repository, token);
-            if (now.Branch != reviewed.Branch || now.Head != reviewed.Head || now.Upstream != reviewed.Upstream)
-                throw new RefusedException("The branch changed since the commit. Nothing was pushed.");
-        }
-
         switch (_step?.Kind)
         {
             case SyncKind.Pull:
                 return await ReviewPullAsync();
-            case SyncKind.Push:
-                return await NetworkAsync(OperationKind.Push, "Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
-                {
-                    await StillReviewedAsync(repository, token);
-                    await sync.PushAsync(repository, interactive: true, progress, token);
-                    return "Pushed";
-                });
-            case SyncKind.Publish:
-                return await NetworkAsync(OperationKind.Publish, "Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
-                {
-                    await StillReviewedAsync(repository, token);
-                    await sync.PublishAsync(repository, interactive: true, progress, token);
-                    return "Published the branch";
-                });
+            case SyncKind.Push or SyncKind.Publish:
+                await StartPushAsync();
+                return false;
             case SyncKind.Integrate:
                 if (WhenDiverged() is var choice && choice != PullChoice.Ask) return await IntegrateAsync(choice == PullChoice.Rebase);
                 // The notice of a refused push lists the commits itself.
@@ -141,7 +121,7 @@ public partial class WorkspaceView
             }
         });
         // The push is a step of its own, so that its failure says it was the push.
-        return pulled && !stopped && _step?.Kind == SyncKind.Push ? await SyncAsync() : pulled;
+        return pulled && !stopped && _step?.Kind == SyncKind.Push ? await PushCombinedAsync() : pulled;
     }
 
     private async Task FetchAsync(IRemoteSync sync, Repository repository, IProgress<string> progress, CancellationToken token)
