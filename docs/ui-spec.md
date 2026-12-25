@@ -309,4 +309,4 @@ Test early on each OS: drag, double-click to maximize, Windows snap layouts, res
 
 ## 9. Out of scope for v2
 
-Dropping or splitting commits in an interactive rebase, blame, pipeline and review-request status, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.
+Dropping or splitting commits in an interactive rebase, pipeline and review-request status, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.

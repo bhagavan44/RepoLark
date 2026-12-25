@@ -223,7 +223,7 @@ Rebasing onto another branch yourself is not available yet.
    across pages. Chips mark HEAD, local branches, remote-tracking branches and tags at
    their target commits. A chip such as **+2** counts the names that do not fit. Hover
    over it to read them, or over an age for the exact time. Labels use
-   local refs from the first page. Select **Refresh** to pick up changes.
+   local refs from the first page.
    Search loaded commits by subject, author, ID or ref label. Matching ignores
    case. Choose **Merges** for commits with multiple parents or **Non-merges**
    for commits with one or no parents. **Load more** applies both filters to
