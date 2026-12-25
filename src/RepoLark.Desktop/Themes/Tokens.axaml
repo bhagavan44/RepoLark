@@ -84,6 +84,7 @@
   <x:Int32 x:Key="CodeTabWidth">4</x:Int32>
   <x:Boolean x:Key="CodeWrap">True</x:Boolean>
   <x:Boolean x:Key="CodeShowSpaces">False</x:Boolean>
+  <x:Boolean x:Key="CodeSplit">False</x:Boolean>
 
   <FontFamily x:Key="UiFont">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
   <FontFamily x:Key="CodeFont">avares://RepoLark.Desktop/Assets/Fonts#JetBrains Mono</FontFamily>
