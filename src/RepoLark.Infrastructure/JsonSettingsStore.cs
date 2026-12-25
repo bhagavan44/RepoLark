@@ -207,9 +207,10 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
     // An entry that is not complete is left out. A host has one account.
     private static HostAccountList Accounts(JsonObject values) => new(
         (values[nameof(AppSettings.Accounts)] as JsonArray ?? []).OfType<JsonObject>()
-            .Select(entry => entry["Host"] is JsonValue host && host.TryGetValue(out string? address) && RemoteHost.FromAddress(address) == address
-                && entry["Login"] is JsonValue name && name.TryGetValue(out string? login) && login.Length > 0
+            .Select(entry => entry["Host"] is JsonValue host && host.TryGetValue(out string? address)
+                && (RemoteHost.FromAddress(address) == address || HostedRepository.IsAzureAccount(address)) && entry["Login"] is JsonValue name && name.TryGetValue(out string? login) && login.Length > 0
                 && entry["Type"] is JsonValue kind && kind.TryGetValue(out string? type) && Enum.GetNames<HostType>().Contains(type)
+                    && HostedRepository.IsAzureAccount(address) == (type == nameof(HostType.AzureDevOps))
                     ? new HostAccount(Enum.Parse<HostType>(type), address, login) : null)
             .OfType<HostAccount>()
             .DistinctBy(account => account.Host));

@@ -13,7 +13,7 @@ public sealed partial class GitReader : IPullRequestTemplateReader
         {
             var root = ValidateRoot(trustedRoot);
             if (!IsId(commit)) throw new InvalidDataException();
-            foreach (var folder in new[] { ".github/", "", "docs/" })
+            foreach (var folder in new[] { ".github/", ".azuredevops/", "", "docs/" })
             {
                 string[] command = ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit];
                 var listed = Encoding.UTF8.GetString(await RunAsync(root, token, folder.Length == 0 ? command : [.. command, "--", folder]));
