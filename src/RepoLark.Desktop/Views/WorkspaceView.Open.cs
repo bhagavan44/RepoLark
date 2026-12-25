@@ -84,7 +84,7 @@ public partial class WorkspaceView
         ((Grid)diff.Content!).Children.Add(beside);
 
         void Update() => beside.IsVisible = diff.Notice.IsVisible && diff.Shown == null
-            || diff.DiffLines.ItemsSource?.OfType<DiffRow>()
+            || diff.DiffLines.IsVisible && diff.DiffLines.ItemsSource?.OfType<DiffRow>()
                 .Any(row => !row.IsCode && row.Line.Text.StartsWith("Binary files ", StringComparison.Ordinal)) == true;
 
         diff.Notice.PropertyChanged += (_, e) =>
@@ -93,7 +93,7 @@ public partial class WorkspaceView
         };
         diff.DiffLines.PropertyChanged += (_, e) =>
         {
-            if (e.Property == ItemsControl.ItemsSourceProperty) Update();
+            if (e.Property == ItemsControl.ItemsSourceProperty || e.Property == IsVisibleProperty) Update();
         };
     }
 
