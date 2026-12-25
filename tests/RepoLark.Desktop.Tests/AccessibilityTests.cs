@@ -1,0 +1,477 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using RepoLark.Core;
+using RepoLark.Infrastructure;
+using static RepoLark.Desktop.Tests.AccessibilitySample;
+
+namespace RepoLark.Desktop.Tests;
+
+// Opens every view, menu, review and form in a repository made for the test, and audits what is on screen.
+public class AccessibilityTests
+{
+    private static async Task Closed(AccessibilityAudit audit, MainWindow window, string where, Func<bool> closed)
+    {
+        audit.Press(PhysicalKey.Escape);
+        for (var i = 0; i < 200 && !closed(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        if (!closed()) audit.Report($"[keyboard] {where}: Escape does not close it");
+        audit.Require(closed(), $"{where} stayed open");
+        await IdleAsync(window);
+    }
+
+    // Opens a card twice: once to look at it and go back to what opened it, and once more with that gone.
+    private static async Task CardAsync(AccessibilityAudit audit, MainWindow window, string where, Control card, Func<Control?> opener, Func<Task> open,
+        int? elsewhere = null)
+    {
+        var workspace = window.ActiveView!.Workspace;
+        var view = workspace.Nav.SelectedIndex;
+        await open();
+        if (!card.IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused}");
+        audit.Look(where);
+        if (card.IsKeyboardFocusWithin) audit.Walk(where);
+        await Closed(audit, window, where, () => !card.IsVisible);
+        if (opener() is { } from && audit.Focused != from) audit.Report($"[focus] {where}: closing it leaves the focus on {audit.Focused?.ToString() ?? "nothing"}, not on {from.Name ?? from.ToString()}");
+        if (!audit.HasPlace) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
+        if (elsewhere is not { } other) return;
+        await open();
+        workspace.Nav.SelectedIndex = other;
+        await IdleAsync(window);
+        if (!card.IsVisible) return;
+        card.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Cancel").Focus(NavigationMethod.Tab);
+        await Closed(audit, window, where, () => !card.IsVisible);
+        if (!audit.HasPlace) audit.Report($"[focus] {where}: with its opener gone, closing it leaves the focus nowhere");
+        workspace.Nav.SelectedIndex = view;
+        await IdleAsync(window);
+    }
+
+    private static async Task ViewAsync(MainWindow window, int view)
+    {
+        window.ActiveView!.Workspace.Nav.SelectedIndex = view;
+        await IdleAsync(window);
+        await IdleAsync(window);
+    }
+
+    private static void StartAt(Control control) => Assert.True(control.Focus(NavigationMethod.Tab), $"{control.Name} does not take the focus");
+
+    private static async Task CommitAsync(MainWindow window, int index)
+    {
+        await ViewAsync(window, 1);
+        var history = window.ActiveView!.Workspace.HistoryView;
+        await Until(() => history.History.ItemCount > index);
+        history.History.SelectedIndex = index;
+        var id = ((HistoryRow)history.History.Items[index]!).Commit.Id;
+        await Until(() => history.Details.IsVisible && history.Details.DataContext is Commit commit && commit.Id == id);
+        await IdleAsync(window);
+    }
+
+    [AvaloniaFact]
+    public async Task HomeAndItsPanels()
+    {
+        using var sample = new AccessibilitySample();
+        var window = await ShowAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            audit.Look("first launch");
+            StartAt(window.Home.FirstOpen);
+            audit.Walk("first launch");
+        }
+        finally { window.Close(); }
+
+        var missing = Path.Combine(sample.Folder, "missing");
+        var store = new Store
+        {
+            State = new()
+            {
+                Repositories =
+                [
+                    new(sample.Local, true, DateTimeOffset.UtcNow, Target: RepositoryInspector.Locate(sample.Local), Group: "Work"),
+                    new(missing, false, DateTimeOffset.UtcNow, Target: new(missing, missing + "/.git", missing + "/.git"))
+                ]
+            }
+        };
+        window = await ShowAsync(store);
+        audit = new(window);
+        try
+        {
+            var home = window.Home;
+            var items = window.Shell.AllRepositories.Items;
+            await Until(() => items.Count == 2 && items.All(i => i.Status != null || i.Problem != null));
+            await IdleAsync(window);
+            StartAt(home.Search);
+            audit.Look("repositories");
+            audit.Walk("repositories");
+            foreach (var item in items) item.IsSelected = true;
+            await IdleAsync(window);
+            audit.Look("selected repositories");
+            audit.Walk("selected repositories");
+
+            await Press(window, home.GroupSelected, () => home.GroupPanel.IsVisible);
+            await PanelAsync(audit, window, "group", home.GroupPanel, () => home.GroupPanel.IsVisible);
+            await Press(window, home.Clone, () => home.ClonePanel.IsVisible);
+            await PanelAsync(audit, window, "clone", home.ClonePanel, () => home.ClonePanel.IsVisible);
+            await Press(window, home.New, () => home.NewPanel.IsVisible);
+            await PanelAsync(audit, window, "new repository", home.NewPanel, () => home.NewPanel.IsVisible);
+
+            await window.AddingFolder.OpenAsync(sample.Folder);
+            await PanelAsync(audit, window, "trust a folder", window.FolderPanel, () => window.FolderPanel.IsVisible);
+            _ = window.ReviewAsync([sample.Folder]);
+            await IdleAsync(window);
+            await PanelAsync(audit, window, "scan", window.ScanPanel, () => window.ScanPanel.IsVisible);
+            await window.LocateAsync(items.Single(i => i.IsMissing), sample.Remote + "/../other/../orchard");
+            await PanelAsync(audit, window, "locate", window.LocatePanel, () => window.LocatePanel.IsVisible);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    private static async Task PanelAsync(AccessibilityAudit audit, MainWindow window, string where, Control panel, Func<bool> open)
+    {
+        await IdleAsync(window);
+        if (!panel.IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused}");
+        audit.Look(where);
+        if (panel.IsKeyboardFocusWithin) audit.Walk(where);
+        await Closed(audit, window, where, () => !open());
+        if (!audit.HasPlace) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
+    }
+
+    [AvaloniaFact]
+    public async Task TrustSettingsWorkflowsAndMenus()
+    {
+        using var sample = new AccessibilitySample();
+        sample.Write(".git/hooks/pre-commit", "#!/bin/sh\n");
+        var window = await ShowAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            window.OpenFolder(sample.Local);
+            var trust = window.ActiveView!.Trust;
+            await Until(() => trust.TrustButton.IsEnabled);
+            await IdleAsync(window);
+            if (trust.HooksButton.IsVisible) await Press(window, trust.HooksButton, () => trust.HookPanel.IsVisible);
+            StartAt(trust.CancelButton);
+            audit.Look("trust");
+            audit.Walk("trust");
+            await window.ActiveView.TrustAsync();
+            await IdleAsync(window);
+
+            window.TitleBar.Menu.Flyout?.ShowAt(window.TitleBar.Menu);
+            await IdleAsync(window);
+            audit.Look("application menu");
+            window.TitleBar.Menu.Flyout?.Hide();
+
+            StartAt(window.ActiveView.Workspace.Refresh);
+            audit.Press(PhysicalKey.K, RawInputModifiers.Control);
+            window.TitleBar.JumpView.Input.Text = "o";
+            await IdleAsync(window);
+            audit.Look("quick jump");
+            await Closed(audit, window, "quick jump", () => !window.TitleBar.JumpFlyout.IsOpen);
+            if (!audit.HasPlace) audit.Report("[focus] quick jump: closing it leaves the focus nowhere");
+
+            await Press(window, window.ActiveView.Workspace.Fetch, () => true);
+            StartAt(window.StatusBar.Activity);
+            window.StatusBar.ActivityFlyout.ShowAt(window.StatusBar.Activity);
+            await IdleAsync(window);
+            audit.Look("activity");
+            await Closed(audit, window, "activity", () => !window.StatusBar.ActivityFlyout.IsOpen);
+            if (!audit.HasPlace) audit.Report("[focus] activity: closing it leaves the focus nowhere");
+
+            window.Shell.OpenSettings();
+            await IdleAsync(window);
+            var settings = (SettingsViewModel)window.Settings.DataContext!;
+            foreach (var section in settings.Sections)
+            {
+                settings.Section = section;
+                await IdleAsync(window);
+                StartAt(window.Settings.Search);
+                audit.Look($"settings {section.Name}");
+                audit.Walk($"settings {section.Name}");
+            }
+
+            window.Shell.OpenWorkflows();
+            await IdleAsync(window);
+            audit.Look("no workflow");
+            var setup = (WorkflowSetupViewModel)window.Workflows.DataContext!;
+            window.Workflows.TemplateList.GetVisualDescendants().OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await IdleAsync(window);
+            audit.Look("workflow");
+            StartAt(window.Workflows.Done);
+            audit.Walk("workflow");
+            window.Shell.CloseWorkflows();
+            window.Shell.ShowHome();
+            window.Shell.ShowsReleaseFlow = true;
+            await IdleAsync(window);
+            audit.Look("release flow");
+            StartAt(window.ReleaseFlow.SetUp);
+            audit.Walk("release flow");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task ViewsOfARepository()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var changes = workspace.LocalView;
+            StartAt(workspace.Refresh);
+            audit.Look("changes");
+            audit.Walk("changes");
+            changes.FileList.SelectedIndex = 1;
+            await Until(() => changes.WorkingDiff.HasContent);
+            await IdleAsync(window);
+            StartAt(workspace.Refresh);
+            audit.Look("diff");
+            audit.Walk("diff");
+            changes.TreeToggle.IsChecked = true;
+            await IdleAsync(window);
+            audit.Look("changes as a tree");
+            changes.TreeToggle.IsChecked = false;
+
+            await ViewAsync(window, 1);
+            StartAt(workspace.Refresh);
+            audit.Look("history");
+            audit.Walk("history");
+            await CommitAsync(window, 1);
+            StartAt(workspace.Refresh);
+            audit.Look("commit");
+            audit.Walk("commit");
+            var details = workspace.HistoryView.Details;
+            details.CommitFiles.SelectedIndex = 0;
+            await Until(() => details.CommitDiff.IsVisible);
+            await IdleAsync(window);
+            audit.Look("commit diff");
+            StartAt(workspace.HistoryView.Back);
+            audit.Walk("commit diff");
+            await Press(window, workspace.HistoryView.Back, () => workspace.HistoryView.Browser.IsVisible);
+            if (!audit.HasPlace) audit.Report("[focus] commit diff: Back leaves the focus nowhere");
+            await CommitAsync(window, 1);
+            await Press(window, workspace.HistoryView.CompareFrom, () => workspace.HistoryView.ComparePrompt.IsVisible);
+            audit.Look("compare from");
+
+            await ViewAsync(window, 2);
+            StartAt(workspace.Refresh);
+            audit.Look("branches");
+            audit.Walk("branches");
+            await Press(window, workspace.Branches.RecoverButton, () => workspace.HistoryView.Recover.IsEffectivelyVisible);
+            var recover = workspace.HistoryView.Recover;
+            await Until(() => recover.Entries.ItemCount > 0);
+            recover.Entries.SelectedIndex = 0;
+            await IdleAsync(window);
+            if (!audit.HasPlace) audit.Report("[focus] recover: opening it leaves the focus nowhere");
+            audit.Look("recover");
+            StartAt(recover.Leave);
+            audit.Walk("recover");
+            await Press(window, recover.Leave, () => !recover.IsEffectivelyVisible);
+            if (!audit.HasPlace) audit.Report("[focus] recover: closing it leaves the focus nowhere");
+
+            await ViewAsync(window, 3);
+            workspace.Stashes.StashList.SelectedIndex = 0;
+            await Until(() => workspace.Stashes.Details.IsVisible);
+            await IdleAsync(window);
+            StartAt(workspace.Refresh);
+            audit.Look("stashes");
+            audit.Walk("stashes");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task FormsForBranchesAndTags()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            await ViewAsync(window, 2);
+            var branches = workspace.Branches;
+            Control More(string row) => branches.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == $"More actions for {row}");
+            async Task Row(string where, string row, string item, Control card) => await CardAsync(audit, window, where, card, () => More(row),
+                () => Choose(window, branches, row, item, () => card.IsVisible), elsewhere: 0);
+            await Row("rename branch", "feature/login", "Rename", workspace.RefForm);
+            await Row("new tag", "feature/login", "New tag", workspace.RefForm);
+            await Row("delete branch", "done", "Delete", workspace.RefReview);
+            await Row("delete tag", "v1.0", "Delete tag", workspace.RefReview);
+            await Row("merge", "feature/login", "Merge", workspace.MergeReview);
+            await CommitAsync(window, 1);
+            var from = workspace.HistoryView.Details.BranchButton;
+            await CardAsync(audit, window, "new branch", workspace.NewBranch, () => from, () => Press(window, from, () => workspace.NewBranch.IsVisible));
+
+            // The row a card was opened from goes with what the card did.
+            await ViewAsync(window, 2);
+            await Choose(window, branches, "done", "Delete", () => workspace.RefReview.IsVisible);
+            await Press(window, workspace.RefReview.Delete, () => !workspace.RefReview.IsVisible);
+            await Until(() => workspace.Bar.IsVisible);
+            if (!audit.HasPlace) audit.Report("[focus] deleted branch: the focus is nowhere");
+            audit.Look("undo message");
+            await Choose(window, branches, "feature/login", "Rename", () => workspace.RefForm.IsVisible);
+            workspace.RefForm.NameBox.Text = "feature/signin";
+            workspace.RefForm.NameBox.Focus(NavigationMethod.Tab);
+            audit.Press(PhysicalKey.Enter);
+            await Until(() => !workspace.RefForm.IsVisible && !workspace.IsBusy);
+            await IdleAsync(window);
+            if (!audit.HasPlace) audit.Report("[focus] renamed branch: the focus is nowhere");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task ReviewsThatRewriteCommits()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var details = workspace.HistoryView.Details;
+            await CommitAsync(window, 2);
+            await CardAsync(audit, window, "reset", workspace.ResetReview, () => details.ResetButton,
+                () => Press(window, details.ResetButton, () => workspace.ResetReview.IsVisible));
+            await Press(window, details.ResetButton, () => workspace.ResetReview.IsVisible);
+            workspace.ResetReview.Hard.IsChecked = true;
+            await IdleAsync(window);
+            audit.Look("hard reset");
+            await Press(window, workspace.ResetReview.Cancel, () => !workspace.ResetReview.IsVisible);
+            await CommitAsync(window, 1);
+            await CardAsync(audit, window, "edit commits", workspace.EditCommits, () => details.EditButton,
+                () => Press(window, details.EditButton, () => workspace.EditCommits.IsVisible));
+
+            await ViewAsync(window, 0);
+            var changes = workspace.LocalView;
+            changes.Amend.IsChecked = true;
+            await Until(() => changes.CommitButton.IsEffectivelyEnabled);
+            await IdleAsync(window);
+            audit.Look("amending");
+            await CardAsync(audit, window, "amend", workspace.AmendReview, () => changes.CommitButton,
+                () => Press(window, changes.CommitButton, () => workspace.AmendReview.IsVisible), elsewhere: 1);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task FormsForRemotesAndPushing()
+    {
+        using var sample = new AccessibilitySample();
+        sample.Git(sample.Local, "remote", "add", "backup", sample.Remote);
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var form = workspace.RemoteForm;
+            await ViewAsync(window, 2);
+            var remotes = workspace.Branches.RemoteList;
+            await CardAsync(audit, window, "add remote", form, () => remotes.Add, () => Press(window, remotes.Add, () => form.IsVisible), elsewhere: 0);
+            foreach (var item in new[] { "Rename", "Change address", "Remove" })
+                await CardAsync(audit, window, $"{item} remote", form,
+                    () => remotes.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "More actions for backup"),
+                    () => Choose(window, remotes, "backup", item, () => form.IsVisible), elsewhere: 0);
+
+            workspace.Branches.RemoteList.FocusFetch("backup");
+            var push = workspace.PushReview;
+            await CardAsync(audit, window, "push", push, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => push.IsVisible));
+            sample.Git(sample.Local, "branch", "--unset-upstream");
+            workspace.Reload();
+            await IdleAsync(window);
+            await CardAsync(audit, window, "publish", push, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => push.IsVisible));
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task PullingAndARefusedPush()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        sample.Arrive(("README.md", "Orchard\nbegins\n"));
+        sample.Git(sample.Local, "fetch", "--quiet");
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var pull = workspace.PullReview;
+            await CardAsync(audit, window, "pull", pull, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => pull.IsVisible));
+            sample.Write("src/Tree.cs", "tree\nmine\n");
+            sample.Git(sample.Local, "commit", "--quiet", "-am", "Grow the tree");
+            workspace.Reload();
+            await IdleAsync(window);
+            await CardAsync(audit, window, "diverged", pull, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => pull.IsVisible));
+
+            // Someone else was first, which only the remote knows.
+            sample.Git(sample.Local, "update-ref", "refs/remotes/origin/main", "HEAD~1");
+            workspace.Reload();
+            await IdleAsync(window);
+            await Press(window, workspace.SyncButton, () => workspace.PushReview.IsVisible);
+            await Press(window, workspace.PushReview.Push, () => workspace.Refused.IsVisible);
+            if (!audit.HasPlace) audit.Report("[focus] refused push: the focus is nowhere");
+            audit.Look("refused push");
+            StartAt(workspace.Refused.Pull);
+            audit.Walk("refused push");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task FormsForStashes()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var (stashes, form) = (workspace.Stashes, workspace.StashForm);
+            await ViewAsync(window, 3);
+            await CardAsync(audit, window, "stash changes", form, () => stashes.Create, () => Press(window, stashes.Create, () => form.IsVisible), elsewhere: 0);
+            stashes.StashList.SelectedIndex = 0;
+            await Until(() => stashes.Details.IsVisible);
+            await IdleAsync(window);
+            await CardAsync(audit, window, "apply stash", form, () => stashes.Apply, () => Press(window, stashes.Apply, () => form.IsVisible), elsewhere: 0);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task ConflictsAndTheirResolution()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        sample.GitExpecting(1, sample.Local, "merge", "feature/login");
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var conflicts = workspace.LocalView.Conflicts;
+            await Until(() => conflicts.IsEffectivelyVisible);
+            StartAt(workspace.Refresh);
+            audit.Look("conflicts");
+            audit.Walk("conflicts");
+            var here = conflicts.Files.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Resolve here…"));
+            var resolver = workspace.LocalView.Resolver;
+            await Press(window, here, () => resolver.Draft != null);
+            await IdleAsync(window);
+            if (!resolver.IsKeyboardFocusWithin) audit.Report($"[focus] resolve: opening it leaves the focus on {audit.Focused}");
+            audit.Look("resolve");
+            StartAt(resolver.Cancel);
+            audit.Walk("resolve");
+            await Press(window, resolver.Edit, () => resolver.Editor.IsVisible);
+            if (!resolver.Editor.IsFocused) audit.Report("[focus] resolve: Edit does not put the focus in the text");
+            audit.Look("resolve by hand");
+            await Press(window, resolver.DropText, () => !resolver.EditArea.IsVisible);
+            await Press(window, resolver.Cancel, () => !resolver.IsVisible);
+            if (!audit.HasPlace) audit.Report("[focus] resolve: closing it leaves the focus nowhere");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+}

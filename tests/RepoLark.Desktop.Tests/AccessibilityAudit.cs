@@ -1,0 +1,317 @@
+using System.Text.RegularExpressions;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using RepoLark.Core;
+
+namespace RepoLark.Desktop.Tests;
+
+// Looks at what a window shows and lists what someone without a mouse, with a screen reader, or with a larger or
+// less colorful picture could not use. It reads the controls on screen, so a new view is covered once it is opened.
+internal sealed partial class AccessibilityAudit(MainWindow window)
+{
+    private readonly SortedSet<string> _problems = new(StringComparer.Ordinal);
+
+    public IReadOnlyCollection<string> Problems => _problems;
+
+    [GeneratedRegex(@"^(RepoLark|Avalonia|System)\.|^\w+ \{ ")]
+    private static partial Regex TypeName();
+
+    // Everything in both themes, at each display scaling in the smallest window, and with a larger interface and code text.
+    public void Look(string where)
+    {
+        var state = window.Shell.State;
+        var (settings, size) = (state.Settings, new Size(window.Width, window.Height));
+        CheckNames(where);
+        foreach (var theme in new[] { ThemePreference.Light, ThemePreference.Dark })
+        {
+            state.Settings = settings with { Theme = theme };
+            Settle();
+            CheckContrast($"{where}, {theme}");
+        }
+        WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}");
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        foreach (var scaling in new[] { 1, 1.25, 2 })
+        {
+            window.SetRenderScaling(scaling);
+            Settle();
+            CheckLayout($"{where}, {scaling:0%}");
+        }
+        window.SetRenderScaling(1);
+        state.Settings = settings with { InterfaceSize = 125, CodeTextSize = 16 };
+        Settle();
+        CheckLayout($"{where}, larger text");
+        WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}-large");
+        state.Settings = settings;
+        (window.Width, window.Height) = (size.Width, size.Height);
+        Settle();
+    }
+
+    private void Settle()
+    {
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs(Avalonia.Threading.DispatcherPriority.Render);
+        window.UpdateLayout();
+    }
+
+    private IEnumerable<Control> Shown => window.GetVisualDescendants().OfType<Control>().Where(IsShown);
+
+    // Not what lies outside the scrolled part, or behind a panel that covers the view.
+    private static bool IsShown(Control control) => control.IsEffectivelyVisible && control.Bounds is { Width: > 0, Height: > 0 };
+
+    private IEnumerable<Control> Stops => Shown.Where(c => c.Focusable && c is not Border && c.TemplatedParent is not (ScrollBar or ScrollViewer or SplitButton));
+
+    private static string Describe(Control control)
+    {
+        var path = new List<string>();
+        for (Visual? at = control; at != null && path.Count < 4; at = at.GetVisualParent())
+            if (at == control || at is Control { Name: { Length: > 0 } name } && !name.StartsWith("PART_", StringComparison.Ordinal) || at is UserControl)
+                path.Add($"{at.GetType().Name}{(at is Control { Name: { Length: > 0 } own } ? $"#{own}" : "")}");
+        var text = control is TextBlock block ? TextOf(block) : (control as ContentControl)?.Content as string;
+        return string.Join(" < ", path) + (string.IsNullOrEmpty(text) ? "" : $" \"{(text.Length > 60 ? text[..60] : text)}\"");
+    }
+
+    internal static string TextOf(TextBlock block) => block.Inlines is { Count: > 0 } inlines ? inlines.Text ?? "" : block.Text ?? "";
+
+    private void CheckNames(string where)
+    {
+        foreach (var control in Stops)
+        {
+            var name = ControlAutomationPeer.CreatePeerForElement(control).GetName();
+            if (string.IsNullOrWhiteSpace(name)) _problems.Add($"[name] {where}: {Describe(control)} has none");
+            else if (TypeName().IsMatch(name)) _problems.Add($"[name] {where}: {Describe(control)} is read as {name}");
+        }
+    }
+
+    private static Rect Place(Visual control, Visual root) =>
+        control.TransformToVisual(root) is { } matrix ? new Rect(control.Bounds.Size).TransformToAABB(matrix) : default;
+
+    // What is left of the control after everything around it has cut it off. Scrolled is set when it can be scrolled to.
+    private (Rect Whole, Rect Seen, bool Scrolled) Clip(Control control)
+    {
+        var whole = Place(control, window);
+        var (seen, scrolled) = (whole, false);
+        for (var at = control.GetVisualParent(); at != null; at = at.GetVisualParent())
+        {
+            if (at is ScrollContentPresenter presenter)
+            {
+                scrolled |= presenter.Extent.Height > presenter.Viewport.Height + 0.5 || presenter.Extent.Width > presenter.Viewport.Width + 0.5;
+                seen = seen.Intersect(Place(at, window));
+            }
+            else if (at.ClipToBounds || at == window) seen = seen.Intersect(Place(at, window));
+        }
+        return (whole, seen, scrolled);
+    }
+
+    // An open pop-up lies over the view. An open card takes its height from the view below it, which waits for the answer
+    // and is not looked at for its size: in the smallest window little of it can be left.
+    private bool IsInQuestion(Control control)
+    {
+        if (window.GetVisualDescendants().OfType<OverlayPopupHost>().LastOrDefault(IsShown) is { } popup) return popup.IsVisualAncestorOf(control);
+        if (window.ActiveView?.Workspace is not { IsEffectivelyVisible: true } workspace || !workspace.IsVisualAncestorOf(control)) return true;
+        var cards = (Panel)workspace.RefForm.Parent!;
+        return !cards.Children.OfType<UserControl>().Any(card => card.IsVisible) || cards.IsVisualAncestorOf(control);
+    }
+
+    private void CheckLayout(string where)
+    {
+        foreach (var text in Shown.OfType<TextBlock>())
+        {
+            if (TextOf(text).Length == 0 || !IsInQuestion(text)) continue;
+            var (whole, seen, scrolled) = Clip(text);
+            if (!scrolled && (seen.Width < whole.Width - 1 || seen.Height < whole.Height - 1))
+                _problems.Add($"[clipped] {where}: {Describe(text)} shows {seen.Width:0}x{seen.Height:0} of {whole.Width:0}x{whole.Height:0}");
+            var layout = text.TextLayout;
+            if (layout.Height > text.Bounds.Height + 1.5 || layout.Width > text.Bounds.Width + 1.5)
+                _problems.Add($"[clipped] {where}: {Describe(text)} needs {layout.Width:0}x{layout.Height:0} and has {text.Bounds.Width:0}x{text.Bounds.Height:0}");
+            else if (layout.TextLines.Any(line => line.HasCollapsed) && !HasTip(text))
+                _problems.Add($"[shortened] {where}: {Describe(text)} has no tooltip with the whole text");
+        }
+        var stops = new List<(Control Control, Rect Seen)>();
+        foreach (var control in Stops.Where(IsInQuestion))
+        {
+            var (whole, seen, scrolled) = Clip(control);
+            if (!scrolled && (seen.Width < whole.Width - 1 || seen.Height < whole.Height - 1))
+                _problems.Add($"[clipped] {where}: {Describe(control)} shows {seen.Width:0}x{seen.Height:0} of {whole.Width:0}x{whole.Height:0}");
+            // A splitter lies over the edge of its neighbors, and a message over the lists, which can scroll.
+            if (seen is { Width: > 0, Height: > 0 } && control is not GridSplitter && control.FindAncestorOfType<OverlayLayer>() == null
+                && !control.GetVisualAncestors().OfType<Control>().Any(c => c.Name is "Bar" or "ScanPanel" or "ReviewPanel" or "LocatePanel" or "FolderPanel")
+                && control.IsEffectivelyEnabled)
+                stops.Add((control, seen));
+        }
+        for (var i = 0; i < stops.Count; i++)
+            for (var j = i + 1; j < stops.Count; j++)
+            {
+                var both = stops[i].Seen.Intersect(stops[j].Seen);
+                if (both.Width > 2 && both.Height > 2 && !stops[i].Control.IsVisualAncestorOf(stops[j].Control)
+                    && !stops[j].Control.IsVisualAncestorOf(stops[i].Control))
+                    _problems.Add($"[overlap] {where}: {Describe(stops[i].Control)} and {Describe(stops[j].Control)} by {both.Width:0}x{both.Height:0}");
+            }
+    }
+
+    private static bool HasTip(Control control) =>
+        control.GetSelfAndVisualAncestors().OfType<Control>().TakeWhile(c => c is not UserControl).Any(c => ToolTip.GetTip(c) != null);
+
+    // ---- Contrast
+
+    private void CheckContrast(string where)
+    {
+        foreach (var control in Shown)
+        {
+            if (!control.IsEffectivelyEnabled) continue; // WCAG leaves out what cannot be used.
+            switch (control)
+            {
+                case TextBlock text when TextOf(text).Trim().Length > 0:
+                    var large = text.FontSize >= 24 || text.FontSize >= 18.66 && text.FontWeight >= FontWeight.Bold;
+                    Compare(where, text, text.Foreground, large ? 3 : 4.5);
+                    foreach (var run in text.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Where(r => !string.IsNullOrWhiteSpace(r.Text)) ?? [])
+                        Compare(where, text, run.Foreground, large ? 3 : 4.5);
+                    break;
+                case TextPresenter { Text.Length: > 0 } typed:
+                    Compare(where, typed, typed.Foreground, 4.5);
+                    break;
+                case LineIcon icon:
+                    Compare(where, icon, icon.Foreground, 3);
+                    break;
+                case Border { Name: "PART_BorderElement" or "PART_Box" or "PART_Track" } outline:
+                    if (outline.Background is ISolidColorBrush { Color.A: 255 } fill && Ratio(fill.Color, Behind(outline)) >= 3) break;
+                    Compare(where, outline, outline.BorderBrush, 3);
+                    break;
+            }
+        }
+    }
+
+    private void Compare(string where, Control control, IBrush? brush, double least)
+    {
+        if (brush is not ISolidColorBrush solid) return;
+        var surface = Behind(control);
+        var opacity = solid.Opacity * control.GetSelfAndVisualAncestors().OfType<Control>().Aggregate(1.0, (all, c) => all * c.Opacity);
+        var ratio = Ratio(Over(solid.Color, opacity, surface), surface);
+        if (ratio < least) _problems.Add($"[contrast] {where}: {Describe(control)} {solid.Color} on {surface} is {ratio:0.00}, not {least}");
+    }
+
+    // The color behind a control: what its ancestors, and what they draw before it, put there.
+    private static Color Behind(Control control)
+    {
+        var layers = new List<(Color Color, double Opacity)>();
+        var center = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
+        Visual child = control;
+        for (var at = control.GetVisualParent(); at != null; child = at, at = at.GetVisualParent())
+        {
+            foreach (var sibling in at.GetVisualChildren().TakeWhile(c => c != child).Reverse().OfType<Control>())
+                if (sibling.IsVisible && BackgroundOf(sibling) is { } side && control.TranslatePoint(center, sibling) is { } point
+                    && new Rect(sibling.Bounds.Size).Contains(point)) layers.Add((side.Color, side.Opacity * sibling.Opacity));
+            if (BackgroundOf(at) is { } own) layers.Add((own.Color, own.Opacity));
+        }
+        var color = Colors.White;
+        foreach (var (layer, opacity) in Enumerable.Reverse(layers)) color = Over(layer, opacity, color);
+        return color;
+    }
+
+    private static ISolidColorBrush? BackgroundOf(Visual visual) => visual switch
+    {
+        Border border => border.Background,
+        Panel panel => panel.Background,
+        ContentPresenter presenter => presenter.Background,
+        TopLevel top => top.Background,
+        _ => null
+    } as ISolidColorBrush;
+
+    internal static Color Over(Color top, double opacity, Color below)
+    {
+        var share = top.A / 255.0 * opacity;
+        byte Mix(byte a, byte b) => (byte)Math.Round(a * share + b * (1 - share));
+        return Color.FromRgb(Mix(top.R, below.R), Mix(top.G, below.G), Mix(top.B, below.B));
+    }
+
+    internal static double Ratio(Color first, Color second)
+    {
+        static double Luminance(Color color)
+        {
+            static double Linear(byte channel)
+            {
+                var share = channel / 255.0;
+                return share <= 0.04045 ? share / 12.92 : Math.Pow((share + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+        }
+        var (a, b) = (Luminance(first), Luminance(second));
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    // ---- Keyboard
+
+    public Control? Focused => window.FocusManager?.GetFocusedElement() as Control;
+
+    public void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        Settle();
+    }
+
+    // Goes once around with Tab and back with Shift+Tab. Nothing may be left out, hold the focus, or jump about.
+    public void Walk(string where)
+    {
+        var start = Focused;
+        Assert.NotNull(start);
+        var forward = Around(RawInputModifiers.None);
+        var back = Around(RawInputModifiers.Shift);
+        if (forward == null || back == null)
+        {
+            _problems.Add($"[trap] {where}: Tab does not come back to {Describe(start)}");
+            return;
+        }
+        foreach (var stop in forward.Where(stop => !IsShown(stop))) _problems.Add($"[order] {where}: the focus is on {Describe(stop)}, which is not shown");
+        // A list, tree or menu is one stop. The arrow keys move in it.
+        var reached = forward.Concat(back).SelectMany(stop => stop.GetSelfAndVisualAncestors()).OfType<Control>().Where(c => c is ItemsControl || c.Focusable).ToHashSet();
+        foreach (var missed in Stops.Where(c => c.IsEffectivelyEnabled && c.IsTabStop && !c.GetSelfAndVisualAncestors().OfType<Control>().Any(reached.Contains)))
+            _problems.Add($"[order] {where}: Tab does not reach {Describe(missed)}");
+        for (var i = 1; i < forward.Count; i++)
+        {
+            // The splitters lie between the parts, after the last of them.
+            if (forward[i] is GridSplitter || forward[i - 1] is GridSplitter || forward[i].FindAncestorOfType<StatusBarView>() != null) continue;
+            var (from, to) = (Place(forward[i - 1], window), Place(forward[i], window));
+            // Up is for the next column only, and left is for the next line only.
+            if (to.Bottom <= from.Top + 1 && to.Left < from.Right - 1 && !(to.Left > from.Left + 1) && !TopOf(forward[i]))
+                _problems.Add($"[order] {where}: Tab goes up from {Describe(forward[i - 1])} to {Describe(forward[i])}");
+            else if (to.Right <= from.Left + 1 && to.Center.Y > from.Top && to.Center.Y < from.Bottom && from.Height < 80)
+                _problems.Add($"[order] {where}: Tab goes left from {Describe(forward[i - 1])} to {Describe(forward[i])}");
+        }
+
+        bool TopOf(Control stop) => stop == forward[0] || stop.FindAncestorOfType<TitleBarView>() != null;
+
+        List<Control>? Around(RawInputModifiers modifiers)
+        {
+            start!.Focus(NavigationMethod.Tab);
+            var stops = new List<Control> { start };
+            for (var i = 0; i < 400; i++)
+            {
+                Press(PhysicalKey.Tab, modifiers);
+                if (Focused is not { } next) continue; // Past the last one. The next press begins again.
+                if (next == start) return stops;
+                if (stops.Contains(next)) return SameList(next, start) ? stops : null;
+                stops.Add(next);
+            }
+            return null;
+        }
+
+        static bool SameList(Control a, Control b) => a.FindAncestorOfType<ItemsControl>() is { } list && list == b.FindAncestorOfType<ItemsControl>();
+    }
+
+    // Whether the keyboard has somewhere to go on from.
+    public bool HasPlace => Focused is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } control && TopLevel.GetTopLevel(control) != null && control != window;
+
+    public void Report(string problem) => _problems.Add(problem);
+
+    // Ends here when it does not hold, with what was found so far.
+    public void Require(bool holds, string what) => Assert.True(holds, string.Join('\n', _problems.Append(what)));
+
+    public void Verify() => Assert.True(_problems.Count == 0, string.Join('\n', _problems));
+}
