@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace RepoLark.IntegrationTests;
 
@@ -32,6 +33,8 @@ internal sealed class RepositoryFixture : IDisposable
             WorkingDirectory = _root.FullName,
             UseShellExecute = false,
             RedirectStandardInput = input != null,
+            // Git reads UTF-8. On Windows the default is the console's code page, which garbles other letters.
+            StandardInputEncoding = input != null ? new UTF8Encoding(false) : null,
             RedirectStandardOutput = true
         };
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
@@ -67,12 +70,26 @@ internal sealed class RepositoryFixture : IDisposable
 
     public void Dispose()
     {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories))
+        // A closed window kills its Git processes without waiting for them to exit. Until they have,
+        // Windows refuses to delete the folder they were started in.
+        var waited = Stopwatch.StartNew();
+        while (true)
         {
-            file.IsReadOnly = false;
-        }
+            try
+            {
+                // Git objects can be read-only on Windows.
+                foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories))
+                {
+                    file.IsReadOnly = false;
+                }
 
-        _root.Delete(recursive: true);
+                _root.Delete(recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && waited.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 }
