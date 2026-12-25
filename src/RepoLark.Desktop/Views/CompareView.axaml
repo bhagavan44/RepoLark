@@ -28,8 +28,7 @@
     <DataTemplate x:Key="CommitRow" x:DataType="local:ComparedCommit">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding Tip}"
             AutomationProperties.Name="{Binding Tip}">
-        <TextBlock Text="{Binding Id}" FontSize="12" Foreground="{DynamicResource Faint}" FontFeatures="+tnum"
-                   VerticalAlignment="Center" />
+        <TextBlock Classes="commitId" Text="{Binding Id}" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>

@@ -130,8 +130,9 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
     // and is not looked at for its size: in the smallest window little of it can be left.
     private bool IsInQuestion(Control control)
     {
-        // Known: in the smallest window with the largest text, the actions for selected repositories leave no room for them.
-        if (window.Home.SelectionBar.IsEffectivelyVisible && window.Shell.State.Settings.InterfaceSize > 100 && window.Home.Table.IsVisualAncestorOf(control)) return false;
+        // Known: in the smallest window with the largest text, the actions for selected repositories, or two messages at the
+        // top, leave no room for the table.
+        if ((window.Home.SelectionBar.IsEffectivelyVisible || window.Notices.IsVisible) && window.Shell.State.Settings.InterfaceSize > 100 && window.Home.Table.IsVisualAncestorOf(control)) return false;
         if (Popup is { } popup) return popup.IsVisualAncestorOf(control);
         // The home page waits behind its own panels, which turn it off.
         if (window.Home.Page.IsVisualAncestorOf(control) && !window.Home.Page.IsEffectivelyEnabled) return false;

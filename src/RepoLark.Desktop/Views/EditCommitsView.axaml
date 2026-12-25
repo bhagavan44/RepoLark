@@ -33,8 +33,7 @@
     <DataTemplate x:Key="Row" x:DataType="local:EditRow">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding Tip}"
             AutomationProperties.Name="{Binding Automation}">
-        <TextBlock Text="{Binding Id}" FontSize="12" Foreground="{DynamicResource Faint}" FontFeatures="+tnum"
-                   VerticalAlignment="Center" />
+        <TextBlock Classes="commitId" Text="{Binding Id}" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{Binding Subject}" Margin="{Binding Indent}" TextTrimming="CharacterEllipsis"
                    VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Muted}"

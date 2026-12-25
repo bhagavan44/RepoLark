@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using RepoLark.Core;
 using RepoLark.Infrastructure;
+using RepoLark.Tests;
 using static RepoLark.Desktop.Tests.AccessibilitySample;
 
 namespace RepoLark.Desktop.Tests;
@@ -149,7 +150,7 @@ public class AccessibilityTests
     public async Task TrustSettingsWorkflowsAndMenus()
     {
         using var sample = new AccessibilitySample();
-        sample.Write(".git/hooks/pre-commit", "#!/bin/sh\n");
+        ShellScript.Write(Path.Combine(sample.Local, ".git", "hooks", "pre-commit"), "exit 0");
         var window = await ShowAsync();
         var audit = new AccessibilityAudit(window);
         try
@@ -214,6 +215,48 @@ public class AccessibilityTests
             audit.Look("release flow");
             StartAt(window.ReleaseFlow.SetUp);
             audit.Walk("release flow");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task NoticesAboveTheTabsAndLockAdvice()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            // A lock that another Git left behind, and Git's own words about it.
+            sample.Write(".git/index.lock", "");
+            workspace.LocalView.FileList.SelectedIndex = 0;
+            await IdleAsync(window);
+            workspace.LocalView.FileList.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
+            audit.Press(PhysicalKey.Space);
+            ErrorNote? Shown() => workspace.GetVisualDescendants().OfType<ErrorNote>().FirstOrDefault(n => n.IsEffectivelyVisible);
+            await Until(() => Shown() != null, "nothing said that the repository is locked");
+            await IdleAsync(window);
+            Assert.Contains(Shown()!.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == ErrorNote.LockAdvice);
+            if (!await PlacedAsync(audit)) audit.Report("[focus] locked repository: the focus is nowhere");
+            StartAt(workspace.Refresh);
+            audit.Look("locked repository");
+            audit.Walk("locked repository");
+            File.Delete(Path.Combine(sample.Local, ".git", "index.lock"));
+
+            window.Notify(StartUp.Describe(WorkspaceProblem.Damaged, Path.Combine(sample.Folder, "workspace.db")));
+            await ViewAsync(window, 1);
+            StartAt(workspace.Refresh);
+            audit.Look("startup problem");
+            audit.Walk("startup problem");
+            window.Notify(StartUp.Interrupted([OperationKind.Commit])!);
+            window.Shell.ShowHome();
+            await IdleAsync(window);
+            StartAt(window.Home.Search);
+            audit.Look("two startup notices");
+            audit.Walk("two startup notices");
+            await Press(window, window.DismissNotice, () => !window.Notices.IsVisible);
+            if (!await PlacedAsync(audit)) audit.Report("[focus] startup notice: dismissing it leaves the focus nowhere");
         }
         finally { window.Close(); }
         audit.Verify();
@@ -352,8 +395,8 @@ public class AccessibilityTests
             await Press(window, workspace.ResetReview.Cancel, () => !workspace.ResetReview.IsVisible);
             await ViewAsync(window, 0);
             var changes = workspace.LocalView;
-            changes.Amend.IsChecked = true;
-            await Until(() => changes.CommitButton.IsEffectivelyEnabled);
+            changes.Amend.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => changes.Amend.IsChecked == true && changes.CommitButton.IsEffectivelyEnabled);
             await IdleAsync(window);
             audit.Look("amending");
             await CardAsync(audit, window, "amend", workspace.AmendReview, () => changes.CommitButton,
