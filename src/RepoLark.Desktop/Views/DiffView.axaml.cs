@@ -307,6 +307,8 @@ public partial class DiffView : UserControl
         Grid.SetColumnSpan(Tools, narrow ? 3 : 1);
         Tools.Margin = new Thickness(0, 0, 0, narrow ? 10 : 0);
         DiffPath.Margin = narrow ? new Thickness(0, 10, 0, 8) : new Thickness(0, 16, 12, 16);
+        // Scrolls only where larger text would leave the diff no room in a small window.
+        HeaderScroller.MaxHeight = Math.Max(96, Bounds.Height - 96);
     }
 
     // The selected line belongs to the last hunk starting at or before it.
