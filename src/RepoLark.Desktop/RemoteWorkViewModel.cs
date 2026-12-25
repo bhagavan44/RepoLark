@@ -11,7 +11,9 @@ namespace RepoLark.Desktop;
 internal sealed partial class WorkRow(RepositoryItem item) : ObservableObject
 {
     public RepositoryItem Item { get; } = item;
-    public string Name => Item.Name;
+    public string Name => Plan?.Name ?? Item.Name;
+    // What the user reviewed, or null when the repository's own remote is fetched without a review.
+    public FetchPlan? Plan { get; init; }
     // Stops this repository alone. Stop in the panel stops them all.
     public required CancellationTokenSource Cancel { get; init; }
     public required OperationRun Run { get; init; }
@@ -20,17 +22,34 @@ internal sealed partial class WorkRow(RepositoryItem item) : ObservableObject
     public partial string State { get; private set; } = "Waiting";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStop))]
     public partial bool IsDone { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStop))]
     public partial bool IsSkipped { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStop))]
     public partial bool IsFailed { get; private set; }
+
+    // Set before the row says how it went.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpen))]
+    public partial bool NeedsSignIn { get; set; }
+
+    // In its own tab, a fetch may show a sign-in window.
+    public bool CanOpen => Plan != null && NeedsSignIn;
+
+    public bool CanStop => Plan != null && !(IsDone || IsSkipped || IsFailed);
 
     // What Git said.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Reason))]
     public partial string? Detail { get; private set; }
+    // The same, written on the row. After a sign-in that failed, the way on says more.
+    public string? Reason => Plan == null || string.IsNullOrWhiteSpace(Detail) ? null
+        : NeedsSignIn ? "Open it and fetch it there to sign in." : Detail;
 
     public void Working(string state) => State = state;
     public void Done(string state) => (State, IsDone) = (state, true);
@@ -66,11 +85,11 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
     private RepositoryItem[] _missed = [];
 
     public bool CanRetry => IsIdle && _missed.Length > 0;
-    public string RetryText => $"Fetch {(_missed.Length == 1 ? _missed[0].Name : Count(_missed.Length))} again";
+    public string RetryText => _chosen ? $"Try the failed {(_missed.Length == 1 ? "one" : "ones")} again…" : $"Fetch {(_missed.Length == 1 ? _missed[0].Name : Count(_missed.Length))} again";
 
     // One repository may show a sign-in window, as when it is fetched by itself.
     [RelayCommand]
-    private Task Retry() => FetchAsync(_missed, interactive: _missed.Length == 1);
+    private Task Retry() => _chosen ? ReviewMissedAsync() : FetchAsync(_missed, interactive: _missed.Length == 1);
 
     [ObservableProperty]
     public partial string Title { get; private set; } = "";
@@ -94,8 +113,13 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
     public async Task FetchAsync(IReadOnlyList<RepositoryItem> items, bool interactive)
     {
         items = items.Where(state.IsTrusted).ToArray();
-        if (Start(items, $"Fetching {Count(items.Count)}", pull: false) is not { } sync) return;
-        var token = _stop!.Token;
+        await FetchAsync(items, plans: null, interactive);
+    }
+
+    // With plans, there is one for each of the items.
+    private async Task FetchAsync(IReadOnlyList<RepositoryItem> items, IReadOnlyList<FetchPlan>? plans, bool interactive)
+    {
+        if (Start(items, $"Fetching {Count(items.Count)}", pull: false, plans) is not { } sync) return;
         var prune = state.Settings.PruneOnFetch;
         using var slots = new SemaphoreSlim(ParallelFetches);
         // Linked worktrees share what a fetch brings in, so each remote is asked once for all of them.
@@ -114,9 +138,14 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
                 await slots.WaitAsync(own);
                 try
                 {
-                    using var lease = await state.Operations.WriteAsync(row.Item, () => state.IsTrusted(row.Item), own, own);
+                    using var lease = await state.Operations.WriteAsync(row.Item, () => state.IsTrusted(row.Item) && IsAsReviewed(row), own, own);
                     row.Run.Begin();
                     row.Working("Fetching");
+                    if (row.Plan is { } plan)
+                    {
+                        await FetchChosenAsync(sync, row, plan, prune, interactive, own);
+                        return;
+                    }
                     if (fetched.Count > 0
                         && (await sync.ReadPullStateAsync(row.Item.Repository, own)).Remote is { } remote
                         && fetched.TryGetValue(remote, out var same))
@@ -140,7 +169,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
             }
             catch (OperationCanceledException) when (own.IsCancellationRequested)
             {
-                row.Skip("Not fetched");
+                row.Skip(row.Plan == null ? "Not fetched" : row.Run.Latest.Began ? "Canceled" : "Not started");
                 row.Run.Stop();
             }
             catch (Exception ex) when (IsFailure(ex))
@@ -150,6 +179,11 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
         }
         _missed = Rows.Where(row => !row.IsDone).Select(row => row.Item).ToArray();
         OnPropertyChanged(nameof(RetryText));
+        if (plans != null)
+        {
+            EndChosen();
+            return;
+        }
         var done = Rows.Count(row => row.IsDone);
         End(done == items.Count ? $"Fetched {Count(done)}" : $"Fetched {done:N0} of {Count(items.Count)}", items);
         var missed = Rows.Where(row => !row.IsDone).Select(row => row.Name).ToArray();
@@ -251,28 +285,33 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
 
     private static void Fail(WorkRow row, Exception ex)
     {
-        if (ex is SyncException { Kind: SyncFailure.SignIn }) row.Item.SignInNeeded = true;
-        row.Fail(ex is SyncException { Kind: SyncFailure.SignIn } ? "Needs you to sign in"
+        if (ex is SyncException { Kind: SyncFailure.SignIn }) row.Item.SignInNeeded = row.NeedsSignIn = true;
+        row.Fail(row.NeedsSignIn ? row.Plan == null ? "Needs you to sign in" : "Sign-in needed"
+            : row.Plan != null && ex is RepositoryRefusedException ? "Changed since the review"
             : ex is SyncException { Kind: SyncFailure.Offline } ? "Cannot reach the remote"
             : "Failed", (ex as GitException)?.Detail ?? ex.Message);
         row.Run.Fail(ex);
     }
 
-    private IRemoteSync? Start(IReadOnlyList<RepositoryItem> items, string title, bool pull)
+    private IRemoteSync? Start(IReadOnlyList<RepositoryItem> items, string title, bool pull,
+        IReadOnlyList<FetchPlan>? plans = null)
     {
         if (IsRunning || items.Count == 0 || Sync() is not { } sync) return null;
         _stop = new();
         _missed = [];
+        _chosen = plans != null;
         Rows.Clear();
-        foreach (var item in items)
+        foreach (var (index, item) in items.Index())
         {
             var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             Rows.Add(new(item)
             {
                 Cancel = stop,
+                Plan = plans?[index],
                 Run = state.Activity.Start(pull ? OperationKind.Pull : OperationKind.Fetch, item.Name, item.Path, stop.Cancel)
             });
         }
+        OnPropertyChanged(nameof(StopText));
         (Title, IsPull, IsRunning, IsOpen) = (title, pull, true, true);
         return sync;
     }

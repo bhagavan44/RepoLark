@@ -42,11 +42,7 @@ public partial class MainWindow
             _shell.AllRepositories.ClearSelectionCommand.Execute(null);
             return chosen;
         }
-        Home.Fetch.Click += async (_, _) =>
-        {
-            var chosen = Take();
-            await _work.FetchAsync(chosen, interactive: chosen.Count == 1);
-        };
+        WireFetchReview();
         Home.Pull.Click += async (_, _) => await _work.PullAsync(Take());
         Closed += (_, _) =>
         {
@@ -66,7 +62,7 @@ public partial class MainWindow
             {
                 item.IsSelected = false;
                 // Git stops running in a repository that is no longer trusted.
-                if (_work.IsRunning && _work.Rows.Any(row => row.Item == item)) _work.StopCommand.Execute(null);
+                if (_work.IsRunning && _work.Rows.Any(row => row.Item == item)) _work.Leave(item);
             }
             ShowRemoteActions();
         };

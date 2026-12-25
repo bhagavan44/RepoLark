@@ -344,7 +344,7 @@
       <StackPanel Orientation="Horizontal" Spacing="6">
         <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" FontFeatures="+tnum" VerticalAlignment="Center" Margin="0,0,10,0" />
         <Button x:Name="Pull" Classes="primary" Content="Pull" MinHeight="34" />
-        <Button x:Name="Fetch" Classes="onMessage" Content="Fetch" MinHeight="34" />
+        <Button x:Name="Fetch" Classes="onMessage" Content="Fetch…" MinHeight="34" />
         <Button x:Name="OpenSelected" Classes="onMessage" Content="Open in tabs" MinHeight="34" />
         <Button x:Name="GroupSelected" Classes="onMessage" Content="Set group…" MinHeight="34" />
         <Button Classes="onMessage close" Command="{Binding ClearSelectionCommand}" AutomationProperties.Name="Clear selection">
@@ -359,16 +359,24 @@
   <Border x:Name="Work" Classes="card" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,20,20" Width="400"
           IsVisible="{Binding IsOpen}" x:DataType="local:RemoteWorkViewModel">
     <StackPanel Spacing="14">
-      <TextBlock x:Name="WorkTitle" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
-      <ScrollViewer MaxHeight="260">
+      <TextBlock x:Name="WorkTitle" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <ScrollViewer x:Name="WorkScroller" MaxHeight="260" Focusable="True" AutomationProperties.Name="Progress">
         <ItemsControl x:Name="WorkList" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:WorkRow">
               <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" MinHeight="44" ToolTip.Tip="{Binding Detail}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,6">
+                <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="2" Margin="0,6">
                   <TextBlock Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="state" Classes.done="{Binding IsDone}" Classes.skipped="{Binding IsSkipped}"
                              Classes.failed="{Binding IsFailed}" Text="{Binding State}" MaxWidth="240" />
+                  <Button Grid.Column="2" Classes="iconButton" IsVisible="{Binding CanStop}" Click="StopRow"
+                          AutomationProperties.Name="{Binding Name, StringFormat='Stop {0}'}" ToolTip.Tip="Stop this one">
+                    <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+                  </Button>
+                  <Button Grid.Column="2" Classes="small" Content="Open" IsVisible="{Binding CanOpen}" Click="OpenRow"
+                          AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}" />
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Reason}" Foreground="{DynamicResource Muted}" FontSize="12"
+                             TextWrapping="Wrap" IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </Grid>
               </Border>
             </DataTemplate>
@@ -377,7 +385,7 @@
       </ScrollViewer>
       <TextBlock Text="RepoLark never merges or overwrites work on its own." IsVisible="{Binding IsPull}" Foreground="{DynamicResource Muted}"
                  FontSize="12" TextWrapping="Wrap" />
-      <Button x:Name="StopWork" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" HorizontalAlignment="Left" />
+      <Button x:Name="StopWork" Content="{Binding StopText}" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" HorizontalAlignment="Left" />
       <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsIdle}">
         <Button x:Name="RetryWork" Content="{Binding RetryText}" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
         <Button x:Name="CloseWork" Content="Close" Command="{Binding CloseCommand}" />
@@ -463,5 +471,6 @@
     </Border>
   </Border>
   <local:NewRepositoryView x:Name="NewPanel" IsVisible="False" />
+  <local:FetchReviewView x:Name="FetchPanel" IsVisible="False" />
   </Panel>
 </UserControl>

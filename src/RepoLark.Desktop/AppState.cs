@@ -655,6 +655,12 @@ internal sealed class AppState
     private static bool IsGone(RepositoryItem item) => item.Target != null
         && !RepositoryScanner.IsRepository(item.Path) && !RepositoryInspector.IsBare(item.Path);
 
+    // Why Git must not run in a repository now, or null when it may. Looks at files only.
+    public string? RefusalOf(RepositoryItem item) =>
+        IsGone(item) ? Directory.Exists(item.Path) ? "Not a repository any more." : "Folder not found."
+        : !item.FromFolder && HasMoved(item) ? "This folder now leads to a different repository. Open it to review it again."
+        : !IsTrusted(item) ? "Not trusted. Open it to review it first." : null;
+
     private static void MarkMissing(RepositoryItem item)
     {
         item.Problem = Directory.Exists(item.Path) ? "Not a repository" : "Folder not found";

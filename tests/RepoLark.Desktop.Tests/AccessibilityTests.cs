@@ -147,6 +147,8 @@ public class AccessibilityTests
             audit.Look("selected repositories");
             audit.Walk("selected repositories");
 
+            await Press(window, home.Fetch, () => home.FetchPanel.Start.IsEffectivelyEnabled);
+            await PanelAsync(audit, window, "fetch review", home.FetchPanel, () => home.FetchPanel.IsVisible);
             await Press(window, home.GroupSelected, () => home.GroupPanel.IsVisible);
             await PanelAsync(audit, window, "group", home.GroupPanel, () => home.GroupPanel.IsVisible);
             await Press(window, home.Clone, () => home.ClonePanel.IsVisible);

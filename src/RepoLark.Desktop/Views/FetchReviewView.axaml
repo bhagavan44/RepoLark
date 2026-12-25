@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.FetchReviewView"
+             x:DataType="local:FetchReviewViewModel">
+  <Border Classes="scrim">
+    <Border Classes="card" MaxWidth="600" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="16">
+      <Border.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+      </Border.KeyBindings>
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" x:Name="About" Text="{Binding About}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+        <!-- Takes the focus, so that a long list scrolls with the keyboard. -->
+        <ScrollViewer Grid.Row="2" x:Name="List" HorizontalScrollBarVisibility="Disabled" Focusable="True" Margin="-8,0" Padding="8,2"
+                      AutomationProperties.Name="Repositories to fetch">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:FetchReviewRow">
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,8" Margin="0,0,12,0">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Address}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                 IsVisible="{Binding Address, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Text="{Binding Fetched}" Foreground="{DynamicResource Muted}" FontSize="12"
+                                 IsVisible="{Binding Fetched, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Text="{Binding Shared}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                 IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Modified}" TextWrapping="Wrap"
+                                 IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Remotes}" SelectedItem="{Binding Remote, Mode=TwoWay}" Width="170"
+                              MinHeight="34" VerticalAlignment="Center" IsVisible="{Binding HasChoice}" PlaceholderText="Choose a remote"
+                              ToolTip.Tip="{Binding Remote}" AutomationProperties.Name="{Binding RemoteLabel}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:FetchChoice">
+                          <!-- A TextBlock keeps an underscore in a name from becoming an access key. -->
+                          <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <WrapPanel Grid.Row="3" ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="Start" Classes="primary" Content="{Binding StartText}" Command="{Binding StartCommand}" />
+          <Button x:Name="Cancel" Content="Cancel" Command="{Binding CancelCommand}" />
+        </WrapPanel>
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>
