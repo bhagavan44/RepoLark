@@ -52,7 +52,9 @@ available yet.
    or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a
    repository that has diverged, has uncommitted changes to tracked files, needs you
    to sign in, or has no remote branch to follow. Fetching a single ticked repository
-   may open your credential manager. Fetching all or several never does.
+   may open your credential manager. Fetching all or several never does. When some
+   were not reached, or you stop it, **Fetch … again** tries only those. Linked
+   worktrees that follow the same remote are fetched once.
 
    To organize the list, select **Set group…** in a row's **⋯** menu, or tick
    several repositories and select it below the table. A repository is in one group
@@ -118,8 +120,9 @@ available yet.
    and nested repositories have to be staged with Git.
    **Discard file** above a diff puts the file back to the last commit, staged and
    unstaged changes alike, and deletes a new file. **Discard** on a box takes back
-   only those lines. RepoLark saves a copy first and offers **Undo** until you
-   dismiss the message or open another repository. Undo does not overwrite a file
+   only those lines. When a file has both staged and unstaged changes, **Discard
+   unstaged** goes back to what is staged and leaves that staged. RepoLark saves
+   a copy first and offers **Undo** until you dismiss the message or open another repository. Undo does not overwrite a file
    you have changed since: it writes the old version beside it, ending in
    `.restored`. If no copy can be saved, RepoLark asks before discarding.
    **Settings > Safety** can make it ask every time, and sets how long copies are
@@ -133,8 +136,10 @@ available yet.
    changed outside RepoLark, it shows the new list and waits for you to commit again.
    **Cancel** in the status bar stops a slow hook.
 
-   **Commit and push** commits, then pushes the branch, or publishes it when it has
-   no upstream. It is off when the push would be refused, such as when the branch
+   **Commit and push** commits, then lists the commits it would push and where, and
+   waits for **Push**. A branch without an upstream is published instead. **Not now**
+   keeps the commit on this computer. If the branch moved meanwhile, nothing is
+   pushed. The button is off when the push would be refused, such as when the branch
    is behind. After a commit, **Undo** in the message at the bottom takes it back
    and stages its changes again. It is not offered once the commit is pushed, or
    for a merge commit. Set **Settings > Git > Titles in repositories without a
@@ -173,7 +178,8 @@ available yet.
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
    to the local branch you choose and commits the change there; **Undo** takes it
    back and switches you back. **Revert** stages the opposite change with Git's
-   message, for you to review and commit. Both need a working tree without
+   message, for you to review and commit. For a merge, both ask which parent to
+   compare it with. Both need a working tree without
    uncommitted changes to tracked files. If the change conflicts, resolve it in
    **Changes** or abort it. Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.

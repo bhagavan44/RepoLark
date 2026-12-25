@@ -119,10 +119,54 @@ public class GitHistoryActionTests
         else CommitFile(repo, "side.txt", "side\n", "Add");
         var head = repo.Run("rev-parse", "HEAD");
 
-        await Writer.RevertAsync(root, Head(repo), Token);
+        if (merge)
+        {
+            // Which parent to compare a merge with is the user's to say.
+            await Assert.ThrowsAsync<RefusedException>(() => Writer.RevertAsync(root, Head(repo), Token));
+            await Assert.ThrowsAsync<InvalidDataException>(() => Writer.RevertAsync(root, Head(repo), Token, 3));
+            Assert.Equal("", Status(repo));
+        }
+        await Writer.RevertAsync(root, Head(repo), Token, merge ? 1 : null);
         Assert.Equal(head, repo.Run("rev-parse", "HEAD"));
         Assert.Equal("D  side.txt", Status(repo));
         Assert.False(File.Exists(Path.Combine(repo.Root, ".git", "REVERT_HEAD")));
+    }
+
+    [Theory]
+    [InlineData(1, "side.txt")]
+    [InlineData(2, "mine.txt")]
+    public async Task AMergeIsPickedAgainstTheChosenParent(int parent, string brought)
+    {
+        using var repo = new RepositoryFixture();
+        var root = Prepare(repo);
+        repo.Run("branch", "side");
+        CommitFile(repo, "mine.txt", "mine\n", "Mine");
+        repo.Run("switch", "--quiet", "side");
+        CommitFile(repo, "side.txt", "side\n", "Side");
+        repo.Run("switch", "--quiet", "main");
+        repo.Run("merge", "--no-ff", "-m", "Merge", "side");
+        var before = repo.Run("rev-parse", "main", "release");
+
+        await Assert.ThrowsAsync<RefusedException>(() => Writer.CherryPickAsync(root, Head(repo), "release", Token));
+        Assert.Equal(before, repo.Run("rev-parse", "main", "release"));
+        await Writer.CherryPickAsync(root, Head(repo), "release", Token, parent);
+        Assert.Equal(brought, repo.Run("diff", "--name-only", "HEAD^", "HEAD"));
+        Assert.Equal("release", repo.Run("branch", "--show-current"));
+    }
+
+    [Fact]
+    public async Task RevertingAPickedCommitGivesTheEarlierTreeAndKeepsTheHistory()
+    {
+        using var repo = new RepositoryFixture();
+        var root = Prepare(repo);
+        CommitFile(repo, "fix.txt", "fix\n", "Fix");
+        var tree = repo.Run("rev-parse", "release^{tree}");
+        await Writer.CherryPickAsync(root, Head(repo), "release", Token);
+        var picked = Head(repo);
+        await Writer.RevertAsync(root, picked, Token);
+        repo.Run("commit", "-m", "Undo the fix");
+        Assert.Equal(tree, repo.Run("rev-parse", "HEAD^{tree}"));
+        Assert.Equal(picked.Id, repo.Run("rev-parse", "HEAD^"));
     }
 
     [Fact]

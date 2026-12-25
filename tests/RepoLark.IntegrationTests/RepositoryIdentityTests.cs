@@ -48,6 +48,47 @@ public sealed class RepositoryIdentityTests : IDisposable
         Assert.Equal("other", (await Reader.ReadAsync(Approved(linked), Token)).Branch);
     }
 
+    // A Mac's own volume ignores case, so the folders go on a disk image that does not.
+    [Fact]
+    public async Task FoldersThatDifferOnlyInCaseKeepTheirOwnIdentity()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows folders ignore case.");
+        var volume = Path.Combine(_other.FullName, "volume");
+        Directory.CreateDirectory(volume);
+        var image = Path.Combine(_other.FullName, "case.dmg");
+        if (OperatingSystem.IsMacOS())
+        {
+            Tool("hdiutil", "create", "-quiet", "-size", "64m", "-fs", "Case-sensitive APFS", "-volname", "RepoLarkCase", image);
+            Tool("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", volume, image);
+        }
+        try
+        {
+            string upper = Path.Combine(volume, "Tree"), lower = Path.Combine(volume, "tree");
+            _repo.Initialize();
+            _repo.Run("worktree", "add", "--quiet", "-b", "upper", upper);
+            _repo.Run("worktree", "add", "--quiet", "-b", "lower", lower);
+            var (first, second) = (RepositoryInspector.Locate(upper)!, RepositoryInspector.Locate(lower)!);
+            Assert.NotEqual(first.WorkTree, second.WorkTree);
+            Assert.NotEqual(first.GitDirectory, second.GitDirectory);
+            Assert.Equal(first.CommonDirectory, second.CommonDirectory);
+            Assert.Equal("upper", (await Reader.ReadAsync(Approved(upper), Token)).Branch);
+            Assert.Equal("lower", (await Reader.ReadAsync(Approved(lower), Token)).Branch);
+            // Approval of one is not approval of the other.
+            Assert.Throws<RepositoryRefusedException>(() => RepositoryInspector.Require(lower, first));
+        }
+        finally
+        {
+            if (OperatingSystem.IsMacOS()) Tool("hdiutil", "detach", "-quiet", "-force", volume);
+        }
+    }
+
+    private static void Tool(string program, params string[] arguments)
+    {
+        using var process = System.Diagnostics.Process.Start(program, arguments);
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+    }
+
     [Fact]
     public async Task GitMustConfirmTheApprovedCommonDirectory()
     {

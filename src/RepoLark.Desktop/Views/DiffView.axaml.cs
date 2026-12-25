@@ -222,6 +222,14 @@ public partial class DiffView : UserControl
         set => DiscardButton.IsEnabled = value;
     }
 
+    internal event Action? DiscardUnstagedRequested;
+
+    // Shown only for a file with both staged and unstaged changes. Null when it is not one.
+    internal bool? CanDiscardUnstaged
+    {
+        set => (DiscardUnstagedButton.IsVisible, DiscardUnstagedButton.IsEnabled) = (value != null, value == true);
+    }
+
     internal event Action<bool>? WrapToggled;
 
     // Whether the hunk buttons take a click now.
@@ -256,6 +264,7 @@ public partial class DiffView : UserControl
     {
         Clear();
         DiscardButton.IsVisible = working;
+        CanDiscardUnstaged = null;
         DiffPath.Text = path;
         ToolTip.SetTip(DiffPath, path);
     }
@@ -339,6 +348,8 @@ public partial class DiffView : UserControl
     }
 
     private void Discard(object? sender, RoutedEventArgs e) => DiscardRequested?.Invoke();
+
+    private void DiscardUnstaged(object? sender, RoutedEventArgs e) => DiscardUnstagedRequested?.Invoke();
 
     private void Close(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }

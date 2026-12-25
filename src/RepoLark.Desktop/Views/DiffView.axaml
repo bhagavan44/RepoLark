@@ -30,6 +30,8 @@
           </StackPanel>
           <CheckBox x:Name="WrapLines" Content="Wrap lines" Click="ToggleWrap" FontSize="12"
                     Foreground="{DynamicResource Muted}" />
+          <Button x:Name="DiscardUnstagedButton" Classes="small danger" Content="Discard unstaged" IsEnabled="False"
+                  IsVisible="False" ToolTip.Tip="Go back to what is staged, and keep it staged" Click="DiscardUnstaged" />
           <Button x:Name="DiscardButton" Classes="small danger" Content="Discard file" IsEnabled="False" IsVisible="False"
                   Click="Discard" />
         </WrapPanel>
