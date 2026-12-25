@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace RepoLark.IntegrationTests;
 
@@ -32,6 +33,8 @@ internal sealed class RepositoryFixture : IDisposable
             WorkingDirectory = _root.FullName,
             UseShellExecute = false,
             RedirectStandardInput = input != null,
+            // Git reads UTF-8. On Windows the default is the console's code page, which garbles other letters.
+            StandardInputEncoding = input != null ? new UTF8Encoding(false) : null,
             RedirectStandardOutput = true
         };
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
