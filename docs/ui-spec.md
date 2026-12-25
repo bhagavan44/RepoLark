@@ -117,7 +117,8 @@ Minimum window size: 960 × 600.
 - Page switch (Repositories / Release flow), Fetch all, Clone, Add folder.
 - Search by name, branch or host. Filters: All, Pinned, Uncommitted, To push, To pull, Problems (sign-in expired, diverged or unreadable), Conflicts, Missing (folder gone or changed), Stale (not read, or the last read failed). A group box appears once a group exists. Sort: Needs attention first (default), Name, Last commit.
 - Columns: checkbox and repository (group and folder below), branch, local changes (file count, kinds below, or the last check time when stale; "Unknown" before a read), remote (state in words, host below), last commit, Open / Go to tab / Locate.
-- Selecting rows shows the action bar: Pull, Fetch, Open in tabs, clear.
+- Selecting rows shows the action bar: Pull, Fetch…, Open in tabs, clear.
+- Fetch… opens a panel with one row per repository (linked worktrees share one): the remote, its address without credentials and the last fetch, or why it is left out. Results stay in the corner panel, what needs attention first, with a summary in words. "Try the failed ones again…" opens a new review.
 
 ### Release flow
 - One table per workflow, under the workflow's name and stage path, with an Edit link. Columns come from that workflow's stages: "Waiting on <stage>" for each stage, "Unreleased on <last stage>" and "Last release" when the workflow tags releases.

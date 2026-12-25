@@ -48,13 +48,23 @@ Rebasing onto another branch yourself is not available yet.
    when you open it. It also refuses bare repositories, and folders where Git would
    work on other files.
 
-   **Fetch all** fetches every repository. Tick repositories to **Pull**, **Fetch**
+   **Fetch all** fetches every repository. Tick repositories to **Pull**, **Fetch…**
    or **Open in tabs**. A pull only fast-forwards: it skips, with the reason, a
    repository that has diverged, has uncommitted changes to tracked files, needs you
    to sign in, or has no remote branch to follow. Fetching a single ticked repository
-   may open your credential manager. Fetching all or several never does. When some
-   were not reached, or you stop it, **Fetch … again** tries only those. Linked
+   may open your credential manager. Fetching all or several never does. When **Fetch all**
+   did not reach some, or you stop it, **Fetch … again** tries only those. Linked
    worktrees that follow the same remote are fetched once.
+
+   **Fetch…** first shows, for each ticked repository, which remote it would ask, that
+   remote's address without user names or passwords, and when it was last fetched. You can
+   choose another remote for each. Linked worktrees of one repository share a row. A
+   repository that is missing, not trusted, changed or without a usable remote is left out,
+   with the reason. Nothing is contacted until you start. Up to four are fetched at a
+   time, each with its own progress, result and stop button, and one that fails does not
+   stop the others. The results stay until you close them. **Try the failed ones again…**
+   ticks only those that failed or were stopped, and shows the review again. A fetch never
+   changes your branches or files.
 
    To organize the list, select **Set group…** in a row's **⋯** menu, or tick
    several repositories and select it below the table. A repository is in one group
