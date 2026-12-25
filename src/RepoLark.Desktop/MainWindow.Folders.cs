@@ -22,7 +22,9 @@ public partial class MainWindow
             FolderPanel.IsVisible = _folder.IsOpen;
             // Nothing behind the panel can be reached with the keyboard while it is open.
             TabStrip.IsEnabled = Home.IsEnabled = Workspaces.IsEnabled = Settings.IsEnabled = !_folder.IsOpen;
-            if (_folder.IsOpen) FolderPanel.Cancel.Focus(NavigationMethod.Tab);
+            if (!_folder.IsOpen) return;
+            UpdateLayout(); // The first time, its controls are not there to take the focus until then.
+            FolderPanel.Cancel.Focus(NavigationMethod.Tab);
         };
         _folder.Confirmed = folder =>
         {

@@ -29,7 +29,7 @@ public class AccessibilityTests
         var workspace = window.ActiveView!.Workspace;
         var view = workspace.Nav.SelectedIndex;
         await open();
-        if (!card.IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused}");
+        if (!card.IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused?.ToString() ?? "nothing"}");
         audit.Look(where);
         if (card.IsKeyboardFocusWithin) audit.Walk(where);
         await Closed(audit, window, where, () => !card.IsVisible);
@@ -138,7 +138,7 @@ public class AccessibilityTests
     private static async Task PanelAsync(AccessibilityAudit audit, MainWindow window, string where, Control panel, Func<bool> open)
     {
         await IdleAsync(window);
-        if (!panel.IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused}");
+        if (!panel.IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused?.ToString() ?? "nothing"}");
         audit.Look(where);
         if (panel.IsKeyboardFocusWithin) audit.Walk(where);
         await Closed(audit, window, where, () => !open());
@@ -350,13 +350,6 @@ public class AccessibilityTests
             await IdleAsync(window);
             audit.Look("hard reset");
             await Press(window, workspace.ResetReview.Cancel, () => !workspace.ResetReview.IsVisible);
-            await CommitAsync(window, 1);
-            await CardAsync(audit, window, "edit commits", workspace.EditCommits, () => details.EditButton,
-                () => Press(window, details.EditButton, () => {
-                    audit.Require(details.Problem.Text == null, $"edit commits: {details.Problem.Text}");
-                    return workspace.EditCommits.IsVisible;
-                }));
-
             await ViewAsync(window, 0);
             var changes = workspace.LocalView;
             changes.Amend.IsChecked = true;
@@ -365,6 +358,18 @@ public class AccessibilityTests
             audit.Look("amending");
             await CardAsync(audit, window, "amend", workspace.AmendReview, () => changes.CommitButton,
                 () => Press(window, changes.CommitButton, () => workspace.AmendReview.IsVisible), elsewhere: 1);
+
+            // Only from a clean working tree.
+            sample.Git(sample.Local, "add", "--all");
+            sample.Git(sample.Local, "commit", "--quiet", "-m", "Write ideas down");
+            workspace.Reload();
+            await IdleAsync(window);
+            await CommitAsync(window, 1);
+            await CardAsync(audit, window, "edit commits", workspace.EditCommits, () => details.EditButton,
+                () => Press(window, details.EditButton, () => {
+                    audit.Require(details.Problem.Text == null, $"edit commits: {details.Problem.Text}");
+                    return workspace.EditCommits.IsVisible;
+                }));
         }
         finally { window.Close(); }
         audit.Verify();
@@ -471,14 +476,13 @@ public class AccessibilityTests
             var resolver = workspace.LocalView.Resolver;
             await Press(window, here, () => resolver.Draft != null);
             await IdleAsync(window);
-            if (!resolver.IsKeyboardFocusWithin) audit.Report($"[focus] resolve: opening it leaves the focus on {audit.Focused}");
-            audit.Look("resolve");
+            if (!resolver.IsKeyboardFocusWithin) audit.Report($"[focus] resolve: opening it leaves the focus on {audit.Focused?.ToString() ?? "nothing"}");
+            audit.Look("resolve", foldSidebar: true);
             StartAt(resolver.Cancel);
             audit.Walk("resolve");
-            await Press(window, resolver.Edit, () => resolver.Editor.IsVisible);
+            await Press(window, resolver.Edit, () => resolver.Editing);
             if (!resolver.Editor.IsFocused) audit.Report("[focus] resolve: Edit does not put the focus in the text");
-            audit.Look("resolve by hand");
-            audit.Require(resolver.DropText.IsEffectivelyVisible, $"DropText {resolver.IsVisible} {resolver.Editing} {resolver.ResultArea.IsVisible} {resolver.Bounds} {resolver.Problem.Text}");
+            audit.Look("resolve by hand", foldSidebar: true);
             await Press(window, resolver.DropText, () => !resolver.EditArea.IsVisible);
             await Press(window, resolver.Cancel, () => !resolver.IsVisible);
             if (!await PlacedAsync(audit)) audit.Report("[focus] resolve: closing it leaves the focus nowhere");

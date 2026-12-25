@@ -126,7 +126,7 @@
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" MinHeight="36" Margin="12,0,6,0">
               <TextBlock Text="{Binding Code}" FontSize="{DynamicResource CodeFontSize}" FontFamily="{DynamicResource CodeFont}"
                          FontFeatures="-liga, -calt" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
-                         TextTrimming="CharacterEllipsis" />
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Code}" />
               <Button Grid.Column="1" Classes="link discard" Content="Discard" IsEnabled="{Binding CanApply}"
                       AutomationProperties.Name="{Binding DiscardName}" VerticalAlignment="Center" />
               <Button Grid.Column="2" Classes="small hunkAction" Content="{Binding Action}" IsEnabled="{Binding CanApply}"

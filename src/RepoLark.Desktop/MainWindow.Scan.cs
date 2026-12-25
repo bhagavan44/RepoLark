@@ -70,6 +70,7 @@ public partial class MainWindow
             return;
         }
         ScanTrust.Folder = candidate.Path;
+        UpdateLayout(); // The first time, its controls are not there to take the focus until then.
         ScanTrust.CancelButton.Focus(NavigationMethod.Tab);
         await ScanTrust.LoadAsync();
     }

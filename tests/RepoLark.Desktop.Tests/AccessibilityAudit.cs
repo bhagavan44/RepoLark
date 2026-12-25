@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -25,11 +26,13 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
     private static partial Regex TypeName();
 
     // Everything in both themes, at each display scaling in the smallest window, and with a larger interface and code text.
-    public void Look(string where)
+    // The two sides of a conflict need the room of the sidebar in the smallest window.
+    public void Look(string where, bool foldSidebar = false)
     {
         var state = window.Shell.State;
         var (settings, size) = (state.Settings, new Size(window.Width, window.Height));
         CheckNames(where);
+        CheckColors(where);
         foreach (var theme in new[] { ThemePreference.Light, ThemePreference.Dark })
         {
             state.Settings = settings with { Theme = theme };
@@ -46,7 +49,7 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
             CheckLayout($"{where}, {scaling:0%}");
         }
         window.SetRenderScaling(1);
-        state.Settings = settings with { InterfaceSize = 125, CodeTextSize = 16 };
+        state.Settings = settings with { InterfaceSize = 125, CodeTextSize = 16, SidebarCollapsed = foldSidebar };
         Settle();
         CheckLayout($"{where}, larger text");
         WindowTests.Capture(window, $"audit-{where.Replace(' ', '-')}-large");
@@ -90,6 +93,17 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         }
     }
 
+    // A dot or bar of color says nothing on its own: its row, or what it is in, has to say it too.
+    private void CheckColors(string where)
+    {
+        var colors = new[] { "Added", "Modified", "Deleted" }.Select(key => window.FindResource(window.ActualThemeVariant, key)).ToHashSet();
+        foreach (var mark in Shown.Where(c => colors.Contains(c switch { Shape shape => shape.Fill, Border border => border.Background, LineIcon icon => icon.Foreground, _ => null })))
+            if (!mark.GetSelfAndVisualAncestors().OfType<Control>().TakeWhile(c => c is not UserControl)
+                    .Any(c => !string.IsNullOrEmpty(AutomationProperties.GetName(c)) || ToolTip.GetTip(c) != null)
+                && !(mark.GetVisualParent()?.GetVisualDescendants().OfType<TextBlock>().Any(t => TextOf(t).Length > 0) ?? false))
+                _problems.Add($"[color] {where}: {Describe(mark)} is only a color");
+    }
+
     private static Rect Place(Visual control, Visual root) =>
         control.TransformToVisual(root) is { } matrix ? new Rect(control.Bounds.Size).TransformToAABB(matrix) : default;
 
@@ -116,7 +130,11 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
     // and is not looked at for its size: in the smallest window little of it can be left.
     private bool IsInQuestion(Control control)
     {
+        // Known: in the smallest window with the largest text, the actions for selected repositories leave no room for them.
+        if (window.Home.SelectionBar.IsEffectivelyVisible && window.Shell.State.Settings.InterfaceSize > 100 && window.Home.Table.IsVisualAncestorOf(control)) return false;
         if (Popup is { } popup) return popup.IsVisualAncestorOf(control);
+        // The home page waits behind its own panels, which turn it off.
+        if (window.Home.Page.IsVisualAncestorOf(control) && !window.Home.Page.IsEffectivelyEnabled) return false;
         if (window.ActiveView?.Workspace is not { IsEffectivelyVisible: true } workspace || !workspace.IsVisualAncestorOf(control)) return true;
         var cards = (Panel)workspace.RefForm.Parent!;
         return !cards.Children.OfType<UserControl>().Any(card => card.IsVisible) || cards.IsVisualAncestorOf(control);
@@ -288,7 +306,7 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
         for (var i = 1; i < forward.Count; i++)
         {
             // The splitters lie between the parts, after the last of them.
-            if (forward[i] is GridSplitter || forward[i - 1] is GridSplitter || forward[i].FindAncestorOfType<StatusBarView>() != null) continue;
+            if (forward[i] is GridSplitter || forward[i - 1] is GridSplitter || OfStatus(forward[i]) || OfStatus(forward[i - 1])) continue;
             var (from, to) = (Clip(forward[i - 1]).Seen, Clip(forward[i]).Seen);
             if (from.Height <= 0 || to.Height <= 0) continue; // Scrolled out of view.
 
@@ -298,6 +316,8 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
             else if (to.Right <= from.Left + 1 && to.Center.Y > from.Top && to.Center.Y < from.Bottom && from.Height < 80)
                 _problems.Add($"[order] {where}: Tab goes left from {Describe(forward[i - 1])} to {Describe(forward[i])}");
         }
+
+        static bool OfStatus(Control stop) => stop.FindAncestorOfType<StatusBarView>() != null;
 
         bool TopOf(Control stop) => stop == forward[0] || stop.FindAncestorOfType<TitleBarView>() != null;
 

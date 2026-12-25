@@ -44,6 +44,7 @@ public partial class MainWindow
         EnableBehindPanels(false);
         LocatePanel.IsVisible = true;
         LocateTrust.Folder = path;
+        UpdateLayout(); // The first time, its controls are not there to take the focus until then.
         LocateTrust.CancelButton.Focus(NavigationMethod.Tab);
         await LocateTrust.LoadAsync();
     }
