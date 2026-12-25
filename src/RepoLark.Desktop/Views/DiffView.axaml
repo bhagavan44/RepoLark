@@ -3,8 +3,8 @@
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.DiffView"
              TabWidth="{DynamicResource CodeTabWidth}" Wrap="{DynamicResource CodeWrap}"
-             ShowSpaces="{DynamicResource CodeShowSpaces}">
-  <Grid RowDefinitions="Auto,*">
+             ShowSpaces="{DynamicResource CodeShowSpaces}" Split="{DynamicResource CodeSplit}">
+  <Grid RowDefinitions="Auto,*,Auto">
     <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,0">
       <!-- The tools move under the path in a narrow pane. -->
       <Grid x:Name="Header" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto">
@@ -28,6 +28,8 @@
               <local:LineIcon Data="{x:Static local:Icons.ChevronDown}" />
             </Button>
           </StackPanel>
+          <CheckBox x:Name="SplitLines" Content="Split view" Click="ToggleSplit" FontSize="12"
+                    Foreground="{DynamicResource Muted}" ToolTip.ShowOnDisabled="True" />
           <CheckBox x:Name="WrapLines" Content="Wrap lines" Click="ToggleWrap" FontSize="12"
                     Foreground="{DynamicResource Muted}" />
           <Button x:Name="DiscardUnstagedButton" Classes="small danger" Content="Discard unstaged" IsEnabled="False"
@@ -115,6 +117,16 @@
         <Style Selector="ListBox.wrap Grid.line TextBlock.code">
           <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <!-- Rows across both sides have nothing to scroll them. -->
+        <Style Selector="ListBox.split Grid.line TextBlock.code:not(.side)">
+          <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="ListBox.wrap local|SideScroll">
+          <Setter Property="Wrap" Value="True" />
+        </Style>
+        <Style Selector="Grid.line.empty">
+          <Setter Property="Background" Value="{DynamicResource Panel2}" />
+        </Style>
         <Style Selector="ListBoxItem:selected TextBlock.number">
           <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Style>
@@ -151,7 +163,33 @@
             </Grid>
           </Border>
         </DataTemplate>
+        <DataTemplate x:DataType="local:SplitRow">
+          <Border Classes="diffRow" Classes.carded="{Binding InCard}" Classes.end="{Binding EndsCard}"
+                  Classes.staged="{Binding Staged}">
+            <Grid ColumnDefinitions="*,*">
+              <ContentControl Content="{Binding Old}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+              <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Border}">
+                <ContentControl Content="{Binding New}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+              </Border>
+              <Border Classes="current" Width="2" HorizontalAlignment="Left" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="local:SplitSide">
+          <Grid Classes="line" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}" Classes.empty="{Binding IsEmpty}"
+                ColumnDefinitions="Auto,20,*" TextElement.FontSize="{DynamicResource CodeFontSize}"
+                TextElement.FontFamily="{DynamicResource CodeFont}" TextElement.FontFeatures="-liga, -calt">
+            <TextBlock Classes="number" Text="{Binding Number}" AutomationProperties.Name="{Binding NumberName}" />
+            <TextBlock Grid.Column="1" Text="{Binding Sign}" TextAlignment="Center"
+                       Classes.added="{Binding Added}" Classes.removed="{Binding Removed}" />
+            <local:SideScroll Grid.Column="2">
+              <TextBlock Classes="code side" Text="{Binding Code}" Margin="0,0,12,0" Classes.note="{Binding IsNote}" />
+            </local:SideScroll>
+          </Grid>
+        </DataTemplate>
       </ListBox.DataTemplates>
     </ListBox>
+    <ScrollBar Grid.Row="2" x:Name="Sideways" Orientation="Horizontal" IsVisible="False" SmallChange="50"
+               ValueChanged="SidesScrolled" AutomationProperties.Name="Scroll both sides" />
   </Grid>
 </UserControl>
