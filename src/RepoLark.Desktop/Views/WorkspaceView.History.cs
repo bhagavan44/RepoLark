@@ -19,7 +19,7 @@ public partial class WorkspaceView
         if (Writer == null || Repository is not { } repository) return;
         HideBar();
         CherryPick? picked = null;
-        var done = await ChangeAsync("Cherry-picking…", async token =>
+        var done = await ChangeAsync(OperationKind.CherryPick, "Cherry-picking…", async token =>
             {
                 try
                 {
@@ -39,7 +39,7 @@ public partial class WorkspaceView
     private async Task UndoCherryPickAsync(CherryPick picked)
     {
         var repository = Repository!;
-        var done = await ChangeAsync("Undoing the cherry-pick…",
+        var done = await ChangeAsync(OperationKind.UndoCherryPick, "Undoing the cherry-pick…",
             token => Writer!.UndoCherryPickAsync(repository, picked, token),
             "Cannot undo the cherry-pick. Check the repository, then try again.", "", HistoryView.Problem);
         if (done) Tell($"Cherry-pick undone. You are back on {picked.From}.");
@@ -54,7 +54,7 @@ public partial class WorkspaceView
         HideBar();
         Show(View.Changes);
         NewBranch? made = null;
-        var done = await ChangeAsync($"Creating {name}…", async token =>
+        var done = await ChangeAsync(OperationKind.CherryPick, $"Creating {name}…", async token =>
             {
                 try
                 {
@@ -74,7 +74,7 @@ public partial class WorkspaceView
     private async Task UndoPickAsync(NewBranch made)
     {
         var repository = Repository!;
-        var done = await ChangeAsync("Switching back…",
+        var done = await ChangeAsync(OperationKind.RemoveBranch, "Switching back…",
             token => Writer!.UndoCreateBranchAsync(repository, made, token),
             "Cannot switch back. Check the repository, then try again.", "");
         if (done) Tell($"Back on {made.Switched.From}. {made.Switched.To} was removed.");
@@ -86,7 +86,7 @@ public partial class WorkspaceView
         if (Writer == null || Repository is not { } repository) return;
         HideBar();
         var conflicted = false;
-        var done = await ChangeAsync("Reverting…", async token =>
+        var done = await ChangeAsync(OperationKind.Revert, "Reverting…", async token =>
             {
                 try
                 {

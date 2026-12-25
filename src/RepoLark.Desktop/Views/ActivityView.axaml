@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.ActivityView"
+             x:DataType="local:ActivityViewModel"
+             Width="440" Focusable="True" AutomationProperties.Name="Activity since RepoLark started">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+    <Style Selector="TextBlock.state">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="12" />
+      <Style Selector="^.done">
+        <Setter Property="Foreground" Value="{DynamicResource Added}" />
+      </Style>
+      <Style Selector="^.failed">
+        <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
+      </Style>
+      <Style Selector="^.uncertain">
+        <Setter Property="Foreground" Value="{DynamicResource Modified}" />
+      </Style>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="8" Margin="8,12,8,8">
+    <TextBlock Text="Activity" FontWeight="SemiBold" Margin="8,0" AutomationProperties.HeadingLevel="2" />
+    <TextBlock Text="Nothing yet. What RepoLark does to your repositories shows here until you close it."
+               IsVisible="{Binding IsEmpty}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="8,0,8,8" />
+    <ScrollViewer MaxHeight="160" IsVisible="{Binding IsRunning}" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="RunningList" ItemsSource="{Binding Running}" AutomationProperties.Name="Running">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="local:ActivityRow">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="8,6" AutomationProperties.Name="{Binding Automation}">
+              <StackPanel Spacing="2">
+                <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Name, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
+                <TextBlock Classes="detail" TextTrimming="CharacterEllipsis"><Run Text="{Binding State, Mode=OneWay}" /><Run Text="{Binding Detail, StringFormat=': {0}', Mode=OneWay}" /></TextBlock>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="small" Content="Cancel" Command="{Binding CancelCommand}"
+                      VerticalAlignment="Center" AutomationProperties.Name="{Binding CancelText}" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <ListBox x:Name="FinishedList" MaxHeight="260" ItemsSource="{Binding Finished}" IsVisible="{Binding HasFinished}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Finished">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="local:ActivityRow">
+          <StackPanel Spacing="2" AutomationProperties.Name="{Binding Automation}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Name, StringFormat='  {0}', Mode=OneWay}" /></TextBlock>
+              <TextBlock Grid.Column="1" Classes="state" Classes.done="{Binding HasSucceeded}" Classes.failed="{Binding HasFailed}"
+                         Classes.uncertain="{Binding IsUncertain}" Text="{Binding State}" />
+            </Grid>
+            <TextBlock Classes="detail" Text="{Binding Detail}" />
+            <TextBlock Text="{Binding Advice}" IsVisible="{Binding Advice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       FontSize="12" TextWrapping="Wrap" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </StackPanel>
+</UserControl>

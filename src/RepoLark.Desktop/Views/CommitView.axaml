@@ -32,6 +32,8 @@
           <Button x:Name="CopyHash" Classes="small" Content="Copy hash" Click="CopyClicked" />
           <Button x:Name="CherryPickButton" Classes="small" Content="Cherry-pick to…"
                   ToolTip.ShowOnDisabled="True" />
+          <Button x:Name="BranchButton" Classes="small" Content="New branch…" Click="BranchClicked"
+                  ToolTip.Tip="Create a branch that starts at this commit" />
           <Button x:Name="RevertButton" Classes="small" Content="Revert" Click="RevertClicked"
                   ToolTip.Tip="Stage the opposite of this commit, to review and commit" />
           <Button x:Name="CompareFrom" Classes="small" Content="Compare from this commit" Click="CompareClicked" />

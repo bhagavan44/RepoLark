@@ -17,6 +17,7 @@ internal sealed partial class NewRepositoryViewModel : ObservableObject
     public Func<Task<string?>> PickFolder { get; set; } = () => Task.FromResult<string?>(null);
     // Lists and opens the repository that was just made.
     public Func<string, Task> Created { get; set; } = _ => Task.CompletedTask;
+    public OperationFeed Activity { get; set; } = new();
 
     [ObservableProperty]
     public partial bool IsOpen { get; private set; }
@@ -110,23 +111,28 @@ internal sealed partial class NewRepositoryViewModel : ObservableObject
     {
         if (!CanCreate || Destination is not { } folder || Initializer() is not { } initializer) return;
         using var stop = _stop = new();
+        using var run = Activity.Start(OperationKind.CreateRepository, System.IO.Path.GetFileName(folder), folder, stop.Cancel);
         (IsRunning, Error, ErrorDetail) = (true, null, null);
         var made = false;
         try
         {
+            run.Begin();
             await initializer.InitializeAsync(new(folder, Branch.Trim()) { Verify = () => NewRepositoryFolder.Require(folder) },
                 stop.Token);
             made = true;
+            run.Succeed();
             await Created(folder);
             IsOpen = false;
         }
         catch (OperationCanceledException) when (!made)
         {
+            run.Stop();
             Error = "Stopped. No repository was made.";
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or Win32Exception
             or OperationCanceledException)
         {
+            run.Fail(ex);
             Error = made
                 ? $"The repository was made in {folder}, but RepoLark could not add it. Close this, select Add repository and choose that folder."
                 : ex is UnauthorizedAccessException ? "RepoLark cannot write to that folder." : ex.Message;

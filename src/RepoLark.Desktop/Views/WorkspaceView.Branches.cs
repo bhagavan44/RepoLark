@@ -11,25 +11,32 @@ public partial class WorkspaceView
         HideBar();
         BranchSwitch? switched = null;
         var changed = _status?.Files.Count ?? 0;
-        var done = await ChangeAsync($"Switching to {name}…",
-            async token => switched = await Writer.SwitchBranchAsync(repository, name, token),
-            $"Cannot switch to {name}. Nothing was changed.", "", Branches.Problem);
+        var tip = _refs.Report.Branches.FirstOrDefault(branch => branch.Name == name)?.Tip;
+        var done = await ChangeAsync(OperationKind.SwitchBranch, $"Switching to {name}…",
+            async token => switched = await Writer.SwitchBranchAsync(repository, name, token, tip),
+            $"Cannot switch to {name}. Nothing was changed.", "", Branches.Problem, refs: true);
         if (!done) return;
-        var came = changed switch
-        {
-            0 => "",
-            1 => " Your 1 changed file came with you.",
-            _ => $" Your {changed:N0} changed files came with you."
-        };
-        Offer($"Switched to {name}.{came}", "Undo", () => UndoSwitchAsync(switched!));
+        var said = $"Switched to {name}.{CameAlong(changed)}";
+        if (switched!.CanUndo) Offer(said, "Undo", () => UndoSwitchAsync(switched));
+        else Tell(said);
+        if (switched.Problem is not { } problem) return;
+        Branches.Problem.Text = $"Switched to {name}, but a Git hook reported a problem.";
+        Branches.Problem.Detail = problem;
     }
+
+    private static string CameAlong(int changed) => changed switch
+    {
+        0 => "",
+        1 => " Your 1 changed file came with you.",
+        _ => $" Your {changed:N0} changed files came with you."
+    };
 
     private async Task UndoSwitchAsync(BranchSwitch switched)
     {
         var repository = Repository!;
-        var done = await ChangeAsync("Switching back…",
+        var done = await ChangeAsync(OperationKind.SwitchBranch, "Switching back…",
             token => Writer!.UndoSwitchAsync(repository, switched, token),
-            "Cannot switch back. Check the repository, then try again.", "", Branches.Problem);
+            "Cannot switch back. Check the repository, then try again.", "", Branches.Problem, refs: true);
         if (done) Tell(switched.Detached ? $"Back on commit {switched.From[..8]}." : $"Back on {switched.From}.");
     }
 
@@ -40,7 +47,7 @@ public partial class WorkspaceView
         if (listed.Count == 0) return;
         HideBar();
         IReadOnlyList<DeletedBranch> deleted = [];
-        var done = await ChangeAsync("Deleting merged branches…",
+        var done = await ChangeAsync(OperationKind.DeleteBranches, "Deleting merged branches…",
             async token => deleted = await Writer.DeleteMergedAsync(repository, baseRef, listed, token),
             "Cannot delete the merged branches. Check the list, then try again.", "", Branches.Problem);
         // Some can have gone even when a later one failed, and HEAD has not moved to show it.
@@ -58,7 +65,7 @@ public partial class WorkspaceView
     {
         var repository = Repository!;
         IReadOnlyList<string> taken = [];
-        var done = await ChangeAsync("Restoring branches…",
+        var done = await ChangeAsync(OperationKind.RestoreBranches, "Restoring branches…",
             async token => taken = await Writer!.RestoreBranchesAsync(repository, deleted, token),
             "Cannot restore every branch. Check the list.", "", Branches.Problem);
         await LoadAsync(repository);

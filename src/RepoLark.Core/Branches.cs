@@ -30,7 +30,13 @@ public sealed record BranchReport(string? Base, string? BaseName, IReadOnlyList<
 public sealed record DeletedBranch(string Name, string Tip, IReadOnlyList<KeyValuePair<string, string>> Config);
 
 // Where HEAD was before a switch: a branch, or a commit when it was detached.
-public sealed record BranchSwitch(string To, string From, bool Detached);
+public sealed record BranchSwitch(string To, string From, bool Detached)
+{
+    // False when the branch left behind had no commit yet, so there is nothing to go back to.
+    public bool CanUndo { get; init; } = true;
+    // What a hook said when it failed after the switch was made. Null when none did.
+    public string? Problem { get; init; }
+}
 
 // A branch made to move changes onto. Tip is the commit it started at, or null when there was none yet.
 public sealed record NewBranch(BranchSwitch Switched, string? Tip);

@@ -48,6 +48,7 @@ public partial class CommitView : UserControl
     internal event Action<Commit>? CopyRequested;
     internal event Action<Commit, string, int?>? CherryPickRequested;
     internal event Action<Commit, int?>? RevertRequested;
+    internal event Action<Commit>? BranchRequested;
     internal event Action? CompareRequested;
 
     private void CompareClicked(object? sender, RoutedEventArgs e) => CompareRequested?.Invoke();
@@ -57,6 +58,7 @@ public partial class CommitView : UserControl
     {
         CherryPickButton.IsVisible &= canWrite;
         RevertButton.IsVisible &= canWrite;
+        BranchButton.IsVisible &= canWrite;
         var menu = new MenuFlyout();
         foreach (var branch in branches)
         {
@@ -95,6 +97,11 @@ public partial class CommitView : UserControl
         if (DataContext is Commit commit) CopyRequested?.Invoke(commit);
     }
 
+    private void BranchClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Commit commit) BranchRequested?.Invoke(commit);
+    }
+
     private void RevertClicked(object? sender, RoutedEventArgs e)
     {
         // A merge opens a menu of its parents instead.
@@ -119,7 +126,7 @@ public partial class CommitView : UserControl
         ToolTip.SetTip(Attribution, commit.When?.LocalDateTime.ToString("f") ?? commit.Date);
         Attribution.Text = $"{commit.Author}, {RelativeTime.Format(commit.When, DateTimeOffset.Now) ?? commit.Date} · {commit.ShortId}";
         // A comparison is of two commits, so there is no one commit to act on.
-        CherryPickButton.IsVisible = RevertButton.IsVisible = from == null;
+        CherryPickButton.IsVisible = RevertButton.IsVisible = BranchButton.IsVisible = from == null;
         RevertButton.Flyout = null;
         if (commit.Parents.Length > 1)
         {

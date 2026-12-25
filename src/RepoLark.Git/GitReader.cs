@@ -235,17 +235,21 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
         {
             var root = ValidateRoot(trustedRoot);
             var output = await RunAsync(root, token, "for-each-ref", "--sort=refname",
-                "--format=%(HEAD)%00%(refname)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags");
+                "--format=%(HEAD)%00%(refname)%00%(symref)%00%(objecttype) %(objectname)%00%(*objecttype) %(*objectname)", "refs/heads", "refs/remotes", "refs/tags");
             var branches = new List<string>();
             var remotes = new List<RemoteBranch>();
             var tags = new List<string>();
+            var commits = new Dictionary<string, string>(StringComparer.Ordinal);
             string? current = null;
             foreach (var line in Encoding.UTF8.GetString(output).Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
                 token.ThrowIfCancellationRequested();
                 var fields = line.TrimEnd('\r').Split('\0');
-                if (fields.Length != 3) throw new InvalidDataException();
+                if (fields.Length != 5) throw new InvalidDataException();
                 if (fields[2].Length != 0) continue; // Skip aliases such as origin/HEAD.
+                // An annotated tag names its commit in the last field.
+                if (fields[3..].FirstOrDefault(f => f.StartsWith("commit ", StringComparison.Ordinal)) is { } commit)
+                    commits[fields[1]] = commit["commit ".Length..];
                 var parts = fields[1].Split('/', 4);
                 if (parts is ["refs", "heads", ..]) branches.Add(fields[1]["refs/heads/".Length..]);
                 else if (parts is ["refs", "tags", ..]) tags.Add(fields[1]["refs/tags/".Length..]);
@@ -257,7 +261,7 @@ public sealed partial class GitReader(string executable) : IRepositoryReader
             // Newest tags first, so releases are easy to find.
             tags.Sort((a, b) => NaturalCompare(b, a));
             return new RepositoryRefs(branches, current, remotes, tags,
-                await ReadStashesAsync(root, token), await ReadSubmodulesAsync(root, token));
+                await ReadStashesAsync(root, token), await ReadSubmodulesAsync(root, token)) { Commits = commits };
         }, token);
 
     private async Task<string[]> ReadStashesAsync(string root, CancellationToken token)

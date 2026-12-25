@@ -61,7 +61,7 @@ public partial class WorkspaceView
         HideBar();
         var count = _status?.Files.Count ?? 0;
         NewBranch? created = null;
-        var done = await ChangeAsync($"Creating {name}…",
+        var done = await ChangeAsync(OperationKind.CreateBranch, $"Creating {name}…",
             async token => created = await Writer.CreateBranchAsync(repository, name, token),
             $"Cannot create {name}. Nothing was changed.", "");
         if (!done) return;
@@ -73,7 +73,7 @@ public partial class WorkspaceView
     private async Task UndoMoveAsync(NewBranch created)
     {
         var repository = Repository!;
-        var done = await ChangeAsync("Switching back…",
+        var done = await ChangeAsync(OperationKind.RemoveBranch, "Switching back…",
             token => Writer!.UndoCreateBranchAsync(repository, created, token),
             "Cannot switch back. Check the repository, then try again.", "");
         if (done) Tell($"Back on {created.Switched.From}. {created.Switched.To} was removed.");

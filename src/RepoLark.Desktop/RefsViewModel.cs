@@ -24,6 +24,8 @@ internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent,
     public bool ShowSwitch => !IsCurrent;
     public string ToolTip => Elsewhere == null ? Name : $"Checked out in {Elsewhere}";
     public string SwitchName => $"Switch to {Name}";
+    public string Tip { get; init; } = "";
+    public string StartName => $"New branch from {Name}";
     public string Automation => (IsCurrent ? $"{Name}, current branch, {Comparison}" : $"{Name}, {Comparison}")
         + (IsProtected ? ", protected" : "");
 
@@ -33,7 +35,7 @@ internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent,
         var comparison = isCurrent || branch.Name == report.BaseName || report.BaseName == null
             ? AgainstUpstream(branch)
             : Compare(branch.BaseAhead, branch.BaseBehind, report.BaseName);
-        return new(branch.Name, comparison, isCurrent, isCurrent ? null : branch.Worktree);
+        return new(branch.Name, comparison, isCurrent, isCurrent ? null : branch.Worktree) { Tip = branch.Tip };
     }
 
     private static string AgainstUpstream(LocalBranch branch) =>
@@ -62,6 +64,10 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public bool HasIcon => Icon != null;
     public bool IsLeaf => Kind is RefKind.Branch or RefKind.Tag or RefKind.Submodule;
     public string Automation => Name;
+    // Where a branch made from this one starts. Null for what is not at a commit.
+    public BranchStart? Start { get; init; }
+    public string StartText => Kind == RefKind.Tag ? "New branch…" : "Check out…";
+    public string StartName => Kind == RefKind.Tag ? $"New branch from {ToolTip}" : $"Check out {ToolTip}";
     public List<RefNode> Children { get; } = [];
 
     [ObservableProperty]
@@ -199,7 +205,7 @@ internal sealed partial class RefsViewModel : ObservableObject
         }
 
         var tags = Section("tags", "Tags", RefKind.Section, null);
-        foreach (var tag in _refs.Tags) tags.Children.Add(Leaf($"tags/{tag}", tag, RefKind.Tag, Icons.Tag));
+        foreach (var tag in _refs.Tags) tags.Children.Add(Leaf($"tags/{tag}", tag, RefKind.Tag, Icons.Tag, Start("refs/tags/" + tag)));
         var submodules = Section("submodules", "Submodules", RefKind.Section, null);
         foreach (var path in _refs.Submodules)
             submodules.Children.Add(Leaf($"submodules/{path}", path, RefKind.Submodule, Icons.Submodule));
@@ -237,7 +243,11 @@ internal sealed partial class RefsViewModel : ObservableObject
     private RefNode Section(string key, string name, RefKind kind, Geometry? icon) =>
         Track(new RefNode(key, name, kind, icon), expanded: kind == RefKind.Section || kind == RefKind.Remote);
 
-    private static RefNode Leaf(string key, string name, RefKind kind, Geometry icon) => new(key, name, kind, icon);
+    private static RefNode Leaf(string key, string name, RefKind kind, Geometry icon, BranchStart? start = null) =>
+        new(key, name, kind, icon) { Start = start };
+
+    private BranchStart? Start(string reference) =>
+        _refs.Commits.TryGetValue(reference, out var commit) ? new(commit, reference) : null;
 
     private RefNode Track(RefNode node, bool expanded)
     {
@@ -269,7 +279,10 @@ internal sealed partial class RefsViewModel : ObservableObject
                 }
                 owner = node;
             }
-            owner.Children.Add(new RefNode($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full));
+            owner.Children.Add(new RefNode($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full)
+            {
+                Start = Start("refs/remotes/" + full)
+            });
         }
         // Folders first, then names, so a long list stays easy to scan.
         Sort(parent);

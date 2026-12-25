@@ -18,6 +18,7 @@ internal sealed partial class CloneViewModel : ObservableObject
     public Func<Task<string?>> PickFolder { get; set; } = () => Task.FromResult<string?>(null);
     // The folder of a finished clone.
     public Action<string> Cloned { get; set; } = _ => { };
+    public OperationFeed Activity { get; set; } = new();
 
     [ObservableProperty]
     public partial bool IsOpen { get; private set; }
@@ -90,23 +91,30 @@ internal sealed partial class CloneViewModel : ObservableObject
         if (!CanClone || Sync() is not { } sync) return;
         var folder = System.IO.Path.Combine(Parent.Trim(), Name.Trim());
         using var stop = _stop = new();
+        using var run = Activity.Start(OperationKind.Clone, Name.Trim(), folder, stop.Cancel);
         (IsRunning, Error, ErrorDetail, Step) = (true, null, null, "Cloning…");
         try
         {
             var progress = new Progress<string>(line =>
             {
-                if (IsRunning) Step = line;
+                if (!IsRunning) return;
+                Step = line;
+                run.Report(line);
             });
+            run.Begin();
             await sync.CloneAsync(Url.Trim(), folder, interactive: true, progress, stop.Token);
+            run.Succeed();
             IsOpen = false;
             Cloned(folder);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
+            run.Stop();
             Error = "Stopped. Nothing was left behind.";
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or Win32Exception)
         {
+            run.Fail(ex);
             Error = ex.Message;
             ErrorDetail = (ex as GitException)?.Detail;
         }

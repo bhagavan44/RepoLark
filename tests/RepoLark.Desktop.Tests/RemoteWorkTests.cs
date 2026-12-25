@@ -334,6 +334,7 @@ public class RemoteWorkTests
         public string? Diverged, SignIn, Checked, ClonedTo;
         public string Head = "a";
         public bool CloneFails;
+        public string Line = "Receiving objects:  58% (7/12)";
         public TaskCompletionSource? Wait;
         public List<(string Name, bool Prune, bool Interactive)> Fetches { get; } = [];
         public List<string> Pulled { get; } = [];
@@ -342,7 +343,7 @@ public class RemoteWorkTests
         public async Task<FetchResult> FetchAsync(Repository r, bool prune, bool interactive, IProgress<string>? progress,
             CancellationToken token)
         {
-            progress?.Report("Receiving objects:  58% (7/12)");
+            progress?.Report(Line);
             if (Wait != null) await Wait.Task.WaitAsync(token);
             if (r.Name == SignIn) throw new SyncException(SyncFailure.SignIn, "fatal: Authentication failed");
             Fetches.Add((r.Name, prune, interactive));

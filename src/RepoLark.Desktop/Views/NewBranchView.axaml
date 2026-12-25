@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.NewBranchView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="StartText" Foreground="{DynamicResource Muted}" FontFeatures="+tnum"
+                 TextTrimming="CharacterEllipsis" />
+      <TextBox x:Name="NameBox" PlaceholderText="Branch name" Width="360" HorizontalAlignment="Left"
+               KeyDown="NameKeyDown" AutomationProperties.Name="Name of the new branch" />
+      <TextBlock x:Name="NameProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                 Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+      <WrapPanel ItemSpacing="20" LineSpacing="4">
+        <CheckBox x:Name="SwitchBox" Content="Switch to it" IsCheckedChanged="ChoiceChanged" />
+        <CheckBox x:Name="FollowBox" IsCheckedChanged="ChoiceChanged">
+          <!-- A TextBlock keeps an underscore in a branch name from becoming an access key. -->
+          <TextBlock x:Name="FollowText" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+        </CheckBox>
+      </WrapPanel>
+      <TextBlock x:Name="EffectText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Create" Classes="primary" Click="CreateClicked" />
+        <Button x:Name="Cancel" Content="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
