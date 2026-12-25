@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.ResetReviewView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <!-- What does not fit scrolls, and the answers stay in view. -->
+    <Grid x:Name="Rows" RowDefinitions="*,Auto">
+      <ScrollViewer x:Name="Scroller">
+        <StackPanel x:Name="Parts" Spacing="10">
+          <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                     TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+          <StackPanel x:Name="Modes" Spacing="2" AutomationProperties.Name="What to reset">
+            <RadioButton x:Name="Soft" GroupName="reset" Content="Keep my files and what is staged (soft)" IsCheckedChanged="ModeChanged" />
+            <RadioButton x:Name="Mixed" GroupName="reset" Content="Keep my files, and stage nothing (mixed)" IsCheckedChanged="ModeChanged" />
+            <RadioButton x:Name="Hard" GroupName="reset" Content="Change my files to match the commit (hard)" IsCheckedChanged="ModeChanged" />
+          </StackPanel>
+          <ItemsControl x:Name="Effects" AutomationProperties.Name="What this does">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:RefFact">
+                <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+                  <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontFeatures="+tnum" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- Changes that are in no commit, or files that Git does not track -->
+          <Border x:Name="Losses" Classes="warning" IsVisible="False">
+            <StackPanel Spacing="6">
+              <TextBlock x:Name="LossText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <ListBox x:Name="LossList" Background="Transparent" BorderThickness="0" Padding="0"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="4,2" />
+                    <Setter Property="MinHeight" Value="0" />
+                  </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" ToolTip.Tip="{Binding}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <CheckBox x:Name="Confirm" Content="Throw these changes away" IsCheckedChanged="ConfirmChanged" />
+            </StackPanel>
+          </Border>
+          <Border x:Name="Shared" Classes="warning" IsVisible="False">
+            <TextBlock x:Name="SharedText" TextWrapping="Wrap" />
+          </Border>
+          <ItemsControl x:Name="Facts">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:RefFact">
+                <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+                  <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+                  <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" ToolTip.Tip="{Binding Value}" FontFeatures="+tnum"
+                                       TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <local:CompareView x:Name="Commits" />
+          <local:CompareView x:Name="Files" />
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel x:Name="Answers" Grid.Row="1">
+        <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <local:ErrorNote x:Name="Problem" />
+        <WrapPanel x:Name="Buttons" ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="Reset" Classes="primary" Click="ResetClicked" />
+          <Button x:Name="Again" Content="Review again" Click="AgainClicked" />
+          <Button x:Name="Cancel" Click="CancelClicked" />
+        </WrapPanel>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

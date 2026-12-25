@@ -45,6 +45,7 @@ public partial class WorkspaceView
         if (_status != null) ShowSync(_status);
         UpdateMergeReview();
         UpdateAmend();
+        UpdateReset();
     }
 
     private Task<bool> ResolutionAsync(string progress, Func<CancellationToken, Task> write, string failed,

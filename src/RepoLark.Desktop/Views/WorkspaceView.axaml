@@ -101,6 +101,7 @@
         <local:NewBranchView x:Name="NewBranch" IsVisible="False" />
         <local:MergeReviewView x:Name="MergeReview" IsVisible="False" />
         <local:AmendReviewView x:Name="AmendReview" IsVisible="False" />
+        <local:ResetReviewView x:Name="ResetReview" IsVisible="False" />
         <local:PullReviewView x:Name="PullReview" IsVisible="False" />
         <local:PushReviewView x:Name="PushReview" IsVisible="False" />
         <local:RemoteFormView x:Name="RemoteForm" IsVisible="False" />

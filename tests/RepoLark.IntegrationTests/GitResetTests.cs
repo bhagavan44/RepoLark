@@ -614,4 +614,52 @@ public class GitResetTests
         var preview = await Writer.PreviewResetAsync(root, Id(repo, "HEAD~1"), Token);
         Assert.Equal((ResetFiles.Limit, ResetFiles.Limit + 5), (preview.Written!.First.Count, preview.Written.Count));
     }
+
+    // A stash, an amend and a reset each remember what they left, and refuse to go back from anything else.
+    [Fact]
+    public async Task UndoOfAStashAnAmendAndAResetRefuseWhatAnotherLeft()
+    {
+        using var repo = new RepositoryFixture();
+        var root = Prepare(repo);
+        var writer = Writer;
+        var reader = new GitReader(GitReader.Discover()!);
+        async Task Refused(Func<Task> undo)
+        {
+            var before = State(repo);
+            await Assert.ThrowsAnyAsync<RefusedException>(undo);
+            Assert.Equal(before, State(repo));
+        }
+        async Task<StashApplied> ApplyAsync() => await writer.ApplyAsync(root,
+            await writer.PreviewApplyAsync(root, (await reader.RefsAsync(root, Token)).StashEntries[0], Token), pop: false, Token);
+
+        Write(repo, "same.txt", "stashed\n");
+        Stage(repo, "new.txt", "new\n");
+        repo.Run("stash", "--quiet");
+
+        // A reset, then a stash on top of it.
+        var reset = await ResetAsync(root, Id(repo, "HEAD~1"), ResetMode.Hard);
+        var applied = await ApplyAsync();
+        Assert.Equal(StashEnd.Done, applied.End);
+        await Refused(() => writer.UndoResetAsync(root, reset.Undo!, Token));
+        // A reset that moves the branch, then one that only empties the index and one that takes the files back.
+        var soft = await ResetAsync(root, Id(repo, "HEAD~1"), ResetMode.Soft);
+        await Refused(() => writer.UndoApplyAsync(root, applied.Undo!, Token));
+        await writer.UndoResetAsync(root, soft.Undo!, Token);
+        await ResetAsync(root, Head(repo), ResetMode.Mixed);
+        await Refused(() => writer.UndoApplyAsync(root, applied.Undo!, Token));
+        repo.Run("clean", "--quiet", "--force", "new.txt");
+        await ResetAsync(root, Head(repo), ResetMode.Hard, confirmed: true);
+        await Refused(() => writer.UndoApplyAsync(root, applied.Undo!, Token));
+
+        // An amend, then a reset, and the other way round.
+        var amended = await writer.AmendAsync(root, new(await writer.PreviewAmendAsync(root, Token), "Amended", false), Token);
+        var back = await ResetAsync(root, Id(repo, "HEAD~1"), ResetMode.Soft);
+        await Refused(() => writer.UndoCommitAsync(root, amended.Undo!, Token));
+        await writer.AmendAsync(root, new(await writer.PreviewAmendAsync(root, Token), "Amended too", false), Token);
+        await Refused(() => writer.UndoResetAsync(root, back.Undo!, Token));
+        // A review from before any of this is no good either.
+        var stale = await writer.PreviewResetAsync(root, Id(repo, "HEAD~0"), Token);
+        await writer.AmendAsync(root, new(await writer.PreviewAmendAsync(root, Token), "Once more", false), Token);
+        await Refused(() => writer.ResetAsync(root, new(stale, ResetMode.Hard, true), Token));
+    }
 }

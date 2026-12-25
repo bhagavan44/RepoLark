@@ -59,6 +59,7 @@ public partial class WorkspaceView : UserControl
         WireNewBranch();
         WireMerge();
         WireAmend();
+        WireReset();
         WirePullReview();
         WirePushReview();
         WireRemoteForm();
@@ -230,6 +231,7 @@ public partial class WorkspaceView : UserControl
         Refused.Ready = !busy;
         MergeReview.Ready = !busy;
         AmendReview.Ready = !busy;
+        ResetReview.Ready = !busy;
         RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
@@ -309,7 +311,7 @@ public partial class WorkspaceView : UserControl
                 var files = await Reader.CommitFilesAsync(repository, selected, operation.Token, HistoryView.ComparisonBase?.Id);
                 operation.Token.ThrowIfCancellationRequested();
                 HistoryView.ShowCommit(selected, files);
-                details.SetTargets(_refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null);
+                details.SetTargets(_refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null, ResetName);
                 Report(_lastRefresh);
                 return;
             }
@@ -476,6 +478,7 @@ public partial class WorkspaceView : UserControl
         UpdatePushReview();
         UpdateMergeReview();
         UpdateAmend();
+        UpdateReset();
         RepositoryOpened?.Invoke(status);
     }
 

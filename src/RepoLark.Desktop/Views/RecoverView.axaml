@@ -64,6 +64,8 @@
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <Button x:Name="Restore" Classes="small" Content="Recover as a new branch…" Click="RestoreClicked"
                   ToolTip.Tip="Create a branch at exactly this commit. You stay where you are." />
+          <Button x:Name="ResetHere" Classes="small" Click="ResetClicked"
+                  ToolTip.Tip="See what moving the branch to this commit would do" />
           <Button x:Name="Remove" Classes="small" Content="Remove…" Click="RemoveClicked"
                   ToolTip.Tip="Stop keeping this commit" />
         </WrapPanel>

@@ -89,9 +89,12 @@ public partial class RecoverView : UserControl
     internal event Action? MoreRequested;
     internal event Action<RecoverRow>? RowSelected;
     internal event Action<RecoverRow>? RestoreRequested;
+    internal event Action<RecoverRow>? ResetRequested;
     internal event Action<RecoverRow>? RemoveRequested;
 
     internal bool CanWrite { get; set; }
+    // The name of what can be reset to a commit, or null when nothing can.
+    internal string? Resets { get; set; }
     internal RecoverSource? Source => Sources.SelectedItem as RecoverSource;
     internal RecoverRow? Selected => Entries.SelectedItem as RecoverRow;
 
@@ -154,6 +157,8 @@ public partial class RecoverView : UserControl
         if (row == null) return;
         ChosenText.Text = row.Explanation;
         Restore.IsVisible = CanWrite && row.Commit != null;
+        ResetHere.IsVisible = CanWrite && Resets != null && row.Commit != null;
+        ResetHere.Content = new TextBlock { Text = $"Reset {Resets} to this commit…", TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
         Remove.IsVisible = CanWrite && row.Kept != null;
         RowSelected?.Invoke(row);
     }
@@ -163,6 +168,11 @@ public partial class RecoverView : UserControl
     private void RestoreClicked(object? sender, RoutedEventArgs e)
     {
         if (Selected is { Commit: not null } row) RestoreRequested?.Invoke(row);
+    }
+
+    private void ResetClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Selected is { Commit: not null } row) ResetRequested?.Invoke(row);
     }
 
     private void RemoveClicked(object? sender, RoutedEventArgs e)

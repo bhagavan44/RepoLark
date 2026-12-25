@@ -5,7 +5,7 @@ namespace RepoLark.Desktop;
 // Finding commits that no branch has any more, and bringing one back as a new branch. HEAD and the files stay as they are.
 public partial class WorkspaceView
 {
-    private const string KeptEmpty = "RepoLark keeps nothing here. When you amend a commit or replace commits on a remote, the old ones are listed here.";
+    private const string KeptEmpty = "RepoLark keeps nothing here. When you amend a commit, reset a branch or replace commits on a remote, the old ones are listed here.";
     // Only the latest read is shown.
     private int _logs;
     private RefLogCursor? _olderLog;
@@ -62,6 +62,7 @@ public partial class WorkspaceView
     {
         _logRefs = _refs.All;
         HistoryView.Recover.CanWrite = Writer != null;
+        HistoryView.Recover.Resets = ResetName;
         HistoryView.Recover.SetSources(
         [
             new("HEAD in this working tree", "HEAD"), new("Kept by RepoLark", null),
