@@ -52,7 +52,8 @@ public class WorkLimitTests
         var (window, started) = await ShowAsync(sample);
         try
         {
-            await AtMostAsync(20, "Opening", window, started, () => window.Shell.Open(sample.Local));
+            // The last of them reads the status again once the folder is watched, as something can have changed until then.
+            await AtMostAsync(21, "Opening", window, started, () => window.Shell.Open(sample.Local));
             var workspace = window.ActiveView!.Workspace;
             await AtMostAsync(20, "Refreshing", window, started, workspace.Reload);
             await AtMostAsync(4, "History", window, started, () => workspace.Nav.SelectedIndex = 1);
