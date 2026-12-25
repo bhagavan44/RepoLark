@@ -71,7 +71,8 @@ public class GitRefTests
         var renamed = await Writer.RenameBranchAsync(root, new("done", to, tip), Token);
         Assert.Equal(new RenamedBranch("done", to, tip), renamed);
         Assert.Equal(tip, Tip(local, to));
-        local.RunExpecting(1, "show-ref", "--verify", "--quiet", "refs/heads/done");
+        // Listed, not looked up: where letter case does not count, "done" would find the branch now named "Done".
+        Assert.DoesNotContain("refs/heads/done", local.Run("for-each-ref", "--format=%(refname)", "refs/heads").Split('\n'));
         Assert.Equal("refs/remotes/origin/topic", local.Run("for-each-ref", "--format=%(upstream)", "refs/heads/" + to));
         Assert.Equal("elsewhere", local.Run("config", $"branch.{to}.pushRemote"));
         Assert.Equal("true", local.Run("config", $"branch.{to}.rebase"));

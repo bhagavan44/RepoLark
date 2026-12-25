@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -57,6 +58,7 @@ public partial class WorkspaceView : UserControl
         WireNewBranch();
         WirePullReview();
         WirePushReview();
+        WireRemoteForm();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -163,9 +165,8 @@ public partial class WorkspaceView : UserControl
     private void RestoreDraft()
     {
         if (DraftStore == null || Item?.Target is not { } target) return;
-        var info = new DirectoryInfo(target.GitDirectory);
-        if (!info.Exists) return;
-        var key = new DraftKey(target, info.CreationTimeUtc.Ticks);
+        if (!Directory.Exists(target.GitDirectory)) return;
+        var key = new DraftKey(target, DirectoryAge.Of(target.GitDirectory));
         _draft?.Dispose();
         _draft = new(LocalView.Model, DraftStore, key, () => DraftWarning?.Invoke());
         _ = _draft.RestoreAsync();
@@ -228,6 +229,7 @@ public partial class WorkspaceView : UserControl
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
         PushReview.Ready = !busy && Sync() != null;
+        RemoteForm.Ready = !busy && Writer != null;
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -357,6 +359,7 @@ public partial class WorkspaceView : UserControl
                 NewBranch.Close();
                 ClosePullReview();
                 ForgetPushes();
+                CloseRemoteForm();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -368,7 +371,7 @@ public partial class WorkspaceView : UserControl
             ShowConflicts(conflicts);
             Pending.IsVisible = false;
             Body.IsVisible = true;
-            _remotes = remotes;
+            TakeRemotes(remotes);
             ShowFetched();
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);

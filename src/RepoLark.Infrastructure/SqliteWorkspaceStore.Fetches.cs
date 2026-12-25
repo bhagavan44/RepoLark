@@ -41,4 +41,7 @@ public sealed partial class SqliteWorkspaceStore : IFetchTimeStore
 
     public Task ForgetFetchTimesAsync(string commonDirectory) => Enqueue(tx =>
         tx.Execute("DELETE FROM fetches WHERE common_dir=$0", commonDirectory));
+
+    public Task ForgetFetchTimeAsync(string commonDirectory, string remote) => Enqueue(tx =>
+        tx.Execute("DELETE FROM fetches WHERE common_dir=$0 AND remote=$1", commonDirectory, remote));
 }

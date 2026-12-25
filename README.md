@@ -253,6 +253,13 @@ available yet.
    never renamed or deleted, and tags are not pushed. Each offers **Undo**, and is refused when the
    branch, tag or commit is no longer what you were shown. **Stashes** lists stashes. Both views
    have a filter.
+   **Remote addresses** lists where each remote fetches from and pushes to, without user
+   names, passwords or tokens. **Add remote…** and the **⋯** beside each add, rename or
+   remove one, or change its address. Each shows first which branches and settings it
+   touches, and a removal names the commits you would lose. Nothing is contacted: press
+   **Fetch** beside the remote afterwards. A stored address with a password in it is never
+   shown, only replaced. Remotes with several addresses, mirrors, rules of their own or
+   settings from outside the repository are left for Git where a change would lose any of that.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Up to four reads share the available
@@ -288,7 +295,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or create, switch, rename or delete branches and local tags. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, or edit remotes. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

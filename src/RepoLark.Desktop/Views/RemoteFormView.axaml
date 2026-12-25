@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.RemoteFormView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <!-- A long preview scrolls, so the buttons stay on screen. -->
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="Facts" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:RefFact">
+              <Grid ColumnDefinitions="116,*" ColumnSpacing="12" Margin="0,2" AutomationProperties.Name="{Binding Automation}">
+                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontFeatures="+tnum" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <!-- Outside of what scrolls, so nobody misses it. -->
+      <TextBlock x:Name="Warning" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}" />
+      <WrapPanel x:Name="Sides" ItemSpacing="20" LineSpacing="4">
+        <RadioButton x:Name="FetchSide" GroupName="side" Content="Fetch address" IsChecked="True" IsCheckedChanged="SideChanged" />
+        <RadioButton x:Name="PushSide" GroupName="side" Content="Push address" />
+      </WrapPanel>
+      <TextBox x:Name="NameBox" PlaceholderText="Name, such as origin" Width="360" HorizontalAlignment="Left"
+               KeyDown="BoxKeyDown" AutomationProperties.Name="Name of the remote" />
+      <TextBlock x:Name="NameProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                 Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+      <TextBox x:Name="AddressBox" Width="480" HorizontalAlignment="Left" KeyDown="BoxKeyDown"
+               PlaceholderText="https://… or git@host:path" AutomationProperties.Name="Address of the remote" />
+      <TextBlock x:Name="AddressProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                 Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="EffectText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+      <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Accept" Click="AcceptClicked" />
+        <Button x:Name="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

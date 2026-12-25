@@ -108,7 +108,7 @@ Minimum window size: 960 × 600.
   - Commit box: type picker (only when the repo's workflow uses conventional titles), summary with characters left out of 72, description, "Commit n files" and "Commit and push".
   - On a protected branch with changes, show the notice with "Move changes to a new branch" and disable "Commit and push".
 - **History**: commit graph, title, ref labels, author, time; the selected commit's details on the right with Copy hash, Cherry-pick to… and Revert.
-- **Branches**: a notice listing local branches already merged, with "Delete merged branches"; then each branch with its comparison and Switch. A ⋯ menu per row holds Rename, New tag and Delete; each opens a form or a preview under the header, and deleting shows the exact tip, merge base, upstream and worktree first.
+- **Branches**: a notice listing local branches already merged, with "Delete merged branches"; then each branch with its comparison and Switch. A ⋯ menu per row holds Rename, New tag and Delete; each opens a form or a preview under the header, and deleting shows the exact tip, merge base, upstream and worktree first. Below them, Remote addresses lists each remote with its fetch and push address, Fetch and a ⋯ menu for Rename, Change address and Remove; the form shows what is touched, says that nothing is contacted, and never shows a stored secret.
 - **Stashes**: list; empty state "No stashes in this repository."
 
 ### All repositories

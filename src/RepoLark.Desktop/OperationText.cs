@@ -38,6 +38,10 @@ internal static class OperationText
         OperationKind.MergeStage => "Merge and push",
         OperationKind.Clone => "Clone",
         OperationKind.CreateRepository => "New repository",
+        OperationKind.AddRemote => "Add remote",
+        OperationKind.RenameRemote => "Rename remote",
+        OperationKind.ChangeRemote => "Change remote address",
+        OperationKind.RemoveRemote => "Remove remote",
         _ => kind.ToString()
     };
 
@@ -75,6 +79,10 @@ internal static class OperationText
             OperationKind.ReplaceCommits => "Replacing the commits",
             OperationKind.MergeStage => "Merging and pushing",
             OperationKind.Clone => "Cloning",
+            OperationKind.AddRemote => "Adding the remote",
+            OperationKind.RenameRemote => "Renaming the remote",
+            OperationKind.ChangeRemote => "Changing the address",
+            OperationKind.RemoveRemote => "Removing the remote",
             _ => Title(now.Kind)
         };
         if (now.Canceling) return "Canceling…";
@@ -151,6 +159,8 @@ internal static class OperationText
         OperationKind.Fetch or OperationKind.Pull => "Open the repository and check its remote and branch before trying again.",
         OperationKind.Push or OperationKind.Publish or OperationKind.ReplaceCommits or OperationKind.MergeStage =>
             "Fetch, then compare with the remote branch before trying again.",
+        OperationKind.AddRemote or OperationKind.RenameRemote or OperationKind.ChangeRemote or OperationKind.RemoveRemote =>
+            "Check the remotes in Branches before trying again.",
         OperationKind.Clone => "Check the address and the folder before trying again.",
         _ => "Check the folder before trying again."
     };
