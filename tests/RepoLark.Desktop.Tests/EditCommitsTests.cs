@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using RepoLark.Core;
 using RepoLark.Git;
 
@@ -314,6 +315,59 @@ public sealed class EditCommitsTests : IDisposable
             Assert.Equal($"Edited the commits of main_line. {old[..8]} is under Recover lost commits, Kept by RepoLark.", workspace.BarText.Text);
             await Press(window, workspace.BarAction, () => workspace.BarText.Text!.StartsWith("Edited commits undone.", StringComparison.Ordinal));
             Assert.Equal(old, Head);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ThemePreference.Light)]
+    [InlineData(ThemePreference.Dark)]
+    public async Task AConflictIsResolvedLineByLineAfterARestartAndTheEditFinished(ThemePreference theme)
+    {
+        Write("src/Sidebar.cs", "c\n");
+        Commit("Narrow the sidebar");
+        var (window, workspace) = await OpenAsync(theme);
+        try
+        {
+            var edit = await EditAsync(window, workspace, "HEAD~2");
+            Choose(edit, "Narrow the sidebar");
+            Click(edit.Down);
+            Click(edit.Down);
+            await Press(window, edit.Apply, () => workspace.LocalView.Conflicts.State != null);
+        }
+        finally { window.Close(); }
+
+        (window, workspace) = await OpenAsync(theme);
+        try
+        {
+            var (conflicts, resolver) = (workspace.LocalView.Conflicts, workspace.LocalView.Resolver);
+            Button Row(string content) => conflicts.Files.GetVisualDescendants().OfType<Button>()
+                .Single(button => Equals(button.Content, content) && button.IsEffectivelyVisible);
+            // First Narrow the sidebar without the commit it was made on, and then that commit on top of it.
+            foreach (var (mine, theirs) in new[] { ("c", "a"), ("b", "c") })
+            {
+                await Until(() => !workspace.IsBusy && conflicts.State is { Unresolved: 1 });
+                window.UpdateLayout();
+                await Press(window, Row("Resolve here…"), () => resolver.Draft != null);
+                Assert.Equal(("Yours: your commit being replayed", "Theirs: the earlier commits, with what is replayed so far"),
+                    (resolver.MineTitle.Text, resolver.TheirsTitle.Text));
+                Assert.False(conflicts.Finish.IsEffectivelyEnabled || conflicts.Abort.IsEffectivelyEnabled || conflicts.Files.IsEffectivelyEnabled);
+                WindowTests.Capture(window, $"{theme}-edit-commits-resolve-{mine}");
+                Click(resolver.TakeTheirs);
+                Assert.Equal(theirs + "\n", resolver.Draft!.Text());
+                Click(resolver.TakeMine);
+                Assert.Equal(mine + "\n", resolver.Draft!.Text());
+                await Press(window, resolver.Save, () => !resolver.IsVisible);
+                // Saved, but neither marked nor continued.
+                Assert.Equal((mine + "\n", 1), (File.ReadAllText(At("src/Sidebar.cs")), conflicts.State!.Unresolved));
+                Assert.True(conflicts.Abort.IsEffectivelyEnabled);
+                await Press(window, Row("Mark resolved"), () => conflicts.State is { Unresolved: 0 });
+                await Press(window, conflicts.Finish, () => conflicts.State is null or { Unresolved: 1 });
+            }
+            await Until(() => workspace.Bar.IsVisible);
+            Assert.Equal("Create Orchard workspace|Add the sidebar|Show files as a tree|Narrow the sidebar|Widen the sidebar|Add a menu", Subjects);
+            Assert.StartsWith("Edited the commits of main_line.", workspace.BarText.Text);
+            Assert.True(workspace.BarAction.IsVisible);
         }
         finally { window.Close(); }
     }
