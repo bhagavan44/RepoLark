@@ -81,6 +81,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <local:RemotesView x:Name="RemoteList" IsVisible="{Binding Query, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
         <TreeView x:Name="Refs" ItemsSource="{Binding Roots}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="Remotes, tags and submodules" Margin="0,12,0,0">
           <TreeView.Styles>
