@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         WireReleases();
         WireLocate();
         WireActivity();
+        WireNotices();
         var program = _state.Settings.GitPath;
         _state.SettingsChanged += () =>
         {

@@ -14,7 +14,17 @@
     <!-- Interface size scales everything under the title bar. The bar keeps the size the system expects. -->
     <LayoutTransformControl Grid.Row="1" x:Name="Scaled">
       <Grid RowDefinitions="Auto,*,Auto">
-        <local:TabStripView x:Name="TabStrip" />
+        <StackPanel>
+          <local:TabStripView x:Name="TabStrip" />
+          <!-- What went wrong before or at the start. It stays until it is dismissed, whichever tab is open. -->
+          <Grid x:Name="Notices" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="20,12,20,0">
+            <local:ErrorNote x:Name="Notice" />
+            <Button Grid.Column="1" x:Name="DismissNotice" Classes="iconButton" VerticalAlignment="Top"
+                    AutomationProperties.Name="Dismiss message" ToolTip.Tip="Dismiss">
+              <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
+            </Button>
+          </Grid>
+        </StackPanel>
         <local:RepositoriesView Grid.Row="1" x:Name="Home" />
         <Grid Grid.Row="1" x:Name="Workspaces" IsVisible="False">
           <Grid.ColumnDefinitions>
