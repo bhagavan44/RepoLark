@@ -63,6 +63,8 @@ public sealed class RefGitTests : IDisposable
 
     private static async Task Press(MainWindow window, WorkspaceView workspace, Button button, Func<bool> done)
     {
+        // It is off while the repository is read.
+        await Until(() => !workspace.IsBusy && button.IsEffectivelyEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(() => done() && !workspace.IsBusy);
         window.UpdateLayout();
@@ -75,7 +77,7 @@ public sealed class RefGitTests : IDisposable
         var menu = workspace.Branches.RowMenu!;
         menu.Items.Cast<MenuItem>().Single(i => (string)i.Header! == item).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
-        await Until(done);
+        await Until(() => done() && !workspace.IsBusy);
         window.UpdateLayout();
     }
 
