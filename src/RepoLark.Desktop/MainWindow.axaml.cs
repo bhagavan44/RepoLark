@@ -42,7 +42,6 @@ public partial class MainWindow : Window
         Closing += FlushWorkspace;
         _state = new(store, settings, workflows);
         _shell = new(_state);
-        _state.Operations.Visible = item => Sidebar.List.ContainerFromItem(item) != null;
         TabStrip.DataContext = Sidebar.DataContext = _shell;
         Home.DataContext = _shell.AllRepositories;
         WireTitleBar();
@@ -57,6 +56,7 @@ public partial class MainWindow : Window
             }
         };
         WireRemote();
+        WireRefresh();
         WireNewRepository();
         WireFolders();
         WireSettings();
@@ -97,6 +97,7 @@ public partial class MainWindow : Window
         Activated += (_, _) =>
         {
             foreach (var view in _views.Values) view.Workspace.Refocused();
+            RefreshVisible();
         };
         Closed += (_, _) =>
         {
@@ -142,6 +143,7 @@ public partial class MainWindow : Window
         ShowActiveTab();
         RefreshRepositories(_state.Repositories);
         ScanFolders();
+        StartRotation();
     }
 
     private async void RefreshRepositories(IEnumerable<RepositoryItem> items)
@@ -189,6 +191,7 @@ public partial class MainWindow : Window
         if (active != null) Sidebar.RevealActive();
         foreach (var view in _views.Values) view.IsVisible = view == active;
         ShowStatus();
+        if (active != null) KeepWatching(active.Workspace);
         if (active != null) await active.ShowAsync();
         else
         {
@@ -244,6 +247,7 @@ public partial class MainWindow : Window
         view.Workspace.Discards = _discards;
         view.Workspace.DiscardRules = () => (_state.Settings.AskBeforeDiscarding, _state.Settings.KeepDiscardedDays);
         view.Workspace.WrapChanged += wrap => _state.Settings = _state.Settings with { WrapLines = wrap };
+        view.Workspace.SplitChanged += split => _state.Settings = _state.Settings with { SplitDiffs = split };
         view.Workspace.ListFilesAsTree(_state.FilesAsTree);
         view.Workspace.FilesAsTreeChanged += tree =>
         {
@@ -260,6 +264,7 @@ public partial class MainWindow : Window
         foreach (var (tab, view) in _views.Where(pair => !_shell.Tabs.Contains(pair.Key)).ToArray())
         {
             view.Workspace.Close();
+            _watched.Remove(view.Workspace);
             Views.Children.Remove(view);
             _views.Remove(tab);
         }
@@ -305,6 +310,7 @@ public partial class MainWindow : Window
         Resources["CodeTabWidth"] = settings.TabWidth;
         Resources["CodeWrap"] = settings.WrapLines;
         Resources["CodeShowSpaces"] = settings.ShowSpaces;
+        Resources["CodeSplit"] = settings.SplitDiffs;
         foreach (var view in _views.Values)
         {
             view.Workspace.IgnoreSpacing = settings.HideSpacingChanges;
