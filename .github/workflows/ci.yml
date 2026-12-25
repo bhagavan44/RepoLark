@@ -120,3 +120,27 @@ jobs:
           path: artifacts/preview-*.txt
           if-no-files-found: error
           retention-days: 14
+
+  # Runners differ too much for a limit, so this reports and never fails a pull request.
+  benchmark:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build build/Benchmark -c Release
+      - run: |
+          mkdir -p artifacts
+          dotnet run --project build/Benchmark -c Release --no-build -- --report artifacts/benchmark-linux-x64.md
+          cat artifacts/benchmark-linux-x64.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-linux-x64
+          path: artifacts/benchmark-linux-x64.md
+          if-no-files-found: error
+          retention-days: 14
