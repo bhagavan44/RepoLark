@@ -11,7 +11,13 @@ public sealed class GitResolutionTests : IDisposable
     private static GitWriter Writer => new(GitReader.Discover()!);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public GitResolutionTests() => _repo.Initialize();
+    public GitResolutionTests()
+    {
+        _repo.Initialize();
+        _repo.Run("config", "user.name", "Fixture");
+        _repo.Run("config", "user.email", "test@example.invalid");
+    }
+
     public void Dispose() => _repo.Dispose();
 
     private Repository Root => new(_repo.Root);
