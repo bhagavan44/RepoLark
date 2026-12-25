@@ -104,7 +104,7 @@ Minimum window size: 960 × 600.
 
 - **Changes**: file list and commit box on the left (about 370 wide), diff on the right.
   - One list of files. The checkbox shows the Git index: ticked = fully staged, dash = some hunks staged, empty = not staged. The header checkbox stages or unstages everything.
-  - The diff is split into hunk cards, each with "Stage hunk" / "Staged. Unstage" and Discard. Staged cards have an `Accent` border. "Wrap lines" is on by default and remembered.
+  - The diff is split into hunk cards, each with "Stage hunk" / "Staged. Unstage" and Discard. Staged cards have an `Accent` border. "Wrap lines" is on by default and remembered. "Split view" shows old and new lines side by side, is off by default and remembered, and needs a diff at least 600 wide.
   - Commit box: type picker (only when the repo's workflow uses conventional titles), summary with characters left out of 72, description, "Commit n files" and "Commit and push".
   - On a protected branch with changes, show the notice with "Move changes to a new branch" and disable "Commit and push".
   - A binary file or Git LFS pointer shows its versions in place of the lines: what changed in words, then both sides next to each other, or stacked under 520 px. Images lie on squares of `Panel` and `Border`, with Fit and Actual size. A side without an image says why. A notice names the command for Git LFS content that is missing. "Show text diff" switches back.
