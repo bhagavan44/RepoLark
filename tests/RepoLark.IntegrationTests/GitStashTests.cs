@@ -296,6 +296,12 @@ public sealed class GitStashTests : IDisposable
         await Make();
         Assert.Equal([("a.txt", "MM"), ("b.txt", ".M")],
             (await Reader.StashFilesAsync(Root, (await Stashes())[0], Token)).Select(file => (file.Path, file.Code)));
+        var before = Everything();
+        var applied = await Apply();
+        Assert.Equal("MM a.txt\n M b.txt", Git("status", "--porcelain"));
+        await Writer.UndoApplyAsync(Root, applied.Undo!, Token);
+        Assert.Equal(before, Everything());
+
         Commit("Theirs", ("a.txt", "committed\n2\n3\n4\n5\n"));
         var preview = await Preview();
         Assert.Equal((1, "lines in or beside them have changed since"), (preview.Staged, preview.StagedProblem));
@@ -392,6 +398,21 @@ public sealed class GitStashTests : IDisposable
 
         popped = await Wrapped("""case "$*" in *"stash drop"*) echo "locked" >&2; exit 1;; esac""").ApplyAsync(Root, preview, pop: true, Token);
         Assert.Equal((StashEnd.Kept, "locked", preview.Stash.Id), (popped.End, popped.Detail, List()));
+    }
+
+    [Fact]
+    public async Task WhatCannotBeCheckedAfterwardsIsNotCalledUnchanged()
+    {
+        Write("a.txt", "stashed\n");
+        // Git works, and from then on no longer lists the stashes.
+        const string deaf = """
+            case "$*" in *"stash list"*) [ -e .git/ran ] && exit 1;; *"stash push"*|*"stash apply"*) $git "$@"; touch .git/ran; exit 0;; *"ls-files"*) [ -e .git/ran ] && exit 1;; esac
+            """;
+        Assert.True((await Make(writer: Wrapped(deaf))).Unchecked);
+        File.Delete(At(".git/ran"));
+        var id = List();
+        var popped = await Wrapped(deaf).ApplyAsync(Root, await Preview(), pop: true, Token);
+        Assert.Equal((StashEnd.Unchecked, id, "stashed\n"), (popped.End, List(), Read("a.txt")));
     }
 
     [Fact]

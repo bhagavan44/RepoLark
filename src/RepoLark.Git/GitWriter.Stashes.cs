@@ -48,6 +48,24 @@ public sealed partial class GitWriter : IStasher
             failure = ex;
         }
 
+        try
+        {
+            return await CheckStashAsync(trustedRoot, request, scope, before, index, real, failure);
+        }
+        // Whatever is reported as failed is taken to have changed nothing.
+        catch (Exception ex) when (ex != failure && ex is IOException and not RefusedException or InvalidDataException)
+        {
+            return new(null) { Unchecked = true, Detail = failure?.Detail ?? (ex as GitException)?.Detail };
+        }
+    }
+
+    // What became of the changes, whatever Git's exit code was.
+    private async Task<StashMade> CheckStashAsync(Repository trustedRoot, StashRequest request, StashScope scope,
+        StashEntry[] before, string? index, HashSet<string> real, GitException? failure)
+    {
+        var none = CancellationToken.None;
+        var reader = new GitReader(Executable);
+        var root = Root(trustedRoot);
         var made = (await reader.StashesAsync(root, none)).FirstOrDefault(entry => entry.Base == scope.Status.Head
             && before.All(other => other.Id != entry.Id));
         var after = new StashScope(await reader.ReadAsync(trustedRoot, none));
@@ -111,6 +129,23 @@ public sealed partial class GitWriter : IStasher
             failure = ex;
         }
 
+        try
+        {
+            return await CheckApplyAsync(trustedRoot, preview, before, pop, failure);
+        }
+        catch (Exception ex) when (ex != failure && ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return new(StashEnd.Unchecked) { Detail = failure?.Detail ?? (ex as GitException)?.Detail };
+        }
+    }
+
+    // What became of the files, whatever Git's exit code was. Only when all of it is there is the stash dropped.
+    private async Task<StashApplied> CheckApplyAsync(Repository trustedRoot, StashPreview preview, StashEntry[] before, bool pop, GitException? failure)
+    {
+        var none = CancellationToken.None;
+        var reader = new GitReader(Executable);
+        var root = Root(trustedRoot);
+        var stash = preview.Stash;
         var missing = stash.Untracked == null ? []
             : (await reader.TrackedAsync(root, stash.Untracked, none)).Where(path => !Path.Exists(Path.Combine(root, path))
                 && new FileInfo(Path.Combine(root, path)).LinkTarget == null).Order(StringComparer.Ordinal).ToArray();
@@ -133,9 +168,9 @@ public sealed partial class GitWriter : IStasher
             if (!pop) return new(StashEnd.Done, undo);
             return await DropAsync(trustedRoot, stash) is { } problem ? new(StashEnd.Kept, undo) { Detail = problem } : new(StashEnd.Done, undo);
         }
-        catch (GitException ex)
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
-            return new(pop ? StashEnd.Kept : StashEnd.Done) { Detail = ex.Detail };
+            return new(pop ? StashEnd.Kept : StashEnd.Done, undo) { Detail = (ex as GitException)?.Detail };
         }
     }
 
@@ -182,8 +217,11 @@ public sealed partial class GitWriter : IStasher
         if (new StashScope(preview.Status).Tracked.Count > 0 || preview.FileCount is 0 or > StashPreview.Limit) return null;
         try
         {
+            // What was staged and then taken back shows only in the index.
+            var staged = !preview.RestoresStaged ? [] : (await new GitReader(Executable).RawAsync(Root(repository),
+                CancellationToken.None, "diff-tree", "-r", preview.Stash.Base!, preview.Stash.Index!)).Keys.ToArray();
             return new(preview.Stash, preview.Status.Branch, preview.Status.Head!,
-                await StampsAsync(repository, preview.Files.Select(file => file.Path), CancellationToken.None));
+                await StampsAsync(repository, preview.Files.Select(file => file.Path).Concat(staged), CancellationToken.None));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {

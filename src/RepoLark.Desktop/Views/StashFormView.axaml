@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.StashFormView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontFeatures="+tnum" />
+      <StackPanel x:Name="Choices" Spacing="8">
+        <TextBox x:Name="MessageBox" PlaceholderText="Message (optional)" MaxWidth="480" HorizontalAlignment="Stretch"
+                 KeyDown="MessageKeyDown" AutomationProperties.Name="Message for the stash" />
+        <CheckBox x:Name="UntrackedBox" IsCheckedChanged="UntrackedChanged" />
+      </StackPanel>
+      <ItemsControl x:Name="Facts">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="local:RefFact">
+            <Grid ColumnDefinitions="104,*" ColumnSpacing="12" Margin="0,1" AutomationProperties.Name="{Binding Automation}">
+              <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Muted}" />
+              <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" ToolTip.Tip="{Binding Value}" FontFeatures="+tnum"
+                                   TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel x:Name="FilesPart" Spacing="4">
+        <TextBlock x:Name="FilesTitle" FontSize="12" FontWeight="SemiBold" FontFeatures="+tnum" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+        <ListBox x:Name="Files" Background="{DynamicResource Bg}" BorderThickness="0" CornerRadius="8" Padding="4"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Files">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Height" Value="26" />
+              <Setter Property="MinHeight" Value="0" />
+              <Setter Property="Padding" Value="6,0" />
+              <Setter Property="CornerRadius" Value="4" />
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:StashedFile">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding Path}"
+                    AutomationProperties.Name="{Binding Automation}">
+                <TextBlock Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Muted}"
+                           IsVisible="{Binding !Warns}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Modified}"
+                           IsVisible="{Binding Warns}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+      <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel x:Name="Buttons" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Accept" Classes="primary" Click="AcceptClicked" />
+        <Button x:Name="Again" Content="Review again" Click="AgainClicked" />
+        <Button x:Name="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

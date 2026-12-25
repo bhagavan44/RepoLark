@@ -3,42 +3,77 @@
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.StashesView"
              x:DataType="local:RefsViewModel">
-  <Grid RowDefinitions="Auto,*">
-    <TextBox x:Name="StashFilter" Margin="20,16,20,0" Width="360" HorizontalAlignment="Left" IsVisible="{Binding HasStashes}"
-             Text="{Binding StashQuery, Mode=TwoWay}" PlaceholderText="Filter stashes" AutomationProperties.Name="Filter stashes">
-      <TextBox.KeyBindings>
-        <KeyBinding Gesture="Escape" Command="{Binding ClearStashQueryCommand}" />
-      </TextBox.KeyBindings>
-      <TextBox.InnerLeftContent>
-        <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
-      </TextBox.InnerLeftContent>
-    </TextBox>
-    <TextBlock Grid.Row="1" x:Name="NoStashes" Text="{Binding StashesEmpty}"
-               IsVisible="{Binding StashesEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,48" TextWrapping="Wrap" TextAlignment="Center"
-               Foreground="{DynamicResource Muted}" />
-    <ScrollViewer Grid.Row="1" Padding="20,12,20,16" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="StashList" ItemsSource="{Binding Stashes}" AutomationProperties.Name="Stashes">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
+  <Grid ColumnDefinitions="*,Auto">
+    <Grid x:Name="Browser" RowDefinitions="Auto,Auto,*">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="20,16,20,0">
+        <TextBox x:Name="StashFilter" MaxWidth="360" HorizontalAlignment="Stretch" IsVisible="{Binding HasStashes}"
+                 Text="{Binding StashQuery, Mode=TwoWay}" PlaceholderText="Filter stashes" AutomationProperties.Name="Filter stashes">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding ClearStashQueryCommand}" />
+          </TextBox.KeyBindings>
+          <TextBox.InnerLeftContent>
+            <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <Button Grid.Column="1" x:Name="Create" Content="Stash changes…" IsVisible="False" IsEnabled="{Binding CanAct}"
+                Click="CreateClicked" ToolTip.Tip="See what would be stashed first" />
+      </Grid>
+      <local:ErrorNote Grid.Row="1" x:Name="Problem" Margin="20,10,20,0" />
+      <TextBlock Grid.Row="2" x:Name="NoStashes" Text="{Binding StashesEmpty}"
+                 IsVisible="{Binding StashesEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,48" TextWrapping="Wrap" TextAlignment="Center"
+                 Foreground="{DynamicResource Muted}" />
+      <ListBox Grid.Row="2" x:Name="StashList" Padding="12,12,12,16" BorderThickness="0"
+               Background="Transparent" SelectionChanged="SelectionMoved" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               AutomationProperties.Name="Stashes">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Height" Value="50" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
           <DataTemplate x:DataType="local:StashItem">
-            <Border MinHeight="50" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,0"
-                    Background="Transparent" AutomationProperties.Name="{Binding Full}" ToolTip.Tip="{Binding Full}">
+            <Border Background="Transparent" AutomationProperties.Name="{Binding Full}" ToolTip.Tip="{Binding Full}">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                 <local:LineIcon Foreground="{DynamicResource Muted}" Data="{x:Static local:Icons.Stash}" />
-                <TextBlock Grid.Column="1" Text="{Binding Message}" FontWeight="Medium" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Origin}" IsVisible="{Binding Origin, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             FontSize="12" FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12" FontFeatures="+tnum"
                            Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
               </Grid>
             </Border>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+    <Border Grid.Column="1" x:Name="DetailPane" IsVisible="False" BorderBrush="{DynamicResource Border}">
+      <local:CommitView x:Name="Details" IsVisible="False">
+        <local:CommitView.DataTemplates>
+          <!-- As in a commit, and with the part that was staged. -->
+          <DataTemplate x:DataType="local:ChangeEntry">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="{Binding Indent}" Background="Transparent"
+                  ToolTip.Tip="{Binding File.Path}" AutomationProperties.Name="{Binding StashName}">
+              <Border Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
+                      Classes.modified="{Binding IsModified}" Classes.renamed="{Binding IsRenamed}">
+                <TextBlock Text="{Binding Badge}" />
+              </Border>
+              <TextBlock Grid.Column="1" Classes="file" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                <Run Text="{Binding File.FileName}" Foreground="{DynamicResource Text}" />
+                <Run Text="{Binding Folder}" />
+              </TextBlock>
+              <TextBlock Grid.Column="2" Text="{Binding File.State}" FontSize="11" Foreground="{DynamicResource Muted}"
+                         VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </local:CommitView.DataTemplates>
+      </local:CommitView>
+    </Border>
   </Grid>
 </UserControl>

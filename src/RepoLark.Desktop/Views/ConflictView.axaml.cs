@@ -42,6 +42,9 @@ public partial class ConflictView : UserControl
 
     internal ConflictState? State { get; private set; }
 
+    // Set when applying a stash led to this. Git keeps no trace of that, so it is only known until the last one is resolved.
+    internal bool FromStash { get; set; }
+
     internal string? Selected => (Files.SelectedItem as ConflictRow)?.Path;
 
     // Off while Git runs.
@@ -66,12 +69,14 @@ public partial class ConflictView : UserControl
             Files.ItemsSource = null;
             _showing = false;
             Problem.Text = null;
+            FromStash = false;
             return;
         }
         var other = state.Theirs;
         var take = state.Operation switch
         {
             GitOperation.Revert => "Take the revert",
+            GitOperation.None when FromStash => "Take the stash",
             GitOperation.None or GitOperation.Other => "Take theirs",
             _ => $"Take {other}"
         };
@@ -105,6 +110,7 @@ public partial class ConflictView : UserControl
         {
             GitOperation.Rebase when state is { Step: { } step, Steps: { } steps } => $"Commit {step} of {steps}",
             GitOperation.Revert => "Finishing leaves the revert staged for you to commit.",
+            GitOperation.None when FromStash => "The stash is still in the list. Resolve each file, then commit.",
             GitOperation.None => "Resolve each file, then commit.",
             GitOperation.Other => "RepoLark cannot finish this. In a terminal, run git am --continue once every file "
                 + "is resolved and staged, or git am --abort to go back.",

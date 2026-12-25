@@ -25,6 +25,7 @@ internal sealed record ChangeEntry(FileChange File, bool Staged)
     public bool CanCheck => File.Staged || CanStage;
     // Why the file cannot be staged here, or null when it can.
     public string? Blocked => File.Staged ? null : StageBlock(File);
+    public string StashName => $"{File.Path}, {Action}, {File.State}";
     public string CheckName => $"{(Checked == true ? "Unstage" : "Stage")} {File.DisplayPath}";
 
     public static string? StageBlock(FileChange file) =>

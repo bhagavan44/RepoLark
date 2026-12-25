@@ -65,6 +65,8 @@ public sealed record StashMade(StashEntry? Stash)
     // What is in the stash and still in the working tree as well, as Git stopped before it cleared it.
     public IReadOnlyList<string> Left { get; init; } = [];
     public string? Detail { get; init; }
+    // Git ran, and what it did could not be read afterwards.
+    public bool Unchecked { get; init; }
     public bool Done => Stash != null && Missing.Count == 0 && Left.Count == 0;
 }
 
@@ -109,6 +111,8 @@ public enum StashEnd
     Conflicts,
     // Git stopped after it had changed some files.
     Partial,
+    // Git ran, and what it did could not be read afterwards.
+    Unchecked,
     // Applied, but still in the list, although it was to be removed.
     Kept
 }
