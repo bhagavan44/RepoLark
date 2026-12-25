@@ -75,6 +75,8 @@ public partial class WorkspaceView : UserControl
         LocalView.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         HistoryView.Details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         LocalView.WorkingDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
+        LocalView.WorkingDiff.SplitToggled += split => SplitChanged?.Invoke(split);
+        HistoryView.Details.CommitDiff.SplitToggled += split => SplitChanged?.Invoke(split);
         HistoryView.Details.CommitDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
         HistoryView.Details.CopyRequested += async commit => await CopyHashAsync(commit);
         HistoryView.Details.CherryPickRequested += async (commit, branch, mainline) => await CherryPickAsync(commit, branch, mainline);
@@ -108,6 +110,8 @@ public partial class WorkspaceView : UserControl
     internal event Action<bool>? FilesAsTreeChanged;
     // Raised when the user turns line wrapping on or off above a diff.
     internal event Action<bool>? WrapChanged;
+
+    internal event Action<bool>? SplitChanged;
 
     private bool _ignoreSpacing;
 
@@ -169,7 +173,7 @@ public partial class WorkspaceView : UserControl
     internal void Close()
     {
         _draft?.Dispose();
-        _watcher?.Dispose();
+        StopWatcher();
         _lifetime.Cancel();
     }
 
