@@ -79,7 +79,7 @@ jobs:
     runs-on: ${{ needs.changes.outputs.code == 'true' && matrix.os || 'ubuntu-24.04' }}
     # An empty name means no environment, so only a macOS job with something to build waits.
     environment: ${{ needs.changes.outputs.code == 'true' && startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - if: needs.changes.outputs.code == 'true'
         uses: actions/checkout@v7
@@ -103,6 +103,16 @@ jobs:
           path: artifacts/RepoLark-*.*
           if-no-files-found: error
           retention-days: 14
+      - name: Install, upgrade, interrupt, repair and remove the package
+        if: needs.changes.outputs.code == 'true' && !startsWith(matrix.os, 'macos')
+        shell: pwsh
+        run: |
+          if ($IsLinux) {
+            xvfb-run -a pwsh -NoProfile -File ./build/test-packages.ps1 -Runtime ${{ matrix.runtime }}
+            if ($LASTEXITCODE) { throw 'Package test failed.' }
+          } else {
+            ./build/test-packages.ps1 -Runtime ${{ matrix.runtime }}
+          }
       - name: Measure the preview and launch the extracted archive
         if: needs.changes.outputs.preview == 'true'
         shell: pwsh
