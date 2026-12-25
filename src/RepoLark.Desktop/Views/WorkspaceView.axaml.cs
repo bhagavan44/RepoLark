@@ -242,16 +242,22 @@ public partial class WorkspaceView : UserControl
         LocalView.Resolver.Ready = !busy;
         Refused.Ready = !busy;
         MergeReview.Ready = !busy;
-        AmendReview.Ready = !busy;
-        ResetReview.Ready = !busy;
-        EditCommits.Ready = !busy;
         RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
-        PushReview.Ready = !busy && Sync() != null;
         RemoteForm.Ready = !busy && Writer != null;
-        StashForm.Ready = !busy && Stasher != null;
-        WorktreeForm.Ready = WorktreeReview.Ready = SubmoduleReview.Ready = !busy && Writer != null;
+        WorktreeReview.Ready = SubmoduleReview.Ready = !busy && Writer != null;
+        // These turn off what is typed and chosen in them, which must not happen under the user's hands. What they ask for
+        // waits for the read.
+        if (!busy || !_unasked)
+        {
+            AmendReview.Ready = !busy;
+            ResetReview.Ready = !busy;
+            EditCommits.Ready = !busy;
+            PushReview.Ready = !busy && Sync() != null;
+            StashForm.Ready = !busy && Stasher != null;
+            WorktreeForm.Ready = !busy && Writer != null;
+        }
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -274,7 +280,7 @@ public partial class WorkspaceView : UserControl
         Retry.IsVisible = false;
         SetBusy(true, listStays: selected != null || file != null);
         // Reading one file or page leaves the write buttons alone, so they do not blink on every click.
-        LocalView.Model.Busy = change == null && file == null && selected == null && !historyOnly;
+        LocalView.Model.Busy = change == null && file == null && selected == null && !historyOnly && !_unasked;
         var readingHistory = historyOnly;
         var details = HistoryView.Details;
         // Where an error from this read shows. A full reload has no single area, so it clears them all.

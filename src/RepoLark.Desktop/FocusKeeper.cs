@@ -47,7 +47,11 @@ internal sealed class FocusKeeper
             return;
         }
         // Without a ring for someone who clicked.
-        (IsShown(_last) && _last.IsEffectivelyEnabled ? Selected(_last) : Near())?.Focus(_method == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Tab);
+        var next = IsShown(_last) && _last.IsEffectivelyEnabled ? Selected(_last) : Near();
+        var caret = (next as TextBox)?.CaretIndex ?? 0;
+        next?.Focus(_method == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Tab);
+        // Tab selects all of a text, and the next letter would take its place.
+        if (next == _last && next is TextBox text) text.SelectionStart = text.SelectionEnd = text.CaretIndex = caret;
     }
 
     // An arrow key can choose the next item of a list that is turned off right after it, before the focus gets there.
