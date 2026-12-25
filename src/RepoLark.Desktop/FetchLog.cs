@@ -1,4 +1,5 @@
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -27,8 +28,7 @@ internal sealed class FetchLog
 
     private static string Key(RepositoryItem item) => item.Target?.CommonDirectory ?? item.Path;
 
-    private static long Created(string directory) =>
-        new DirectoryInfo(directory) is { Exists: true } info ? info.CreationTimeUtc.Ticks : 0;
+    private static long Created(string directory) => DirectoryAge.Of(directory);
 
     private IEnumerable<FetchTime> All(RepositoryItem item)
     {
@@ -69,7 +69,7 @@ internal sealed class FetchLog
         if (_store != null && item.Target != null) _guard(_store.ForgetFetchTimeAsync(Key(item), remote));
     }
 
-    // Another name for the same place. The time is read before Git changes the repository, which can make it look new.
+    // Another name for the same place. The time is read before Git renames it.
     public void Rename(RepositoryItem item, string from, string to, DateTimeOffset? at)
     {
         Drop(item, to);

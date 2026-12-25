@@ -493,8 +493,8 @@ internal sealed class AppState
         Repositories.Remove(old);
         old.Generation++;
         if (_store is ICommitDraftStore drafts && oldTarget != null && found.Target != null
-            && new DirectoryInfo(found.Target.GitDirectory) is { Exists: true } git)
-            Guard(drafts.MoveDraftAsync(oldTarget, new(found.Target, git.CreationTimeUtc.Ticks)));
+            && Directory.Exists(found.Target.GitDirectory))
+            Guard(drafts.MoveDraftAsync(oldTarget, new(found.Target, DirectoryAge.Of(found.Target.GitDirectory))));
         if (oldTarget != null && found.Target != null) Fetches.Move(oldTarget, found.Target);
         Save();
     }

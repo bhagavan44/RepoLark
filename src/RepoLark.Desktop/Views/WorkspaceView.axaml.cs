@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -160,9 +161,8 @@ public partial class WorkspaceView : UserControl
     private void RestoreDraft()
     {
         if (DraftStore == null || Item?.Target is not { } target) return;
-        var info = new DirectoryInfo(target.GitDirectory);
-        if (!info.Exists) return;
-        var key = new DraftKey(target, info.CreationTimeUtc.Ticks);
+        if (!Directory.Exists(target.GitDirectory)) return;
+        var key = new DraftKey(target, DirectoryAge.Of(target.GitDirectory));
         _draft?.Dispose();
         _draft = new(LocalView.Model, DraftStore, key, () => DraftWarning?.Invoke());
         _ = _draft.RestoreAsync();
