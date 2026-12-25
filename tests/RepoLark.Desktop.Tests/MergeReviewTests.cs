@@ -160,6 +160,8 @@ public sealed class MergeReviewTests : IDisposable
             Assert.Equal("docs/old.md", view.Selected);
             Assert.Contains(view.Files.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible
                 && text.Text == "Keep mine keeps the file. Take feat_login removes it.");
+            // Two underscores in a button show as one.
+            Assert.Contains(view.Files.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Take feat__login"));
             Assert.NotNull(RowButton(view, "Keep file as it is"));
             await Until(() => !workspace.IsBusy);
             window.UpdateLayout();

@@ -8,6 +8,8 @@ namespace RepoLark.Desktop;
 internal sealed record ConflictRow(ConflictFile File, string Take, string State, bool HasFile)
 {
     public string Path => File.Path;
+    // A button takes a single underscore for the letter to press.
+    public string TakeLabel => Take.Replace("_", "__");
     public bool Resolved => File.Resolved;
     public bool Open => !File.Resolved;
     // Stages what is on disk now, whichever side that came from.

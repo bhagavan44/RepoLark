@@ -45,7 +45,7 @@
             <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,0,0,8"
                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}">
               <Button Classes="small" Content="Keep mine" IsVisible="{Binding Open}" Click="KeepMine" ToolTip.Tip="{Binding MineTip}" />
-              <Button Classes="small" Content="{Binding Take}" IsVisible="{Binding Open}" Click="TakeTheirs" ToolTip.Tip="{Binding TheirsTip}" />
+              <Button Classes="small" Content="{Binding TakeLabel}" IsVisible="{Binding Open}" Click="TakeTheirs" ToolTip.Tip="{Binding TheirsTip}" />
               <Button Classes="small" Content="Open in editor" IsVisible="{Binding HasFile}" Click="OpenFile" />
               <Button Classes="small" Content="{Binding MarkText}" IsVisible="{Binding Open}" Click="Mark"
                       ToolTip.Tip="{Binding MarkTip}" />
