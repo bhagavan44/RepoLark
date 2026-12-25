@@ -68,13 +68,7 @@ public sealed class GitMergeTests : IDisposable
         Commit("Mine", ("both.txt", "a\nmine\nc\n"), ("i-removed.txt", null), ("they-removed.txt", "y\nmine\n"));
     }
 
-    private void Hook(string name, string script)
-    {
-        Directory.CreateDirectory(At(".git/hooks"));
-        File.WriteAllText(At(".git/hooks/" + name), "#!/bin/sh\n" + script + "\n");
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(At(".git/hooks/" + name), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    private void Hook(string name, string script) => ShellScript.Write(At(".git/hooks/" + name), script);
 
     private MergeRequest Reviewed(string branch = "refs/heads/dev") => new(new(Id(branch), branch), "main", Id("HEAD"));
     private Task<MergePreview> Preview() => Writer.PreviewMergeAsync(Root, Id("HEAD"), Id("dev"), Token);
@@ -431,8 +425,7 @@ public sealed class GitMergeTests : IDisposable
         if (OperatingSystem.IsWindows()) return; // Stands in for Git with a shell script.
         Conflicted();
         var (git, old) = (GitReader.Discover()!, At(".git/old-git"));
-        File.WriteAllText(old, $"#!/bin/sh\n[ \"$1\" = merge-tree ] && exit 129\nexec '{git}' \"$@\"\n");
-        File.SetUnixFileMode(old, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        ShellScript.Write(old, $"[ \"$1\" = merge-tree ] && exit 129\nexec '{git}' \"$@\"");
         Write("i-removed.txt", "made since\n");
         var writer = new GitWriter(old);
         var preview = await writer.PreviewMergeAsync(Root, Id("HEAD"), Id("dev"), Token);

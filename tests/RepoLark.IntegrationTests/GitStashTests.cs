@@ -80,8 +80,7 @@ public sealed class GitStashTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses a shell script in place of Git.");
         var path = At(".git/wrapped-git");
-        File.WriteAllText(path, $"#!/bin/sh\ngit={GitReader.Discover()}\n{script}\nexec $git \"$@\"\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(path, $"git={GitReader.Discover()}\n{script}\nexec $git \"$@\"");
         return new(path);
     }
 

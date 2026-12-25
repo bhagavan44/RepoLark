@@ -91,14 +91,9 @@ public sealed class OperationLogTests : IDisposable
         using var repo = new RepositoryFixture();
         repo.Initialize();
         var git = Assert.IsType<string>(GitReader.Discover());
-        void Hook(string folder, string name)
-        {
-            Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, name);
-            File.WriteAllText(path, $"#!/bin/sh\necho 'see https://user:{Secret}@host/x?key={Secret}' >&2\n"
-                + $"echo 'Authorization: Bearer {Secret}' >&2\necho 'password hunter2' >&2\nexit 1\n");
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+        void Hook(string folder, string name) => ShellScript.Write(Path.Combine(folder, name),
+            $"echo 'see https://user:{Secret}@host/x?key={Secret}' >&2\n"
+                + $"echo 'Authorization: Bearer {Secret}' >&2\necho 'password hunter2' >&2\nexit 1");
         var (feed, log) = Open();
         var repository = new Repository(repo.Root);
 

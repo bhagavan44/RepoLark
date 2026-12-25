@@ -297,10 +297,7 @@ public sealed class MergeReviewTests : IDisposable
     {
         Commit("Mine", ("mine.txt", "mine\n"));
         var ours = Git("rev-parse", "HEAD");
-        Directory.CreateDirectory(At(".git/hooks"));
-        File.WriteAllText(At(".git/hooks/commit-msg"), "#!/bin/sh\necho 'Merges need a ticket' >&2\nexit 1\n");
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(At(".git/hooks/commit-msg"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(At(".git/hooks/commit-msg"), "echo 'Merges need a ticket' >&2\nexit 1");
         var (window, workspace) = await OpenAsync(theme);
         try
         {

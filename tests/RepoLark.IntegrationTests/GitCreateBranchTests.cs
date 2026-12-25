@@ -367,10 +367,7 @@ public class GitCreateBranchTests
         using var local = new RepositoryFixture();
         var (root, first) = Prepare(remote, local);
         var hook = PathOf(local, ".git/hooks/post-checkout");
-        Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
-        File.WriteAllText(hook, "#!/bin/sh\necho \"not happy\" >&2\nexit 3\n");
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(hook, "echo \"not happy\" >&2\nexit 3");
 
         var created = await Writer.CreateBranchAtAsync(root, new("mine", new(first)) { Switch = true }, Token);
         Assert.Equal("not happy", created.Problem);

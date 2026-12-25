@@ -36,13 +36,8 @@ public class GitAmendTests
         repo.Run("add", "--", path);
     }
 
-    private static void Hook(RepositoryFixture repo, string name, string script)
-    {
-        var hook = At(repo, ".git/hooks/" + name);
-        Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
-        File.WriteAllText(hook, "#!/bin/sh\n" + script + "\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    private static void Hook(RepositoryFixture repo, string name, string script) =>
+        ShellScript.Write(At(repo, ".git/hooks/" + name), script);
 
     private static string Head(RepositoryFixture repo) => repo.Run("rev-parse", "HEAD");
     private static string Kept(RepositoryFixture repo) => repo.Run("for-each-ref", "--format=%(objectname)", "refs/repolark");

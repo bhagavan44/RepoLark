@@ -359,10 +359,7 @@ public class GitRecoveryTests
                 repo.Run("update-ref", "refs/repolark/recovery", tip);
                 break;
             case "refused by a hook":
-                var hook = PathOf(repo, ".git/hooks/reference-transaction");
-                Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
-                File.WriteAllText(hook, "#!/bin/sh\necho Not today >&2\n[ \"$1\" != prepared ]\n");
-                if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                ShellScript.Write(PathOf(repo, ".git/hooks/reference-transaction"), "echo Not today >&2\n[ \"$1\" != prepared ]");
                 break;
             default:
                 asked = new('c', 40);
