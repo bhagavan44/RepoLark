@@ -107,7 +107,9 @@ public partial class WorkspaceView
                 .Where(part => !string.IsNullOrEmpty(part.Item2)).Select(part => $"{part.Item1}\n{part.Item2}"));
             var parsed = await Task.Run(() => ParsedDiff.Parse(patch, _lifetime.Token), _lifetime.Token);
             // It can have been closed while it was read.
-            if (read == _stashRead && details.CommitFiles.Open == file) details.ShowDiff(parsed);
+            if (read != _stashRead || details.CommitFiles.Open != file) return;
+            details.ShowDiff(parsed);
+            ShowStashContents(repository, stash, file, staged, unstaged);
         }
         catch (OperationCanceledException)
         {

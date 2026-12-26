@@ -8,7 +8,7 @@
     <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,0">
       <ScrollViewer x:Name="HeaderScroller" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
       <!-- The tools move under the path in a narrow pane. -->
-      <Grid x:Name="Header" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto">
+      <Grid x:Name="Header" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto">
         <Button x:Name="CloseButton" Classes="small" Margin="0,0,12,0" IsVisible="False" Click="Close" />
         <TextBlock Grid.Column="1" x:Name="DiffPath" FontSize="12" FontWeight="Medium" MinHeight="16" Margin="0,16,12,16"
                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -33,16 +33,20 @@
                     Foreground="{DynamicResource Muted}" ToolTip.ShowOnDisabled="True" />
           <CheckBox x:Name="WrapLines" Content="Wrap lines" Click="ToggleWrap" FontSize="12"
                     Foreground="{DynamicResource Muted}" />
+          <Button x:Name="ContentToggle" Classes="small" IsVisible="False" Click="ToggleContent" />
           <Button x:Name="DiscardUnstagedButton" Classes="small danger" Content="Discard unstaged" IsEnabled="False"
                   IsVisible="False" ToolTip.Tip="Go back to what is staged, and keep it staged" Click="DiscardUnstaged" />
           <Button x:Name="DiscardButton" Classes="small danger" Content="Discard file" IsEnabled="False" IsVisible="False"
                   Click="Discard" />
         </WrapPanel>
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" x:Name="RemarkText" IsVisible="False" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Muted}" Margin="0,0,0,10" />
       </Grid>
       </ScrollViewer>
     </Border>
     <TextBlock Grid.Row="1" x:Name="Notice" IsVisible="False" TextWrapping="Wrap" TextAlignment="Center"
                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}" />
+    <local:FileContentView Grid.Row="1" x:Name="Contents" IsVisible="False" />
     <ListBox Grid.Row="1" x:Name="DiffLines" Padding="0,8" BorderThickness="0" SelectionChanged="SelectionChanged"
              AutomationProperties.Name="Unified diff">
       <ListBox.Styles>
