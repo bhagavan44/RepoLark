@@ -193,8 +193,10 @@ public sealed partial class GitReader : ISubmoduleReader
         var branch = await OneAsync("symbolic-ref", "--quiet", "HEAD");
         var followed = branch?.StartsWith("refs/heads/", StringComparison.Ordinal) == true ? await OneAsync("config", "--get", $"branch.{branch[11..]}.remote") : null;
         var remotes = (await OneAsync("remote") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(name => name.TrimEnd('\r')).ToArray();
-        return GitRemote.DefaultOf(remotes, followed) is { } remote && await OneAsync("config", "--get", $"remote.{remote}.url") is { Length: > 0 } url
-            ? url : root.Replace('\\', '/');
+        var from = GitRemote.DefaultOf(remotes, followed) is { } remote && await OneAsync("config", "--get", $"remote.{remote}.url") is { Length: > 0 } url
+            ? url : root;
+        // A folder on Windows can be written with "\", which Git counts as a separator there too.
+        return Path.IsPathFullyQualified(from) && OperatingSystem.IsWindows() ? from.Replace('\\', '/') : from;
     }
 
     public async Task<IReadOnlyList<SubmodulePlan>> PreviewSubmodulesAsync(Repository trustedRoot, IReadOnlyList<string> paths,
