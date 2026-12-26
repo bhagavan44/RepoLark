@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.6.0](https://github.com/bhagavan44/RepoLark/compare/v1.5.0...v1.6.0) (2026-12-26)
+
+
+### Features
+
+* add and remove linked worktrees ([1453253](https://github.com/bhagavan44/RepoLark/commit/14532532ac340e91b92cdc3f1ca2017acf686709b601f6cf3d76e35e796c0fb7))
+* audit accessibility and performance, and fix what it finds ([b94800d](https://github.com/bhagavan44/RepoLark/commit/b94800d6c838581304723c7653951cd3676382399357a6000e3ddbbf10e7699c))
+* compare images and explain Git LFS files ([501cb3b](https://github.com/bhagavan44/RepoLark/commit/501cb3b21eb65355c4c545cd3a275b6aac86f509614d9cd1623bc3c6a44e3733))
+* manage branches, tags and remotes, merge, recover, amend, stash and reset ([68a252e](https://github.com/bhagavan44/RepoLark/commit/68a252e64ccf86c8fdd3c0e596fc213c03d3173d165b0bdf63c2f751112f5cdd))
+* reorder and combine local commits ([e75b752](https://github.com/bhagavan44/RepoLark/commit/e75b752e39038a07cb9123816754749b36fd6ad527f1cc7565c9b97534335293))
+* resolve text conflicts in a three-way view ([52c803b](https://github.com/bhagavan44/RepoLark/commit/52c803bb1e2bf17c91ed71c67d6a404858c601472c60b6c7e07c728d4d6bb901))
+* review and update chosen submodules ([d85516d](https://github.com/bhagavan44/RepoLark/commit/d85516d3afb9750f5ea8f0bfac59f20262a158ae630c3970a3dba188e37c0c25))
+* verify database upgrades and recovery after crashes ([6c619b9](https://github.com/bhagavan44/RepoLark/commit/6c619b9537f7907d57d76a590daa721f4d47c802eac8b8c6c9994b34946905a0))
+
+
+### Bug Fixes
+
+* delete the temporary merge repository on Windows ([bf6b6ff](https://github.com/bhagavan44/RepoLark/commit/bf6b6ff1bc17aab835e54037f39f1614c4b312f5a2e4378de9cf05a72e42c78c))
+* resolve relative submodule addresses from a Windows folder written with backslashes ([f15108a](https://github.com/bhagavan44/RepoLark/commit/f15108a1a3a0d3f8045ef6d11549222cc080986c3e70d95394a3b6fc65b817b7))
+* show the whole text of a shortened quick jump result ([4dcd1ae](https://github.com/bhagavan44/RepoLark/commit/4dcd1aec41003268328021f8aad54385d28987ef3784fe72825e8253479f5b7e))
+
+
+### Documentation
+
+* keep AI attribution out of commits and pull requests ([#148](https://github.com/bhagavan44/RepoLark/issues/148)) ([7583a5e](https://github.com/bhagavan44/RepoLark/commit/7583a5e1b6ed5ac123b196381ada4e4976c1e7997cf540d760979e927e12a508))
+
 ## [1.5.0](https://github.com/bhagavan44/RepoLark/compare/v1.4.0...v1.5.0) (2026-12-26)
 
 
