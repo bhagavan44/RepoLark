@@ -207,12 +207,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly ChoiceRow _startup;
     private readonly SettingGroup _discarding;
     private readonly SettingGroup _pushing;
+    private readonly HostAccounts _accounts;
+    private readonly Dictionary<string, AccountRow> _accountRows = [];
     private Action? _undo;
 
-    public SettingsViewModel(ShellViewModel shell, bool mac)
+    public SettingsViewModel(ShellViewModel shell, bool mac, HostAccounts accounts)
     {
         _shell = shell;
         _state = shell.State;
+        _accounts = accounts;
         var command = mac ? "⌘" : "Ctrl ";
         _startup = new ChoiceRow(_state, "When RepoLark opens", ["Restore my tabs", "All repositories"],
             s => (int)s.Startup, (s, i) => s with { Startup = (StartupView)i });
@@ -261,7 +264,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             [
                 new ActionRow("Export settings", "Leaves out trusted repositories, identities and the Git program.", "Export", ExportAsync),
                 new ActionRow("Import settings", "Never adds trust.", "Import", ImportAsync),
-                new ActionRow("Restore all settings", "Keeps your hosts, Git identities and trusted repositories.", "Restore", RestoreAsync)
+                new ActionRow("Restore all settings", "Keeps your hosts, accounts, Git identities and trusted repositories.", "Restore", RestoreAsync)
             ])
         ];
         _discarding = new("Discarding",
@@ -309,6 +312,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(Preview));
         };
         _state.Repositories.CollectionChanged += (_, _) => ShowGroups();
+        _accounts.Changed += ShowAccounts;
     }
 
     // Set by the window, which owns the file pickers. Null when the user cancels.
@@ -446,7 +450,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     {
         // Hosts, the clone folder and which workflow a repository follows are the user's own, not preferences.
         var mine = _state.Settings;
-        Replace(new() { Hosts = mine.Hosts, CloneFolder = mine.CloneFolder, Workflows = mine.Workflows },
+        Replace(new() { Hosts = mine.Hosts, Accounts = mine.Accounts, CloneFolder = mine.CloneFolder, Workflows = mine.Workflows },
             "Restored all settings");
         return Task.CompletedTask;
     }
@@ -486,7 +490,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     {
         var before = _state.Settings;
         _state.Settings = settings;
-        Offer(message, () => _state.Settings = before);
+        // An account connected or disconnected since is no part of what is undone.
+        Offer(message, () => _state.Settings = before with { Accounts = _state.Settings.Accounts });
     }
 
     private void Say(string message)

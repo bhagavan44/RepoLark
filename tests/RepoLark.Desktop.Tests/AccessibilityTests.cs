@@ -836,4 +836,66 @@ public class AccessibilityTests
         finally { window.Close(); }
         audit.Verify();
     }
+
+    // Git and the repository are real here. The host, the vault and the branch on the remote are made up.
+    [AvaloniaFact]
+    public async Task PullRequestsAndTheirAccount()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        sample.Write("docs/pull_request_template.md", "## Why\n");
+        foreach (var command in new[] { "switch --quiet feature/login", "add docs", "commit --quiet -m Template",
+                     "remote add github https://github.com/acme/orchard.git", "update-ref refs/remotes/github/main main",
+                     "update-ref refs/remotes/github/feature/login HEAD", "branch --quiet --set-upstream-to=github/feature/login" })
+            sample.Git(sample.Local, command.Split(' '));
+        using var hub = new FakeGitHub();
+        hub.Open.Add(FakeGitHub.Pull(12, "Keep the filter when switching views"));
+        hub.Open.Add(FakeGitHub.Pull(9, "Show why a password is refused, and what would be a better one instead of it, in the words of the rule that refused it"));
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        using var host = new GitHubPullRequests(hub);
+        (window.Accounts.Vault, window.Accounts.Hosts) = (new PullRequestTests.Vault(), [host]);
+        try
+        {
+            window.Shell.OpenSettings();
+            var settings = (SettingsViewModel)window.Settings.DataContext!;
+            settings.Section = settings.Sections.First(section => section.Name == "Hosts");
+            await IdleAsync(window);
+            var row = settings.Groups.SelectMany(group => group.Rows).OfType<AccountRow>().Single();
+            row.OpenCommand.Execute(null);
+            await IdleAsync(window);
+            StartAt(window.Settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "Access token"));
+            audit.Look("connect account");
+            audit.Walk("connect account");
+            row.Token = "github_pat_audit";
+            await row.ConnectCommand.ExecuteAsync(null);
+            await IdleAsync(window);
+            audit.Look("account");
+
+            await window.OpenAsync(new(sample.Local));
+            await IdleAsync(window);
+            workspace.Published = new Same();
+            await ViewAsync(window, 4);
+            var list = workspace.PullRequests;
+            await Until(() => list.Model is { IsReading: false, Rows.Count: 2 });
+            StartAt(list.Read);
+            audit.Look("pull requests");
+            audit.Walk("pull requests");
+            var form = workspace.PullRequestForm;
+            await CardAsync(audit, window, "new pull request", form, () => list.Create, async () =>
+            {
+                await Press(window, list.Create, () => form.Create.IsEffectivelyEnabled && form.Compare.IsVisible);
+                Assert.Equal(("## Why\n", 2), (form.DescriptionBox.Text, form.Compare.Theirs.ItemCount));
+            }, elsewhere: 0);
+            Assert.Empty(hub.Sent);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    // The remote is where the last fetch said.
+    private sealed class Same : IPublishedBranchReader
+    {
+        public Task<string?> PublishedTipAsync(Repository trustedRoot, PushRequest request, RemoteAddress address, bool interactive, CancellationToken token) =>
+            Task.FromResult<string?>(request.Commit);
+    }
 }

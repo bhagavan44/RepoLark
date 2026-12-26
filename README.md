@@ -445,6 +445,22 @@ Each folder identity is kept in a `.gitconfig-repolark-…` file beside your glo
 also choose which Git program RepoLark runs. **Hosts** says what kind of server your own
 addresses are.
 
+**Accounts for pull requests**, also under **Hosts**, connects a GitHub account. It is optional: without
+one RepoLark asks GitHub nothing except through Git, and nothing else depends on it. Paste a fine-grained
+personal access token with **Pull requests: Read and write** and **Metadata: Read**; with **Checks** and
+**Commit statuses: Read** RepoLark can also show whether checks passed. The token is kept in Windows
+Credential Manager, the macOS Keychain or the Linux Secret Service, never in a file, a log or an export.
+Where there is none, it can stay until RepoLark closes. **Disconnect** removes it from this computer; revoke
+it on GitHub to end it. A GitHub server of your own is offered once you give its address that type.
+
+**Pull requests**, beside **Stashes**, appears for a repository with a remote on a connected host. It asks
+GitHub when you open it or press a button, and never in the background. It lists the open pull requests
+with their branches, reviews and checks, each with a link to its page. **New pull request…** needs a branch
+whose commits are all pushed and leads to **Push** if they are not. You choose the repository and branch
+to merge into, which for a fork is where it came from, and write a title and a description, filled in from
+the template in the repository if there is one. RepoLark checks both ends again and sends it once. If the
+answer is lost it looks whether the pull request is there, and does not send it again by itself.
+
 **Workflows**, below the sections in **Settings**, describes how changes reach a release. Start
 from a template, or a blank one, and name its stages in order. Tick the repositories that follow
 it; a note under each says which stage branches its remote has, as of the last fetch. Changes are
@@ -555,7 +571,8 @@ Removing RepoLark leaves your repositories and settings in place.
 Linux needs an X11 session, or Wayland with XWayland. .NET is included. The
 Debian package installs these system libraries: the C and C++ runtimes, ICU,
 OpenSSL, CA certificates, fontconfig and the X11 libraries libX11, libICE, libSM,
-libXext, libXrandr, libXi and libXcursor. It also recommends Git and xdg-utils.
+libXext, libXrandr, libXi and libXcursor. It also recommends Git, xdg-utils and libsecret,
+which keeps the token of an account.
 With the tar.gz, install the same libraries yourself. The exact package names are
 in [build/debian-control.in](build/debian-control.in).
 

@@ -13,7 +13,8 @@ public enum OperationKind
     Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository,
     AddRemote, RenameRemote, ChangeRemote, RemoveRemote,
     AddWorktree, RemoveWorktree, ClearWorktrees,
-    UpdateSubmodule
+    UpdateSubmodule,
+    CreatePullRequest
 }
 
 // Uncertain is a write that was stopped after it began, so nobody can say whether it took effect.
@@ -146,6 +147,9 @@ public sealed class OperationRun : IDisposable
         SyncException { Kind: SyncFailure.SignIn } => OperationCause.SignIn,
         SyncException { Kind: SyncFailure.Offline } => OperationCause.Offline,
         SyncException { Kind: SyncFailure.Refused } => OperationCause.Refused,
+        HostException { Problem: HostProblem.SignIn } => OperationCause.SignIn,
+        HostException { Problem: HostProblem.Offline or HostProblem.Insecure or HostProblem.Unavailable } => OperationCause.Offline,
+        HostException => OperationCause.Refused,
         ConflictsException => OperationCause.Conflicts,
         InterruptedException => OperationCause.Unfinished,
         RefusedException or RepositoryRefusedException or StaleDiffException => OperationCause.Changed,

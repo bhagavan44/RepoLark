@@ -142,6 +142,42 @@
                 AutomationProperties.Name="{Binding RemoveName}" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
+    <DataTemplate DataType="local:AccountRow">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="label" Text="{Binding Label}" />
+            <TextBlock Classes="help" Classes.modified="{Binding NeedsSignIn}" Text="{Binding State}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Classes="help" Text="{Binding Reach}" IsVisible="{Binding Reach, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1" Content="{Binding OpenText}" Command="{Binding OpenCommand}" IsVisible="{Binding IsClosed}"
+                  AutomationProperties.Name="{Binding OpenName}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Content="Disconnect" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}"
+                  IsEnabled="{Binding IsReady}" AutomationProperties.Name="{Binding DisconnectName}" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Spacing="10" IsVisible="{Binding IsOpen}">
+          <TextBlock Classes="help" Text="{Binding Permissions}" TextWrapping="Wrap" />
+          <Button Classes="link" Content="Create a token in the browser" Command="{Binding OpenTokensCommand}" HorizontalAlignment="Left" />
+          <TextBlock Classes="help" Text="{Binding Kept}" TextWrapping="Wrap" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <TextBox Width="320" PasswordChar="•" PlaceholderText="Access token" Text="{Binding Token, Mode=TwoWay}" IsEnabled="{Binding IsReady}"
+                     AutomationProperties.Name="{Binding TokenName}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding ConnectCommand}" />
+                <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Classes="primary" MinHeight="32" Content="Connect" Command="{Binding ConnectCommand}" IsEnabled="{Binding IsReady}" />
+            <Button Content="{Binding KeepText}" Command="{Binding KeepUntilClosedCommand}" IsVisible="{Binding CanKeep}" />
+            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+          </WrapPanel>
+          <TextBlock Classes="help" Text="Checking the token…" IsVisible="{Binding IsAsking}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <local:ErrorNote Text="{Binding Problem}" />
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="local:AddHostRow">
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <TextBox Width="260" PlaceholderText="git.example.com" Text="{Binding Address, Mode=TwoWay}" AutomationProperties.Name="Host address">

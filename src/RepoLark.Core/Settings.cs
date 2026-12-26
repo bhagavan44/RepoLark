@@ -96,6 +96,8 @@ public sealed record AppSettings
     // For repositories without a workflow.
     public CommitTitles CommitTitles { get; init; }
     public HostList Hosts { get; init; } = new();
+    // Who is signed in where, without any secret. Never exported or imported.
+    public HostAccountList Accounts { get; init; } = new();
     public PullChoice WhenDiverged { get; init; }
     // Whether a refused push offers to replace the commits on the remote, asking each time. It lets work on the
     // remote be overwritten, so it is never exported or imported.

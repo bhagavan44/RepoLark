@@ -84,7 +84,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
         foreach (var key in found) known[key] = values[key]?.DeepClone();
         var imported = Parse(known) with { GitPath = current.GitPath, CloneFolder = current.CloneFolder,
             AskToReplaceCommits = current.AskToReplaceCommits, Workflows = current.Workflows,
-            NotNeeded = current.NotNeeded };
+            NotNeeded = current.NotNeeded, Accounts = current.Accounts };
         var written = new JsonObject();
         Set(written, imported);
         // A value that did not survive reading is one this version cannot use.
@@ -111,6 +111,8 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             { ["Repository"] = assigned.Repository, ["Workflow"] = assigned.Workflow }).ToArray());
         values[nameof(AppSettings.NotNeeded)] = new JsonArray(settings.NotNeeded.Select(entry => (JsonNode)new JsonObject
             { ["Repository"] = entry.Repository, ["Commit"] = entry.Commit }).ToArray());
+        values[nameof(AppSettings.Accounts)] = new JsonArray(settings.Accounts.Select(account => (JsonNode)new JsonObject
+            { ["Type"] = account.Type.ToString(), ["Host"] = account.Host, ["Login"] = account.Login }).ToArray());
         values[nameof(AppSettings.GitPath)] = settings.GitPath;
         values[nameof(AppSettings.CloneFolder)] = settings.CloneFolder;
     }
@@ -155,6 +157,7 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             AskBeforeDiscarding = Flag(values, nameof(AppSettings.AskBeforeDiscarding), defaults.AskBeforeDiscarding),
             CommitTitles = Choice(values, nameof(AppSettings.CommitTitles), defaults.CommitTitles),
             Hosts = Hosts(values),
+            Accounts = Accounts(values),
             WhenDiverged = Choice(values, nameof(AppSettings.WhenDiverged), defaults.WhenDiverged),
             AskToReplaceCommits = Flag(values, nameof(AppSettings.AskToReplaceCommits), defaults.AskToReplaceCommits),
             PruneOnFetch = Flag(values, nameof(AppSettings.PruneOnFetch), defaults.PruneOnFetch),
@@ -200,6 +203,16 @@ public sealed class JsonSettingsStore(string path, string? legacyPath = null) : 
             .OfType<HostSetting>()
             .Where(host => RemoteHost.FromAddress(host.Address) == host.Address)
             .DistinctBy(host => host.Address));
+
+    // An entry that is not complete is left out. A host has one account.
+    private static HostAccountList Accounts(JsonObject values) => new(
+        (values[nameof(AppSettings.Accounts)] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(entry => entry["Host"] is JsonValue host && host.TryGetValue(out string? address) && RemoteHost.FromAddress(address) == address
+                && entry["Login"] is JsonValue name && name.TryGetValue(out string? login) && login.Length > 0
+                && entry["Type"] is JsonValue kind && kind.TryGetValue(out string? type) && Enum.GetNames<HostType>().Contains(type)
+                    ? new HostAccount(Enum.Parse<HostType>(type), address, login) : null)
+            .OfType<HostAccount>()
+            .DistinctBy(account => account.Host));
 
     // An entry without a full folder path and a workflow is left out. A repository follows one workflow.
     private static WorkflowAssignments Assignments(JsonObject values) => new(

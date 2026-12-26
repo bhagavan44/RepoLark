@@ -59,6 +59,7 @@ internal static class OperationText
         OperationKind.RemoveWorktree => "Remove worktree",
         OperationKind.ClearWorktrees => "Clear missing worktrees",
         OperationKind.UpdateSubmodule => "Update submodule",
+        OperationKind.CreatePullRequest => "Create pull request",
         _ => kind.ToString()
     };
 
@@ -117,6 +118,7 @@ internal static class OperationText
             OperationKind.RemoveWorktree => "Removing the worktree",
             OperationKind.ClearWorktrees => "Clearing missing worktrees",
             OperationKind.UpdateSubmodule => "Updating the submodule",
+            OperationKind.CreatePullRequest => "Creating the pull request",
             _ => Title(now.Kind)
         };
         if (now.Canceling) return "Canceling…";
@@ -161,6 +163,15 @@ internal static class OperationText
             OperationKind.Clone or OperationKind.CreateRepository => "Nothing was left behind.",
             OperationKind.UpdateSubmodule => "Its files were not touched. What was already fetched can still be there.",
             _ => "Nothing was changed."
+        },
+        // Nothing here is about Git or the files.
+        OperationState.Failed when now.Kind == OperationKind.CreatePullRequest => now.Cause switch
+        {
+            OperationCause.SignIn => "Connect the account again under Hosts in Settings. Then try again.",
+            OperationCause.Offline => "The host did not answer, and lists no such pull request. Check the pull requests before trying again.",
+            OperationCause.Refused => "The host refused it. Your commits are published as before. See the notice in the repository.",
+            OperationCause.Changed => "The branch was not as reviewed, or there is a pull request for it already. Nothing was created.",
+            _ => Check(now.Kind)
         },
         OperationState.Failed => now.Cause switch
         {
@@ -210,6 +221,7 @@ internal static class OperationText
         OperationKind.AddWorktree or OperationKind.RemoveWorktree or OperationKind.ClearWorktrees =>
             "Check the worktrees in Branches, and the folder, before trying again.",
         OperationKind.UpdateSubmodule => "Check the submodule in Branches before trying again.",
+        OperationKind.CreatePullRequest => "Check the pull requests on the host before trying again.",
         OperationKind.Clone => "Check the address and the folder before trying again.",
         _ => "Check the folder before trying again."
     };
