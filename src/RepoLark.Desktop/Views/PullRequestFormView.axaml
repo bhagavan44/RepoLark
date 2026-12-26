@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             xmlns:core="using:RepoLark.Core"
+             x:Class="RepoLark.Desktop.PullRequestFormView">
+  <Border x:Name="Card" Classes="card" Padding="16">
+    <StackPanel x:Name="Parts" Spacing="10">
+      <TextBlock x:Name="Title" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="Body" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontFeatures="+tnum"
+                 AutomationProperties.LiveSetting="Polite" />
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Fields" Spacing="10" Margin="0,0,12,0">
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <TextBlock Text="Into" VerticalAlignment="Center" />
+            <ComboBox x:Name="TargetBox" MinWidth="180" MaxWidth="320" SelectionChanged="TargetChosen"
+                      AutomationProperties.Name="Repository to merge into">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core:HostedProject">
+                  <TextBlock Text="{Binding Repository.Path}" ToolTip.Tip="{Binding Repository.Path}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBox x:Name="BranchBox" Width="220" PlaceholderText="Branch" AutomationProperties.Name="Branch to merge into" />
+          </WrapPanel>
+          <TextBlock x:Name="TargetProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                     Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+          <TextBox x:Name="TitleBox" PlaceholderText="Title" MaxLength="256" AutomationProperties.Name="Title of the pull request" />
+          <TextBox x:Name="DescriptionBox" PlaceholderText="Description" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="160"
+                   MaxLength="65536" AutomationProperties.Name="Description of the pull request" />
+          <TextBlock x:Name="DescriptionProblem" TextWrapping="Wrap" FontSize="12" IsVisible="False"
+                     Foreground="{DynamicResource Deleted}" AutomationProperties.LiveSetting="Polite" />
+          <StackPanel x:Name="ReviewerPart" Spacing="4" IsVisible="False">
+            <TextBlock Text="Reviewers" />
+            <ItemsControl x:Name="ReviewerList" AutomationProperties.Name="Reviewers">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="16" LineSpacing="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:ReviewerChoice">
+                  <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding ReadName}">
+                    <TextBlock Text="{Binding Name}" MaxWidth="280" TextTrimming="CharacterEllipsis" />
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="ReviewerNote" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+          </StackPanel>
+          <CheckBox x:Name="DraftBox" Content="Create as a draft" IsCheckedChanged="DraftChanged" />
+          <TextBlock x:Name="Note" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" IsVisible="False" />
+          <local:CompareView x:Name="Compare" IsVisible="False" />
+        </StackPanel>
+      </ScrollViewer>
+      <local:ErrorNote x:Name="Problem" />
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="Create" Classes="primary" Content="Create pull request" Click="CreateClicked" />
+        <Button x:Name="Check" Classes="primary" Content="Check the host" Click="CheckClicked" />
+        <Button x:Name="Act" Click="ActClicked" />
+        <Button x:Name="Cancel" Content="Cancel" Click="CancelClicked" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

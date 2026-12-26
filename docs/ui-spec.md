@@ -111,6 +111,7 @@ Minimum window size: 960 × 600.
 - **History**: commit graph, title, ref labels, author, time; the selected commit's details on the right with Copy hash, Cherry-pick to… and Revert.
 - **Branches**: a notice listing local branches already merged, with "Delete merged branches"; then each branch with its comparison and Switch. A ⋯ menu per row holds Rename, New tag and Delete; each opens a form or a preview under the header, and deleting shows the exact tip, merge base, upstream and worktree first. Below them, Remote addresses lists each remote with its fetch and push address, Fetch and a ⋯ menu for Rename, Change address and Remove; the form shows what is touched, says that nothing is contacted, and never shows a stored secret. Then Worktrees lists each worktree with what it has checked out, its path, and whether it is this one, the main one, locked or missing. Add worktree… (also "Open in a new worktree…" in a branch's ⋯ menu) opens a form that shows the real folder, branch, commit and what is not copied. Remove… opens a review that says what goes and what stays, names ignored files before they can be deleted, and otherwise says what blocks it. Clear missing entries… lists exactly the entries that go. Then Submodules lists each with its state in words, recorded and checked-out commit and source, and Update… and Open; it says when changes were not looked for because the submodule is not trusted. The review under the header has a checkbox per submodule, none ticked when there are several, with what is contacted, addresses that differ and what is left behind, or what blocks it. While it runs, each shows its own progress and result, with Stop this one and Stop all. "Try failed ones again…" opens a new review.
 - **Stashes**: list; empty state "No stashes in this repository." The selected stash's files and diffs are on the right with Apply… and Pop…. These and Stash changes… open a review under the header with the exact files, and for the first two the conflicts to expect, whether staged changes are staged again, and what blocks it.
+- **Pull requests**: shown once a remote is on a host with an account. Open pull requests with branches, draft, review and checks, and Load more. On Azure DevOps each also has its reviewers with their votes, and its policies and pipeline runs, those with a run as links. With several repositories and no clear default, the user chooses one first. Read only when the view opens or on a button. New pull request… opens a review under the header; a branch that is not fully pushed leads to Push there. On Azure DevOps it has a checkbox for each reviewer to offer.
 - **Recover lost commits…**, a link in Branches and beside the empty History details: takes the place of the commit list and shows what Git's logs still know, or the commits RepoLark keeps. Each entry says whether a branch has the commit, only the log does, or it is deleted. The selected one is compared with HEAD and recovered as a new branch without switching to it.
 
 ### All repositories
@@ -262,6 +263,7 @@ Opens as a closable tab from the title bar button or Ctrl , (⌘ , on macOS). Se
 | Git | Sign commits | On, off | From global Git config |
 | Git | Git program | Choose another | Detected |
 | Hosts | Your own hosts | Address and type: GitHub, GitLab, Azure DevOps, Bitbucket, Other | Unknown hosts found in repos, with no type |
+| Hosts | Accounts for pull requests | Connect, Replace token, Disconnect; Add organization for Azure DevOps | Not connected |
 | Safety | Trusted repositories and folders | Trust a folder, Stop trusting | None |
 | Safety | Keep discarded work for | 1, 7 or 30 days | 7 days |
 | Safety | Also ask before discarding | On, off | Off |
@@ -275,13 +277,13 @@ Folders, names, hosts and version numbers in the design are sample data.
 - **Git config:** name, email, identity by folder and signing are read from and written to the user's global Git config (`includeIf "gitdir:…"` for folders). Change only those keys. Everything else is passed as arguments and does not change Git config. A repo's own config always wins; when it overrides the identity, show the identity in use beside the commit box.
 - **Pull choice:** applies to one repo at a time. Bulk pull stays fast-forward only.
 - **Forget deleted branches:** prunes remote-tracking branches only, never local branches.
-- **Hosts:** the type decides link formats and "pull request" or "merge request". `Other` offers no links. Sign-in belongs to the Git credential manager; never ask for, store or log a password or token. Check sign-in runs a read-only request against one repo on that host.
+- **Hosts:** the type decides link formats and "pull request" or "merge request". `Other` offers no links. Sign-in for Git belongs to the Git credential manager; never ask for or store a password. An account for pull requests is optional. Its token is typed by the user, kept only in the credential vault of the system, and never written to a file, a setting, a log or an export. Without an account, make no request to a host. Check sign-in runs a read-only request against one repo on that host.
 - **Trust a folder:** confirm first, saying that repositories added there later are trusted too. Compare resolved paths, so a link cannot place an outside folder inside a trusted one. Stop trusting takes effect on the next Git command.
 - **Force push:** always `--force-with-lease` against the last fetched commit, never plain `--force`, and never to a protected branch.
 - **Hooks:** there is no setting to skip hooks.
 - **Shortcuts:** refuse a combination that is already used and name the action that has it. Esc cancels. Block keys that the OS reserves.
 - **Export settings:** leave out trusted repositories, identities and custom commands. Import never adds trust and never sets a command to run.
-- **Restore all settings:** keeps folders, identities, hosts, trusted repositories and workflows.
+- **Restore all settings:** keeps folders, identities, hosts, accounts, trusted repositories and workflows.
 - **Diagnostic report:** let the user read it before saving. Remove credentials from remote addresses in it and in the logs.
 
 ---
@@ -309,4 +311,4 @@ Test early on each OS: drag, double-click to maximize, Windows snap layouts, res
 
 ## 9. Out of scope for v2
 
-Dropping or splitting commits in an interactive rebase, pipeline and review-request status, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.
+Dropping or splitting commits in an interactive rebase, pipeline status beyond the checks of a pull request, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.

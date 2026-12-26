@@ -15,7 +15,7 @@ One folder for each user:
 
 | Name | What it holds | Without it |
 | --- | --- | --- |
-| `workspace.db` | Trusted repositories, folders, pins, groups, tabs, commit drafts and settings | Lost, see below |
+| `workspace.db` | Trusted repositories, folders, pins, groups, tabs, commit drafts, settings and the names of connected accounts, without their tokens | Lost, see below |
 | `workflows.json` | Release workflows | Lost |
 | `discarded/` | Copies of files you discarded, for as many days as Settings says | Those copies are lost |
 | `workspace.before-upgrade.db` | The workspace as it was before the last upgrade | Nothing changes |

@@ -668,10 +668,10 @@ public class AccessibilityTests
         foreach (var name in new[] { "seeds", "soil" })
         {
             InMain("submodule", "--quiet", "deinit", "--force", "libs/" + name);
-            Directory.Delete(Path.Combine(sample.Local, ".git", "modules", "libs", name), recursive: true);
+            Delete(Path.Combine(sample.Local, ".git", "modules", "libs", name));
         }
         InMain("config", "submodule.libs/seeds.url", $"{sample.Folder}/tools.git");
-        Directory.Delete(Path.Combine(sample.Folder, "soil.git"), recursive: true);
+        Delete(Path.Combine(sample.Folder, "soil.git"));
         var (window, workspace) = await sample.OpenAsync();
         var audit = new AccessibilityAudit(window);
         try
@@ -835,5 +835,124 @@ public class AccessibilityTests
         }
         finally { window.Close(); }
         audit.Verify();
+    }
+
+    // Git and the repository are real here. The host, the vault and the branch on the remote are made up.
+    [AvaloniaFact]
+    public async Task PullRequestsAndTheirAccount()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        sample.Write("docs/pull_request_template.md", "## Why\n");
+        foreach (var command in new[] { "switch --quiet feature/login", "add docs", "commit --quiet -m Template",
+                     "remote add github https://github.com/acme/orchard.git", "update-ref refs/remotes/github/main main",
+                     "update-ref refs/remotes/github/feature/login HEAD", "branch --quiet --set-upstream-to=github/feature/login" })
+            sample.Git(sample.Local, command.Split(' '));
+        using var hub = new FakeGitHub();
+        hub.Open.Add(FakeGitHub.Pull(12, "Keep the filter when switching views"));
+        hub.Open.Add(FakeGitHub.Pull(9, "Show why a password is refused, and what would be a better one instead of it, in the words of the rule that refused it"));
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        using var host = new GitHubPullRequests(hub);
+        (window.Accounts.Vault, window.Accounts.Hosts) = (new PullRequestTests.Vault(), [host]);
+        try
+        {
+            window.Shell.OpenSettings();
+            var settings = (SettingsViewModel)window.Settings.DataContext!;
+            settings.Section = settings.Sections.First(section => section.Name == "Hosts");
+            await IdleAsync(window);
+            var row = settings.Groups.SelectMany(group => group.Rows).OfType<AccountRow>().Single();
+            row.OpenCommand.Execute(null);
+            await IdleAsync(window);
+            StartAt(window.Settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "Access token"));
+            audit.Look("connect account");
+            audit.Walk("connect account");
+            row.Token = "github_pat_audit";
+            await row.ConnectCommand.ExecuteAsync(null);
+            await IdleAsync(window);
+            audit.Look("account");
+
+            await window.OpenAsync(new(sample.Local));
+            await IdleAsync(window);
+            workspace.Published = new Same();
+            await ViewAsync(window, 4);
+            var list = workspace.PullRequests;
+            await Until(() => list.Model is { IsReading: false, Rows.Count: 2 });
+            StartAt(list.Read);
+            audit.Look("pull requests");
+            audit.Walk("pull requests");
+            var form = workspace.PullRequestForm;
+            await CardAsync(audit, window, "new pull request", form, () => list.Create, async () =>
+            {
+                await Press(window, list.Create, () => form.Create.IsEffectivelyEnabled && form.Compare.IsVisible);
+                Assert.Equal(("## Why\n", 2), (form.DescriptionBox.Text, form.Compare.Theirs.ItemCount));
+            }, elsewhere: 0);
+            Assert.Empty(hub.Sent);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    // Azure DevOps has an account for each organization, and says more about a pull request.
+    [AvaloniaFact]
+    public async Task PullRequestsOnAzureDevOps()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        foreach (var command in new[] { "switch --quiet feature/login", "remote add azure https://dev.azure.com/contoso/Fruit%20Trees/_git/orchard",
+                     "update-ref refs/remotes/azure/main main", "update-ref refs/remotes/azure/feature/login HEAD",
+                     "branch --quiet --set-upstream-to=azure/feature/login" })
+            sample.Git(sample.Local, command.Split(' '));
+        using var hub = new FakeAzure();
+        hub.Open.Add(FakeAzure.Pull(12, "Keep the filter when switching views", string.Join(',', FakeAzure.Reviewer("Sam", 10, true, account: "sam@contoso.example"),
+            FakeAzure.Reviewer("The team that looks after the fruit trees and all that grows on them", 0, id: FakeAzure.Team, account: "vstfs:///x")), branch: "filter"));
+        hub.Policies += "," + FakeAzure.Policy("Work item linking", "rejected", "40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e");
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        using var host = new AzurePullRequests(hub);
+        (window.Accounts.Vault, window.Accounts.Hosts) = (new PullRequestTests.Vault(), [host]);
+        try
+        {
+            await window.OpenAsync(new(sample.Local));
+            await IdleAsync(window);
+            window.Shell.OpenSettings();
+            var settings = (SettingsViewModel)window.Settings.DataContext!;
+            settings.Section = settings.Sections.First(section => section.Name == "Hosts");
+            await IdleAsync(window);
+            StartAt(window.Settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "dev.azure.com/contoso"));
+            var row = settings.Groups.SelectMany(group => group.Rows).OfType<AccountRow>().Single(entry => entry.Label == "dev.azure.com/contoso");
+            row.OpenCommand.Execute(null);
+            await IdleAsync(window);
+            audit.Look("connect organization");
+            audit.Walk("connect organization");
+            row.Token = "azure_pat_audit";
+            await row.ConnectCommand.ExecuteAsync(null);
+            await IdleAsync(window);
+            audit.Look("organization");
+
+            await window.OpenAsync(new(sample.Local));
+            await IdleAsync(window);
+            workspace.Published = new Same();
+            await ViewAsync(window, 4);
+            var list = workspace.PullRequests;
+            await Until(() => list.Model is { IsReading: false, Rows.Count: 1 });
+            StartAt(list.Read);
+            audit.Look("pull requests with policies");
+            audit.Walk("pull requests with policies");
+            var form = workspace.PullRequestForm;
+            await CardAsync(audit, window, "new pull request with reviewers", form, () => list.Create, async () =>
+            {
+                await Press(window, list.Create, () => form.Create.IsEffectivelyEnabled && form.Compare.IsVisible);
+                Assert.Equal(3, form.ReviewerList.ItemCount);
+            }, elsewhere: 0);
+            Assert.Empty(hub.Sent);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    // The remote is where the last fetch said.
+    private sealed class Same : IPublishedBranchReader
+    {
+        public Task<string?> PublishedTipAsync(Repository trustedRoot, PushRequest request, RemoteAddress address, bool interactive, CancellationToken token) =>
+            Task.FromResult<string?>(request.Commit);
     }
 }

@@ -109,6 +109,7 @@
         <local:EditCommitsView x:Name="EditCommits" IsVisible="False" />
         <local:PullReviewView x:Name="PullReview" IsVisible="False" />
         <local:PushReviewView x:Name="PushReview" IsVisible="False" />
+        <local:PullRequestFormView x:Name="PullRequestForm" IsVisible="False" />
         <local:RemoteFormView x:Name="RemoteForm" IsVisible="False" />
         <local:StashFormView x:Name="StashForm" IsVisible="False" />
         <local:WorktreeFormView x:Name="WorktreeForm" IsVisible="False" />
@@ -136,6 +137,7 @@
           <ListBoxItem>History</ListBoxItem>
           <ListBoxItem>Branches</ListBoxItem>
           <ListBoxItem>Stashes</ListBoxItem>
+          <ListBoxItem x:Name="PullRequestsNav" IsVisible="False">Pull requests</ListBoxItem>
         </ListBox>
         <TextBlock Grid.Column="1" x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12"
                    FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
@@ -149,6 +151,7 @@
     <local:HistoryView Grid.Row="2" x:Name="HistoryView" IsVisible="False" />
     <local:BranchesView Grid.Row="2" x:Name="Branches" IsVisible="False" />
     <local:StashesView Grid.Row="2" x:Name="Stashes" IsVisible="False" />
+    <local:PullRequestsView Grid.Row="2" x:Name="PullRequests" IsVisible="False" />
     <!-- Offers to undo a discard, or asks before one that cannot be undone. -->
     <Border Grid.Row="2" x:Name="Bar" Classes="message" IsVisible="False" HorizontalAlignment="Center"
             VerticalAlignment="Bottom" Margin="16,0,16,16" KeyDown="BarKeyDown">

@@ -26,12 +26,7 @@ public sealed class StashTests : IDisposable
         Git("commit", "--quiet", "-m", "Create Orchard workspace");
     }
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string At(string path) => Path.Combine(_root.FullName, path);
 
@@ -290,6 +285,35 @@ public sealed class StashTests : IDisposable
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task TheSplitViewButtonWorksOnAStashDiffAndIsRemembered()
+    {
+        Mixed();
+        Git("stash", "push", "--quiet");
+        var (window, workspace) = await OpenAsync();
+        try
+        {
+            window.Width = 1800;
+            window.UpdateLayout();
+            await SelectAsync(window, workspace, 0);
+            var details = workspace.Stashes.Details;
+            var diff = details.CommitDiff;
+            details.CommitFiles.SelectedItem = details.CommitFiles.Items.Cast<ChangeEntry>().Single(entry => entry.File.Path == "docs/guide.md");
+            await Until(() => diff.IsVisible && diff.HasContent);
+            window.UpdateLayout();
+            Assert.Equal((false, true), (diff.SplitLines.IsChecked, diff.SplitLines.IsEnabled));
+
+            foreach (var split in new[] { true, false })
+            {
+                diff.SplitLines.IsChecked = split;
+                diff.SplitLines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => diff.DiffLines.Items.OfType<SplitRow>().Any() == split);
+                Assert.Equal(split, window.Shell.State.Settings.SplitDiffs);
+            }
+        }
+        finally { window.Close(); }
     }
 
     // What Git would rarely do.

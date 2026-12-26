@@ -60,7 +60,7 @@ jobs:
             runtime: osx-x64
     runs-on: ${{ matrix.os }}
     environment: ${{ startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       TAG: ${{ needs.release-please.outputs.tag }}
       RUNTIME: ${{ matrix.runtime }}

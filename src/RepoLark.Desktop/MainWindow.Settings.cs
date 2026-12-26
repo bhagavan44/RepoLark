@@ -20,9 +20,21 @@ public partial class MainWindow
     // Null until Git is found. Tests put their own here.
     internal IGitConfig? GitSettings { get; set; }
 
-    private void WireSettings() => Settings.DataContext = new SettingsViewModel(_shell, OperatingSystem.IsMacOS())
+    internal HostAccounts Accounts { get; private set; } = null!;
+
+    // Tests put their own here.
+    internal Func<Uri, Task<bool>>? OpenLink { get; set; }
+
+    private void OpenHosts()
+    {
+        _shell.OpenSettings();
+        if (Settings.DataContext is SettingsViewModel model) model.Section = model.Sections.First(section => section.Name == "Hosts");
+    }
+
+    private void WireSettings() => Settings.DataContext = new SettingsViewModel(_shell, OperatingSystem.IsMacOS(), Accounts = new(_state))
     {
         GitConfig = () => GitSettings,
+        OpenLink = link => OpenLink?.Invoke(link) ?? Launcher.LaunchUriAsync(link),
         RemoteSync = () => RemoteSync,
         GitProgram = () => _gitPath is { } path ? (path, _gitVersion) : null,
         CheckGit = VersionOfAsync,
