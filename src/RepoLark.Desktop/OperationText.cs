@@ -170,7 +170,7 @@ internal static class OperationText
         _ => null
     };
 
-    private static string Check(OperationKind kind) => kind switch
+    internal static string Check(OperationKind kind) => kind switch
     {
         OperationKind.Stage or OperationKind.Unstage => "Check which files are staged before trying again.",
         OperationKind.Commit or OperationKind.UndoCommit => "Check History for the commit before trying again.",

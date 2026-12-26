@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <StartupObject>RepoLark.IntegrationTests.EntryPoint</StartupObject>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/RepoLark.Git/RepoLark.Git.csproj" />
     <ProjectReference Include="../../src/RepoLark.Infrastructure/RepoLark.Infrastructure.csproj" />

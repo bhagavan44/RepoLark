@@ -61,10 +61,7 @@ public sealed class GitPushTests : IDisposable
     private static void Hook(RepositoryFixture repository, string name, string script)
     {
         var folder = Path.Combine(repository.Root, repository.Run("rev-parse", "--git-path", "hooks"));
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, name);
-        File.WriteAllText(file, "#!/bin/sh\n" + script);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(Path.Combine(folder, name), script);
     }
 
     [Fact]

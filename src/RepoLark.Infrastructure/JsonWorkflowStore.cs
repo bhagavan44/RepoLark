@@ -21,6 +21,8 @@ public sealed class JsonWorkflowStore(string path) : IWorkflowStore
     private int _latest;
     // What the file held, which can include a workflow that was edited by hand into something unusable.
     private IReadOnlyList<Workflow> _loaded = [];
+    // There are workflows, but they could not be read, so there is nothing yet that may take their place.
+    private bool _unread;
 
     public static string DefaultPath =>
         Path.Combine(Path.GetDirectoryName(JsonWorkspaceStore.DefaultPath)!, "workflows.json");
@@ -52,8 +54,10 @@ public sealed class JsonWorkflowStore(string path) : IWorkflowStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            _unread = true;
             return [];
         }
+        _unread = false;
         if (!whole) JsonFile.KeepDamaged(path);
         return _loaded = workflows;
     }
@@ -61,6 +65,7 @@ public sealed class JsonWorkflowStore(string path) : IWorkflowStore
     public Task SaveAsync(IReadOnlyList<Workflow> workflows)
     {
         if (WorkflowRules.CheckAll(workflows, _loaded) is { } problem) throw new InvalidDataException(problem);
+        if (_unread) return Task.FromException(new IOException("The saved workflows could not be read, so they were left as they are."));
         var copy = workflows.ToArray();
         var request = Interlocked.Increment(ref _latest);
         return Task.Run(async () =>

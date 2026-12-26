@@ -60,12 +60,7 @@ public sealed class GitEditTests : IDisposable
 
     private bool Marker(string name) => Path.Exists(At(".git/" + name));
 
-    private void Hook(string name, string script)
-    {
-        Directory.CreateDirectory(At(".git/hooks"));
-        File.WriteAllText(At(".git/hooks/" + name), "#!/bin/sh\n" + script + "\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(At(".git/hooks/" + name), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    private void Hook(string name, string script) => ShellScript.Write(At(".git/hooks/" + name), script);
 
     private Task<EditRange> RangeAsync(string first) => Writer.ReadRangeAsync(Root, Id(first), Token);
 
@@ -388,8 +383,7 @@ public sealed class GitEditTests : IDisposable
         // A program that signs whatever it is given.
         if (!OperatingSystem.IsWindows())
         {
-            File.WriteAllText(At(".git/sign"), "#!/bin/sh\ncat >/dev/null\nprintf '\\n[GNUPG:] SIG_CREATED ' >&2\nprintf -- '-----BEGIN PGP SIGNATURE-----\\nx\\n-----END PGP SIGNATURE-----\\n'\n");
-            File.SetUnixFileMode(At(".git/sign"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            ShellScript.Write(At(".git/sign"), "cat >/dev/null\nprintf '\\n[GNUPG:] SIG_CREATED ' >&2\nprintf -- '-----BEGIN PGP SIGNATURE-----\\nx\\n-----END PGP SIGNATURE-----\\n'\n");
             _repo.Run("config", "gpg.program", At(".git/sign"));
             Assert.Null((await EditAsync("HEAD~1", "Four Three")).Differs);
             Assert.All((await RangeAsync("HEAD~1")).Commits, commit => Assert.True(commit.Signed));

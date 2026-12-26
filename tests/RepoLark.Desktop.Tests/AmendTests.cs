@@ -46,12 +46,7 @@ public sealed class AmendTests : IDisposable
         Git("commit", "--quiet", "-m", message);
     }
 
-    private void Hook(string name, string script)
-    {
-        Write(".git/hooks/" + name, "#!/bin/sh\n" + script + "\n");
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(At(".git/hooks/" + name), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    private void Hook(string name, string script) => ShellScript.Write(At(".git/hooks/" + name), script);
 
     private string Git(params string[] arguments)
     {

@@ -11,4 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'RepoLark.Core.Tests'">
+    <Compile Include="$(MSBuildThisFileDirectory)Shared/*.cs" LinkBase="Shared" />
+    <Using Include="RepoLark.Tests" />
+  </ItemGroup>
 </Project>

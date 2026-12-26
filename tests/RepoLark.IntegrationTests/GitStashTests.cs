@@ -80,22 +80,8 @@ public sealed class GitStashTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses a shell script in place of Git.");
         var path = At(".git/wrapped-git");
-        WriteProgram(path, $"#!/bin/sh\ngit={GitReader.Discover()}\n{script}\nexec $git \"$@\"\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(path, $"git={GitReader.Discover()}\n{script}\nexec $git \"$@\"");
         return new(path);
-    }
-
-    // Linux cannot start a script while it is open for writing. A process that another test starts while this one
-    // writes holds it open too, for a moment, so the shell writes it instead.
-    private static void WriteProgram(string path, string text)
-    {
-        var start = new System.Diagnostics.ProcessStartInfo("/bin/sh") { RedirectStandardInput = true };
-        foreach (var argument in new[] { "-c", "cat > \"$1\"", "sh", path }) start.ArgumentList.Add(argument);
-        using var process = System.Diagnostics.Process.Start(start)!;
-        process.StandardInput.Write(text);
-        process.StandardInput.Close();
-        process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
     }
 
     private void Mixed()

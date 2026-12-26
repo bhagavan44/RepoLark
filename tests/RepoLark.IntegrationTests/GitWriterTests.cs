@@ -163,8 +163,7 @@ public class GitWriterTests
         var root = Prepare(repo);
         var hooks = Directory.CreateDirectory(Path.Combine(repo.Root, ".git", "hooks"));
         var hook = Path.Combine(hooks.FullName, "pre-commit");
-        File.WriteAllText(hook, "#!/bin/sh\necho 'blocked by the hook'\nexit 1\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(hook, "echo 'blocked by the hook'\nexit 1");
         Write(repo, "hello world.txt", "second\n");
         await Writer.StageAsync(root, await FilesAsync(root), Token);
         var error = await Assert.ThrowsAsync<GitException>(() => Writer.CommitAsync(root, "Refused", Token));

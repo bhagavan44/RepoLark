@@ -413,8 +413,7 @@ public class GitResetTests
         var root = Prepare(repo);
         var old = Head(repo);
         // The hook runs once the index is written, and locks the branch before Git moves it.
-        Write(repo, ".git/hooks/post-index-change", "#!/bin/sh\n[ \"$1\" = 1 ] && touch .git/refs/heads/main.lock\n");
-        File.SetUnixFileMode(At(repo, ".git/hooks/post-index-change"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(At(repo, ".git/hooks/post-index-change"), "[ \"$1\" = 1 ] && touch .git/refs/heads/main.lock\n");
         var unknown = await Assert.ThrowsAsync<ResetUnknownException>(() => ResetAsync(root, Id(repo, "HEAD~2"), ResetMode.Hard));
         Assert.False(unknown.Moved);
         Assert.Contains("main.lock", unknown.Detail);
@@ -468,8 +467,7 @@ public class GitResetTests
         using var repo = new RepositoryFixture();
         var root = Prepare(repo);
         var preview = await Writer.PreviewResetAsync(root, Id(repo, "HEAD~2"), Token);
-        Write(repo, ".git/hooks/post-index-change", "#!/bin/sh\n[ \"$1\" = 1 ] || exit 0\ntouch .git/waiting\nsleep 1\n");
-        File.SetUnixFileMode(At(repo, ".git/hooks/post-index-change"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        ShellScript.Write(At(repo, ".git/hooks/post-index-change"), "[ \"$1\" = 1 ] || exit 0\ntouch .git/waiting\nsleep 1\n");
         using var stop = new CancellationTokenSource();
         var running = Writer.ResetAsync(root, new(preview, ResetMode.Hard, false), stop.Token);
         for (var i = 0; i < 500 && !File.Exists(At(repo, ".git/waiting")); i++) await Task.Delay(20, Token);

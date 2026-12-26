@@ -297,13 +297,7 @@ public sealed class RemoteSyncTests : IDisposable
         Assert.Equal(Head(_other), _remote.Run("rev-parse", "main").Trim());
     }
 
-    private static void Hook(string folder, string name, string script)
-    {
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, name);
-        File.WriteAllText(file, "#!/bin/sh\n" + script);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-    }
+    private static void Hook(string folder, string name, string script) => ShellScript.Write(Path.Combine(folder, name), script);
 
     [Fact]
     public async Task HooksOnBothSidesStillRun()

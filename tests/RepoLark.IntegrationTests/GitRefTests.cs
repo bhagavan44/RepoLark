@@ -406,9 +406,8 @@ public class GitRefTests
         using var local = new RepositoryFixture();
         var root = Prepare(remote, local);
         var program = PathOf(local, ".git/sign");
-        File.WriteAllText(program, "#!/bin/sh\ncat > /dev/null\necho '-----BEGIN PGP SIGNATURE-----'\necho 'made here'\n"
+        ShellScript.Write(program, "cat > /dev/null\necho '-----BEGIN PGP SIGNATURE-----'\necho 'made here'\n"
             + "echo '-----END PGP SIGNATURE-----'\necho '\n[GNUPG:] SIG_CREATED ' >&2\n");
-        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         local.Run("config", "gpg.program", program);
         local.Run("config", "tag.gpgSign", "true");
 

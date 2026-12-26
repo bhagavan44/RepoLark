@@ -18,15 +18,7 @@ public sealed partial class App : Application
 
     private static async void OpenWindow(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        SqliteWorkspaceStore? store = null;
-        try
-        {
-            store = await SqliteWorkspaceStore.OpenAsync(SqliteWorkspaceStore.DefaultPath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Never replace damaged data or silently reimport an older trust list.
-        }
+        var (store, problem) = await StartUp.OpenWorkspaceAsync(SqliteWorkspaceStore.DefaultPath);
         var discards = new DiscardStore(DiscardStore.DefaultPath);
         if (store != null)
         {
@@ -35,10 +27,17 @@ public sealed partial class App : Application
         }
         var window = new MainWindow(store: store, settings: store, discards: discards,
             workflows: new JsonWorkflowStore(JsonWorkflowStore.DefaultPath));
-        window.Shell.State.Activity.Changed += new OperationLog(OperationLog.DefaultPath).Record;
+        var log = new OperationLog(OperationLog.DefaultPath);
+        window.Shell.State.Activity.Changed += log.Record;
+        _ = Task.Run(async () =>
+        {
+            if (await log.Alone) TemporaryFolders.RemoveLeftovers();
+        });
+        // An outcome that is not written by then would look like an interruption at the next launch.
+        desktop.Exit += (_, _) => log.CloseAsync().Wait(TimeSpan.FromSeconds(2));
         desktop.MainWindow = window;
         window.Show();
-        if (store == null)
-            window.StatusBar.Warn("Workspace unavailable. Check for a lock or damaged data and restart. Changes are temporary.");
+        if (problem != null) window.Notify(problem);
+        if (StartUp.Interrupted(await log.Interrupted) is { } interrupted) window.Notify(interrupted);
     }
 }

@@ -150,8 +150,7 @@ public sealed class GitStageMergeTests : IDisposable
         var merge = Shown();
         var hooks = Directory.CreateDirectory(Path.Combine(_local.Root, ".git", "hooks")).FullName;
         var path = Path.Combine(hooks, hook);
-        File.WriteAllText(path, "#!/bin/sh\necho 'not today' >&2\nexit 1\n");
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        ShellScript.Write(path, "echo 'not today' >&2\nexit 1");
         var before = State();
         var leftovers = Leftovers();
         var main = Server("main");
