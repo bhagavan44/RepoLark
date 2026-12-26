@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0](https://github.com/bhagavan44/RepoLark/compare/v1.4.0...v1.5.0) (2026-12-26)
+
+
+### Features
+
+* create and check out branches from history, tags and remotes ([#137](https://github.com/bhagavan44/RepoLark/issues/137)) ([c0dfafc](https://github.com/bhagavan44/RepoLark/commit/c0dfafcdc9406f91c14c29e9c0eee50b1abe203594dda64a6d4c005ca41d7986))
+* fetch a chosen remote and review incoming commits before pulling ([#141](https://github.com/bhagavan44/RepoLark/issues/141)) ([f4f054f](https://github.com/bhagavan44/RepoLark/commit/f4f054f7e6ca6d2c3df61105d61ef2eb5808476c0e0ed0b4aa0bb04e7116465a))
+* open files, repositories and remote pages in desktop tools ([#114](https://github.com/bhagavan44/RepoLark/issues/114)) ([b644715](https://github.com/bhagavan44/RepoLark/commit/b644715273c2f96e6af7fe4d796785fb07c78722adfe3d18874a0d681761ec35))
+* preview pushes, discard unstaged work, choose merge parents and retry fetches ([#109](https://github.com/bhagavan44/RepoLark/issues/109)) ([e2f5cb5](https://github.com/bhagavan44/RepoLark/commit/e2f5cb5d1c9a6daebebb9cbbd4b049a15159a188968abefc42452b0cd4c928aa))
+* refresh inactive repositories in turn and pause while minimized ([#110](https://github.com/bhagavan44/RepoLark/issues/110)) ([b2842ee](https://github.com/bhagavan44/RepoLark/commit/b2842eeedb3baea5a31a34aa648c3016d9630409b799750079ae3ae0bcb43f8b))
+* search the whole history and follow a file through renames ([#116](https://github.com/bhagavan44/RepoLark/issues/116)) ([58c288b](https://github.com/bhagavan44/RepoLark/commit/58c288b878fdbaa9f1df71db95b168a7d7a9baf93817a527d80ceea63234faea))
+* show diffs side by side ([#112](https://github.com/bhagavan44/RepoLark/issues/112)) ([339e257](https://github.com/bhagavan44/RepoLark/commit/339e257874ba974725f8b037f882845a7569584131ff6dba6ef8024cf59aa4ed))
+* show who last changed each line of a file ([#118](https://github.com/bhagavan44/RepoLark/issues/118)) ([79be036](https://github.com/bhagavan44/RepoLark/commit/79be036ab2b890e7a57806c226fab51ce34dbd4c90cbbdb8f96a4ef496396864))
+
 ## [1.4.0](https://github.com/bhagavan44/RepoLark/compare/v1.3.0...v1.4.0) (2026-12-24)
 
 

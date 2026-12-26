@@ -29,9 +29,7 @@ public sealed class AmendTests : IDisposable
 
     public void Dispose()
     {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private string At(string path) => Path.Combine(_root.FullName, path);

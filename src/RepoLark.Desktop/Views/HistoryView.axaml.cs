@@ -14,6 +14,7 @@ public partial class HistoryView : UserControl
         Details.ReviewChanged += FitPanes;
         Details.CompareRequested += BeginComparison;
         SizeChanged += (_, _) => FitPanes();
+        WireSearch();
     }
 
     // The diff takes the whole view. Otherwise the list and the details sit side by side.
@@ -22,6 +23,7 @@ public partial class HistoryView : UserControl
         var reading = Details.IsVisible && Details.CommitDiff.IsVisible;
         Browser.IsVisible = !reading;
         Back.IsVisible = reading;
+        Back.Content = BackText;
         Grid.SetColumn(DetailPane, reading ? 0 : 1);
         Grid.SetColumnSpan(DetailPane, reading ? 2 : 1);
         DetailPane.BorderThickness = new(reading ? 0 : 1, 0, 0, 0);
@@ -34,7 +36,12 @@ public partial class HistoryView : UserControl
     internal event Action<Commit>? CommitSelected;
     internal event Action? MoreRequested;
 
-    internal void SetModel(HistoryViewModel model) => Browser.DataContext = model;
+    internal void SetModel(HistoryViewModel model)
+    {
+        model.Covered = Top != null;
+        Browser.DataContext = model;
+        NoteHead(model.Head);
+    }
 
     // Returns to the commit list, or hides the whole view.
     internal void ShowList(bool visible)
@@ -42,7 +49,7 @@ public partial class HistoryView : UserControl
         Details.Hide();
         ResetComparison();
         Problem.Text = null;
-        History.SelectedIndex = -1;
+        Deselect();
         FitPanes();
         IsVisible = visible;
         if (visible) Recover.Deselect();
@@ -51,13 +58,15 @@ public partial class HistoryView : UserControl
 
     internal void ShowCommit(Commit commit, IReadOnlyList<FileChange> files)
     {
-        Details.Show(commit, files, ComparisonBase, (History.SelectedItem as HistoryRow)?.Refs ?? []);
+        // Another search can have taken the row away while this was read.
+        if (Top != null && !Equals(SelectedRow?.Commit, commit)) return;
+        Details.Show(commit, files, ComparisonBase, SelectedRow?.Refs ?? []);
         ResetComparison();
         FitPanes();
     }
 
     // The commit whose details are on screen, when the selection has not moved on.
-    internal Commit? Unread => History.SelectedItem is HistoryRow row
+    internal Commit? Unread => SelectedRow is { } row
         && !(Details.IsVisible && Equals(Details.DataContext, row.Commit)) ? row.Commit : null;
 
     // While one commit or file is read, the list stays usable, so the arrow keys keep working.
@@ -66,6 +75,7 @@ public partial class HistoryView : UserControl
         Recover.IsEnabled = !busy || listStays;
         Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = Details.Actions.IsEnabled = !busy;
         Back.IsEnabled = !busy;
+        if (Top != null) Top.CanGoBack = !busy;
         Browser.IsEnabled = !busy || listStays;
     }
 
@@ -86,6 +96,11 @@ public partial class HistoryView : UserControl
         }
         var index = History.SelectedIndex;
         ShowList(true);
+        if (Top != null)
+        {
+            Top.FocusList();
+            return;
+        }
         History.ScrollIntoView(index);
         History.Focus();
     }
