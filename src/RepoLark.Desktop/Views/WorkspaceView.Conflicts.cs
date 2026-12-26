@@ -26,6 +26,7 @@ public partial class WorkspaceView
         view.ReopenRequested += async path => await ResolutionAsync("Taking the choice back…",
             token => Writer!.ReopenAsync(Repository!, path, token), $"Cannot take back the choice for {path}.");
         view.OpenRequested += OpenConflict;
+        WireResolution();
         view.FinishRequested += async () => await FinishAsync();
         view.AbortRequested += async () => await ConfirmAbortAsync();
     }
@@ -38,6 +39,7 @@ public partial class WorkspaceView
         if (appeared) LocalView.Model.ClearCommand.Execute(null);
         var root = Repository!.RootPath;
         LocalView.ShowConflicts(state, path => File.Exists(Path.Combine(root, path)));
+        CheckResolution(state);
         if (appeared) Show(View.Changes);
         if (_status != null) ShowSync(_status);
         UpdateMergeReview();

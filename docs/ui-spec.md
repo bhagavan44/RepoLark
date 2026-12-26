@@ -210,7 +210,8 @@ A workflow describes how changes reach a release. A repo follows one workflow or
 - **Push and publish:** show the destination, the commit and the outgoing commits under the header, with the remote (when there are several), the branch name there and whether to follow it on one line, and push that commit once confirmed. A destination with commits of its own is compared instead. A push cut off after it began says that its outcome is unknown and offers to check the remote.
 - **Refused push:** stays under the header until resolved, says that nothing was lost, shows Git's message, and offers "Pull, then push again".
 - **Merge:** a branch's ⋯ menu and the comparison with the upstream offer "Merge into" the current branch. A review under the header shows both parents, the merge base, the commits and files coming in, and any conflicts Git expects, before anything is merged.
-- **Merge conflict:** replaces the file list. Per file: Keep mine, Take the other branch (by name), Open in editor. Mark resolved stages a file as it is, and asks first while conflict markers remain. Finish merge is enabled only when every file is resolved. Abort names what it loses, and is refused when it cannot restore the start.
+- **Merge conflict:** replaces the file list. Per file: Keep mine, Take the other branch (by name), Resolve here…, Open in editor. Mark resolved stages a file as it is, and asks first while conflict markers remain. Finish merge is enabled only when every file is resolved. Abort names what it loses, and is refused when it cannot restore the start.
+- **Resolve here:** takes the place of the diff. Yours and theirs side by side, the result below, all level when they scroll. One pane at a time under 640 px, and the result as a pane of its own under 470 px of height. Per conflict: Take yours, Take theirs, Take both, Edit, Undo. Saving, marking resolved and finishing stay separate. Cancel asks before choices are lost. Refuse a save once the file or its sides changed, and any file that cannot be written back byte for byte.
 - **Search (Ctrl K / ⌘K):** repos, branches of the current repo, actions and views. Actions for the current repo come first. Arrow keys move, Enter runs, Esc closes.
 - **Tabs:** closing focuses the tab to the left. Restore open tabs on launch.
 - **Theme:** follows the OS until the user picks one, then remembers it.
@@ -303,4 +304,4 @@ Test early on each OS: drag, double-click to maximize, Windows snap layouts, res
 
 ## 9. Out of scope for v2
 
-A built-in conflict editor, interactive rebase, blame, pipeline and review-request status, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.
+Interactive rebase, blame, pipeline and review-request status, checks of host settings, saved workspaces, settings that differ per repo, and multiple windows. Keep any existing RepoLark feature that this spec does not mention; restyle it with the same tokens.

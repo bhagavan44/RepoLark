@@ -8,7 +8,7 @@ namespace RepoLark.Git;
 public sealed partial class GitReader
 {
     // A file longer than this is not searched for markers, and is treated as binary.
-    private const int MarkerLimit = 5 * 1024 * 1024;
+    internal const int MarkerLimit = 5 * 1024 * 1024;
 
     public Task<ConflictState?> ConflictsAsync(Repository trustedRoot, CancellationToken token) =>
         Task.Run(async () =>
