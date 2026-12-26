@@ -7,7 +7,7 @@ public sealed class FolderTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-folders-");
 
-    public void Dispose() => _root.Delete(recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string At(params string[] parts) => Path.Combine([_root.FullName, .. parts]);
 

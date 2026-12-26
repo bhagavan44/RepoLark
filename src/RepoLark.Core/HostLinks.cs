@@ -48,6 +48,34 @@ public static class HostLinks
         return chosen == HostType.Other ? null : chosen ?? RemoteHost.Recognize(remote.Host);
     }
 
+    // The repository's own page, always over https. Null when the address does not say enough.
+    public static Uri? Home(WebRemote remote, HostType type)
+    {
+        // Hosts that answer SSH on another name than their pages.
+        remote = remote.Host switch
+        {
+            "ssh.github.com" => remote with { Host = "github.com" },
+            "altssh.gitlab.com" => remote with { Host = "gitlab.com" },
+            _ => remote
+        };
+        var parts = remote.Path.Split('/');
+        var repository = type switch
+        {
+            HostType.GitHub when parts.Length == 2 => remote,
+            HostType.GitLab when parts.Length >= 2 => remote,
+            HostType.Bitbucket when parts.Length == 2 && remote.Host == "bitbucket.org" => remote,
+            HostType.AzureDevOps => Azure(remote),
+            _ => null
+        };
+        // user@host:path has no query of its own, so anything like one is left out.
+        var path = repository?.Path.Split('?', '#')[0].TrimEnd('/');
+        if (path?.EndsWith(".git", StringComparison.OrdinalIgnoreCase) == true) path = path[..^4];
+        if (repository == null || path is not { Length: > 0 } || path.Contains('@')) return null;
+        // The port of an http address is not one for https.
+        var port = repository.Scheme == "https" && repository.Port is { } number ? $":{number}" : "";
+        return new($"https://{repository.Host}{port}/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}");
+    }
+
     public static string RequestName(HostType type) => type == HostType.GitLab ? "merge request" : "pull request";
 
     // The host's new-request page with both branches filled in. Null when the address does not say enough.
