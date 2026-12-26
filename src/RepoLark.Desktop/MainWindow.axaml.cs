@@ -236,6 +236,7 @@ public partial class MainWindow : Window
             RefreshRepositories(affected);
         };
         WireWorktrees(tab, view.Workspace);
+        WireSubmodules(view.Workspace);
         view.Workspace.DraftStore = _database;
         view.Workspace.DraftWarning = () => StatusBar.Warn("Cannot load or save the commit draft. Keep a copy before closing.");
         view.Workspace.Sync = () => RemoteSync;

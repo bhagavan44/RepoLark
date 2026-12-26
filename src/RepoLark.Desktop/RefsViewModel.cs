@@ -139,6 +139,18 @@ internal sealed partial class RefsViewModel : ObservableObject
         }
     }
 
+    // The submodules have a list of their own.
+    public bool ListsSubmodules
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (_repository != null) Rebuild();
+        }
+    }
+
     // Remotes, tags and submodules.
     [ObservableProperty]
     public partial IReadOnlyList<RefNode> Roots { get; private set; } = [];
@@ -219,7 +231,8 @@ internal sealed partial class RefsViewModel : ObservableObject
         var tags = Section("tags", "Tags", RefKind.Section, null);
         foreach (var tag in _refs.Tags) tags.Children.Add(Leaf($"tags/{tag}", tag, RefKind.Tag, Icons.Tag, Start("refs/tags/" + tag)));
         var submodules = Section("submodules", "Submodules", RefKind.Section, null);
-        foreach (var path in _refs.Submodules)
+        // Without a filter, the list above the tree has them, with their state.
+        foreach (var path in filtering || !ListsSubmodules ? _refs.Submodules : [])
             submodules.Children.Add(Leaf($"submodules/{path}", path, RefKind.Submodule, Icons.Submodule));
 
         // Leave out sections the repository does not use.

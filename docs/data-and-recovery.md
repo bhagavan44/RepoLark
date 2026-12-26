@@ -76,6 +76,10 @@ it. Close every Git program first, terminals and editors included, then delete t
 with the reason "initializing", and a new branch can be there already. Look at the folder first. If it has nothing of yours, run
 `git worktree unlock` with its path, then delete the folder and choose **Clear missing entries…**. RepoLark never does this by itself.
 
+**Half a submodule.** A submodule is cloned beside its place first, so what is stopped or fails before that is taken away again.
+If RepoLark or the computer stops after it, **Submodules** can show it with changes, or as not initialized while Git has its
+repository under `.git/modules`. Run `git submodule update --init` with its path in a terminal.
+
 **Temporary files.** At launch, RepoLark deletes its own folders in the system's temporary folder when they are more than
 a day old and no other RepoLark is at work. It does not look through your own folders, so these can stay after a
 crash:
@@ -83,5 +87,6 @@ crash:
 - `name.repolark-` and 32 letters or digits, beside where a clone was to go: an unfinished clone.
 - `.repolark-` and 32 letters or digits, in the folder where a new repository was to go: an unfinished repository.
 - `.name.` with 8 letters or digits and `.tmp`, beside a file you resolved: text that was being saved.
+- `repolark-submodule-` and 32 letters or digits, in `.git`: an unfinished clone of a submodule.
 
 Delete them once RepoLark is closed. `git worktree prune` clears the record of a temporary merge folder that is gone.

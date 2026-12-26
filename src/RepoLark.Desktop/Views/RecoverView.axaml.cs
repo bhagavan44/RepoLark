@@ -62,6 +62,7 @@ internal sealed record RecoverRow(string Id, string What, DateTimeOffset? When, 
         RecoveryKind.Rebase => "Kept before a rebase",
         RecoveryKind.Replace => "Replaced on a remote",
         RecoveryKind.Worktree => "Kept before removing a worktree",
+        RecoveryKind.Submodule => "Kept before updating it as a submodule",
         _ => "Kept for an unknown reason"
     };
 }

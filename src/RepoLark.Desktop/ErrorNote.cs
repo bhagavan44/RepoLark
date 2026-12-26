@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -11,6 +12,12 @@ public sealed class ErrorNote : Border
     private readonly TextBlock _lock = new() { Text = LockAdvice, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly SelectableTextBlock _detail = new();
     private readonly ScrollViewer _scroller;
+
+    // For notes in rows, which can only be bound.
+    public static readonly DirectProperty<ErrorNote, string?> TextProperty =
+        AvaloniaProperty.RegisterDirect<ErrorNote, string?>(nameof(Text), note => note.Text, (note, value) => note.Text = value);
+    public static readonly DirectProperty<ErrorNote, string?> DetailProperty =
+        AvaloniaProperty.RegisterDirect<ErrorNote, string?>(nameof(Detail), note => note.Detail, (note, value) => note.Detail = value);
 
     // For a lock file in the repository, which Git names in its message.
     internal const string LockAdvice = "Another Git program may be using this repository. Wait for it to finish, then try again. "

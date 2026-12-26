@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.SubmodulesView"
+             x:DataType="local:RefsViewModel">
+  <StackPanel x:Name="Section" IsVisible="False" Margin="0,16,0,0">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,0,4">
+      <TextBlock Text="Submodules" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" x:Name="Update" Classes="small" Content="Update submodules…" IsEnabled="{Binding CanAct}" Click="UpdateAllClicked" />
+    </Grid>
+    <local:ErrorNote x:Name="Problem" />
+    <ItemsControl x:Name="Rows" AutomationProperties.Name="Submodules">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="local:SubmoduleRow">
+          <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,8" MinHeight="50"
+                  AutomationProperties.Name="{Binding Automation}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontSize="14" FontWeight="Medium"
+                           TextTrimming="PrefixCharacterEllipsis" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding State}" TextWrapping="Wrap" FontFeatures="+tnum" />
+                <TextBlock Text="{Binding Commits}" IsVisible="{Binding Commits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" FontFeatures="+tnum" />
+                <TextBlock Text="{Binding Source}" ToolTip.Tip="{Binding Source}" Foreground="{DynamicResource Muted}"
+                           TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
+              </StackPanel>
+              <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="4" VerticalAlignment="Center">
+                <Button Classes="small" Content="Update…" Click="UpdateClicked" IsVisible="{Binding CanUpdate}"
+                        AutomationProperties.Name="{Binding UpdateName}"
+                        IsEnabled="{Binding $parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct}" />
+                <Button Classes="small" Content="Open" Click="OpenClicked" IsVisible="{Binding CanOpen}"
+                        AutomationProperties.Name="{Binding OpenName}" ToolTip.Tip="{Binding OpenTip}" />
+              </WrapPanel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>
