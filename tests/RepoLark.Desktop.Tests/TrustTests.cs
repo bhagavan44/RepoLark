@@ -10,7 +10,7 @@ public sealed class TrustTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-trust-");
 
-    public void Dispose() => _root.Delete(recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
