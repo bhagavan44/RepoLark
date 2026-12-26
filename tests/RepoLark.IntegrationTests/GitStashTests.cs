@@ -461,6 +461,9 @@ public sealed class GitStashTests : IDisposable
     [Fact]
     public async Task OtherObjectFormatsDetachedHeadsAndForeignEntriesAreRead()
     {
+        // Git objects can be read-only on Windows.
+        foreach (var file in Directory.EnumerateFiles(At(".git"), "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
         Directory.Delete(At(".git"), recursive: true);
         Git("init", "--quiet", "--initial-branch=main", "--object-format=sha256", "--template=");
         Configure();

@@ -12,6 +12,10 @@ Directory.Build.props and test dependencies in tests/Directory.Build.props.
 - Build and test with the Release commands in README.md. For packaging changes,
   run build/publish.ps1 and verify the archive on the target platform.
 - Use conventional commit titles. Keep generated output out of version control.
+- Commit under the repository owner's Git identity, as on their own commits on
+  main, never as Claude or another assistant. Add no AI attribution: no
+  `Co-Authored-By` or session trailers in commits, and no "Generated with" or
+  session links in pull requests, comments or reviews.
 
 ## UI redesign
 

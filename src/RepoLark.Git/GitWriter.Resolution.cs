@@ -55,7 +55,8 @@ public sealed partial class GitWriter : IConflictTextEditor
             }
             finally
             {
-                folder.Delete(recursive: true);
+                // It can hold a repository, whose objects Git makes read-only.
+                GitRemoteSync.Delete(folder.FullName);
             }
         }, token);
 

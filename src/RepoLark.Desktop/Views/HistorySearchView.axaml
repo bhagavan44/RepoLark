@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.HistorySearchView"
+             x:DataType="local:CommitSearchViewModel">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="2,0">
+      <Button x:Name="BackButton" Classes="small" Content="← Back" VerticalAlignment="Center" Click="BackClicked" />
+      <TextBox Grid.Column="1" x:Name="SearchText" Text="{Binding Form.Text, Mode=TwoWay}" IsVisible="{Binding !IsFile}"
+               MaxWidth="360" HorizontalAlignment="Stretch" PlaceholderText="Search all commits" KeyDown="SearchKeyDown"
+               ToolTip.Tip="Search messages and IDs. Press Enter to search." AutomationProperties.Name="Search all commits">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Escape" Command="{Binding Form.ClearTextCommand}" />
+        </TextBox.KeyBindings>
+        <TextBox.InnerLeftContent>
+          <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <TextBlock Grid.Column="1" x:Name="FileTitle" Text="{Binding File}" ToolTip.Tip="{Binding File}" IsVisible="{Binding IsFile}"
+                 FontWeight="SemiBold" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="2" x:Name="Count" Text="{Binding Summary}" FontSize="12" FontFeatures="+tnum"
+                 Foreground="{DynamicResource Muted}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      <Button Grid.Column="3" x:Name="Filters" Classes="iconButton" IsVisible="{Binding !IsFile}"
+              ToolTip.Tip="Filter by author, date or path" AutomationProperties.Name="Filter by author, date or path">
+        <local:LineIcon Data="{x:Static local:Icons.Sliders}" />
+      </Button>
+    </Grid>
+    <StackPanel Grid.Row="1" Spacing="8" Margin="2,8,0,0">
+      <TextBlock x:Name="CriteriaText" Text="{Binding Criteria}" ToolTip.Tip="{Binding Criteria}" FontSize="12"
+                 Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+      <Border x:Name="NoticeBar" Classes="prompt" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Text="{Binding Notice}" FontWeight="Medium" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+          <Button Grid.Column="1" x:Name="Again" Classes="small" Content="Search again" Command="{Binding SearchCommand}" />
+        </Grid>
+      </Border>
+      <TextBlock x:Name="ShallowNote" IsVisible="{Binding Shallow}" FontSize="12" Foreground="{DynamicResource Modified}" TextWrapping="Wrap"
+                 Text="This is a shallow clone. Older commits are not on this computer, so they were not searched." />
+      <local:ErrorNote x:Name="Problem" />
+      <StackPanel x:Name="Progress" Orientation="Horizontal" Spacing="10" IsVisible="{Binding Searching}">
+        <TextBlock Text="Searching…" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="CancelSearch" Classes="small" Content="Cancel" Command="{Binding CancelCommand}"
+                AutomationProperties.Name="Cancel search" />
+      </StackPanel>
+    </StackPanel>
+    <!-- Aligned to the top, so a short list ends after its last row and Load more follows it. -->
+    <Grid Grid.Row="2" RowDefinitions="*,Auto" VerticalAlignment="Top" Margin="0,6,0,0">
+      <TextBlock x:Name="NoMatches" Text="{Binding NoMatchesText}" IsVisible="{Binding NoMatches}" Foreground="{DynamicResource Muted}"
+                 TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Margin="24,40" />
+      <ListBox x:Name="Results" BorderThickness="0" ItemsSource="{Binding Rows}" SelectionChanged="SelectCommit"
+               IsVisible="{Binding !NoMatches}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               AutomationProperties.Name="Matching commits">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:SearchRow">
+            <Grid ColumnDefinitions="*,92,84" Margin="0,0,10,0" AutomationProperties.Name="{Binding Automation}">
+              <StackPanel Spacing="2" Margin="12,0" VerticalAlignment="Center">
+                <!-- Aligned left, so the chips follow a short message and a long one gives way to them. -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding Row.Commit.Subject}" ToolTip.Tip="{Binding Row.Commit.Subject}" FontWeight="Medium"
+                             Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding Row.Chips}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="local:RefChip">
+                        <Border Classes="ref" MaxWidth="130" ToolTip.Tip="{Binding Description}">
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+                <TextBlock Text="{Binding Note}" ToolTip.Tip="{Binding Note}" FontSize="11" Foreground="{DynamicResource Muted}"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding Row.Commit.Author}" ToolTip.Tip="{Binding Row.Commit.Author}" FontSize="12"
+                         Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding Row.Age}" ToolTip.Tip="{Binding Row.ExactTime}" FontSize="12" FontFeatures="+tnum"
+                         Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Button Grid.Row="1" x:Name="More" Content="Load more" Command="{Binding MoreCommand}" IsVisible="{Binding CanLoadMore}"
+              HorizontalAlignment="Center" Margin="0,12,0,0" />
+    </Grid>
+  </Grid>
+</UserControl>
