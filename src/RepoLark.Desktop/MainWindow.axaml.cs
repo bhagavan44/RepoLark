@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         Home.PinRequested += _state.TogglePin;
         // Tunnel, so Ctrl+Tab arrives before focus navigation uses it.
         AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
+        _ = new FocusKeeper(this);
         Opened += DetectGit;
         Activated += (_, _) =>
         {

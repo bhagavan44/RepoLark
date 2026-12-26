@@ -514,6 +514,8 @@ dotnet run --project src/RepoLark.Desktop -c Release --no-build
 
 The test suite runs headlessly. Integration tests create and remove temporary
 repositories with fixed identities and dates. They need no remote or account.
+See [accessibility checks](docs/accessibility.md) and [performance](docs/performance.md)
+for what is measured and what needs a real desktop.
 
 ## Install a test build
 

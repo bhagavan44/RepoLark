@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -18,6 +19,11 @@ public partial class ChangesView : UserControl
         InitializeComponent();
         ChangePanel.DataContext = Model;
         SizeChanged += (_, _) => FitPane();
+        CommitProblem.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && CommitProblem.IsVisible)
+                Dispatcher.UIThread.Post(() => CommitProblem.BringIntoView(), DispatcherPriority.Background);
+        };
         Model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Model.Rows)) FileList.Show(Model.Rows);
@@ -197,6 +203,7 @@ public partial class ChangesView : UserControl
         Panes.ColumnDefinitions[0].MaxWidth = Math.Clamp(Bounds.Width - 300, 320, 560);
         ChangePanel.Classes.Set("short", Bounds.Height < 400);
         AmendDescription.Height = CommitDescription.Height = Bounds.Height < 440 ? 34 : Bounds.Height < 520 ? 52 : 76;
+        CommitScroller.MaxHeight = Math.Max(140, Bounds.Height - 90); // Below the filter and the count of staged files.
         CommitProblem.DetailHeight = Bounds.Height < 520 ? 34 : 102;
         ShowProtectedText();
     }

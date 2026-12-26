@@ -149,6 +149,8 @@
         </local:FileListBox>
       </Panel>
       <Border Grid.Row="3" x:Name="CommitPanel" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+        <!-- An error under the buttons can need more than a short window has. -->
+        <ScrollViewer x:Name="CommitScroller" HorizontalScrollBarVisibility="Disabled">
         <StackPanel x:Name="CommitFields">
           <Border x:Name="ProtectedNotice" Classes="warning" IsVisible="False">
             <StackPanel Spacing="8">
@@ -223,6 +225,7 @@
           <!-- Errors from staging and committing, which both start in this column. -->
           <local:ErrorNote x:Name="CommitProblem" />
         </StackPanel>
+        </ScrollViewer>
       </Border>
     </Grid>
     <local:ConflictView x:Name="Conflicts" IsVisible="False" />

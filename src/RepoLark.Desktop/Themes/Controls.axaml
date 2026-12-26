@@ -113,6 +113,15 @@
     <Setter Property="TextElement.FontSize" Value="11" />
     <Setter Property="TextElement.FontFeatures" Value="+tnum" />
   </Style>
+  <!-- The short ID of a commit in a list. Faint text is too weak on the selection. -->
+  <Style Selector="TextBlock.commitId">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+  <Style Selector="ListBoxItem:selected TextBlock.commitId">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
   <Style Selector="ListBoxItem:selected Border.ref">
     <Setter Property="Background" Value="{DynamicResource Panel}" />
   </Style>

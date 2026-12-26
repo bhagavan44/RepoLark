@@ -220,7 +220,7 @@ A workflow describes how changes reach a release. A repo follows one workflow or
 - **Theme:** follows the OS until the user picks one, then remembers it.
 - **Refresh:** watch open repos for file changes (debounced about 300 ms). Fetching in the background is a setting, off by default, and covers open repos only.
 - **Long operations:** never block the UI thread. Disable the button that started the work and show progress in the status bar.
-- **Keyboard:** Ctrl Tab / Ctrl Shift Tab for tabs, Ctrl W to close, Ctrl Enter to commit (⌘ on macOS). Everything is reachable by Tab with a visible 2px focus ring.
+- **Keyboard:** Ctrl Tab / Ctrl Shift Tab for tabs, Ctrl W to close, Ctrl Enter to commit (⌘ on macOS). Everything is reachable by Tab with a visible 2px focus ring. When the control with the focus goes away, the focus returns to what opened it, or to the nearest list or field still shown, never to a button. Opening a card or panel puts the focus inside it.
 
 ---
 
