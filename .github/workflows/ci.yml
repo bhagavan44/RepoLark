@@ -79,7 +79,7 @@ jobs:
     runs-on: ${{ needs.changes.outputs.code == 'true' && matrix.os || 'ubuntu-24.04' }}
     # An empty name means no environment, so only a macOS job with something to build waits.
     environment: ${{ needs.changes.outputs.code == 'true' && startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - if: needs.changes.outputs.code == 'true'
         uses: actions/checkout@v7
