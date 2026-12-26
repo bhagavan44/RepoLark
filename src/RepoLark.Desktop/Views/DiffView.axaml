@@ -6,6 +6,7 @@
              ShowSpaces="{DynamicResource CodeShowSpaces}" Split="{DynamicResource CodeSplit}">
   <Grid RowDefinitions="Auto,*,Auto">
     <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,0">
+      <ScrollViewer x:Name="HeaderScroller" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0" Padding="0,0,12,0">
       <!-- The tools move under the path in a narrow pane. -->
       <Grid x:Name="Header" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto">
         <Button x:Name="CloseButton" Classes="small" Margin="0,0,12,0" IsVisible="False" Click="Close" />
@@ -41,6 +42,7 @@
         <TextBlock Grid.Row="2" Grid.ColumnSpan="3" x:Name="RemarkText" IsVisible="False" FontSize="12" TextWrapping="Wrap"
                    Foreground="{DynamicResource Muted}" Margin="0,0,0,10" />
       </Grid>
+      </ScrollViewer>
     </Border>
     <TextBlock Grid.Row="1" x:Name="Notice" IsVisible="False" TextWrapping="Wrap" TextAlignment="Center"
                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}" />

@@ -227,7 +227,7 @@ public sealed partial class GitRemoteSync(string executable) : IRemoteSync
             }
         }, token);
 
-    private static void Delete(string folder)
+    internal static void Delete(string folder)
     {
         if (!Directory.Exists(folder)) return;
         try
@@ -236,7 +236,7 @@ public sealed partial class GitRemoteSync(string executable) : IRemoteSync
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The reason the clone failed matters more than a leftover folder.
+            // What was done, or why it failed, matters more than a leftover folder.
         }
     }
 

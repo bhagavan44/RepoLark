@@ -18,7 +18,7 @@ public sealed class RefreshMeasurementTests : IDisposable
     {
         // Git leaves its objects read-only.
         foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.Attributes = FileAttributes.Normal;
-        _root.Delete(recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private void Run(string folder, params string[] arguments)
