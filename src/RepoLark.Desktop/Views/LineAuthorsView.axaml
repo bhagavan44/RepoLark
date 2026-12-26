@@ -45,9 +45,6 @@
           <Style Selector="^:selected Border.current">
             <Setter Property="Background" Value="{DynamicResource Accent}" />
           </Style>
-          <Style Selector="^:selected TextBlock.number">
-            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-          </Style>
         </Style>
         <!-- A line above each run, so that runs are told apart without color. -->
         <Style Selector="Border.separated">
@@ -66,6 +63,9 @@
             <Setter Property="Margin" Value="0,0,12,0" />
             <Setter Property="Foreground" Value="{DynamicResource Faint}" />
           </Style>
+        </Style>
+        <Style Selector="ListBoxItem:selected TextBlock.number">
+          <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Style>
         <Style Selector="Grid.author">
           <Setter Property="Width" Value="216" />

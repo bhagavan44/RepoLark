@@ -24,7 +24,7 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public async Task SavedValuesAreReadBack()
     {
-        var chosen = new AppSettings { Theme = ThemePreference.Dark, FilesAsTree = true, WhenDiverged = PullChoice.Rebase, AskToReplaceCommits = true };
+        var chosen = new AppSettings { Theme = ThemePreference.Dark, FilesAsTree = true, WhenDiverged = PullChoice.Rebase, AskToReplaceCommits = true, SplitDiffs = true };
         Assert.Equal(new AppSettings(), new JsonSettingsStore(Settings).Load());
         await new JsonSettingsStore(Settings).SaveAsync(chosen);
         Assert.Equal(chosen, new JsonSettingsStore(Settings).Load());

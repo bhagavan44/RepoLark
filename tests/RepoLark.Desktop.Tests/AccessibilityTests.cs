@@ -698,4 +698,142 @@ public class AccessibilityTests
         finally { window.Close(); }
         audit.Verify();
     }
+
+    [AvaloniaFact]
+    public async Task SplitDiffsAndMenusThatOpenOtherPrograms()
+    {
+        using var sample = new AccessibilitySample();
+        sample.Write("src/Tree.cs", $"tree\nleaf\n{new string('x', 200)}\n");
+        File.WriteAllBytes(Path.Combine(sample.Local, "data.bin"), [1, 0, 2, 0]);
+        sample.Git(sample.Local, "add", "data.bin");
+        sample.Git(sample.Local, "commit", "--quiet", "-m", "Add data", "--", "data.bin");
+        File.WriteAllBytes(Path.Combine(sample.Local, "data.bin"), [1, 0, 2, 0, 3]);
+        var window = await ShowAsync(settings: new SettingsStore { State = new() { SplitDiffs = true, WrapLines = false } });
+        (window.Width, window.Height) = (1500, 860);
+        await window.OpenAsync(new(sample.Local));
+        await IdleAsync(window);
+        var workspace = window.ActiveView!.Workspace;
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            var changes = workspace.LocalView;
+            var diff = changes.WorkingDiff;
+            async Task OpenAsync(string path)
+            {
+                changes.Select(changes.Model.Files.Single(entry => entry.File.Path == path));
+                await Until(() => changes.Open?.File.Path == path && diff.HasContent && !workspace.IsBusy, path);
+                await IdleAsync(window);
+            }
+            async Task MenuAsync(string where, Button button, Func<Avalonia.Controls.Primitives.FlyoutBase?> menu)
+            {
+                await Press(window, button, () => menu()?.IsOpen == true);
+                audit.Look(where);
+                await Closed(audit, window, where, () => menu()?.IsOpen != true);
+                if (!await PlacedAsync(audit)) audit.Report($"[focus] {where}: closing it leaves the focus nowhere");
+            }
+
+            await OpenAsync("src/Tree.cs");
+            Assert.Contains(diff.DiffLines.Items, row => row is SplitRow);
+            Assert.True(diff.Sideways.IsVisible);
+            StartAt(workspace.Refresh);
+            audit.Look("split diff");
+            audit.Walk("split diff");
+            await MenuAsync("open repository", workspace.OpenButton, () => workspace.OpenMenu);
+            var file = diff.Tools.Children.OfType<Button>().Single(button => button.Name == "OpenFileButton");
+            file.Flyout!.ShowAt(file);
+            await IdleAsync(window);
+            audit.Look("open file");
+            await Closed(audit, window, "open file", () => !file.Flyout.IsOpen);
+            await OpenAsync("data.bin");
+            var instead = diff.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "OpenInstead");
+            Assert.True(diff.ShowsContent);
+            Assert.False(instead.IsVisible);
+            audit.Look("binary file preview");
+            await Press(window, diff.ContentToggle, () => !diff.ShowsContent);
+            Assert.True(instead.IsEffectivelyVisible);
+            StartAt(workspace.Refresh);
+            audit.Look("binary file");
+            audit.Walk("binary file");
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
+    [AvaloniaFact]
+    public async Task SearchFileHistoryAndLineAuthors()
+    {
+        using var sample = new AccessibilitySample();
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        try
+        {
+            await ViewAsync(window, 1);
+            var (history, details) = (workspace.HistoryView, workspace.HistoryView.Details);
+            async Task<ICommitList> ListAsync()
+            {
+                await Until(() => history.Top is HistorySearchView { Model.Searching: false } or LineAuthorsView { Model.Reading: false });
+                await IdleAsync(window);
+                return history.Top!;
+            }
+            async Task CheckAsync(string where, ListBox rows, Button back)
+            {
+                if (!((Control)history.Top!).IsKeyboardFocusWithin) audit.Report($"[focus] {where}: opening it leaves the focus on {audit.Focused?.ToString() ?? "nothing"}");
+                StartAt(workspace.Refresh);
+                audit.Look(where);
+                audit.Walk(where);
+                rows.SelectedIndex = rows.SelectedIndex == 0 ? 1 : 0;
+                await Until(() => details.IsVisible && !workspace.IsBusy);
+                await IdleAsync(window);
+                audit.Look($"{where} commit");
+                await Press(window, back, () => history.Top == null);
+                if (!await PlacedAsync(audit)) audit.Report($"[focus] {where}: going back leaves the focus nowhere");
+            }
+
+            history.HistoryFilter.Text = "sidebar";
+            await IdleAsync(window);
+            audit.Look("search offer");
+            StartAt(history.SearchFilters);
+            history.SearchFilters.Flyout!.ShowAt(history.SearchFilters);
+            await IdleAsync(window);
+            audit.Look("search filters");
+            await Closed(audit, window, "search filters", () => !history.SearchFilters.Flyout.IsOpen);
+            if (!await PlacedAsync(audit)) audit.Report("[focus] search filters: closing them leaves the focus nowhere");
+            StartAt(history.HistoryFilter);
+            audit.Press(PhysicalKey.Enter);
+            var search = (HistorySearchView)await ListAsync();
+            await CheckAsync("search results", search.Results, search.BackButton);
+            history.HistoryFilter.Text = "";
+
+            async Task FileAsync()
+            {
+                await CommitAsync(window, 3);
+                details.CommitFiles.SelectedIndex = 0;
+                await Until(() => details.CommitDiff is { IsVisible: true, HasContent: true });
+                await IdleAsync(window);
+            }
+            await FileAsync();
+            await Press(window, workspace.CommitFileHistory, () => history.Top != null);
+            search = (HistorySearchView)await ListAsync();
+            await CheckAsync("file history", search.Results, search.BackButton);
+            await FileAsync();
+            await Press(window, workspace.CommitLineAuthors, () => history.Top != null);
+            var lines = (LineAuthorsView)await ListAsync();
+            await CheckAsync("line authors", lines.Lines, lines.BackButton);
+
+            // From a changed file, going back leads to the changes.
+            foreach (var button in new[] { workspace.WorkingFileHistory, workspace.WorkingLineAuthors })
+            {
+                await ViewAsync(window, 0);
+                workspace.LocalView.Select(workspace.LocalView.Model.Files.Single(entry => entry.File.Path == "src/Sidebar.cs"));
+                await Until(() => workspace.LocalView.WorkingDiff.HasContent && !workspace.IsBusy);
+                await IdleAsync(window);
+                await Press(window, button, () => history.Top != null);
+                var list = await ListAsync();
+                await Press(window, list is LineAuthorsView of ? of.BackButton : ((HistorySearchView)list).BackButton, () => workspace.LocalView.IsVisible);
+                if (!await PlacedAsync(audit)) audit.Report($"[focus] {button.Content} of a changed file: going back leaves the focus nowhere");
+            }
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
 }

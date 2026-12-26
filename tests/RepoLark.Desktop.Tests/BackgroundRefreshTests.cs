@@ -220,4 +220,33 @@ public class BackgroundRefreshTests
         }
         finally { window.Close(); }
     }
+
+    [Fact]
+    public async Task ARepositoryOnHoldIsNotReadInTheBackground()
+    {
+        var operations = new RepositoryOperations();
+        var (going, other) = (new RepositoryItem(Folder("going")), new RepositoryItem(Folder("other")));
+        var generation = going.Generation;
+        var running = await operations.ReadAsync(going, Token, background: true);
+        var hold = operations.HoldAsync(going, Token);
+        Assert.NotEqual(generation, going.Generation);
+        Assert.False(hold.IsCompleted);
+        var late = operations.ReadAsync(going, Token, background: true);
+        // Others go on, and so does what the user asked for.
+        using (await operations.ReadAsync(other, Token, background: true)) { }
+        running.Dispose();
+        using (await hold.WaitAsync(TimeSpan.FromSeconds(10), Token))
+        {
+            using (await operations.ReadAsync(going, Token)) { }
+            Assert.False(late.IsCompleted);
+        }
+        using var after = await late.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        // Giving up leaves nothing on hold.
+        using var stop = new CancellationTokenSource();
+        var given = operations.HoldAsync(going, stop.Token);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => given);
+        using var last = await operations.ReadAsync(going, Token, background: true).WaitAsync(TimeSpan.FromSeconds(10), Token);
+    }
 }

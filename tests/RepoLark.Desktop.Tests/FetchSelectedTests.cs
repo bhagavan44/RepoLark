@@ -433,4 +433,41 @@ public sealed class FetchSelectedTests : IDisposable
             window.UpdateLayout();
         }
     }
+
+    [AvaloniaFact]
+    public async Task WhatArrivesWhileTheWindowIsMinimizedShowsOnceItIsBack()
+    {
+        Clone("closed");
+        Hold("orchard");
+        _sample.Arrive(("guide.md", "guide\n"));
+        var window = await ShowAsync([Trusted(_sample.Local), Trusted(At("closed"))]);
+        try
+        {
+            window.Shell.Open(_sample.Local);
+            await IdleAsync(window);
+            var workspace = window.ActiveView!.Workspace;
+            await Until(() => workspace.IsWatching);
+            window.Shell.ActiveTab = window.Shell.Home;
+            await ReviewAsync(window);
+            window.FetchReview.StartCommand.Execute(null);
+            await Until(() => Began("orchard"));
+            window.WindowState = WindowState.Minimized;
+            Release("orchard");
+            await DoneAsync(window);
+            Assert.Equal("Fetched 2 repositories", window.Work.Title);
+            await Task.Delay(700, TestContext.Current.CancellationToken);
+            Assert.All(new[] { "orchard", "closed" }, name => Assert.Equal(0, Item(window, name).Status!.Behind));
+
+            File.Delete(Log);
+            window.WindowState = WindowState.Normal;
+            await Until(() => new[] { "orchard", "closed" }.All(name => Item(window, name).Status?.Behind == 1));
+            window.Shell.Open(_sample.Local);
+            await Until(() => !workspace.IsBusy && workspace.SyncText.Text!.StartsWith("Pull", StringComparison.Ordinal), workspace.SyncText.Text);
+            await Task.Delay(700, TestContext.Current.CancellationToken);
+            await IdleAsync(window);
+            // In the row, and once in full in the tab. The watcher's word about the same refs reads nothing twice.
+            Assert.Single(Started, start => start.Folder == _sample.Local && start.Arguments.Contains("for-each-ref --sort=refname --format=%(HEAD)"));
+        }
+        finally { window.Close(); }
+    }
 }

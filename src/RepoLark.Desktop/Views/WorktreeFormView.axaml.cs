@@ -100,12 +100,13 @@ public partial class WorktreeFormView : UserControl
     // The branches were read again. What was chosen stays, unless it moved or can no longer be taken.
     internal void Refresh(WorktreeOffer offer)
     {
-        var before = Start;
+        var (before, name, follow) = (Start, NameBox.Text, FollowBox.IsChecked);
         // A commit does not move, but it is only offered while it is selected in History.
         if (before is { Ref: null } && Source.SelectedItem is WorktreeSource commit && !offer.Starts.Contains(commit))
             offer = offer with { Starts = [commit, .. offer.Starts] };
         _offer = offer;
         Fill(before);
+        if (Start?.Ref == before?.Ref) (NameBox.Text, FollowBox.IsChecked) = (name, follow);
         LookRequested?.Invoke();
         if (before != null && Start != before)
             Problem.Text = Start?.Ref == before.Ref ? $"{before.Name} has moved since you chose it. This shows where it is now."

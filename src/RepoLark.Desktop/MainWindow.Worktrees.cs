@@ -11,6 +11,7 @@ public partial class MainWindow
         workspace.WorktreeAdded = path => OpenAddedWorktreeAsync(tab.Item, path);
         workspace.HeldByWorktree = HeldByWorktreeAsync;
         workspace.CloseWorktree = CloseWorktree;
+        workspace.HoldWorktree = (path, token) => _state.Operations.HoldAsync(_state.Get(path), token);
         workspace.WorktreeForm.PickFolder = () => PickOneFolderAsync("Choose the folder that the worktree goes into");
     }
 

@@ -49,6 +49,7 @@ public partial class DiffView
         Notice.IsVisible = !shown && HasContent && _rows.Count == 0;
         // These are about lines.
         foreach (var box in Tools.Children.OfType<CheckBox>()) box.IsVisible = !shown;
+        FitSideways();
         ContentToggle.Content = shown ? "Show text diff" : "Show preview";
         UpdateHunks();
         if (focused && shown) Contents.Scroller.Focus();

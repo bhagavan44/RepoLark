@@ -56,7 +56,7 @@ public partial class WorkspaceView
     {
         var asked = ++_lists;
         // A commit still being read would open over the lines.
-        await _reading;
+        await ReadyForListAsync();
         if (asked != _lists || _lifetime.IsCancellationRequested || Repository is not { } repository
             || (LineReader ?? Reader as ILineAuthorReader) is not { } reader) return;
 
@@ -69,7 +69,7 @@ public partial class WorkspaceView
         var model = new LineAuthorsViewModel(Read, commit => _history!.Unlinked(commit), path, commitId, _lifetime.Token) { Working = working };
         var back = working ? "← Changes" : HistoryView.BackText;
         if (working) Show(View.History);
-        HistoryView.Open(new LineAuthorsView(model, back), working ? () => Show(View.Changes) : null);
+        HistoryView.Open(new LineAuthorsView(model, back), working ? () => BackToChanges(WorkingLineAuthors) : null);
         await model.ReadCommand.ExecuteAsync(null);
     }
 }

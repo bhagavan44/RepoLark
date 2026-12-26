@@ -8,7 +8,11 @@ namespace RepoLark.Desktop;
 // The commits a search found, or the ones that changed a file, as a flat list over the history.
 public partial class HistorySearchView : UserControl, ICommitList
 {
-    public HistorySearchView() => InitializeComponent();
+    public HistorySearchView()
+    {
+        InitializeComponent();
+        SizeChanged += (_, _) => Results.Classes.Set("narrow", Bounds.Width < HistoryView.NarrowWidth);
+    }
 
     internal HistorySearchView(CommitSearchViewModel model, string back) : this()
     {
@@ -59,7 +63,10 @@ public partial class HistorySearchView : UserControl, ICommitList
 
     void ICommitList.FocusList()
     {
-        if (Model.IsFile || Model.Rows.Count > 0) Results.Focus();
+        UpdateLayout();
+        // The list itself does not take the keyboard, and before the commits come there is only the way back.
+        if (Results.ContainerFromIndex(Math.Max(0, Results.SelectedIndex)) is { } row && row.Focus()) return;
+        if (Model.IsFile) BackButton.Focus();
         else SearchText.Focus();
     }
 

@@ -159,6 +159,18 @@ internal sealed partial class AccessibilityAudit(MainWindow window)
             else if (layout.TextLines.Any(line => line.HasCollapsed) && !HasTip(text))
                 _problems.Add($"[shortened] {where}: {Describe(text)} has no tooltip with the whole text");
         }
+        // What a row says must not run into each other, nor give way until nothing of it can be read.
+        // Lines of code are left out: in the smallest window with the largest text, their numbers leave them hardly any room.
+        foreach (var row in Shown.OfType<ListBoxItem>().Where(row => row.Parent is not ListBox { Name: "DiffLines" or "Lines" } && IsInQuestion(row, popup)))
+        {
+            var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && TextOf(text).Length > 0).ToArray();
+            foreach (var text in texts.Where(text => text.Bounds.Width < 4 * text.FontSize && (text.Bounds.Width < 1 || text.TextLayout.TextLines.Any(line => line.HasCollapsed))))
+                _problems.Add($"[squeezed] {where}: {Describe(text)} has {text.Bounds.Width:0} left");
+            for (var i = 0; i < texts.Length; i++)
+                for (var j = i + 1; j < texts.Length; j++)
+                    if (Place(texts[i], window).Intersect(Place(texts[j], window)) is { Width: > 2, Height: > 2 } both)
+                        _problems.Add($"[overlap] {where}: {Describe(texts[i])} and {Describe(texts[j])} by {both.Width:0}x{both.Height:0}");
+        }
         var stops = new List<(Control Control, Rect Seen)>();
         foreach (var control in Stops.Where(stop => IsInQuestion(stop, popup)))
         {

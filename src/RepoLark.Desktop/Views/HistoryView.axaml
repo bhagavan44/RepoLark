@@ -50,7 +50,7 @@
           <Grid x:Name="SearchOffer" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="2,8,0,0" IsVisible="{Binding CanSearchAll}">
             <Button x:Name="SearchAll" Classes="small" Content="Search all commits" Click="SearchAllClicked"
                     ToolTip.Tip="Find this text in the message or ID of every commit (Enter)" />
-            <TextBlock Grid.Column="1" Text="Showing matches among the loaded commits." FontSize="12" Foreground="{DynamicResource Muted}"
+            <TextBlock Grid.Column="1" Text="Showing matches among the loaded commits." ToolTip.Tip="Showing matches among the loaded commits." FontSize="12" Foreground="{DynamicResource Muted}"
                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </Grid>
         </Panel>
@@ -70,6 +70,16 @@
                        IsVisible="{Binding !NoMatches}" ItemsSource="{Binding VisibleRows}"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Commit history">
                 <ListBox.Styles>
+                  <!-- The message matters more than the author, whom the details and the name of the row have as well. -->
+                  <Style Selector="ListBox.narrow TextBlock.author">
+                    <Setter Property="IsVisible" Value="False" />
+                  </Style>
+                  <Style Selector="TextBlock.age">
+                    <Setter Property="Width" Value="84" />
+                  </Style>
+                  <Style Selector="ListBox.narrow TextBlock.age">
+                    <Setter Property="Width" Value="NaN" />
+                  </Style>
                   <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Height" Value="48" />
@@ -80,16 +90,16 @@
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="local:HistoryRow">
-                    <Grid Classes="columns" ColumnDefinitions="Auto,*,92,84" Margin="0,0,10,0" AutomationProperties.Name="{Binding Automation}">
+                    <Grid Classes="columns" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,10,0" AutomationProperties.Name="{Binding Automation}">
                       <local:GraphCell DataContext="{Binding Graph}" Ink="{DynamicResource AccentFg}" Margin="5,0,-6,0"
                                        LaneSpacing="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).LaneSpacing}"
                                        IsVisible="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).ShowGraph}"
                                        Width="{Binding $parent[ListBox].((local:HistoryViewModel)DataContext).GraphWidth}" />
                       <!-- Aligned left, so the chips follow a short message and a long one gives way to them. -->
-                      <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,0" HorizontalAlignment="Left">
+                      <local:SubjectLine Grid.Column="1" Margin="12,0" HorizontalAlignment="Left">
                         <TextBlock Text="{Binding Commit.Subject}" ToolTip.Tip="{Binding Commit.Subject}" FontWeight="Medium"
                                    Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+                        <ItemsControl ItemsSource="{Binding Chips}" VerticalAlignment="Center">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                               <StackPanel Orientation="Horizontal" Spacing="6" />
@@ -103,10 +113,13 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                      </Grid>
-                      <TextBlock Grid.Column="2" Text="{Binding Commit.Author}" ToolTip.Tip="{Binding Commit.Author}" FontSize="12"
+                        <Border Classes="ref" DataContext="{Binding Chip}" x:DataType="local:RefChip" ToolTip.Tip="{Binding Description}">
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                      </local:SubjectLine>
+                      <TextBlock Grid.Column="2" Classes="author" Width="92" Text="{Binding Commit.Author}" ToolTip.Tip="{Binding Commit.Author}" FontSize="12"
                                  Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Text="{Binding Age}" ToolTip.Tip="{Binding ExactTime}" FontSize="12" FontFeatures="+tnum"
+                      <TextBlock Grid.Column="3" Classes="age" MaxWidth="84" Text="{Binding Age}" ToolTip.Tip="{Binding ExactTime}" FontSize="12" FontFeatures="+tnum"
                                  Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
                                  VerticalAlignment="Center" />
                     </Grid>

@@ -235,32 +235,71 @@ public partial class WorkspaceView : UserControl
     private void SetBusy(bool busy, bool listStays = false)
     {
         if (!busy) LocalView.Model.Busy = false;
-        HistoryView.SetBusy(busy, listStays);
+        HistoryView.SetBusy(busy, listStays, _unasked);
         _refs.CanAct = !busy && Writer != null;
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
         LocalView.Resolver.Ready = !busy;
         Refused.Ready = !busy;
         MergeReview.Ready = !busy;
-        AmendReview.Ready = !busy;
-        ResetReview.Ready = !busy;
-        EditCommits.Ready = !busy;
         RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
-        PushReview.Ready = !busy && Sync() != null;
         RemoteForm.Ready = !busy && Writer != null;
-        StashForm.Ready = !busy && Stasher != null;
-        WorktreeForm.Ready = WorktreeReview.Ready = SubmoduleReview.Ready = !busy && Writer != null;
+        WorktreeReview.Ready = SubmoduleReview.Ready = !busy && Writer != null;
+        // These turn off what is typed and chosen in them, which must not happen under the user's hands. What they ask for
+        // waits for the read.
+        if (!busy || !_unasked)
+        {
+            AmendReview.Ready = !busy;
+            ResetReview.Ready = !busy;
+            EditCommits.Ready = !busy;
+            PushReview.Ready = !busy && Sync() != null;
+            StashForm.Ready = !busy && Stasher != null;
+            WorktreeForm.Ready = !busy && Writer != null;
+        }
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
         StatusChanged?.Invoke();
     }
 
+    private void SetTargets() => HistoryView.Details.SetTargets(
+        _refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null, ResetName);
+
+    // Counts what was asked for during a refresh, as only the last of it is read.
+    private int _waiting;
+
+    // Reads a commit, file or page chosen while everything is read again without the user asking for it.
+    private async Task LoadAfterRefreshAsync(Repository repository, bool historyOnly, FileChange? file)
+    {
+        var asked = ++_waiting;
+        var details = HistoryView.Details;
+        var commit = details.DataContext;
+        do
+        {
+            await _reading;
+            await Task.Yield(); // What the refresh itself opens again comes first.
+        }
+        while (_operation != null && !_writing);
+        if (asked != _waiting || _operation != null || _lifetime.IsCancellationRequested) return;
+        if (historyOnly) await LoadAsync(repository, historyOnly: true);
+        else if (file == null)
+        {
+            if (HistoryView.Unread is { } selected) await LoadAsync(repository, selected: selected);
+        }
+        else if (details.IsVisible && details.DataContext == commit && Equals(details.CommitFiles.Open, file))
+            await LoadAsync(repository, file: file);
+    }
+
     internal async Task LoadAsync(Repository repository, bool historyOnly = false, Commit? selected = null,
         FileChange? file = null, ChangeEntry? change = null)
     {
+        if (_operation != null && _unasked && (selected != null || file != null || historyOnly))
+        {
+            await LoadAfterRefreshAsync(repository, historyOnly, file);
+            return;
+        }
         if (_operation != null || Reader == null) return;
         // A commit asked for from elsewhere would stay hidden under the list on top.
         if (selected != null && HistoryView.Top is { } list && !Equals(list.Selected?.Commit, selected)) HistoryView.CloseLists();
@@ -274,7 +313,7 @@ public partial class WorkspaceView : UserControl
         Retry.IsVisible = false;
         SetBusy(true, listStays: selected != null || file != null);
         // Reading one file or page leaves the write buttons alone, so they do not blink on every click.
-        LocalView.Model.Busy = change == null && file == null && selected == null && !historyOnly;
+        LocalView.Model.Busy = change == null && file == null && selected == null && !historyOnly && !_unasked;
         var readingHistory = historyOnly;
         var details = HistoryView.Details;
         // Where an error from this read shows. A full reload has no single area, so it clears them all.
@@ -329,7 +368,7 @@ public partial class WorkspaceView : UserControl
                 var files = await Reader.CommitFilesAsync(repository, selected, operation.Token, HistoryView.ComparisonBase?.Id);
                 operation.Token.ThrowIfCancellationRequested();
                 HistoryView.ShowCommit(selected, files);
-                details.SetTargets(_refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null, ResetName);
+                SetTargets();
                 Report(_lastRefresh);
                 return;
             }
@@ -358,23 +397,31 @@ public partial class WorkspaceView : UserControl
             var worktrees = await ReadWorktreesAsync(repository, operation.Token);
             var submodules = await ReadSubmodulesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
-            if (Repository == repository && status.Head != null && _history != null)
-            {
-                history.Query = _history.Query;
-                history.Kind = _history.Kind;
-            }
             var keepHistory = Repository == repository && HistoryView.IsVisible;
             if (keepHistory)
             {
                 readingHistory = true;
                 await history.LoadAsync(Reader, repository, operation.Token);
+                // What the user loaded stays loaded.
+                while (_unasked && history.HasMore && history.Rows.Count < _history?.Rows.Count)
+                    await history.LoadAsync(Reader, repository, operation.Token);
             }
             operation.Token.ThrowIfCancellationRequested();
             if (revision != _revision) return;
+            // Not before, as typing goes on while the history is read.
+            if (Repository == repository && status.Head != null && _history != null)
+            {
+                history.Query = _history.Query;
+                history.Kind = _history.Kind;
+            }
             _history = history;
             _readAt = began;
-            HistoryView.SetModel(history);
-            Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
+            var kept = _unasked && keepHistory && HistoryView.Renew(history);
+            if (!kept)
+            {
+                HistoryView.SetModel(history);
+                Show(Repository == repository ? (View)Nav.SelectedIndex : View.Changes);
+            }
             _refs.Update(repository.RootPath, refs, branches);
             var reset = Repository != repository;
             Repository = repository;
@@ -400,6 +447,7 @@ public partial class WorkspaceView : UserControl
             ShowFiles(status, reset);
             if (reset) RestoreDraft();
             ShowConflicts(conflicts);
+            if (kept && details.IsVisible) SetTargets();
             Pending.IsVisible = false;
             Body.IsVisible = true;
             TakeRemotes(remotes);
@@ -463,6 +511,7 @@ public partial class WorkspaceView : UserControl
                 details.Hide();
                 HistoryView.Deselect();
             }
+            _unasked = false; // What waits for this read is asked for.
             SetBusy(false);
             finished.SetResult();
             if (next != null) Dispatcher.UIThread.Post(async () =>

@@ -144,8 +144,7 @@ public partial class CommitView : UserControl
         CommitFiles.Forget();
         CommitFilePanel.DataContext = model;
         CommitFiles.Show(model.Rows);
-        CommitLabels.ItemsSource = refs;
-        CommitLabels.IsVisible = refs.Count > 0;
+        ShowLabels(refs);
         ToolTip.SetTip(Attribution, commit.When?.LocalDateTime.ToString("f") ?? commit.Date);
         Attribution.Text = $"{commit.Author}, {RelativeTime.Format(commit.When, DateTimeOffset.Now) ?? commit.Date} · {commit.ShortId}";
         // A comparison is of two commits, so there is no one commit to act on.
@@ -168,6 +167,12 @@ public partial class CommitView : UserControl
             _ => $"{count} · Compared with first parent {commit.Parents[0][..8]}"
         };
         IsVisible = true;
+    }
+
+    internal void ShowLabels(IReadOnlyList<RefChip> refs)
+    {
+        CommitLabels.ItemsSource = refs;
+        CommitLabels.IsVisible = refs.Count > 0;
     }
 
     internal void Hide()

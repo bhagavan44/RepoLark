@@ -29,6 +29,8 @@ public partial class WorkspaceView
     internal Func<string, Task<WorktreeHeld>>? HeldByWorktree { get; set; }
     // Closes the tab of the worktree, and returns what brings it back.
     internal Func<string, Action>? CloseWorktree { get; set; }
+    // Keeps Git out of the worktree until the result is disposed.
+    internal Func<string, CancellationToken, Task<IDisposable>>? HoldWorktree { get; set; }
 
     private string? CommonDirectory => Repository == null ? null
         : (Item?.Target ?? RepositoryInspector.Locate(Repository.RootPath))?.CommonDirectory;
@@ -336,6 +338,7 @@ public partial class WorkspaceView
                 var reopen = CloseWorktree?.Invoke(tree.Path);
                 try
                 {
+                    using var hold = HoldWorktree is { } holds ? await holds(tree.Path, token) : null;
                     removed = await writer.RemoveWorktreeAsync(repository, folder, reviewed, ignoredToo, token);
                 }
                 catch (Exception ex)

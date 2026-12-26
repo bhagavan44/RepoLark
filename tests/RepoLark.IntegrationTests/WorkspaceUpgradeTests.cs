@@ -105,6 +105,24 @@ public sealed class WorkspaceUpgradeTests : OldWorkspaceTests
         Assert.Throws<RepositoryRefusedException>(() => RepositoryInspector.Require(Trusted.WorkTree, target));
     }
 
+    // Not known to any of them, so it is off, and stays on once it was chosen.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task TheSplitViewIsRememberedAfterAnUpgrade(int version)
+    {
+        Write(version);
+        var store = await OpenAsync();
+        Assert.False(((ISettingsStore)store).Load().SplitDiffs);
+        var chosen = OldWorkspaces.Settings with { SplitDiffs = true };
+        await ((ISettingsStore)store).SaveAsync(chosen);
+        await store.FlushAsync();
+        Assert.Equal(chosen, ((ISettingsStore)await OpenAsync()).Load());
+    }
+
     // workspace.json of 2e14a44, and of 6de99a6 with the repositories of f089220 and the tabs of ae18746.
     [Theory]
     [InlineData("""{"Theme":"Dark"}""", false)]

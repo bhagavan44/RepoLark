@@ -83,9 +83,10 @@ public partial class WorkspaceView
         Grid.SetRow(beside, 1);
         ((Grid)diff.Content!).Children.Add(beside);
 
-        void Update() => beside.IsVisible = diff.Notice.IsVisible && diff.Shown == null
+        // A narrow pane would cut them off, and Open above it has both too.
+        void Update() => beside.IsVisible = diff.Bounds.Width is 0 or >= 360 && (diff.Notice.IsVisible && diff.Shown == null
             || diff.DiffLines.IsVisible && diff.DiffLines.ItemsSource?.OfType<DiffRow>()
-                .Any(row => !row.IsCode && row.Line.Text.StartsWith("Binary files ", StringComparison.Ordinal)) == true;
+                .Any(row => !row.IsCode && row.Line.Text.StartsWith("Binary files ", StringComparison.Ordinal)) == true);
 
         diff.Notice.PropertyChanged += (_, e) =>
         {
@@ -95,6 +96,7 @@ public partial class WorkspaceView
         {
             if (e.Property == ItemsControl.ItemsSourceProperty || e.Property == IsVisibleProperty) Update();
         };
+        diff.SizeChanged += (_, _) => Update();
     }
 
     private static MenuItem MenuEntry(string header, Action click)
@@ -163,9 +165,19 @@ public partial class WorkspaceView
 
     private async Task OpenPageAsync(Uri link)
     {
-        Problem.Text = null;
+        ForgetNotOpened(Problem);
         var open = OpenLink ?? (uri => TopLevel.GetTopLevel(this)!.Launcher.LaunchUriAsync(uri));
-        if (!await open(link)) Problem.Text = "Cannot open the browser.";
+        if (!await open(link)) SayNotOpened(Problem, "Cannot open the browser.");
+    }
+
+    // The last failure to open something. The notes also hold what other work had to say, which opening does not clear.
+    private string? _notOpened;
+
+    private void SayNotOpened(ErrorNote note, string text) => note.Text = _notOpened = text;
+
+    private void ForgetNotOpened(ErrorNote note)
+    {
+        if (_notOpened != null && note.Text == _notOpened) note.Text = null;
     }
 
     // Checked again on each use, as trust can be taken back while the tab is open.
@@ -183,10 +195,10 @@ public partial class WorkspaceView
     private async Task OpenWithAsync(Func<Task<string?>> open, string failed, ErrorNote note)
     {
         if (Repository == null) return;
-        note.Text = null;
+        ForgetNotOpened(note);
         if (!Trusted)
         {
-            note.Text = $"{failed} This repository is no longer trusted.";
+            SayNotOpened(note, $"{failed} This repository is no longer trusted.");
             return;
         }
         try
@@ -195,7 +207,7 @@ public partial class WorkspaceView
         }
         catch (Exception ex) when (IsFailure(ex))
         {
-            note.Text = $"{failed} {ex.Message}";
+            SayNotOpened(note, $"{failed} {ex.Message}");
         }
     }
 }

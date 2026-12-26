@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using RepoLark.Core;
 
@@ -7,6 +8,8 @@ namespace RepoLark.Desktop;
 public partial class HistoryView : UserControl
 {
     private const double PaneWidth = 340;
+    // Below this, a row has no room for the author beside a readable message.
+    internal const double NarrowWidth = 480;
 
     public HistoryView()
     {
@@ -14,6 +17,7 @@ public partial class HistoryView : UserControl
         Details.ReviewChanged += FitPanes;
         Details.CompareRequested += BeginComparison;
         SizeChanged += (_, _) => FitPanes();
+        Browser.SizeChanged += (_, _) => History.Classes.Set("narrow", Browser.Bounds.Width < NarrowWidth);
         WireSearch();
     }
 
@@ -43,6 +47,42 @@ public partial class HistoryView : UserControl
         NoteHead(model.Head);
     }
 
+    private bool _renewing;
+
+    // Takes the history read again behind the user's back, and leaves everything on screen in its place. False when the
+    // open commit is gone from it, or the list is of lost commits, which is read again as well.
+    internal bool Renew(HistoryViewModel model)
+    {
+        var open = Details.IsVisible ? (Details.DataContext as Commit)?.Id : null;
+        var row = model.Rows.FirstOrDefault(row => row.Commit.Id == open);
+        if (Recovering || Top == null && open != null && row == null) return false;
+
+        var before = History.Items.Cast<HistoryRow>().Select(item => item.Commit.Id).ToArray();
+        var selected = (History.SelectedItem as HistoryRow)?.Commit.Id;
+        var focused = (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as ListBoxItem) is { } item
+            && History.IndexFromContainer(item) is >= 0 and var at ? (Id: before[at], Ring: item.Classes.Contains(":focus-visible")) : default;
+        var offset = History.Scroll?.Offset ?? default;
+        var height = History.GetRealizedContainers().FirstOrDefault()?.Bounds.Height ?? 0;
+        var top = height > 0 ? Math.Min((int)(offset.Y / height), before.Length - 1) : -1;
+
+        _renewing = true;
+        SetModel(model);
+        var after = model.VisibleRows.Select(item => item.Commit.Id).ToList();
+        History.SelectedIndex = selected == null ? -1 : after.IndexOf(selected);
+        _renewing = false;
+        UpdateLayout();
+        // New commits come in above what is being read, but show when the list is at its top.
+        if (History.Scroll is { } scroll && offset.Y > 0 && top >= 0 && after.IndexOf(before[top]) is >= 0 and var now)
+            scroll.Offset = offset.WithY(offset.Y + (now - top) * height);
+        if (focused.Id != null)
+        {
+            UpdateLayout();
+            History.ContainerFromIndex(after.IndexOf(focused.Id))?.Focus(focused.Ring ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        }
+        if (row != null && Top == null) Details.ShowLabels(row.Refs);
+        return true;
+    }
+
     // Returns to the commit list, or hides the whole view.
     internal void ShowList(bool visible)
     {
@@ -67,16 +107,18 @@ public partial class HistoryView : UserControl
 
     // The commit whose details are on screen, when the selection has not moved on.
     internal Commit? Unread => SelectedRow is { } row
-        && !(Details.IsVisible && Equals(Details.DataContext, row.Commit)) ? row.Commit : null;
+        && !(Details.IsVisible && (Details.DataContext as Commit)?.Id == row.Commit.Id) ? row.Commit : null;
 
     // While one commit or file is read, the list stays usable, so the arrow keys keep working.
-    internal void SetBusy(bool busy, bool listStays = false)
+    // During a refresh that the user did not ask for, only what writes is turned off.
+    internal void SetBusy(bool busy, bool listStays = false, bool unasked = false)
     {
         Recover.IsEnabled = !busy || listStays;
-        Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = Details.Actions.IsEnabled = !busy;
-        Back.IsEnabled = !busy;
-        if (Top != null) Top.CanGoBack = !busy;
-        Browser.IsEnabled = !busy || listStays;
+        Details.Actions.IsEnabled = !busy;
+        Details.CommitFilePanel.IsEnabled = Details.CommitDiff.IsEnabled = !busy || unasked;
+        Back.IsEnabled = !busy || unasked;
+        if (Top != null) Top.CanGoBack = !busy || unasked;
+        Browser.IsEnabled = !busy || listStays || unasked;
     }
 
     private void ResetComparison()
@@ -122,7 +164,7 @@ public partial class HistoryView : UserControl
 
     private void SelectCommit(object? sender, SelectionChangedEventArgs e)
     {
-        if (History.SelectedItem is HistoryRow row) CommitSelected?.Invoke(row.Commit);
+        if (!_renewing && History.SelectedItem is HistoryRow row) CommitSelected?.Invoke(row.Commit);
     }
 
     private void Older(object? sender, RoutedEventArgs e) => MoreRequested?.Invoke();

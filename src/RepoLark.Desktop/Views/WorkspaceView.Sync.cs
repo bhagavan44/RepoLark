@@ -207,6 +207,9 @@ public partial class WorkspaceView
         CatchUp();
     }
 
+    // Everything is being read again because something changed, and not because the user asked.
+    private bool _unasked;
+
     // Takes in what changed, once the view is showing and not busy. It must not disturb what the user is
     // doing, so only the parts that differ are redrawn.
     internal async void CatchUp()
@@ -264,7 +267,15 @@ public partial class WorkspaceView
                 || status.Ahead != shown.Ahead || status.Behind != shown.Behind)
             {
                 slot?.Dispose();
-                await LoadAsync(repository);
+                _unasked = true;
+                try
+                {
+                    await LoadAsync(repository);
+                }
+                finally
+                {
+                    _unasked = false;
+                }
                 Reopen(open);
             }
             else if (!status.Files.SequenceEqual(shown.Files))

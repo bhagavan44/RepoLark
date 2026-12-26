@@ -126,8 +126,11 @@ public partial class DiffView
         Sideways.ViewportSize = viewport;
         Sideways.LargeChange = viewport;
         Sideways.Maximum = Math.Max(0, _widest - viewport);
-        Sideways.IsVisible = _split && !Wrap && Sideways.Maximum > 1;
+        FitSideways();
     }
+
+    // It scrolls the lines, so it goes away with them.
+    private void FitSideways() => Sideways.IsVisible = _split && !Wrap && Sideways.Maximum > 1 && !ShowsContent;
 
     private void ScrollSides(KeyEventArgs e)
     {
