@@ -120,3 +120,30 @@ jobs:
           path: artifacts/preview-*.txt
           if-no-files-found: error
           retention-days: 14
+
+  # Experiment, not to be merged: the same Windows tests with temporary files on the default drive or on the
+  # drive of the workspace, twice each, with the time of every test.
+  temp-drive-experiment:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    strategy:
+      fail-fast: false
+      matrix:
+        temp: [default, workspace-drive]
+        sample: [1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - if: matrix.temp == 'workspace-drive'
+        shell: pwsh
+        run: |
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - shell: pwsh
+        run: '"Temporary folder: $([IO.Path]::GetTempPath())"'
+      - run: dotnet restore RepoLark.sln
+      - run: dotnet build RepoLark.sln -c Release --no-restore
+      - run: dotnet test RepoLark.sln -c Release --no-build --logger "console;verbosity=normal"
