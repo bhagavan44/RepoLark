@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.7.0](https://github.com/bhagavan44/RepoLark/compare/v1.6.0...v1.7.0) (2026-12-26)
+
+
+### Features
+
+* add a Windows installer and test package upgrades ([fc2a559](https://github.com/bhagavan44/RepoLark/commit/fc2a559105b570153d7b2795d9b1b96b6114deeb1ed9bd560ac6d68074d04afa))
+* connect Azure DevOps and create pull requests ([5f051b2](https://github.com/bhagavan44/RepoLark/commit/5f051b2e0e17d0ab5358aa2b86879ef17f18222413cc89b506f4f1dfb314e354))
+* connect GitHub and create pull requests ([78aad8c](https://github.com/bhagavan44/RepoLark/commit/78aad8cf176a24e715f0b1d309a5d0bb79e2f587d720513fcd5ffce9c0450728))
+* review and fetch selected repositories ([a9eb57d](https://github.com/bhagavan44/RepoLark/commit/a9eb57d39b7508bfc2456763ab3c9e8c9bd43c2d74b408adf99c73bb9e4d6085))
+
+
+### Bug Fixes
+
+* make the joined features work together ([9384db8](https://github.com/bhagavan44/RepoLark/commit/9384db817d6ef626e4977ff761d604df29b2b599f2f4a47aa82cebd9385e831b))
+
+
+### Documentation
+
+* remove the doubled blank lines in the README ([edda1a9](https://github.com/bhagavan44/RepoLark/commit/edda1a97ecc6abdf035c6de15908c10e1d01f40300f07d974a70635259bbc80e))
+
 ## [1.6.0](https://github.com/bhagavan44/RepoLark/compare/v1.5.0...v1.6.0) (2026-12-26)
 
 
