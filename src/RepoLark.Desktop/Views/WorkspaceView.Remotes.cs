@@ -11,14 +11,19 @@ namespace RepoLark.Desktop;
 public partial class WorkspaceView
 {
     private IReadOnlyList<GitRemote> _remotes = [];
+    // Whether the last read could tell which remotes there are.
+    private bool _remotesKnown;
 
     // The remotes to choose from. Without them, Fetch still works and Git says what is wrong.
     private async Task<IReadOnlyList<GitRemote>> ReadRemotesAsync(Repository repository, CancellationToken token)
     {
+        _remotesKnown = false;
         if (Reader is not IRemoteReader reader) return [];
         try
         {
-            return await reader.RemotesAsync(repository, token);
+            var remotes = await reader.RemotesAsync(repository, token);
+            _remotesKnown = true;
+            return remotes;
         }
         catch (Exception ex) when (IsFailure(ex))
         {
@@ -45,8 +50,23 @@ public partial class WorkspaceView
             : _remotes.Count > 1 ? null : latest;
         var head = new FileInfo(Path.Combine(Repository.RootPath, ".git", "FETCH_HEAD"));
         // A fetch that failed leaves the file empty. The file does not say which of several remotes it was.
-        return head.Exists && head.Length > 0 && !(latest >= head.LastWriteTimeUtc) && (known == null || _remotes.Count < 2)
+        return head.Exists && head.Length > 0 && !(fetches.ForgottenAt(Item) >= head.LastWriteTimeUtc) && IsFromHere(head) && !(latest >= head.LastWriteTimeUtc) && (known == null || _remotes.Count < 2)
             ? head.LastWriteTimeUtc : known;
+    }
+
+    // With one remote, a fetch from an address it no longer has says nothing about it.
+    private bool IsFromHere(FileInfo head)
+    {
+        if (_remotes is not [{ FetchUrls: [var address, ..] }]) return true;
+        try
+        {
+            using var reader = head.OpenText();
+            return FetchHead.IsFrom(reader.ReadLine(), address);
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            return true;
+        }
     }
 
     internal MenuFlyout? RemoteMenu { get; private set; }

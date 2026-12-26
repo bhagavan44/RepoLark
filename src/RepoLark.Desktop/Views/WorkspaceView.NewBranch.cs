@@ -15,10 +15,10 @@ public partial class WorkspaceView
         SizeChanged += (_, _) => NewBranch.Fit(Bounds.Height);
     }
 
-    internal void AskForBranch(BranchStart start, string? subject, Control? opener)
+    internal void AskForBranch(BranchStart start, string? subject, Control? opener, bool switching = true)
     {
         if (Writer == null || Repository == null || IsBusy) return;
-        NewBranch.Open(start, subject, opener);
+        NewBranch.Open(start, subject, opener, switching);
         UpdateNewBranch();
     }
 

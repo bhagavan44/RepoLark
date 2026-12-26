@@ -57,9 +57,9 @@
                     AutomationProperties.Name="{Binding Automation}">
                 <TextBlock Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Action}" FontSize="12" Foreground="{DynamicResource Muted}"
-                           IsVisible="{Binding !Overlaps}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="You changed it" FontSize="12" Foreground="{DynamicResource Modified}"
-                           IsVisible="{Binding Overlaps}" VerticalAlignment="Center" />
+                           IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNull}}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Mark}" FontSize="12" Foreground="{DynamicResource Modified}"
+                           IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" />
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>

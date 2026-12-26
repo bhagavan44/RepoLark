@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -53,9 +54,16 @@ public partial class WorkspaceView : UserControl
         Branches.CleanupRequested += async () => await DeleteMergedAsync();
         WireConflicts();
         WireRefusal();
+        WireRefs();
+        WireRecover();
         WireNewBranch();
+        WireMerge();
+        WireAmend();
+        WireReset();
         WirePullReview();
         WirePushReview();
+        WireRemoteForm();
+        WireStashes();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -128,12 +136,14 @@ public partial class WorkspaceView : UserControl
             var open = LocalView.Open;
             LocalView.ClearSelection();
             HistoryView.Details.ClearDiff();
+            Stashes.Details.ClearDiff();
             Reopen(open);
         }
     }
 
     // Applies to the working changes and to commit details alike.
-    internal void ListFilesAsTree(bool tree) => LocalView.Model.AsTree = HistoryView.Details.AsTree = tree;
+    internal void ListFilesAsTree(bool tree) =>
+        LocalView.Model.AsTree = HistoryView.Details.AsTree = Stashes.Details.AsTree = tree;
 
     internal void Cancel() => _operation?.Cancel();
 
@@ -154,6 +164,7 @@ public partial class WorkspaceView : UserControl
         HistoryView.CloseLists();
         _history.ClearCommand.Execute(null); // A search or filter could hide the row.
         Show(View.History);
+        HistoryView.CloseRecover();
         HistoryView.History.ScrollIntoView(row);
         HistoryView.History.SelectedItem = row;
     }
@@ -165,9 +176,8 @@ public partial class WorkspaceView : UserControl
     private void RestoreDraft()
     {
         if (DraftStore == null || Item?.Target is not { } target) return;
-        var info = new DirectoryInfo(target.GitDirectory);
-        if (!info.Exists) return;
-        var key = new DraftKey(target, info.CreationTimeUtc.Ticks);
+        if (!Directory.Exists(target.GitDirectory)) return;
+        var key = new DraftKey(target, DirectoryAge.Of(target.GitDirectory));
         _draft?.Dispose();
         _draft = new(LocalView.Model, DraftStore, key, () => DraftWarning?.Invoke());
         _ = _draft.RestoreAsync();
@@ -226,9 +236,15 @@ public partial class WorkspaceView : UserControl
         Nav.IsEnabled = BranchPicker.IsEnabled = Refresh.IsEnabled = !busy;
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
+        MergeReview.Ready = !busy;
+        AmendReview.Ready = !busy;
+        ResetReview.Ready = !busy;
+        RefForm.Ready = RefReview.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
         PushReview.Ready = !busy && Sync() != null;
+        RemoteForm.Ready = !busy && Writer != null;
+        StashForm.Ready = !busy && Stasher != null;
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -261,7 +277,7 @@ public partial class WorkspaceView : UserControl
         else
         {
             Problem.Text = PendingProblem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
-            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = null;
+            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = Stashes.Problem.Text = null;
         }
         Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
         try
@@ -304,7 +320,7 @@ public partial class WorkspaceView : UserControl
                 var files = await Reader.CommitFilesAsync(repository, selected, operation.Token, HistoryView.ComparisonBase?.Id);
                 operation.Token.ThrowIfCancellationRequested();
                 HistoryView.ShowCommit(selected, files);
-                details.SetTargets(_refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null);
+                details.SetTargets(_refs.All?.Branches.Where(name => name != _currentBranch).ToArray() ?? [], Writer != null, ResetName);
                 Report(_lastRefresh);
                 return;
             }
@@ -356,9 +372,12 @@ public partial class WorkspaceView : UserControl
                 Watch(repository);
                 HideBar();
                 ForgetRefusal();
+                CloseRefForms();
                 NewBranch.Close();
                 ClosePullReview();
                 ForgetPushes();
+                CloseRemoteForm();
+                CloseStashForm();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -370,7 +389,7 @@ public partial class WorkspaceView : UserControl
             ShowConflicts(conflicts);
             Pending.IsVisible = false;
             Body.IsVisible = true;
-            _remotes = remotes;
+            TakeRemotes(remotes);
             ShowFetched();
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);
@@ -464,9 +483,15 @@ public partial class WorkspaceView : UserControl
         LocalView.WorkingHint.Text = status.Files.Count == 0
             ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
         ShowSync(status);
+        UpdateRefForms();
         UpdateNewBranch();
+        UpdateStashForm();
+        UpdateRecover();
         UpdatePullReview();
         UpdatePushReview();
+        UpdateMergeReview();
+        UpdateAmend();
+        UpdateReset();
         RepositoryOpened?.Invoke(status);
     }
 

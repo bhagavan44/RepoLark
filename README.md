@@ -6,9 +6,9 @@ exactly what they are about to commit.
 
 Today you can track several local repositories, create and clone new ones, fetch and
 fast-forward several at once, review their changes and history, and stage and commit
-files. You can fetch, pull, push and publish a branch from its tab, and resolve
-conflicts. Merging or rebasing another branch yourself, and amending, are not
-available yet.
+files. You can fetch, pull, push and publish a branch from its tab, merge another
+branch and resolve conflicts. You can amend the latest commit, and the old one is kept.
+Rebasing onto another branch yourself is not available yet.
 
 ## Inspect a repository
 
@@ -162,15 +162,36 @@ available yet.
    and stages its changes again. It is not offered once the commit is pushed, or
    for a merge commit. Set **Settings > Git > Titles in repositories without a
    workflow** to **Conventional** to pick a type such as `feat` or `fix` beside the
-   summary. Amending is not available yet.
+   summary.
+
+   **Amend** replaces the latest commit. Turning it on shows that commit's message to
+   edit, apart from the message you were writing, which comes back unchanged when you
+   turn it off. An edited old message is not saved when you close the tab. **Review the
+   amend…** then shows the commit it replaces and its parents, what is staged on top,
+   the files of the new commit, and which remote branches had the old one at the last
+   fetch. If any did, or a push of it was cut off, you have to confirm: the remote then
+   has a commit your branch lacks. RepoLark never forces a push for you. Before anything
+   is written it checks that the branch, the staged files and the remote branches are
+   still as shown, and keeps the old commit (see **Kept by RepoLark** in step 7). Author
+   and date stay, and hooks and signing apply. If a hook refuses or you cancel, RepoLark
+   reads the branch again to say whether the commit was replaced, and keeps your message.
+   **Undo** goes back to the old commit with your changes staged, until the branch moves
+   or the new commit is pushed. Amend is off before the first commit and while a merge,
+   rebase, cherry-pick, revert or bisect is unfinished. A merge commit keeps all its
+   parents. A shallow clone whose latest commit lacks its parents is refused.
 
    When a merge, rebase, cherry-pick or revert stops on conflicts, whether here or
    in a terminal, **Changes** lists the files to resolve. **Keep mine** and the
    **Take** button replace the whole file with one side, and ask first if you have
    edited it. **Open in editor** opens it in your text editor; once the conflict
-   markers are gone, **Mark resolved** stages it. **Undo choice** brings a conflict
+   markers are gone, **Mark resolved** stages it, and asks first while markers remain.
+   When one side deleted the file, **Keep file as it is** or, once it is gone from the
+   disk, **Accept deletion** takes its place. **Undo choice** brings a conflict
    back. **Finish merge** (or **Continue rebase**, and so on) completes the work,
-   and **Abort** returns to where you were. After a pull that conflicted, select
+   and **Abort** returns to where you were. It first names the resolutions and edits
+   you would lose, and is refused when it would also lose other work, such as files
+   you staged separately. A merge that a Git hook stopped is shown here too, to finish
+   or abort. After a pull that conflicted, select
    **Push** once you have finished.
 
    Until then RepoLark does not switch or create branches, cherry-pick, revert or
@@ -217,11 +238,20 @@ available yet.
    the whole view. **Copy hash** copies the full ID. **Cherry-pick to…** switches
    to the local branch you choose and commits the change there; **Undo** takes it
    back and switches you back. **New branch…** makes a branch that starts at the
-   commit, as described under **Branches** below. **Revert** stages the opposite change with Git's
+   commit, and **New tag…** tags it, as described under **Branches** below. **Revert** stages the opposite change with Git's
    message, for you to review and commit. For a merge, both ask which parent to
    compare it with. Both need a working tree without
    uncommitted changes to tracked files. If the change conflicts, resolve it in
-   **Changes** or abort it. Merge commits show
+   **Changes** or abort it.
+   **Reset main to this commit…**, with the name of your branch, here and under **Recover lost commits…**, moves the current branch to the
+   commit. It first shows both commits, the commits that leave or come in, whether a remote had them as of the last
+   fetch, and what happens to the branch, what is staged and your files in each of three ways. **Soft** keeps your files
+   and what is staged. **Mixed** keeps your files and stages nothing. **Hard** makes your files match the commit. It is
+   never chosen for you, lists every uncommitted change it would throw away, and asks you to confirm that, as no
+   recovery brings those back. It is refused when it would write over an untracked or ignored file or change a submodule,
+   or when Git cannot tell everything it would change. The commit the branch was at is kept (see **Kept by RepoLark**
+   below). **Undo** is offered only when it puts back exactly what was there. A reset never touches a remote.
+   Merge commits show
    changes against the first parent. Hover over the file count for parent IDs.
    Filter files by path or change type. Path searches ignore case and include
    both names of a rename. The count covers the entire commit. Opening another
@@ -245,6 +275,20 @@ available yet.
    Previews are limited to 2 MiB per file. In a wide window a commit's files stay
    beside the diff. Otherwise select **← Files** to return to the filtered list.
    Use **← History** to return to the loaded list or **Changes** for the working tree.
+   **Recover lost commits…**, in **Branches** and beside the empty details in **History**, lists what Git's
+   logs (reflogs) still know, 100 entries at a time: every commit HEAD was at in this working tree, or that
+   a local branch was at. Deleting a branch deletes its log, so look for its commits under HEAD. Each entry
+   says whether a branch or tag still has the commit, only the log does, or Git has deleted it. Passwords
+   and tokens in recorded addresses are hidden. Select an entry to see how its files differ from the
+   commit you are on. **Recover as a new branch…** makes a branch at exactly that commit, as described
+   below, and stays where you are unless you tick **Switch to it**.
+   **Kept by RepoLark** lists the commits that RepoLark kept before replacing them, with
+   **Amend**, **Reset** or **Replace commits**. They are private refs under `refs/repolark` on this computer, not shown as branches
+   or tags and not pushed. **Remove…** deletes one, after asking. RepoLark deletes one by itself only
+   when the amend or reset it was made for did not happen.
+   Only commits can be recovered this way. Changes you never committed, even staged ones, and untracked files
+   are not listed. By default Git drops entries after about 90 days, or 30 for commits that no branch has, and
+   may then delete the commit. A repository that keeps its logs in the newer reftable format is not supported.
    **Branches** lists local branches. The current one shows how it compares with
    the branch it follows, and the others how they compare with the remote's
    default branch. **Switch** checks one out and takes uncommitted changes along;
@@ -259,8 +303,40 @@ available yet.
    whether to follow it. Nothing is made when the name is taken, when what it starts
    from has moved, or when switching would write over a file. A branch that another
    working tree has checked out cannot be switched to. **Undo** removes the new
-   branch and takes you back, unless it has new commits. **Stashes** lists stashes. Both views
-   have a filter.
+   branch and takes you back, unless it has new commits.
+   **⋯** beside a branch or tag, or **Shift+F10** on a tag or remote branch, has the rest.
+   **Merge into …**, beside another branch and in the comparison with the remote, shows what
+   merging it into the current branch would do: both parents, where they parted, the commits
+   and files coming in, whether it is a fast-forward or makes a merge commit, and which files
+   will conflict if your Git can tell (2.38 or later). It needs a working tree without uncommitted
+   changes to tracked files, writes over no untracked or ignored file, and merges only the commit
+   you were shown. It never squashes.
+   **Rename…** gives a local branch another name. It keeps its settings, so it still follows
+   the remote branch it did, under that branch's own name, and every working tree that has it checked
+   out stays on it. **Delete…** first shows the exact tip, the last commit shared with the
+   default branch, what it follows and where it is checked out. It deletes only a branch that
+   is merged into the remote's default branch, not checked out in any working tree, not the default
+   branch and not a workflow stage, and otherwise says why not. **New tag…**, also beside a
+   commit in **History**, names that commit. With a message the tag is annotated, and signed if
+   your Git settings say so; without one it is lightweight. An existing tag is never moved. The
+   list shows the commit each tag comes down to. **Delete tag…** shows the tag and its target
+   and waits for you to confirm. All of this stays on this computer: remote branches and tags are
+   never renamed or deleted, and tags are not pushed. Each offers **Undo**, and is refused when the
+   branch, tag or commit is no longer what you were shown. **Stashes** lists stashes. Both views
+   have a filter. Select a stash to see its files, which part was staged, and their diffs.
+   **Stash changes…** lists what would be saved before anything is. Untracked files go in only when you
+   tick them, and ignored files never do. **Apply…** brings a stash back and keeps it. **Pop…** also
+   removes it from the list, but only once all of it is back: after a conflict or a failure the stash
+   stays. Both first show the files, the conflicts Git expects, whether staged changes can be staged
+   again, and what of yours is in the way. They act on the stash you were shown, wherever it is in the
+   list by then. **Undo** is offered when it can restore exactly what was there.
+   **Remote addresses** lists where each remote fetches from and pushes to, without user
+   names, passwords or tokens. **Add remote…** and the **⋯** beside each add, rename or
+   remove one, or change its address. Each shows first which branches and settings it
+   touches, and a removal names the commits you would lose. Nothing is contacted: press
+   **Fetch** beside the remote afterwards. A stored address with a password in it is never
+   shown, only replaced. Remotes with several addresses, mirrors, rules of their own or
+   settings from outside the repository are left for Git where a change would lose any of that.
 8. Changes made by other programs show by themselves. Select **Refresh** or press
    **F5** if one does not. Canceling or failing a refresh keeps
    the previous snapshot and its timestamp. Up to four reads share the available
@@ -306,7 +382,7 @@ what is running, with a **Cancel** for each, and the last 100 operations since R
 including those of tabs you closed. One that failed says what to check first. **Outcome unknown**
 means a write was stopped after it began, so look before you repeat it: RepoLark never does.
 **Tab** moves between controls and the arrow keys move within
-a list. It changes a repository only when you create, clone, fetch, pull, push, stage, discard, commit, cherry-pick, revert, resolve, finish or abort conflicted work, replace commits on a remote, or create, switch or delete branches. RepoLark
+a list. It changes a repository only when you create, clone, fetch, pull, merge, push, stage, discard, commit, stash, cherry-pick, revert, reset, resolve, finish or abort conflicted work, replace commits on a remote, create, switch, rename or delete branches and local tags, edit remotes, or remove a commit that RepoLark kept. RepoLark
 limits the output it reads to 16 MiB per Git command. See the [delivery plan](docs/RepoLark-Plan.md) for future work.
 
 The sliders button in the title bar (**Ctrl+,**, **Cmd+,** on macOS) opens **Settings**: what

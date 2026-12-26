@@ -69,21 +69,31 @@ public sealed partial class GitWriter
         if (!baseRef.StartsWith("refs/remotes/", StringComparison.Ordinal))
             throw new InvalidDataException("The base must be a remote branch.");
         var deleted = new List<DeletedBranch>();
+        var awaited = await AwaitedAsync(trustedRoot, token);
         foreach (var branch in branches)
         {
             token.ThrowIfCancellationRequested();
             var name = "refs/heads/" + branch.Name;
-            if (await LineAsync(trustedRoot, token, "for-each-ref", "--format=%(objectname)%(worktreepath)", name)
-                    != branch.Tip
+            // One that is only another name for a branch would take that branch with it.
+            if (await LineAsync(trustedRoot, token, "for-each-ref", "--format=%(objectname)%(symref)%(worktreepath)", name)
+                    != branch.Tip || awaited.Contains(name)
                 || !await ContainsAsync(trustedRoot, baseRef, branch.Tip, token))
                 continue;
             var config = await BranchConfigAsync(trustedRoot, branch.Name, token);
             // Git deletes the ref only if it still points at that commit.
             await RunAsync(trustedRoot, [], token, "update-ref", "-d", name, branch.Tip);
+            try
+            {
+                if (config.Count > 0)
+                    await RunAsync(trustedRoot, [], CancellationToken.None, "config", "--local", "--remove-section",
+                        "branch." + branch.Name);
+            }
+            catch (GitException)
+            {
+                // The branch is gone all the same. Its settings are still there if it comes back.
+                config = [];
+            }
             deleted.Add(new(branch.Name, branch.Tip, config));
-            if (config.Count > 0)
-                await RunAsync(trustedRoot, [], CancellationToken.None, "config", "--local", "--remove-section",
-                    "branch." + branch.Name);
         }
         return deleted;
     }

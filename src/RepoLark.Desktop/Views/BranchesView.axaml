@@ -19,6 +19,9 @@
         <local:LineIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.Search}" />
       </TextBox.InnerLeftContent>
     </TextBox>
+    <Button x:Name="RecoverButton" Classes="link" Content="Recover lost commits…" Click="RecoverClicked" IsVisible="False"
+            Margin="0,16,20,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+            ToolTip.Tip="Bring back a deleted branch or an old commit as a new branch" />
     <TextBlock Grid.Row="1" x:Name="NoRefs" Text="No branches or tags match the filter." IsVisible="{Binding NoMatches}"
                HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
     <ScrollViewer Grid.Row="1" Padding="20,12,20,16" HorizontalScrollBarVisibility="Disabled">
@@ -42,7 +45,7 @@
             <DataTemplate x:DataType="local:BranchRow">
               <Border MinHeight="50" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,0"
                       AutomationProperties.Name="{Binding Automation}">
-                <Grid ColumnDefinitions="*,Auto,Auto,96" ColumnSpacing="14">
+                <Grid ColumnDefinitions="*,Auto,Auto,96,Auto" ColumnSpacing="14">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
                     <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding ToolTip}" FontSize="14" FontWeight="Medium"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -71,11 +74,17 @@
                       </MultiBinding>
                     </Button.IsEnabled>
                   </Button>
+                  <Button Grid.Column="4" Classes="iconButton" Click="MoreClicked" VerticalAlignment="Center"
+                          IsEnabled="{Binding $parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct}"
+                          AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="More actions">
+                    <local:LineIcon Data="{x:Static local:Icons.More}" />
+                  </Button>
                 </Grid>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <local:RemotesView x:Name="RemoteList" IsVisible="{Binding Query, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
         <TreeView x:Name="Refs" ItemsSource="{Binding Roots}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                   AutomationProperties.Name="Remotes, tags and submodules" Margin="0,12,0,0">
           <TreeView.Styles>
@@ -89,14 +98,22 @@
           </TreeView.Styles>
           <TreeView.DataTemplates>
             <TreeDataTemplate DataType="local:RefNode" ItemsSource="{Binding Children}">
-              <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Background="Transparent" ToolTip.Tip="{Binding ToolTip}"
                     AutomationProperties.Name="{Binding Automation}">
                 <local:LineIcon Margin="0,0,6,0" Foreground="{DynamicResource Muted}" Data="{Binding Icon}" IsVisible="{Binding HasIcon}" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Classes.section="{Binding IsSection}" />
-                <Button Grid.Column="2" Classes="small" Content="{Binding StartText}" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}"
+                <!-- The commit a tag comes down to, also when it is annotated. -->
+                <TextBlock Grid.Column="2" Text="{Binding TargetText}" IsVisible="{Binding TargetText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Foreground="{DynamicResource Muted}" FontSize="12" FontFeatures="+tnum" Margin="8,0,4,0" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Classes="small" Content="{Binding StartText}" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Click="RefStartClicked" Margin="8,1,4,1" AutomationProperties.Name="{Binding StartName}"
                         IsEnabled="{Binding $parent[TreeView].((local:RefsViewModel)DataContext).CanAct}" />
+                <Button Grid.Column="4" IsVisible="{Binding HasMore}" Margin="0,0,4,0" Classes="iconButton" Click="MoreClicked" VerticalAlignment="Center"
+                        IsEnabled="{Binding $parent[TreeView].((local:RefsViewModel)DataContext).CanAct}"
+                        AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="More actions">
+                  <local:LineIcon Data="{x:Static local:Icons.More}" />
+                </Button>
               </Grid>
             </TreeDataTemplate>
           </TreeView.DataTemplates>

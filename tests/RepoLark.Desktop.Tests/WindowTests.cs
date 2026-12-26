@@ -2132,7 +2132,9 @@ public class WindowTests
 
     internal static async Task WaitFor(Func<bool> done)
     {
-        for (var i = 0; i < 100 && !done(); i++)
+        // Time for real Git on a slow build machine. A condition that holds is not waited for.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && waited.Elapsed < TimeSpan.FromSeconds(10))
             await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
     }
@@ -2382,9 +2384,9 @@ public class WindowTests
             return Task.CompletedTask;
         }
 
-        public Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token)
+        public Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token, bool withMarkers = false)
         {
-            Resolutions.Add($"Mark {path}");
+            Resolutions.Add($"Mark {path}{(withMarkers ? " with markers" : "")}");
             Settle(path, true);
             return Task.CompletedTask;
         }
@@ -2576,9 +2578,10 @@ public class WindowTests
                 MissingCurrent || NoCommits ? null : RefOverride ?? Branch?.Branch ?? (Files == null ? "feature/sidebar" : Current),
                 (RemoteNames?.GetValueOrDefault(trustedRoot.Name)
                     ?? ["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"])
-                    .Select(name => new RemoteBranch("origin", name)).ToArray(), ["v1.2.4", "v1.0.0"], Stashes, ["libs/core"])
+                    .Select(name => new RemoteBranch("origin", name)).ToArray(), Tags, Stashes, ["libs/core"])
                 { Commits = RefCommits });
 
+        public IReadOnlyList<string> Tags { get; set; } = ["v1.2.4", "v1.0.0"];
         // Where refs point, by full name. None can be branched from until a test says.
         public Dictionary<string, string> RefCommits { get; set; } = [];
 

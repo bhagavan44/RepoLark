@@ -49,16 +49,22 @@ public partial class CommitView : UserControl
     internal event Action<Commit, string, int?>? CherryPickRequested;
     internal event Action<Commit, int?>? RevertRequested;
     internal event Action<Commit>? BranchRequested;
+    internal event Action<Commit>? TagRequested;
+    internal event Action<Commit>? ResetRequested;
     internal event Action? CompareRequested;
 
     private void CompareClicked(object? sender, RoutedEventArgs e) => CompareRequested?.Invoke();
 
-    // The local branches a commit can be copied to, and whether anything can be written at all.
-    internal void SetTargets(IReadOnlyList<string> branches, bool canWrite)
+    // The local branches a commit can be copied to, and whether anything can be written at all. Resets is the name of
+    // what can be reset to the commit, or null when nothing can.
+    internal void SetTargets(IReadOnlyList<string> branches, bool canWrite, string? resets = null)
     {
+        ResetButton.IsVisible = canWrite && resets != null && BaseId == null;
+        ResetButton.Content = new TextBlock { Text = $"Reset {resets} to this commit…", TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
         CherryPickButton.IsVisible &= canWrite;
         RevertButton.IsVisible &= canWrite;
         BranchButton.IsVisible &= canWrite;
+        TagButton.IsVisible &= canWrite;
         var menu = new MenuFlyout();
         foreach (var branch in branches)
         {
@@ -102,6 +108,16 @@ public partial class CommitView : UserControl
         if (DataContext is Commit commit) BranchRequested?.Invoke(commit);
     }
 
+    private void TagClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Commit commit) TagRequested?.Invoke(commit);
+    }
+
+    private void ResetClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Commit commit) ResetRequested?.Invoke(commit);
+    }
+
     private void RevertClicked(object? sender, RoutedEventArgs e)
     {
         // A merge opens a menu of its parents instead.
@@ -126,7 +142,8 @@ public partial class CommitView : UserControl
         ToolTip.SetTip(Attribution, commit.When?.LocalDateTime.ToString("f") ?? commit.Date);
         Attribution.Text = $"{commit.Author}, {RelativeTime.Format(commit.When, DateTimeOffset.Now) ?? commit.Date} · {commit.ShortId}";
         // A comparison is of two commits, so there is no one commit to act on.
-        CherryPickButton.IsVisible = RevertButton.IsVisible = BranchButton.IsVisible = from == null;
+        CherryPickButton.IsVisible = RevertButton.IsVisible = BranchButton.IsVisible = TagButton.IsVisible = from == null;
+        ResetButton.IsVisible = false; // Until SetTargets says what it would reset.
         RevertButton.Flyout = null;
         if (commit.Parents.Length > 1)
         {

@@ -13,6 +13,13 @@ internal sealed record StashItem(string Full)
     private readonly int _split = Full.IndexOf(": ", StringComparison.Ordinal);
     public string Name => _split < 0 ? "" : Full[.._split];
     public string Message => _split < 0 ? Full : Full[(_split + 2)..];
+    // What identifies it, whatever its position is by now.
+    public StashEntry? Entry { get; init; }
+    public string Title => Entry?.Title ?? Message;
+    public string? Origin => Entry == null ? null : string.Join(" · ", new[]
+    {
+        Entry.Branch == null ? "No branch" : $"On {Entry.Branch}", RelativeTime.Format(Entry.When, DateTimeOffset.Now)
+    }.OfType<string>());
 }
 
 // A local branch in the list. Comparison says how far it is from what it follows, or from the base.
@@ -26,6 +33,7 @@ internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent,
     public string SwitchName => $"Switch to {Name}";
     public string Tip { get; init; } = "";
     public string StartName => $"New branch from {Name}";
+    public string MoreName => $"More actions for {Name}";
     public string Automation => (IsCurrent ? $"{Name}, current branch, {Comparison}" : $"{Name}, {Comparison}")
         + (IsProtected ? ", protected" : "");
 
@@ -68,6 +76,10 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public BranchStart? Start { get; init; }
     public string StartText => Kind == RefKind.Tag ? "New branch…" : "Check out…";
     public string StartName => Kind == RefKind.Tag ? $"New branch from {ToolTip}" : $"Check out {ToolTip}";
+    public string? TargetText => Kind == RefKind.Tag ? Start?.Commit[..Math.Min(8, Start.Commit.Length)] : null;
+    // A tag on something else than a commit can still be deleted.
+    public bool HasMore => Kind == RefKind.Tag || Start != null;
+    public string MoreName => $"More actions for {ToolTip}";
     public List<RefNode> Children { get; } = [];
 
     [ObservableProperty]
@@ -153,7 +165,7 @@ internal sealed partial class RefsViewModel : ObservableObject
             Query = StashQuery = null;
         }
         _refs = refs;
-        _stashes = refs.Stashes.Select(s => new StashItem(s)).ToArray();
+        _stashes = refs.Stashes.Select((s, i) => new StashItem(s) { Entry = refs.StashEntries.ElementAtOrDefault(i) }).ToArray();
         _report = report;
         Show();
     }

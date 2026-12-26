@@ -22,8 +22,7 @@ public partial class WorkspaceView
             else LocalView.ClearSelection();
         };
         view.SideRequested += async (path, side) => await TakeSideAsync(path, side, replaceEdits: false);
-        view.MarkRequested += async path => await ResolutionAsync("Staging…",
-            token => Writer!.MarkResolvedAsync(Repository!, path, token), $"Cannot mark {path} resolved.");
+        view.MarkRequested += async path => await MarkAsync(path);
         view.ReopenRequested += async path => await ResolutionAsync("Taking the choice back…",
             token => Writer!.ReopenAsync(Repository!, path, token), $"Cannot take back the choice for {path}.");
         view.OpenRequested += OpenConflict;
@@ -41,11 +40,31 @@ public partial class WorkspaceView
         LocalView.ShowConflicts(state, path => File.Exists(Path.Combine(root, path)));
         if (appeared) Show(View.Changes);
         if (_status != null) ShowSync(_status);
+        UpdateMergeReview();
+        UpdateAmend();
+        UpdateReset();
     }
 
     private Task<bool> ResolutionAsync(string progress, Func<CancellationToken, Task> write, string failed,
-        OperationKind kind = OperationKind.Resolve) =>
-        ChangeAsync(kind, progress, write, failed, "Nothing was changed.", LocalView.Conflicts.Problem);
+        OperationKind kind = OperationKind.Resolve)
+    {
+        LocalView.Conflicts.Problem.Text = null;
+        return ChangeAsync(kind, progress, write, failed, "Nothing was changed.", LocalView.Conflicts.Problem);
+    }
+
+    // Stages the file as it is on disk, or its deletion. Markers left in it are asked about first.
+    private async Task MarkAsync(string path)
+    {
+        if (LocalView.Conflicts.State?.Files.FirstOrDefault(file => file.Path == path) is not { } file) return;
+        HideBar();
+        Task Stage(bool withMarkers) => ResolutionAsync("Staging…",
+            token => Writer!.MarkResolvedAsync(Repository!, path, token, withMarkers), $"Cannot mark {path} resolved.");
+        if (file.Markers > 0)
+            Ask($"{path} still has conflict markers. Stage it with them in it?", "Stage anyway", () => Stage(true), "Cancel");
+        else if (file.TooLarge)
+            Ask($"{path} is too large to look for conflict markers in. Stage it as it is?", "Stage anyway", () => Stage(true), "Cancel");
+        else await Stage(false);
+    }
 
     private async Task TakeSideAsync(string path, ConflictSide side, bool replaceEdits)
     {
@@ -89,17 +108,23 @@ public partial class WorkspaceView
     {
         if (LocalView.Conflicts.State is not { } state) return;
         HideBar();
+        if (Merger is { } merger)
+        {
+            await PreviewAbortAsync(merger);
+            return;
+        }
         if (state.Files.Any(file => file.Resolved || file is { Markers: 0, Binary: false, MineDeleted: false, TheirsDeleted: false }))
-            Ask("Abort? What you resolved so far is lost.", "Abort", AbortAsync);
+            Ask("Abort? What you resolved so far is lost.", "Abort", () => AbortAsync());
         else await AbortAsync();
     }
 
-    private async Task AbortAsync()
+    private async Task AbortAsync(AbortPreview? shown = null)
     {
         if (Writer == null || Repository is not { } repository) return;
         var back = _abortBack;
         if (!await ResolutionAsync("Aborting…", async token =>
             {
+                await RequireAsShownAsync(shown, repository, token);
                 await Writer.AbortAsync(repository, token);
                 if (back != null) await Writer.SwitchBranchAsync(repository, back, CancellationToken.None);
             }, "Cannot abort. Check the repository with Git.", OperationKind.Abort)) return;

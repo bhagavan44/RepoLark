@@ -6,9 +6,12 @@ namespace RepoLark.Core;
 public enum OperationKind
 {
     Stage, Unstage, Commit, UndoCommit, SaveCopy, Discard, RestoreDiscarded,
+    RemoveRecovery, CreateStash, ApplyStash, PopStash, UndoStash,
     SwitchBranch, CreateBranch, RemoveBranch, DeleteBranches, RestoreBranches,
-    CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
-    Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository
+    RenameBranch, DeleteBranch, CreateTag, DeleteTag, RestoreTag, Merge, UndoMerge,
+    Amend, UndoAmend, Reset, UndoReset, CherryPick, UndoCherryPick, Revert, Resolve, Finish, Abort,
+    Fetch, Pull, Push, Publish, ReplaceCommits, MergeStage, Clone, CreateRepository,
+    AddRemote, RenameRemote, ChangeRemote, RemoveRemote
 }
 
 // Uncertain is a write that was stopped after it began, so nobody can say whether it took effect.

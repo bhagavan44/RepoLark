@@ -50,6 +50,25 @@ public sealed record RemoteAddress(string Display, RemoteTransport Transport, st
     }
 }
 
+public static class FetchHead
+{
+    // Whether what Git last fetched came from this address, by the first line of its FETCH_HEAD. An address there has no
+    // user name or password. A line that says nothing about it counts as yes.
+    public static bool IsFrom(string? line, RemoteAddress address)
+    {
+        if (line?.Split('\t', 3) is not [_, _, { Length: > 0 } what]) return true;
+        var of = what.IndexOf("' of ", StringComparison.Ordinal);
+        return Plain(RemoteHost.Display(of < 0 ? what : what[(of + 5)..])) == Plain(address.Display);
+
+        // Git leaves the ending out.
+        static string Plain(string display)
+        {
+            display = display.TrimEnd('/');
+            return (display.EndsWith(".git", StringComparison.Ordinal) ? display[..^4] : display).TrimEnd('/');
+        }
+    }
+}
+
 // A configured remote. A fetch asks only the first of FetchUrls. A push goes to every one of PushUrls, which are the
 // fetch addresses unless the remote has its own for pushing. Either list is empty when nothing is configured for it.
 public sealed record GitRemote(string Name, IReadOnlyList<RemoteAddress> FetchUrls, IReadOnlyList<RemoteAddress> PushUrls)

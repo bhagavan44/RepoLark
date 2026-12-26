@@ -15,9 +15,7 @@ public sealed class PushReviewTests : IDisposable
 
     public void Dispose()
     {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static string Id(string start) => start.PadRight(40, 'a');
@@ -341,6 +339,68 @@ public sealed class PushReviewTests : IDisposable
             sync.OnPush = null;
             await Press(workspace, review.Push, () => !review.IsVisible);
             Assert.Equal((2, 2), (sync.Requests.Count, sync.Checks.Count));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class Renamer(Action<string, string> rename) : IRefEditor
+    {
+        public Task<RenamedBranch> RenameBranchAsync(Repository trustedRoot, BranchRename request, CancellationToken token)
+        {
+            rename(request.Name, request.To);
+            return Task.FromResult(new RenamedBranch(request.Name, request.To, request.Tip));
+        }
+
+        public Task UndoRenameBranchAsync(Repository trustedRoot, RenamedBranch renamed, CancellationToken token)
+        {
+            rename(renamed.Name, renamed.From);
+            return Task.CompletedTask;
+        }
+
+        public Task<DeletedBranch> DeleteBranchAsync(Repository trustedRoot, string baseRef, LocalBranch branch, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task<string> CreateTagAsync(Repository trustedRoot, TagRequest request, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task DeleteTagAsync(Repository trustedRoot, string name, string holds, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task RestoreTagAsync(Repository trustedRoot, string name, string holds, CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    [AvaloniaFact]
+    public async Task ACutOffPushIsStillCheckedAfterTheBranchIsRenamed()
+    {
+        var (window, workspace, reader, sync) = await Open(false, (_, target) => Plan(Origin, target ?? "feature/login", known: false, follows: false));
+        try
+        {
+            void Name(string from, string to)
+            {
+                reader.Branch = Status(false) with { Branch = to };
+                reader.Report = new("refs/remotes/origin/main", "main", [new(to, Id("0"))]);
+            }
+            Name("", "feature/login");
+            workspace.RefEditor = new Renamer(Name);
+            var review = workspace.PushReview;
+            workspace.Nav.SelectedIndex = 2;
+            await Press(workspace, workspace.Refresh, () => workspace.Branches.Locals.ItemCount == 1);
+            await ReviewAsync(workspace);
+            sync.OnPush = (_, _) => throw new PushLostException("");
+            await Press(workspace, review.Push, () => review.Check.IsEffectivelyVisible);
+
+            workspace.AskForName("feature/login", null);
+            workspace.RefForm.NameBox.Text = "feature/sign-in";
+            await Press(workspace, workspace.RefForm.Accept, () => !workspace.RefForm.IsVisible);
+            Assert.True(review.Check.IsEffectivelyVisible);
+            await Press(workspace, review.Cancel, () => !review.IsVisible);
+
+            sync.OnCheck = () => [new("github.com/acme/orchard", Id("0"), true)];
+            await Press(workspace, workspace.SyncButton, () => sync.Followed.Count == 1);
+            // It is the same push to the same place, and the branch that follows it has its new name.
+            Assert.Equal(("feature/sign-in", "feature/login"), (sync.Followed[0].Branch, sync.Followed[0].Target));
+            Assert.Single(sync.Requests);
         }
         finally
         {

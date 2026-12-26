@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.RemotesView"
+             x:DataType="local:RefsViewModel">
+  <StackPanel x:Name="Section" IsVisible="False" Margin="0,16,0,0">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,0,4">
+      <TextBlock Text="Remote addresses" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" x:Name="Add" Classes="small" Content="Add remote…" IsEnabled="{Binding CanAct}" Click="AddClicked" />
+    </Grid>
+    <TextBlock x:Name="None" Text="This repository has no remote." Foreground="{DynamicResource Muted}" Margin="4,4,0,4" />
+    <ItemsControl x:Name="Rows" AutomationProperties.Name="Remote addresses">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="local:RemoteRow">
+          <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,8"
+                  AutomationProperties.Name="{Binding Automation}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <StackPanel Spacing="2">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontSize="14" FontWeight="Medium" MaxWidth="320"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding Note}" ToolTip.Tip="{Binding Note}" Foreground="{DynamicResource Muted}"
+                             FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                  <TextBlock Text="Fetch" Foreground="{DynamicResource Muted}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Fetch}" ToolTip.Tip="{Binding Fetch}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Row="1" Text="Push" Foreground="{DynamicResource Muted}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Push}" ToolTip.Tip="{Binding Push}"
+                             TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="small" Content="Fetch" Click="FetchClicked" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding FetchName}">
+                <Button.IsEnabled>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="CanFetch" />
+                    <Binding Path="$parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct" />
+                  </MultiBinding>
+                </Button.IsEnabled>
+              </Button>
+              <Button Grid.Column="2" Classes="iconButton" Click="MoreClicked" VerticalAlignment="Center"
+                      IsVisible="{Binding CanEdit}"
+                      IsEnabled="{Binding $parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct}"
+                      AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="More actions">
+                <local:LineIcon Data="{x:Static local:Icons.More}" />
+              </Button>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

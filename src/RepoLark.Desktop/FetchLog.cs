@@ -1,4 +1,5 @@
 using RepoLark.Core;
+using RepoLark.Infrastructure;
 
 namespace RepoLark.Desktop;
 
@@ -27,8 +28,7 @@ internal sealed class FetchLog
 
     private static string Key(RepositoryItem item) => item.Target?.CommonDirectory ?? item.Path;
 
-    private static long Created(string directory) =>
-        new DirectoryInfo(directory) is { Exists: true } info ? info.CreationTimeUtc.Ticks : 0;
+    private static long Created(string directory) => DirectoryAge.Of(directory);
 
     private IEnumerable<FetchTime> All(RepositoryItem item)
     {
@@ -42,12 +42,47 @@ internal sealed class FetchLog
     public DateTimeOffset? Latest(RepositoryItem item) => All(item).Max(time => (DateTimeOffset?)time.At);
 
     // Call only after the fetch has succeeded.
-    public void Note(RepositoryItem item, string remote)
+    public void Note(RepositoryItem item, string remote) => Save(item, remote, DateTimeOffset.Now);
+
+    private void Save(RepositoryItem item, string remote, DateTimeOffset at)
     {
-        var time = new FetchTime(Key(item), Created(Key(item)), remote, DateTimeOffset.Now);
+        var time = new FetchTime(Key(item), Created(Key(item)), remote, at);
         Set(time);
         // Without a target, the repository is not saved either.
         if (_store != null && item.Target != null) _guard(_store.SaveFetchTimeAsync(time));
+    }
+
+    // When a remote was last removed or given another address, in this session. FETCH_HEAD can be older.
+    private readonly Dictionary<string, DateTimeOffset> _forgotten = new(Paths);
+
+    public DateTimeOffset? ForgottenAt(RepositoryItem item) => _forgotten.TryGetValue(Key(item), out var at) ? at : null;
+
+    public void Forget(RepositoryItem item, string remote)
+    {
+        _forgotten[Key(item)] = DateTimeOffset.Now;
+        Drop(item, remote);
+    }
+
+    private void Drop(RepositoryItem item, string remote)
+    {
+        if (_times.TryGetValue(Key(item), out var remotes)) remotes.Remove(remote);
+        if (_store != null && item.Target != null) _guard(_store.ForgetFetchTimeAsync(Key(item), remote));
+    }
+
+    // Another name for the same place. The time is read before Git renames it.
+    public void Rename(RepositoryItem item, string from, string to, DateTimeOffset? at)
+    {
+        Drop(item, to);
+        Drop(item, from);
+        if (at is { } time) Save(item, to, time);
+    }
+
+    // The address that was fetched then is back.
+    public void Restore(RepositoryItem item, string remote, DateTimeOffset? at)
+    {
+        _forgotten.Remove(Key(item));
+        Drop(item, remote);
+        if (at is { } time) Save(item, remote, time);
     }
 
     public void Move(RepositoryTarget from, RepositoryTarget to)

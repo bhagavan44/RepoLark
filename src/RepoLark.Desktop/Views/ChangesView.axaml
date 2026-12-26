@@ -37,11 +37,11 @@
       <Setter Property="MinHeight" Value="34" />
       <Setter Property="CornerRadius" Value="7" />
     </Style>
-    <Style Selector="TextBlock#Left">
+    <Style Selector="TextBlock#Left, TextBlock.left">
       <Setter Property="FontSize" Value="11" />
       <Setter Property="Foreground" Value="{DynamicResource Faint}" />
     </Style>
-    <Style Selector="TextBlock#Left.over">
+    <Style Selector="TextBlock#Left.over, TextBlock.left.over">
       <Setter Property="Foreground" Value="{DynamicResource Deleted}" />
     </Style>
     <Style Selector="ListBox.changes">
@@ -170,11 +170,24 @@
               </Grid>
             </StackPanel>
           </Border>
+          <!-- Which commit the boxes are about, while Amend is on. -->
+          <TextBlock x:Name="AmendNote" Text="{Binding AmendNote}" IsVisible="{Binding Amending}" FontSize="11" FontWeight="SemiBold"
+                     TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" FontFeatures="+tnum"
+                     ToolTip.Tip="{Binding AmendNote}" AutomationProperties.LiveSetting="Polite" />
           <Grid ColumnDefinitions="Auto,*">
             <ComboBox x:Name="CommitType" Margin="0,0,6,0" FontSize="11" IsVisible="{Binding ShowType}"
                       ItemsSource="{x:Static core:CommitMessage.Types}" SelectedItem="{Binding CommitType, Mode=TwoWay}"
                       IsEnabled="{Binding CanWrite}" AutomationProperties.Name="Commit type" />
-            <TextBox Grid.Column="1" x:Name="CommitSubject" PlaceholderText="What changed?" MinHeight="34"
+            <TextBox Grid.Column="1" x:Name="AmendSubject" PlaceholderText="What changed?" MinHeight="34" IsVisible="{Binding Amending}"
+                     Text="{Binding AmendSummary, Mode=TwoWay}" IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}"
+                     AutomationProperties.Name="Summary of the amended commit">
+              <TextBox.InnerRightContent>
+                <TextBlock Text="{Binding Left}" Classes="left" Classes.over="{Binding TooLong}" FontFeatures="+tnum"
+                           Margin="4,0,9,0" VerticalAlignment="Center"
+                           ToolTip.Tip="Characters left before the title gets cut off in logs" />
+              </TextBox.InnerRightContent>
+            </TextBox>
+            <TextBox Grid.Column="1" x:Name="CommitSubject" PlaceholderText="What changed?" MinHeight="34" IsVisible="{Binding Drafting}"
                      Text="{Binding Summary, Mode=TwoWay}" IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}"
                      AutomationProperties.Name="Commit summary">
               <TextBox.InnerRightContent>
@@ -184,12 +197,15 @@
               </TextBox.InnerRightContent>
             </TextBox>
           </Grid>
-          <TextBox x:Name="CommitDescription" PlaceholderText="Why? (optional)" AcceptsReturn="True" TextWrapping="Wrap"
+          <TextBox x:Name="AmendDescription" PlaceholderText="Why? (optional)" AcceptsReturn="True" TextWrapping="Wrap"
+                   IsVisible="{Binding Amending}" Text="{Binding AmendDescription, Mode=TwoWay}" IsEnabled="{Binding CanWrite}"
+                   IsReadOnly="{Binding Busy}" AutomationProperties.Name="Description of the amended commit" />
+          <TextBox x:Name="CommitDescription" IsVisible="{Binding Drafting}" PlaceholderText="Why? (optional)" AcceptsReturn="True" TextWrapping="Wrap"
                    Text="{Binding Description, Mode=TwoWay}" IsEnabled="{Binding CanWrite}" IsReadOnly="{Binding Busy}"
                    AutomationProperties.Name="Commit description" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <CheckBox x:Name="Amend" Content="Amend" IsEnabled="False"
-                      ToolTip.Tip="Amending is not available yet" ToolTip.ShowOnDisabled="True" />
+            <CheckBox x:Name="Amend" Content="Amend" IsChecked="{Binding Amending, Mode=OneWay}"
+                      IsEnabled="{Binding CanAmend}" Click="AmendClicked" ToolTip.Tip="{Binding AmendTip}" ToolTip.ShowOnDisabled="True" />
             <TextBlock Grid.Column="1" x:Name="CommitNote" Text="{Binding CommitNote}" FontSize="10"
                        Foreground="{DynamicResource Muted}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" />

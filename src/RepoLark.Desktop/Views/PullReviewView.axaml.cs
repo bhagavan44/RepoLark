@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -15,6 +16,8 @@ public partial class PullReviewView : UserControl
     internal event Action? PullRequested;
     // True to rebase.
     internal event Action<bool>? IntegrateRequested;
+    // Merge without pushing, after looking at what that does.
+    internal event Action? MergeOnlyRequested;
     internal event Action? ReviewRequested;
     internal event Action? CloseRequested;
 
@@ -46,6 +49,8 @@ public partial class PullReviewView : UserControl
         };
         Pull.Content = $"Pull {count}";
         Cancel.Content = _relation == BranchRelation.Behind ? "Cancel" : "Close";
+        AutomationProperties.SetName(MergeOnly, $"Merge into {ours}…");
+        MergeOnly.Content = $"Merge into {ours.Replace("_", "__")}…";
         Compare.Show(comparison, ours, theirs);
         IsVisible = true;
     }
@@ -56,7 +61,7 @@ public partial class PullReviewView : UserControl
         Blocked.Text = blocked;
         Blocked.IsVisible = blocked != null;
         Pull.IsVisible = _relation == BranchRelation.Behind && !moved;
-        Merge.IsVisible = Rebase.IsVisible = _relation == BranchRelation.Diverged && !moved;
+        Merge.IsVisible = Rebase.IsVisible = MergeOnly.IsVisible = _relation == BranchRelation.Diverged && !moved;
         Pull.IsEnabled = Merge.IsEnabled = Rebase.IsEnabled = blocked == null;
         Again.IsVisible = moved;
         Compare.ShowOverlap(overlap);
@@ -65,6 +70,7 @@ public partial class PullReviewView : UserControl
     private void PullClicked(object? sender, RoutedEventArgs e) => PullRequested?.Invoke();
     private void MergeClicked(object? sender, RoutedEventArgs e) => IntegrateRequested?.Invoke(false);
     private void RebaseClicked(object? sender, RoutedEventArgs e) => IntegrateRequested?.Invoke(true);
+    private void MergeOnlyClicked(object? sender, RoutedEventArgs e) => MergeOnlyRequested?.Invoke();
     private void AgainClicked(object? sender, RoutedEventArgs e) => ReviewRequested?.Invoke();
     private void CancelClicked(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 

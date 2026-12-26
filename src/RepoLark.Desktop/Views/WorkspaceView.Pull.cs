@@ -182,6 +182,7 @@ public partial class WorkspaceView
     // The commit may be in no list of the history, as one that was not pulled yet.
     private async Task OpenComparedAsync(Commit commit)
     {
+        HistoryView.CloseRecover();
         await _reading;
         if (_operation != null || _history == null || Repository is not { } repository) return;
         Show(View.History);

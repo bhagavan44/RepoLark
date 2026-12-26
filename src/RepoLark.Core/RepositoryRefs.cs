@@ -13,5 +13,8 @@ public sealed record RepositoryRefs(
     // The commit each ref in the lists above is at, by full name. A tag on something else has none.
     public IReadOnlyDictionary<string, string> Commits { get; init; } = new Dictionary<string, string>();
 
+    // The same stashes as above, in the same order, with what identifies each.
+    public IReadOnlyList<StashEntry> StashEntries { get; init; } = [];
+
     public static RepositoryRefs Empty { get; } = new([], null, [], [], [], []);
 }

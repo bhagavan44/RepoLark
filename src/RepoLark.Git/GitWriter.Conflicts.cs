@@ -27,12 +27,13 @@ public sealed partial class GitWriter
         else await RunAsync(trustedRoot, [], CancellationToken.None, "--literal-pathspecs", "rm", "--force", "--quiet", "--", path);
     }
 
-    public async Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token)
+    public async Task MarkResolvedAsync(Repository trustedRoot, string path, CancellationToken token, bool withMarkers = false)
     {
         var (state, _, resolved) = await ConflictedAsync(trustedRoot, path, token);
         if (resolved) return;
-        if (state.Files.First(file => file.Path == path).Markers > 0)
-            throw new RefusedException($"{path} still has conflict markers.");
+        var file = state.Files.First(file => file.Path == path);
+        if (!withMarkers && file.Markers > 0) throw new RefusedException($"{path} still has conflict markers.");
+        if (!withMarkers && file.TooLarge) throw new RefusedException($"{path} is too large to look for conflict markers in.");
         await RunAsync(trustedRoot, [], token, "--literal-pathspecs", "add", "--all", "--force", "--", path);
     }
 
@@ -121,7 +122,9 @@ public sealed partial class GitWriter
 
     public async Task AbortAsync(Repository trustedRoot, CancellationToken token)
     {
-        var command = (await StateAsync(trustedRoot, token)).Operation switch
+        var preview = await PreviewAbortAsync(trustedRoot, token);
+        if (preview.Blocked is { } reason) throw new RefusedException(reason);
+        var command = preview.Operation switch
         {
             GitOperation.Merge => "merge",
             GitOperation.Rebase => "rebase",
