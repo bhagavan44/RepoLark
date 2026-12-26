@@ -563,7 +563,8 @@ public sealed class GitEditTests : IDisposable
     public async Task ARebaseFromATerminalIsNotTakenForOne()
     {
         Prepare();
-        _repo.RunExpecting(1, "-c", "sequence.editor=sed -i 1d", "rebase", "--interactive", "HEAD~3");
+        // With a name for the copy, as the sed of macOS wants one.
+        _repo.RunExpecting(1, "-c", "sequence.editor=sed -i.bak 1d", "rebase", "--interactive", "HEAD~3");
         Assert.Null(await Writer.StoppedAsync(Root, Token));
         await Writer.AbortAsync(Root, Token);
         Assert.Equal("Four", Subjects()[^1]);
