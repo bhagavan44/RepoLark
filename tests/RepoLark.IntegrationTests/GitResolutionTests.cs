@@ -16,6 +16,8 @@ public sealed class GitResolutionTests : IDisposable
         _repo.Initialize();
         _repo.Run("config", "user.name", "Fixture");
         _repo.Run("config", "user.email", "test@example.invalid");
+        // Git for Windows turns this on for the whole system, which the app's Git reads and the fixture's does not.
+        _repo.Run("config", "core.autocrlf", "false");
     }
 
     public void Dispose() => _repo.Dispose();
@@ -87,7 +89,6 @@ public sealed class GitResolutionTests : IDisposable
     [InlineData("\r\n")]
     public async Task MixedChoicesInSeveralRegionsAreStagedByteForByte(string end)
     {
-        _repo.Run("config", "core.autocrlf", "false");
         Diverge(Numbered(end), Numbered(end, (3, "mine 3"), (10, "mine 10"), (17, "mine 17"), (24, "mine 24"), (35, "only mine")),
             Numbered(end, (3, "theirs 3"), (10, "theirs 10"), (17, "theirs 17"), (24, "theirs 24"), (30, "only theirs")));
         Merge();
@@ -129,7 +130,6 @@ public sealed class GitResolutionTests : IDisposable
     public async Task OneSideEverywhereIsWhatGitGivesForItWhateverTheFiles(string style, int seed)
     {
         _repo.Run("config", "merge.conflictStyle", style);
-        _repo.Run("config", "core.autocrlf", "false");
         var random = new Random(seed);
         string[] words = ["a\n", "b\n", "}\n", "\n", "c\r\n", "d\n", "e\n", "é\n", "f\n", "\t}\n"];
         string[] Change(string[] lines) => lines.SelectMany(line => random.Next(12) switch
@@ -217,7 +217,6 @@ public sealed class GitResolutionTests : IDisposable
     [InlineData("\uFEFFmine\r\nx\n", "\uFEFFtheirs\nx\n", LineChoice.Mine, "\uFEFFmine\r\nx\n")]
     public async Task TheLastLineTheByteOrderMarkAndMixedEndingsStayAsChosen(string mine, string theirs, LineChoice choice, string expected)
     {
-        _repo.Run("config", "core.autocrlf", "false");
         Diverge(mine.Replace("mine", "before"), mine, theirs);
         Merge();
         var draft = await Open();

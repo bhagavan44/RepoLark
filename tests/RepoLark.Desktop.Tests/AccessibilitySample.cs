@@ -169,10 +169,12 @@ internal sealed class AccessibilitySample : IDisposable
         await IdleAsync(window);
     }
 
-    public void Dispose()
+    // Git objects are read-only, and Windows does not delete such a file.
+    public static void Delete(string folder)
     {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+        Directory.Delete(folder, recursive: true);
     }
+
+    public void Dispose() => Delete(_root.FullName);
 }

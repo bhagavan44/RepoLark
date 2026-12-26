@@ -31,8 +31,9 @@ public sealed class GitSubmoduleTests : IDisposable
         });
     });
 
-    private string At(string name) => Path.Combine(_root.FullName, name);
-    private string Inside(string path) => Path.Combine(Main, path);
+    // As the app writes paths, also for names with "/" in them. Git writes "/" on every system.
+    private string At(string name) => Path.GetFullPath(Path.Combine(_root.FullName, name));
+    private string Inside(string path) => Path.GetFullPath(Path.Combine(Main, path));
 
     public void Dispose()
     {
@@ -150,7 +151,7 @@ public sealed class GitSubmoduleTests : IDisposable
         var before = Around();
         var plan = await PlanAsync();
         Assert.Equal((null, true, false), (plan.Blocked, plan.IsNew, plan.Differs));
-        Assert.Equal(At("seeds.git"), plan.Contacts!.Display);
+        Assert.Equal(At("seeds.git"), Path.GetFullPath(plan.Contacts!.Display));
         var steps = new List<string>();
         var done = await UpdateAsync(plan, new Lines(steps));
         Assert.Equal((commits[1], null), (done.Commit, done.Problem));
@@ -158,12 +159,12 @@ public sealed class GitSubmoduleTests : IDisposable
         Assert.NotEmpty(steps);
 
         // Git finds it as if it had done this itself.
-        Assert.Equal("two\n", File.ReadAllText(Inside("libs/seeds/seed.txt")));
+        Assert.Equal("two\n", File.ReadAllText(Inside("libs/seeds/seed.txt")).ReplaceLineEndings("\n"));
         Assert.Equal("gitdir: ../../.git/modules/libs/seeds\n", File.ReadAllText(Inside("libs/seeds/.git")));
         Assert.Equal("../../../../libs/seeds", Run(Inside("libs/seeds"), "config", "core.worktree"));
         Assert.StartsWith(" " + commits[1], Run(Main, "submodule", "status"));
         Assert.Equal(("", ""), (Run(Main, "status", "--porcelain"), Run(Inside("libs/seeds"), "status", "--porcelain")));
-        Assert.Equal((At("seeds.git"), "true"), (Run(Main, "config", "submodule.libs/seeds.url"), Run(Main, "config", "submodule.libs/seeds.active")));
+        Assert.Equal((At("seeds.git"), "true"), (Path.GetFullPath(Run(Main, "config", "submodule.libs/seeds.url")), Run(Main, "config", "submodule.libs/seeds.active")));
         Assert.Empty(Directory.GetDirectories(Inside(".git"), "repolark-*"));
         Assert.True((await ReadAsync()).IsAtRecorded);
         Assert.Contains("already", (await PlanAsync()).Blocked);
@@ -289,7 +290,8 @@ public sealed class GitSubmoduleTests : IDisposable
         // One that is in nobody's way stays.
         File.Move(Path.Combine(child, "tool.log"), Path.Combine(child, "note.txt"));
         await UpdateAsync(await PlanAsync());
-        Assert.Equal(("mine\n", "theirs\n"), (File.ReadAllText(Path.Combine(child, "note.txt")), File.ReadAllText(Path.Combine(child, "tool.log"))));
+        Assert.Equal(("mine\n", "theirs\n"), (File.ReadAllText(Path.Combine(child, "note.txt")),
+            File.ReadAllText(Path.Combine(child, "tool.log")).ReplaceLineEndings("\n")));
     }
 
     [Fact]
@@ -338,18 +340,21 @@ public sealed class GitSubmoduleTests : IDisposable
     {
         Prepare();
         Seeds("moved");
+        // As a user on Windows can write it, with "\" there.
+        Run(Main, "remote", "set-url", "origin", At("start"));
         Run(Main, "submodule", "--quiet", "init");
         Run(Main, "config", "--file", ".gitmodules", "submodule.libs/seeds.url", "../moved.git");
         var config = Run(Main, "config", "--list", "--local");
         var plan = await PlanAsync();
         Assert.True(plan.Differs);
-        Assert.Equal((At("moved.git"), At("seeds.git"), At("seeds.git")), (plan.Listed!.Display, plan.Configured!.Display, plan.Contacts!.Display));
+        Assert.Equal((At("moved.git"), At("seeds.git"), At("seeds.git")), (Path.GetFullPath(plan.Listed!.Display),
+            Path.GetFullPath(plan.Configured!.Display), Path.GetFullPath(plan.Contacts!.Display)));
         // It changes once more after the review.
         Run(Main, "config", "submodule.libs/seeds.url", At("moved.git"));
         await Assert.ThrowsAsync<RefusedException>(() => UpdateAsync(plan));
         Run(Main, "config", "submodule.libs/seeds.url", At("seeds.git"));
         await UpdateAsync(await PlanAsync());
-        Assert.Equal(At("seeds.git"), Run(Inside("libs/seeds"), "config", "remote.origin.url"));
+        Assert.Equal(At("seeds.git"), Path.GetFullPath(Run(Inside("libs/seeds"), "config", "remote.origin.url")));
         Assert.Equal(config, Run(Main, "config", "--list", "--local"));
         _trusted.Add("libs/seeds");
         Run(Inside("libs/seeds"), "remote", "set-url", "origin", "https://user:secret@example.invalid/seeds.git");

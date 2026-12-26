@@ -13,7 +13,7 @@ public sealed class ChosenRemoteTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-remotes-");
 
-    public void Dispose() => _root.Delete(recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private static GitRemote Remote(string name, string url, bool chosen = false) =>
         new(name, [RemoteAddress.Parse(url)], [RemoteAddress.Parse(url)]) { IsDefault = chosen };

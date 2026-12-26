@@ -25,8 +25,8 @@ public sealed class SubmoduleTests : IDisposable
     }
 
     private string Main => At("orchard");
-    private string At(string name) => Path.Combine(_root.FullName, name);
-    private string Inside(string path) => Path.Combine(Main, path);
+    private string At(string name) => Path.GetFullPath(Path.Combine(_root.FullName, name));
+    private string Inside(string path) => Path.GetFullPath(Path.Combine(Main, path));
 
     private string Git(string folder, params string[] arguments)
     {
@@ -149,7 +149,8 @@ public sealed class SubmoduleTests : IDisposable
             var items = review.Shown;
             Assert.Equal([true, true, false], items.Select(item => item.CanChoose));
             Assert.Contains("Open it first", items[2].Blocked);
-            Assert.Contains($"Clones from {At("seeds")} (a folder on this computer)", Facts(items[0]));
+            // Git can write the folder with "/" on every system.
+            Assert.Contains($"Clones from {At("seeds")} (a folder on this computer)", Facts(items[0]).Replace('/', Path.DirectorySeparatorChar));
             Assert.Contains($"Recorded: {Git(At("seeds"), "rev-parse", "HEAD")[..8]}", Facts(items[0]));
             Both(window, "submodule-review");
             (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
@@ -168,7 +169,7 @@ public sealed class SubmoduleTests : IDisposable
             Assert.True(review.Cancel.IsFocused);
             Both(window, "submodule-partly");
             Assert.Equal(index, File.ReadAllBytes(Inside(".git/index")));
-            Assert.Equal("two\n", File.ReadAllText(Inside("libs/seeds/a.txt")));
+            Assert.Equal("two\n", File.ReadAllText(Inside("libs/seeds/a.txt")).ReplaceLineEndings("\n"));
             // The new one is not trusted, so only its files were read.
             Assert.Equal("At the recorded commit · Not trusted, so its changes were not looked for", Rows(workspace)[0].State);
 
