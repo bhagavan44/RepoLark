@@ -26,12 +26,7 @@ public sealed class StashTests : IDisposable
         Git("commit", "--quiet", "-m", "Create Orchard workspace");
     }
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string At(string path) => Path.Combine(_root.FullName, path);
 
