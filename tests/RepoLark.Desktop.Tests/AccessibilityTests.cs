@@ -668,10 +668,10 @@ public class AccessibilityTests
         foreach (var name in new[] { "seeds", "soil" })
         {
             InMain("submodule", "--quiet", "deinit", "--force", "libs/" + name);
-            Directory.Delete(Path.Combine(sample.Local, ".git", "modules", "libs", name), recursive: true);
+            Delete(Path.Combine(sample.Local, ".git", "modules", "libs", name));
         }
         InMain("config", "submodule.libs/seeds.url", $"{sample.Folder}/tools.git");
-        Directory.Delete(Path.Combine(sample.Folder, "soil.git"), recursive: true);
+        Delete(Path.Combine(sample.Folder, "soil.git"));
         var (window, workspace) = await sample.OpenAsync();
         var audit = new AccessibilityAudit(window);
         try
