@@ -48,11 +48,14 @@ public partial class WorkspaceView
     }
 
     // The repositories the remotes lead to, that of the default remote first.
-    private HostedRepository[] HostedRemotes()
+    private HostedRepository[] HostedRemotes() =>
+        HostedBy(_remotes.OrderByDescending(remote => remote.IsDefault).SelectMany(remote => remote.FetchUrls.Concat(remote.PushUrls)));
+
+    private HostedRepository[] HostedBy(IEnumerable<RemoteAddress> addresses)
     {
         if (_accounts is not { } accounts) return [];
         var found = new List<HostedRepository>();
-        foreach (var address in _remotes.OrderByDescending(remote => remote.IsDefault).SelectMany(remote => remote.FetchUrls.Concat(remote.PushUrls)))
+        foreach (var address in addresses)
             if (accounts.Match(address) is { } repository && !found.Any(repository.IsSame)) found.Add(repository);
         return found.ToArray();
     }
@@ -60,8 +63,9 @@ public partial class WorkspaceView
     // Shows the view once there is an account for one of the remotes. Asks the host nothing.
     private void OfferPullRequests()
     {
+        if (Repository != null) _accounts?.OfferFrom(_remotes.SelectMany(remote => remote.FetchUrls.Concat(remote.PushUrls)));
         var hosted = Repository == null ? [] : HostedRemotes();
-        var key = string.Join('\n', hosted.Select(repository => $"{_accounts!.For(repository.Host)!.Login}@{repository.Host}/{repository.Path}"));
+        var key = string.Join('\n', hosted.Select(repository => $"{_accounts!.For(repository.AccountHost)!.Login}@{repository.Host}/{repository.Path}"));
         var model = PullRequests.Model;
         if (key != _hosted)
         {
@@ -72,15 +76,27 @@ public partial class WorkspaceView
             PullRequests.Filling = true;
             model.Repositories.Clear();
             foreach (var repository in hosted) model.Repositories.Add(repository);
-            model.Chosen = hosted.FirstOrDefault();
+            // The default remote says which one, unless it leads to several or to none of them.
+            var first = _remotes.FirstOrDefault(remote => remote.IsDefault) is { } usual ? HostedBy(usual.FetchUrls.Concat(usual.PushUrls)) : [];
+            model.Chosen = hosted.Length == 1 ? hosted[0] : first is [var only] ? only : null;
             PullRequests.Filling = false;
         }
         // The account was connected again since.
-        else if (model.NeedsSettings && model.Chosen is { } chosen && _accounts?.NeedsSignIn(chosen.Host) == false) model.Clear();
+        else if (model.NeedsSettings && model.Chosen is { } chosen && _accounts?.NeedsSignIn(chosen.AccountHost) == false) model.Clear();
         PullRequestsNav.IsVisible = hosted.Length > 0;
-        if (hosted.Length > 0) return;
-        if (PullRequests.IsVisible) Show(View.Changes);
-        if (!PullRequestForm.Sending) ClosePullRequestForm();
+        if (hosted.Length == 0 && PullRequests.IsVisible) Show(View.Changes);
+        if (!PullRequestForm.Sending && (hosted.Length == 0 || _pulling is { } open && _accounts!.For(open.Source.AccountHost) == null)) ClosePullRequestForm();
+        ForgetDisconnected();
+    }
+
+    // What the user wrote stays. What came from an account that is gone does not.
+    private void ForgetDisconnected()
+    {
+        bool IsGone(HostedRepository? repository) => repository != null && _accounts?.For(repository.AccountHost) == null;
+        foreach (var (branch, draft) in _uncertain.ToArray())
+            if (IsGone(draft.Target)) _uncertain.Remove(branch);
+        foreach (var (branch, text) in _written.ToArray())
+            if (IsGone(text.Target)) _written[branch] = text with { Target = null, Reviewers = [] };
     }
 
     // Another repository was opened.
@@ -109,7 +125,7 @@ public partial class WorkspaceView
         try
         {
             if (accounts.Adapter(repository.Type) is not { } host) return;
-            var token = await accounts.TokenAsync(repository.Host);
+            var token = await accounts.TokenAsync(repository.AccountHost);
             listing.Token.ThrowIfCancellationRequested();
             if (!_knowsParent)
             {
@@ -140,7 +156,7 @@ public partial class WorkspaceView
         catch (HostException ex)
         {
             if (_listing != listing) return;
-            if (ex.Problem == HostProblem.SignIn) accounts.Refuse(repository.Host);
+            if (ex.Problem == HostProblem.SignIn) accounts.Refuse(repository.AccountHost);
             // What was read already stays under it.
             model.Problem = HostAccounts.Explain(ex);
             model.NeedsSettings = ex.Problem is HostProblem.SignIn or HostProblem.Forbidden or HostProblem.SingleSignOn;

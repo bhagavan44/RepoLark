@@ -25,7 +25,8 @@ public sealed class HostToken
     public override string ToString() => "(token)";
 }
 
-// Who is signed in to a host. It holds no secret. One account for each host.
+// Who is signed in to a host. It holds no secret. One account for each host, and on Azure DevOps for each organization,
+// whose host reads dev.azure.com/organization.
 public sealed record HostAccount(HostType Type, string Host, string Login);
 
 // Equal when the entries are, so two readings of the same settings are equal.

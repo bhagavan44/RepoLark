@@ -62,6 +62,7 @@ public sealed class PullRequestGitTests : IDisposable
         Assert.Null(await Template(_local.Run("rev-parse", "HEAD")));
         Assert.Equal("docs\n", await Template(Commit("docs/pull_request_template.md", "docs\n")));
         Assert.Equal("root\n", await Template(Commit("PULL_REQUEST_TEMPLATE.md", "root\r\n")));
+        Assert.Equal("azure\n", await Template(Commit(".azuredevops/pull_request_template.md", "azure\n")));
         var github = Commit(".github/pull_request_template.md", "github\n");
         // What is on disk only does not count.
         File.WriteAllText(Path.Combine(_local.Root, ".github/pull_request_template.md"), "changed\n");
@@ -69,7 +70,7 @@ public sealed class PullRequestGitTests : IDisposable
         Assert.Null(await Template(Commit(".github/pull_request_template.md", new string('x', 70_000))));
 
         var blob = _local.Run("rev-parse", "HEAD:hello world.txt");
-        _local.Run("rm", "-r", "-q", "-f", ".github", "docs", "PULL_REQUEST_TEMPLATE.md");
+        _local.Run("rm", "-r", "-q", "-f", ".github", ".azuredevops", "docs", "PULL_REQUEST_TEMPLATE.md");
         _local.Run("update-index", "--add", "--cacheinfo", $"120000,{blob},pull_request_template.md");
         _local.Run("commit", "--quiet", "-m", "Link");
         Assert.Null(await Template(_local.Run("rev-parse", "HEAD")));

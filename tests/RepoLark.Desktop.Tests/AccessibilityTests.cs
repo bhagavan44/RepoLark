@@ -892,6 +892,63 @@ public class AccessibilityTests
         audit.Verify();
     }
 
+    // Azure DevOps has an account for each organization, and says more about a pull request.
+    [AvaloniaFact]
+    public async Task PullRequestsOnAzureDevOps()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        foreach (var command in new[] { "switch --quiet feature/login", "remote add azure https://dev.azure.com/contoso/Fruit%20Trees/_git/orchard",
+                     "update-ref refs/remotes/azure/main main", "update-ref refs/remotes/azure/feature/login HEAD",
+                     "branch --quiet --set-upstream-to=azure/feature/login" })
+            sample.Git(sample.Local, command.Split(' '));
+        using var hub = new FakeAzure();
+        hub.Open.Add(FakeAzure.Pull(12, "Keep the filter when switching views", string.Join(',', FakeAzure.Reviewer("Sam", 10, true, account: "sam@contoso.example"),
+            FakeAzure.Reviewer("The team that looks after the fruit trees and all that grows on them", 0, id: FakeAzure.Team, account: "vstfs:///x")), branch: "filter"));
+        hub.Policies += "," + FakeAzure.Policy("Work item linking", "rejected", "40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e");
+        var (window, workspace) = await sample.OpenAsync();
+        var audit = new AccessibilityAudit(window);
+        using var host = new AzurePullRequests(hub);
+        (window.Accounts.Vault, window.Accounts.Hosts) = (new PullRequestTests.Vault(), [host]);
+        try
+        {
+            await window.OpenAsync(new(sample.Local));
+            await IdleAsync(window);
+            window.Shell.OpenSettings();
+            var settings = (SettingsViewModel)window.Settings.DataContext!;
+            settings.Section = settings.Sections.First(section => section.Name == "Hosts");
+            await IdleAsync(window);
+            StartAt(window.Settings.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "dev.azure.com/contoso"));
+            var row = settings.Groups.SelectMany(group => group.Rows).OfType<AccountRow>().Single(entry => entry.Label == "dev.azure.com/contoso");
+            row.OpenCommand.Execute(null);
+            await IdleAsync(window);
+            audit.Look("connect organization");
+            audit.Walk("connect organization");
+            row.Token = "azure_pat_audit";
+            await row.ConnectCommand.ExecuteAsync(null);
+            await IdleAsync(window);
+            audit.Look("organization");
+
+            await window.OpenAsync(new(sample.Local));
+            await IdleAsync(window);
+            workspace.Published = new Same();
+            await ViewAsync(window, 4);
+            var list = workspace.PullRequests;
+            await Until(() => list.Model is { IsReading: false, Rows.Count: 1 });
+            StartAt(list.Read);
+            audit.Look("pull requests with policies");
+            audit.Walk("pull requests with policies");
+            var form = workspace.PullRequestForm;
+            await CardAsync(audit, window, "new pull request with reviewers", form, () => list.Create, async () =>
+            {
+                await Press(window, list.Create, () => form.Create.IsEffectivelyEnabled && form.Compare.IsVisible);
+                Assert.Equal(3, form.ReviewerList.ItemCount);
+            }, elsewhere: 0);
+            Assert.Empty(hub.Sent);
+        }
+        finally { window.Close(); }
+        audit.Verify();
+    }
+
     // The remote is where the last fetch said.
     private sealed class Same : IPublishedBranchReader
     {

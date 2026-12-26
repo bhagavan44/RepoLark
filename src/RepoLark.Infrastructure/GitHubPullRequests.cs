@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using RepoLark.Core;
+using static RepoLark.Infrastructure.HostRequests;
 
 namespace RepoLark.Infrastructure;
 
@@ -17,29 +18,16 @@ public sealed class GitHubPullRequests : IPullRequestHost, IDisposable
     // For the reviews and checks of one pull request, a hundred to a page. With more, the state is not known.
     private const int MostPages = 5;
     private const int MostRedirects = 3;
-    private const int LongestAnswer = 8 * 1024 * 1024;
 
-    // Made for the first request, so an app without an account has none.
-    private readonly Lazy<HttpClient> _http;
-    private readonly TimeSpan _patience;
+    private readonly HostRequests _requests;
     private readonly TimeProvider _clock;
 
-    public GitHubPullRequests(HttpMessageHandler? handler = null, TimeSpan? patience = null, TimeProvider? clock = null)
-    {
-        (_patience, _clock) = (patience ?? TimeSpan.FromSeconds(30), clock ?? TimeProvider.System);
-        _http = new(() => new(handler ?? new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(15),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-        }) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = LongestAnswer });
-    }
+    public GitHubPullRequests(HttpMessageHandler? handler = null, TimeSpan? patience = null, TimeProvider? clock = null) =>
+        (_requests, _clock) = (new(HostType.GitHub, handler, patience), clock ?? TimeProvider.System);
 
     public HostType Type => HostType.GitHub;
 
-    public void Dispose()
-    {
-        if (_http.IsValueCreated) _http.Value.Dispose();
-    }
+    public void Dispose() => _requests.Dispose();
 
     internal static Uri Api(string host) => new(host == "github.com" ? "https://api.github.com/"
         // GitHub's own servers for a company, on a name for each.
@@ -218,12 +206,6 @@ public sealed class GitHubPullRequests : IPullRequestHost, IDisposable
         };
     }
 
-    private static string? Text(JsonElement from, string name) =>
-        from.ValueKind == JsonValueKind.Object && from.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static string? Header(HttpResponseHeaders headers, string name) =>
-        headers.TryGetValues(name, out var values) ? values.FirstOrDefault()?.Trim() : null;
-
     // Only the number is taken from the link to the next page, and only when it leads to the same host.
     private static int? NextPage(string host, HttpResponseHeaders headers, int after = 0)
     {
@@ -249,19 +231,7 @@ public sealed class GitHubPullRequests : IPullRequestHost, IDisposable
 
     private static HostException Unreadable() => new(HostType.GitHub, HostProblem.Unreadable);
 
-    // An answer of another shape than GitHub's. After a request that changes something, it says nothing about the outcome.
-    private static async Task<T> ReadAsync<T>(Func<Task<T>> read, bool sends = false)
-    {
-        try
-        {
-            return await read();
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
-        {
-            // The parser's own words can quote the answer.
-            throw new HostException(HostType.GitHub, HostProblem.Unreadable) { MayHaveHappened = sends };
-        }
-    }
+    private Task<T> ReadAsync<T>(Func<Task<T>> read, bool sends = false) => _requests.ReadAsync(read, sends);
 
     private Task<Answer> GetAsync(string host, string path, HostToken token, CancellationToken cancel) =>
         SendAsync(host, HttpMethod.Get, path, token, null, cancel);
@@ -272,7 +242,7 @@ public sealed class GitHubPullRequests : IPullRequestHost, IDisposable
         var address = new Uri(Api(host), path);
         for (var redirects = 0; ; redirects++)
         {
-            using var response = await AskAsync(method, address, token, body, sends, cancel);
+            using var response = await AskAsync(method, address, token, body, cancel);
             var status = (int)response.StatusCode;
             if (status is >= 200 and < 300) return new(JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(cancel)), response.Headers);
             if (status is 301 or 302 or 307 or 308)
@@ -287,7 +257,7 @@ public sealed class GitHubPullRequests : IPullRequestHost, IDisposable
         }
     }
 
-    private async Task<HttpResponseMessage> AskAsync(HttpMethod method, Uri address, HostToken token, JsonObject? body, bool sends, CancellationToken cancel)
+    private async Task<HttpResponseMessage> AskAsync(HttpMethod method, Uri address, HostToken token, JsonObject? body, CancellationToken cancel)
     {
         using var request = new HttpRequestMessage(method, address);
         request.Headers.Authorization = new("Bearer", token.Reveal());
@@ -295,33 +265,7 @@ public sealed class GitHubPullRequests : IPullRequestHost, IDisposable
         request.Headers.UserAgent.ParseAdd("RepoLark");
         request.Headers.Add("X-GitHub-Api-Version", ApiVersion);
         if (body != null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        limit.CancelAfter(_patience);
-        // What the network says is left out, as it can name proxies and addresses.
-        try
-        {
-            return await _http.Value.SendAsync(request, limit.Token);
-        }
-        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
-        {
-            throw new HostException(HostType.GitHub, HostProblem.Unavailable) { MayHaveHappened = sends };
-        }
-        catch (HttpRequestException ex)
-        {
-            // These end it before anything was sent.
-            var unsent = ex.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
-                or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError;
-            throw new HostException(HostType.GitHub, ex.HttpRequestError switch
-            {
-                HttpRequestError.SecureConnectionError => HostProblem.Insecure,
-                HttpRequestError.ConfigurationLimitExceeded => HostProblem.Unreadable,
-                _ => HostProblem.Offline
-            }) { MayHaveHappened = sends && !unsent };
-        }
-        catch (IOException)
-        {
-            throw new HostException(HostType.GitHub, HostProblem.Offline) { MayHaveHappened = sends };
-        }
+        return await _requests.SendAsync(request, cancel);
     }
 
     private HostException Failure(HttpResponseMessage response, byte[] body, HostToken token, bool sends)

@@ -178,6 +178,17 @@
         <local:ErrorNote Text="{Binding Problem}" />
       </StackPanel>
     </DataTemplate>
+    <DataTemplate DataType="local:AddOrganizationRow">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <TextBox Width="260" PlaceholderText="dev.azure.com/contoso" Text="{Binding Address, Mode=TwoWay}"
+                 AutomationProperties.Name="Azure DevOps organization">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button Content="Add organization" Command="{Binding AddCommand}" />
+      </WrapPanel>
+    </DataTemplate>
     <DataTemplate DataType="local:AddHostRow">
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <TextBox Width="260" PlaceholderText="git.example.com" Text="{Binding Address, Mode=TwoWay}" AutomationProperties.Name="Host address">

@@ -99,7 +99,15 @@ public partial class WorkspaceView
                 return;
             }
             // Where the branch was pushed to says whose it is.
-            var (address, source) = plan.Remote.PushUrls.Select(url => (Address: url, Source: accounts.Match(url))).FirstOrDefault(pair => pair.Source != null);
+            var ends = plan.Remote.PushUrls.Select(url => (Address: url, Source: accounts.Match(url))).Where(pair => pair.Source != null)
+                .DistinctBy(pair => $"{pair.Source!.Host}/{pair.Source.Path}".ToLowerInvariant()).ToArray();
+            var (address, source) = ends.Length < 2 ? ends.FirstOrDefault() : ends.FirstOrDefault(pair => pair.Source!.IsSame(PullRequests.Model.Chosen));
+            if (source == null && ends.Length > 1)
+            {
+                PullRequestForm.ShowWaiting($"{title} from {branch}", $"{plan.Remote.Name} pushes to {string.Join(" and ", ends.Select(pair => pair.Source!.Path))}. "
+                    + "Choose the one to send it from in the list of repositories, then try again.");
+                return;
+            }
             if (source == null || accounts.Adapter(source.Type) is not { } host)
             {
                 PullRequestForm.ShowWaiting($"{title} from {branch}", $"{plan.Remote.Name}, where this branch is, is not on a host with an account.");
@@ -118,11 +126,12 @@ public partial class WorkspaceView
                 });
                 return;
             }
-            var token = await accounts.TokenAsync(source.Host);
+            var token = await accounts.TokenAsync(source.AccountHost);
             if (asked != _pullAsked) return;
             var project = await host.ProjectAsync(source, token, preparing.Token);
             var targets = project.Parent == null ? [project]
                 : new[] { await host.ProjectAsync(project.Parent, token, preparing.Token), project };
+            targets = await Task.WhenAll(targets.Select(async target => target with { Reviewers = await ReviewersAsync(target.Repository) }));
             var template = Reader is IPullRequestTemplateReader reader ? await reader.PullRequestTemplateAsync(repository, plan.Commit, preparing.Token) : null;
             if (asked != _pullAsked || Repository != repository) return;
             if (_status?.Head != plan.Commit || _currentBranch != branch)
@@ -152,6 +161,22 @@ public partial class WorkspaceView
         finally
         {
             if (_preparing == preparing) _preparing = null;
+        }
+
+        // Without them the rest still works.
+        async Task<IReadOnlyList<HostReviewer>?> ReviewersAsync(HostedRepository repository)
+        {
+            if (accounts.Adapter(repository.Type) is not { } asked) return null;
+            try
+            {
+                var found = await asked.ReviewersAsync(repository, await accounts.TokenAsync(repository.AccountHost), preparing.Token);
+                var self = accounts.For(repository.AccountHost)?.Login;
+                return found?.Where(person => person.Account == null || !person.Account.Equals(self, StringComparison.OrdinalIgnoreCase)).ToArray();
+            }
+            catch (HostException ex) when (ex.Problem != HostProblem.SignIn)
+            {
+                return [];
+            }
         }
     }
 
@@ -270,7 +295,7 @@ public partial class WorkspaceView
         if (ex is HostException { Problem: HostProblem.SignIn } && PullHost() is { } name) _accounts?.Refuse(name);
     }
 
-    private string? PullHost() => (_pulling?.Source ?? HostedRemotes().FirstOrDefault())?.Host;
+    private string? PullHost() => (_pulling?.Source ?? HostedRemotes().FirstOrDefault())?.AccountHost;
 
     private static string Uncertain(HostedRepository source) =>
         $"The answer of {RemoteHost.Name(source.Type)} was lost, so the pull request may be there. RepoLark did not send it again. Check before you do.";
@@ -281,9 +306,9 @@ public partial class WorkspaceView
             || accounts.Adapter(review.Source.Type) is not { } host || Reader is not { } reader) return;
         var typed = PullRequestForm.Typed;
         var branch = review.Plan.Branch;
-        // GitHub names the branch as the remote does, which can differ from its name here.
+        // The host names the branch as the remote does, which can differ from its name here.
         var draft = new PullRequestDraft(review.Source, review.Plan.Target, review.Plan.Commit, target.Repository, typed.Branch, typed.Title.Trim(),
-            typed.Description, typed.IsDraft);
+            typed.Description, typed.IsDraft) { Reviewers = typed.Reviewers };
         _written[branch] = typed;
         PullRequestForm.Problem.Text = null;
         PullRequestForm.Offer(null, null);
@@ -304,7 +329,7 @@ public partial class WorkspaceView
             if (moved != null) run?.Fail(OperationCause.Changed);
             else
             {
-                var token = await accounts.TokenAsync(draft.Target.Host);
+                var token = await accounts.TokenAsync(draft.Target.AccountHost);
                 result = await PullRequestCreation.CreateOnceAsync(host, draft, token, () => run?.Begin(), creating.Token);
             }
         }
@@ -387,7 +412,7 @@ public partial class WorkspaceView
         PullRequestForm.Check.IsEnabled = false;
         try
         {
-            var result = await PullRequestCreation.LookAsync(host, draft, await accounts.TokenAsync(draft.Target.Host));
+            var result = await PullRequestCreation.LookAsync(host, draft, await accounts.TokenAsync(draft.Target.AccountHost));
             if (_lifetime.IsCancellationRequested || _pulling != review) return;
             if (result.Outcome != CreationOutcome.Unknown) PullRequestForm.Sending = false;
             ShowCreated(draft, review.Plan.Branch, result);

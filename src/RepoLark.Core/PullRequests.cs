@@ -2,8 +2,8 @@ using System.Text;
 
 namespace RepoLark.Core;
 
-// A repository on a host. Path is as the host names it: owner/name on GitHub.
-public sealed record HostedRepository(HostType Type, string Host, string Path)
+// A repository on a host. Path is as the host names it: owner/name on GitHub, organization/project/name on Azure DevOps.
+public sealed partial record HostedRepository(HostType Type, string Host, string Path)
 {
     // Hosts take a name in any case.
     public bool IsSame(HostedRepository? other) => other != null && Type == other.Type
@@ -23,6 +23,8 @@ public sealed record HostedRepository(HostType Type, string Host, string Path)
             _ => null
         };
         if (remote is not { Port: null }) return null;
+        if (remote.Host == AzureHost || remote.Host.EndsWith(".visualstudio.com", StringComparison.Ordinal) || remote.Host == "ssh.dev.azure.com")
+            return Azure(remote);
         var host = remote.Host == "ssh.github.com" ? "github.com" : remote.Host;
         var type = host == "github.com" ? HostType.GitHub : own.FirstOrDefault(entry => entry.Address == host)?.Type;
         return type == HostType.GitHub ? GitHub(host, remote.Path) : null;
@@ -39,12 +41,33 @@ public sealed record HostedRepository(HostType Type, string Host, string Path)
     }
 
     // The pages are put together here and never taken from an answer, so a link leads to the reviewed host.
-    public Uri? PageOf(int number) => Type == HostType.GitHub ? new($"https://{Host}/{Path}/pull/{number}") : null;
-    public Uri? ChecksOf(int number) => Type == HostType.GitHub ? new($"https://{Host}/{Path}/pull/{number}/checks") : null;
+    public Uri? PageOf(int number) => Type switch
+    {
+        HostType.GitHub => new($"https://{Host}/{Path}/pull/{number}"),
+        HostType.AzureDevOps => new($"https://{Host}/{Escaped(0..2)}/_git/{Escaped(2..3)}/pullrequest/{number}"),
+        _ => null
+    };
+
+    // Azure DevOps shows them on the page of the pull request itself.
+    public Uri? ChecksOf(int number) => Type == HostType.GitHub ? new($"https://{Host}/{Path}/pull/{number}/checks") : PageOf(number);
 }
 
 // What a host knows of a repository. Parent is where it was forked from.
-public sealed record HostedProject(HostedRepository Repository, string? DefaultBranch, HostedRepository? Parent);
+public sealed record HostedProject(HostedRepository Repository, string? DefaultBranch, HostedRepository? Parent)
+{
+    // Who can be asked to review. Null when RepoLark cannot offer anyone there.
+    public IReadOnlyList<HostReviewer>? Reviewers { get; init; }
+}
+
+// Someone, or a team, to ask for a review. Id is for the host. Account tells two people of one name apart.
+public sealed record HostReviewer(string Id, string Name, string? Account);
+
+public enum ReviewerVote { Waiting, Approved, WaitsForAuthor, Rejected, Declined }
+
+public sealed record PullRequestReviewer(string Name, bool IsRequired, ReviewerVote Vote);
+
+// A rule a branch has for pull requests, or a pipeline that ran for one. Build is the run to look at.
+public sealed record PullRequestPolicy(string Name, CheckState State, bool IsRequired, int? Build);
 
 // Unknown when the host does not tell, as with a token that may not read it.
 public enum ReviewState { Unknown, None, Waiting, Approved, ChangesRequested }
@@ -56,6 +79,9 @@ public sealed record PullRequestState(ReviewState Review, CheckState Checks)
     public static CheckState Combine(CheckState one, CheckState other) =>
         new[] { CheckState.Failed, CheckState.Unknown, CheckState.Running, CheckState.Passed, CheckState.None }
             .First(state => one == state || other == state);
+
+    // Null when the host does not have them or does not tell.
+    public IReadOnlyList<PullRequestPolicy>? Policies { get; init; }
 }
 
 // Title, author and branches are safe to show. Source is null when the repository it came from is gone.
@@ -68,6 +94,10 @@ public sealed record PullRequest(HostedRepository Repository, int Number, string
     public bool IsDraft { get; init; }
     // Someone was asked to review it and has not yet.
     public bool AwaitsReview { get; init; }
+    // Null when the list does not say who they are.
+    public IReadOnlyList<PullRequestReviewer>? Reviewers { get; init; }
+    // For the host alone to understand.
+    public string? Key { get; init; }
 }
 
 // Next is for the host alone to understand. Null after the last page.
@@ -77,6 +107,8 @@ public sealed record PullRequestPage(IReadOnlyList<PullRequest> Items, string? N
 public sealed record PullRequestDraft(HostedRepository Source, string SourceBranch, string Commit, HostedRepository Target,
     string TargetBranch, string Title, string Description, bool IsDraft)
 {
+    public IReadOnlyList<HostReviewer> Reviewers { get; init; } = [];
+
     // Leaves out what the user wrote.
     private bool PrintMembers(StringBuilder builder)
     {
@@ -90,12 +122,15 @@ public sealed record PullRequestDraft(HostedRepository Source, string SourceBran
 public interface IPullRequestHost
 {
     HostType Type { get; }
-    // Asks whose the token is.
+    // Asks whose the token is. The host is that of an account: with the organization where each has its own.
     Task<HostAccess> SignInAsync(string host, HostToken token, CancellationToken cancel);
     Task<HostedProject> ProjectAsync(HostedRepository repository, HostToken token, CancellationToken cancel);
     // The open ones, the latest first. Next comes from the page before.
     Task<PullRequestPage> OpenAsync(HostedRepository repository, string? next, HostToken token, CancellationToken cancel);
     Task<PullRequestState> StateAsync(PullRequest request, HostToken token, CancellationToken cancel);
+    // Whom to offer as reviewers there. Null when this kind of host is not asked.
+    Task<IReadOnlyList<HostReviewer>?> ReviewersAsync(HostedRepository repository, HostToken token, CancellationToken cancel) =>
+        Task.FromResult<IReadOnlyList<HostReviewer>?>(null);
     // The open one with the same two branches, or null.
     Task<PullRequest?> FindAsync(PullRequestDraft draft, HostToken token, CancellationToken cancel);
     // Sends it once. When MayHaveHappened is set on what it throws, or it is canceled, nobody can say whether it is there.

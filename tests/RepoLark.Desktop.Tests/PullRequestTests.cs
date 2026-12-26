@@ -50,7 +50,7 @@ public class PullRequestTests
         }
     }
 
-    private sealed class Remote : IPublishedBranchReader
+    internal sealed class Remote : IPublishedBranchReader
     {
         public string? Tip { get; set; } = Head;
         public int Asked { get; private set; }
@@ -141,19 +141,19 @@ public class PullRequestTests
         }
     }
 
-    private static async Task Until(Func<bool> done)
+    internal static async Task Until(Func<bool> done)
     {
         for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
     }
 
-    private static void Press(Button button)
+    internal static void Press(Button button)
     {
         Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, $"{button.Name} cannot be pressed");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    private static AccountRow Row(MainWindow window, string host = "github.com")
+    internal static AccountRow Row(MainWindow window, string host = "github.com")
     {
         window.Shell.OpenSettings();
         var model = (SettingsViewModel)window.Settings.DataContext!;

@@ -24,8 +24,20 @@ internal sealed partial class PullRequestRow(PullRequest request) : ObservableOb
     public string ChecksName => $"{ChecksText}. Open the checks of {Number}";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Review), nameof(ChecksText), nameof(ChecksName), nameof(Passed), nameof(Failed), nameof(Running), nameof(Approved), nameof(Asked))]
+    [NotifyPropertyChangedFor(nameof(Review), nameof(ChecksText), nameof(ChecksName), nameof(Passed), nameof(Failed), nameof(Running), nameof(Approved), nameof(Asked), nameof(Policies))]
     public partial PullRequestState? State { get; set; }
+
+    public string? Reviewers => Request.Reviewers is not { Count: > 0 } people ? null
+        : "Reviewers: " + string.Join(", ", people.Select(person => $"{person.Name}{(person.IsRequired ? " (required)" : "")} {person.Vote switch
+        {
+            ReviewerVote.Approved => "approved",
+            ReviewerVote.WaitsForAuthor => "waits for the author",
+            ReviewerVote.Rejected => "rejected",
+            ReviewerVote.Declined => "declined",
+            _ => "has not voted"
+        }}"));
+
+    public IReadOnlyList<PolicyRow> Policies => State?.Policies?.Select(policy => new PolicyRow(Request, policy)).ToArray() ?? [];
 
     public string? Review => State?.Review switch
     {
@@ -53,6 +65,24 @@ internal sealed partial class PullRequestRow(PullRequest request) : ObservableOb
     public bool Asked => State?.Review == ReviewState.ChangesRequested;
 }
 
+// A policy of the target branch, or a pipeline.
+internal sealed class PolicyRow(PullRequest request, PullRequestPolicy policy)
+{
+    public string Text { get; } = $"{policy.Name}{(policy.IsRequired ? "" : " (optional)")}: " + policy.State switch
+    {
+        CheckState.Passed => "passed",
+        CheckState.Failed => "failed",
+        CheckState.Running => "waiting",
+        _ => "not known"
+    };
+    public Uri? Page { get; } = policy.Build is { } build ? request.Repository.BuildPage(build) : null;
+    public bool HasPage => Page != null;
+    public bool HasNoPage => Page == null;
+    public string OpenName => $"{Text}. Open the pipeline run of #{request.Number}";
+    public bool Passed => policy.State == CheckState.Passed;
+    public bool Failed => policy.State == CheckState.Failed;
+}
+
 // The open pull requests of one repository on a host. Only what was asked for is in here.
 internal sealed partial class PullRequestsViewModel : ObservableObject
 {
@@ -60,6 +90,7 @@ internal sealed partial class PullRequestsViewModel : ObservableObject
     public ObservableCollection<HostedRepository> Repositories { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRead), nameof(Hint))]
     public partial HostedRepository? Chosen { get; set; }
 
     [ObservableProperty]
@@ -87,10 +118,11 @@ internal sealed partial class PullRequestsViewModel : ObservableObject
     public partial string? Note { get; set; }
 
     public bool HasProblem => Problem != null;
-    public bool CanRead => !IsReading;
+    public bool CanRead => !IsReading && Chosen != null;
     public bool CanLoadMore => Next != null && !IsReading;
     public string ReadText => IsRead ? "Read again" : "Read pull requests";
     public string? Hint => Rows.Count > 0 || HasProblem ? null
+        : Chosen == null && Repositories.Count > 1 ? "The remotes lead to several repositories. Choose the one to show."
         : IsReading ? "Reading pull requests…"
         : IsRead ? "There are no open pull requests."
         : "RepoLark asks the host only when you open this view or press Read pull requests.";
