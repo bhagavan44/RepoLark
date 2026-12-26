@@ -9,7 +9,7 @@ public sealed class NewRepositoryTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-new-");
 
-    public void Dispose() => _root.Delete(recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Folder(string name) => Directory.CreateDirectory(Path.Combine(_root.FullName, name)).FullName;
 

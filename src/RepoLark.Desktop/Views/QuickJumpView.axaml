@@ -37,8 +37,8 @@
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" AutomationProperties.Name="{Binding Automation}">
             <local:LineIcon Data="{Binding Icon}" />
             <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Classes="detail" Text="{Binding Detail}" FontSize="11" FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="detail" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" FontSize="11" FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <TextBlock Grid.Column="2" Classes="detail" Text="{Binding Kind}" FontSize="11" VerticalAlignment="Center" />
           </Grid>

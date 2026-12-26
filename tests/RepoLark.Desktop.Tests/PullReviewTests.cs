@@ -15,9 +15,7 @@ public sealed class PullReviewTests : IDisposable
 
     public void Dispose()
     {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static string Id(string start) => start.PadRight(40, 'a');

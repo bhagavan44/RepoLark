@@ -11,7 +11,7 @@ public sealed class RepositoryIdentityTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-identity-");
 
-    public void Dispose() => _root.Delete(recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string GitDirectory(string name)
     {

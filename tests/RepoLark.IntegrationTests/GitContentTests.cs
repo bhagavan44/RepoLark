@@ -20,6 +20,8 @@ public sealed class GitContentTests : IDisposable
     public void Dispose()
     {
         _repo.Dispose();
+        // The clone here holds Git objects, which are read-only, and Windows does not delete such a file.
+        foreach (var file in _outside.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
         _outside.Delete(recursive: true);
     }
 
