@@ -92,7 +92,8 @@ jobs:
           $name = "RepoLark-$($env:TAG.Substring(1))-$env:RUNTIME"
           # A backfilled tag older than the native packages builds only the portable archive.
           $native = Test-Path ../build/Packages.ps1
-          $packages = if ($IsWindows) { @("$name.zip") }
+          $installer = Test-Path ../build/RepoLark.iss
+          $packages = if ($IsWindows) { $installer ? @("$name.zip", "$name-setup.exe") : @("$name.zip") }
             elseif ($IsMacOS) { @($native ? "$name.dmg" : "$name.tar.gz") }
             elseif ($native) { @("$name.tar.gz", "$name.deb") }
             else { @("$name.tar.gz") }
@@ -101,6 +102,8 @@ jobs:
             if ($package -like '*.dmg') {
               hdiutil verify $package
               if ($LASTEXITCODE) { throw "Invalid disk image: $package" }
+            } elseif ($package -like '*-setup.exe') {
+              if ((Get-Item $package).VersionInfo.FileVersionRaw -ne [version]"$($env:TAG.Substring(1)).0") { throw "Invalid installer: $package" }
             } else {
               $executable = switch -Wildcard ($package) {
                 '*.zip' { 'RepoLark.Desktop.exe' }

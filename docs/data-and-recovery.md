@@ -15,7 +15,7 @@ One folder for each user:
 
 | Name | What it holds | Without it |
 | --- | --- | --- |
-| `workspace.db` | Trusted repositories, folders, pins, groups, tabs, commit drafts and settings | Lost, see below |
+| `workspace.db` | Trusted repositories, folders, pins, groups, tabs, commit drafts, settings and the names of connected accounts, without their tokens | Lost, see below |
 | `workflows.json` | Release workflows | Lost |
 | `discarded/` | Copies of files you discarded, for as many days as Settings says | Those copies are lost |
 | `workspace.before-upgrade.db` | The workspace as it was before the last upgrade | Nothing changes |
@@ -40,6 +40,8 @@ Do not just delete `workspace.db`. RepoLark would read an old `workspace.json` a
 repositories. To start with nothing, move the whole folder away.
 
 ## Upgrades
+
+[Install, upgrade and remove](installation.md) has the steps for each system. This is what happens to your data.
 
 A new version can change how the workspace is saved. It does so in one step that either happens in full or not at all,
 so a crash, a full disk or a power cut leaves the old workspace, and the next launch tries again. Before the first change

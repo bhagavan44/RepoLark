@@ -438,12 +438,36 @@ RepoLark shows when it starts, theme, interface size, how diffs are drawn, the
 repositories you trust, and the shortcuts. Changes are saved as you make them. Under **About**
 you can export, import or restore your settings. An export holds preferences only, never your
 trusted repositories.
-
+
 **Settings > Git** reads and writes your global Git config, and only these keys: `user.name`,
 `user.email`, `commit.gpgsign` and `includeIf "gitdir:…"` rules for a different identity by folder.
 Each folder identity is kept in a `.gitconfig-repolark-…` file beside your global config. You can
 also choose which Git program RepoLark runs. **Hosts** says what kind of server your own
 addresses are.
+
+**Accounts for pull requests**, also under **Hosts**, connects a GitHub account or an Azure DevOps organization. It is optional: without
+one RepoLark asks these hosts nothing except through Git, and nothing else depends on it. Paste a fine-grained
+personal access token with **Pull requests: Read and write** and **Metadata: Read**; with **Checks** and
+**Commit statuses: Read** RepoLark can also show whether checks passed. The token is kept in Windows
+Credential Manager, the macOS Keychain or the Linux Secret Service, never in a file, a log or an export.
+Where there is none, it can stay until RepoLark closes. **Disconnect** removes it from this computer; revoke
+it on the host to end it. A GitHub server of your own is offered once you give its address that type.
+
+On **Azure DevOps** each organization is connected by itself, so several can be at once. Those of repositories
+you opened are listed, and **Add organization** takes a name or an address, also one at `visualstudio.com`. Paste a
+personal access token with **Code: Read & write**; with **Build: Read** RepoLark also shows pipelines. Azure
+DevOps Server, on a host of your own, is not supported.
+
+**Pull requests**, beside **Stashes**, appears for a repository with a remote on a connected host. It asks
+the host when you open it or press a button, and never in the background. It lists the open pull requests
+with their branches, reviews and checks, each with a link to its page. On Azure DevOps it also names
+reviewers and their votes, branch policies and pipeline runs, and says when it may not read them. If a remote leads
+to several repositories, you choose which one to show. **New pull request…** needs a branch
+whose commits are all pushed and leads to **Push** if they are not. You choose the repository and branch
+to merge into, which for a fork is where it came from, and write a title and a description, filled in from
+the template in the repository if there is one. On Azure DevOps you can also tick reviewers from the latest
+pull requests there. RepoLark checks both ends again and sends it once. If the
+answer is lost it looks whether the pull request is there, and does not send it again by itself.
 
 **Workflows**, below the sections in **Settings**, describes how changes reach a release. Start
 from a template, or a blank one, and name its stages in order. Tick the repositories that follow
@@ -539,7 +563,11 @@ RepoLark starts without it and says that it cannot run Git.
 These builds are for testing and no developer identity signs them. Check the
 download against its `.sha256` file first.
 
-- **Windows x64**: extract the ZIP and run `RepoLark.Desktop.exe`.
+- **Windows x64**: run `RepoLark-<version>-win-x64-setup.exe`. It installs for you
+  only, without an administrator, and adds RepoLark to the Start menu. The installer
+  is not signed either, so Microsoft Defender SmartScreen can stop it. After checking
+  the download, select **More info > Run anyway**. To install nothing, extract the ZIP
+  and run `RepoLark.Desktop.exe`.
 - **macOS**: open the DMG for your processor (`osx-arm64` for Apple Silicon,
   `osx-x64` for Intel) and drag RepoLark to Applications. The app has only an
   ad-hoc signature and is not notarized, so macOS blocks the first launch. Open
@@ -550,12 +578,14 @@ download against its `.sha256` file first.
   `sudo apt remove repolark`.
 - **Other Linux x64**: extract the tar.gz and run `RepoLark.Desktop`.
 
-Removing RepoLark leaves your repositories and settings in place.
+Removing RepoLark leaves your repositories and settings in place. See
+[install, upgrade and remove](docs/installation.md) for each system.
 
 Linux needs an X11 session, or Wayland with XWayland. .NET is included. The
 Debian package installs these system libraries: the C and C++ runtimes, ICU,
 OpenSSL, CA certificates, fontconfig and the X11 libraries libX11, libICE, libSM,
-libXext, libXrandr, libXi and libXcursor. It also recommends Git and xdg-utils.
+libXext, libXrandr, libXi and libXcursor. It also recommends Git, xdg-utils and libsecret,
+which keeps the token of an account.
 With the tar.gz, install the same libraries yourself. The exact package names are
 in [build/debian-control.in](build/debian-control.in).
 
@@ -567,13 +597,20 @@ builds under `artifacts/`.
 
 | Target | Runtime | Output | Built on |
 | --- | --- | --- | --- |
-| Windows x64 | win-x64 | ZIP | Any host |
+| Windows x64 | win-x64 | ZIP and installer | Windows with Inno Setup for the installer |
 | macOS Apple Silicon | osx-arm64 | DMG with RepoLark.app | macOS |
 | macOS Intel | osx-x64 | DMG with RepoLark.app | macOS |
 | Linux x64 | linux-x64 | tar.gz and Debian package | Linux for the Debian package |
 
 The Debian package needs `dpkg-deb`. On another system the script writes the
-tar.gz only and says so.
+tar.gz only and says so. The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php)
+6.3 or later, and without it the script writes the ZIP only and says so.
+
+After a Release build and `publish.ps1`, `pwsh build/test-packages.ps1 -Runtime win-x64`
+or `linux-x64` installs an earlier version, upgrades it, interrupts and repairs that, and
+removes it. It compares settings, a commit draft and a repository before and after. On
+Windows, use an account that does not have RepoLark. On Linux it changes nothing outside a
+temporary folder. CI runs it on both.
 
 ## Build and verify a Microsoft Store update
 

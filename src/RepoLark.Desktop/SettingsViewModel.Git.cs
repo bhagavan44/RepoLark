@@ -203,6 +203,7 @@ internal sealed partial class SettingsViewModel
             new("Your own hosts", rows,
                 "Addresses in your repositories that RepoLark cannot recognize by name appear here. " +
                 "RepoLark never asks for or stores passwords."),
+            AccountGroup(),
             new("Recognized automatically",
                 recognized.Select(SettingRow (host) => used.ContainsKey(host)
                     ? new ActionRow(host, RemoteHost.Name(RemoteHost.Recognize(host)!.Value), "Check sign-in", () => CheckSignInAsync(host))

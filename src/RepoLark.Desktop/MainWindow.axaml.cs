@@ -242,6 +242,8 @@ public partial class MainWindow : Window
         view.Workspace.DraftStore = _database;
         view.Workspace.DraftWarning = () => StatusBar.Warn("Cannot load or save the commit draft. Keep a copy before closing.");
         view.Workspace.Sync = () => RemoteSync;
+        view.Workspace.Accounts = Accounts;
+        view.Workspace.HostsRequested = OpenHosts;
         view.Workspace.Prune = () => _state.Settings.PruneOnFetch;
         view.Workspace.AssignedTo = () => _state.WorkflowOf(tab.Item);
         view.Workspace.DefaultTitles = () => _state.Settings.CommitTitles;

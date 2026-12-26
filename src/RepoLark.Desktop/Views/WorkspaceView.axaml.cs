@@ -12,7 +12,7 @@ namespace RepoLark.Desktop;
 public partial class WorkspaceView : UserControl
 {
     // The order of the switcher.
-    private enum View { Changes, History, Branches, Stashes }
+    private enum View { Changes, History, Branches, Stashes, PullRequests }
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly RefsViewModel _refs = new();
@@ -67,6 +67,7 @@ public partial class WorkspaceView : UserControl
         WireStashes();
         WireWorktrees();
         WireSubmodules();
+        WirePullRequests();
         WireContents();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
@@ -191,6 +192,7 @@ public partial class WorkspaceView : UserControl
     {
         _draft?.Dispose();
         StopWatcher();
+        Accounts = null;
         _lifetime.Cancel();
     }
 
@@ -218,6 +220,7 @@ public partial class WorkspaceView : UserControl
         LocalView.IsVisible = view == View.Changes;
         Branches.IsVisible = view == View.Branches;
         Stashes.IsVisible = view == View.Stashes;
+        PullRequests.IsVisible = view == View.PullRequests;
         _syncingNav = true;
         Nav.SelectedIndex = (int)view;
         _syncingNav = false;
@@ -230,6 +233,7 @@ public partial class WorkspaceView : UserControl
         Show(view);
         if (view == View.History && _history is { Rows.Count: 0, HasMore: true })
             await LoadAsync(Repository, historyOnly: true);
+        if (view == View.PullRequests) await OpenPullRequestsAsync();
     }
 
     private void SetBusy(bool busy, bool listStays = false)
@@ -438,6 +442,7 @@ public partial class WorkspaceView : UserControl
                 CloseStashForm();
                 CloseWorktreeCards();
                 SubmoduleReview.Close();
+                ForgetPullRequests();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -451,6 +456,7 @@ public partial class WorkspaceView : UserControl
             Pending.IsVisible = false;
             Body.IsVisible = true;
             TakeRemotes(remotes);
+            OfferPullRequests();
             TakeWorktrees(worktrees);
             TakeSubmodules(submodules);
             ShowFetched();
@@ -559,6 +565,7 @@ public partial class WorkspaceView : UserControl
         UpdateRecover();
         UpdatePullReview();
         UpdatePushReview();
+        UpdatePullRequestForm();
         UpdateMergeReview();
         UpdateAmend();
         UpdateReset();

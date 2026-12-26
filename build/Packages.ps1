@@ -34,6 +34,29 @@ function New-Stage([string]$Name) {
     (New-Item $path -ItemType Directory).FullName
 }
 
+# Inno Setup's compiler, from PATH or where its own installer puts it. Null when there is none.
+function Find-InnoSetup {
+    $command = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) { return $command.Source }
+    foreach ($folder in ${env:ProgramFiles(x86)}, $env:ProgramFiles, "$env:LOCALAPPDATA/Programs") {
+        if ($folder -and (Test-Path "$folder/Inno Setup 6/ISCC.exe")) { return "$folder/Inno Setup 6/ISCC.exe" }
+    }
+}
+
+# Installs the same files as the ZIP. The list of them is how a later version knows which to remove.
+function New-WindowsInstaller([string]$Compiler, [string]$Publish, [string]$Version, [string]$Name) {
+    $stage = New-Stage "setup-$Name"
+    $source = (Resolve-Path $Publish).Path
+    $list = "$stage/program-files.txt"
+    $files = Get-ChildItem $source -File -Recurse -Force |
+        ForEach-Object { [IO.Path]::GetRelativePath($source, $_.FullName).Replace('/', '\') } | Sort-Object
+    # Setup reads the list without an encoding, so it holds plain ASCII only.
+    if ($files -match '[^ -~]') { throw 'Unexpected character in a file name.' }
+    [IO.File]::WriteAllLines($list, [string[]]$files)
+    & $Compiler /Qp "/DAppVersion=$Version" "/DPublish=$source" "/DFileList=$list" "/O$((Resolve-Path artifacts).Path)" "/F$Name-setup" "$PSScriptRoot/RepoLark.iss" | Out-Host
+    if ($LASTEXITCODE) { throw 'Windows installer failed.' }
+}
+
 # An app bundle inside a compressed disk image. The signature is ad-hoc: it names no developer.
 function New-DiskImage([string]$Publish, [string]$Version, [string]$Name) {
     $stage = New-Stage "dmg-$Name"

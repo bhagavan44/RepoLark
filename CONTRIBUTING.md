@@ -30,7 +30,7 @@ approves them. Release Please tracks conventional commits on main, updates the
 changelog and version, and creates a GitHub release when the release PR merges.
 
 The Release workflow tests each tagged build and attaches its unsigned test
-packages with a SHA-256 checksum for each: a ZIP for Windows, a DMG for each Mac
+packages with a SHA-256 checksum for each: a ZIP and an installer for Windows, a DMG for each Mac
 processor, and a tar.gz and Debian package for Linux. Approve the two macOS jobs on the
 Release run as well. Windows and Linux publish independently. To fill in missing
 downloads on an existing release, use **Actions → Release → Run workflow** on
