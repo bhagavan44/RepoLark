@@ -96,7 +96,7 @@ public sealed partial class GitReader
         return changes;
     }
 
-    private async Task<HashSet<string>> TrackedAsync(string root, string commit, CancellationToken token) =>
+    internal async Task<HashSet<string>> TrackedAsync(string root, string commit, CancellationToken token) =>
         Encoding.UTF8.GetString(await RunAsync(root, token, "ls-tree", "-r", "-z", "--name-only", "--full-tree", commit))
             .Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
 

@@ -62,6 +62,7 @@ public partial class WorkspaceView : UserControl
         WirePullReview();
         WirePushReview();
         WireRemoteForm();
+        WireStashes();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -134,12 +135,14 @@ public partial class WorkspaceView : UserControl
             var open = LocalView.Open;
             LocalView.ClearSelection();
             HistoryView.Details.ClearDiff();
+            Stashes.Details.ClearDiff();
             Reopen(open);
         }
     }
 
     // Applies to the working changes and to commit details alike.
-    internal void ListFilesAsTree(bool tree) => LocalView.Model.AsTree = HistoryView.Details.AsTree = tree;
+    internal void ListFilesAsTree(bool tree) =>
+        LocalView.Model.AsTree = HistoryView.Details.AsTree = Stashes.Details.AsTree = tree;
 
     internal void Cancel() => _operation?.Cancel();
 
@@ -239,6 +242,7 @@ public partial class WorkspaceView : UserControl
         PullReview.Ready = CompareButton.IsEnabled = !busy;
         PushReview.Ready = !busy && Sync() != null;
         RemoteForm.Ready = !busy && Writer != null;
+        StashForm.Ready = !busy && Stasher != null;
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
@@ -271,7 +275,7 @@ public partial class WorkspaceView : UserControl
         else
         {
             Problem.Text = PendingProblem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
-            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = null;
+            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = Stashes.Problem.Text = null;
         }
         Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
         try
@@ -371,6 +375,7 @@ public partial class WorkspaceView : UserControl
                 ClosePullReview();
                 ForgetPushes();
                 CloseRemoteForm();
+                CloseStashForm();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -478,6 +483,7 @@ public partial class WorkspaceView : UserControl
         ShowSync(status);
         UpdateRefForms();
         UpdateNewBranch();
+        UpdateStashForm();
         UpdateRecover();
         UpdatePullReview();
         UpdatePushReview();
