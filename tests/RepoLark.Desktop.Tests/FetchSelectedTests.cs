@@ -92,7 +92,7 @@ public sealed class FetchSelectedTests : IDisposable
         await IdleAsync(window);
     }
 
-    private (string Folder, string Arguments)[] Started => File.ReadAllLines(Log).Select(line => line.Split('|', 2)).Select(p => (p[0], p[1])).ToArray();
+    private (string Folder, string Arguments)[] Started => File.ReadAllLines(Log).Select(line => line.Split('|', 2)).Select(p => (MacPaths.Short(p[0]), p[1])).ToArray();
     private string[] Fetched => Started.Where(start => start.Arguments.Contains(" fetch --progress ")).Select(start => Path.GetFileName(start.Folder)!).ToArray();
 
     // The branch, the index and the files, which a fetch leaves alone.

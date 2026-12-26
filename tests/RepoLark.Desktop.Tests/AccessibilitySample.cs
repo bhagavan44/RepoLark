@@ -172,8 +172,17 @@ internal sealed class AccessibilitySample : IDisposable
     // Git objects are read-only, and Windows does not delete such a file.
     public static void Delete(string folder)
     {
-        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        Directory.Delete(folder, recursive: true);
+        // A closed window stops its Git processes without waiting for them, and one can still be writing.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20) { Thread.Sleep(250); }
+        }
     }
 
     public void Dispose() => Delete(_root.FullName);

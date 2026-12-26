@@ -363,7 +363,7 @@ public sealed class WorktreeTests : IDisposable
         // The first Git in the worktree after the gate is there stays until it is let go.
         ShellScript.Write(script, $"""
             printf '%s|%s\n' "$PWD" "$*" >> '{log}'
-            if [ "$PWD" = '{tree}' ] && mv '{gate}' '{gate}.open' 2>/dev/null; then read -r go < '{gate}.open'; fi
+            if [ "$PWD" -ef '{tree}' ] && mv '{gate}' '{gate}.open' 2>/dev/null; then read -r go < '{gate}.open'; fi
             exec '{GitReader.Discover()}' "$@"
             """);
         var store = new Store { State = new() { Repositories = [.. new[] { Main, tree }.Select(path => new SavedRepository(path, false, default, Target: RepositoryInspector.Locate(path)))] } };
@@ -395,7 +395,7 @@ public sealed class WorktreeTests : IDisposable
             await Until(() => item.IsMissing);
             Assert.Equal("Folder not found", item.Problem);
             var lines = File.ReadAllLines(log).ToList();
-            Assert.DoesNotContain(lines[lines.FindIndex(line => line.Contains("worktree remove"))..], line => line.StartsWith(tree + "|", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines[lines.FindIndex(line => line.Contains("worktree remove"))..], line => MacPaths.Short(line).StartsWith(tree + "|", StringComparison.Ordinal));
         }
         finally { window.Close(); }
     }
