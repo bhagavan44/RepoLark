@@ -397,10 +397,39 @@ public class RemoteWorkTests
         public Queue<Exception> Refusals { get; } = [];
         public List<PullState> Replaced { get; } = [];
 
-        public Task PushAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t)
+        public List<PushRequest> Requests { get; } = [];
+        // How a push goes, where a test needs more than an exception.
+        public Func<PushRequest, CancellationToken, Task<PushResult>>? OnPush { get; set; }
+
+        // A push that makes the branch follow its destination counts as publishing.
+        public Task<PushResult> PushAsync(Repository r, PushRequest request, bool i, IProgress<string>? p, CancellationToken t)
         {
-            Pushes++;
-            return Refusals.TryDequeue(out var refusal) ? Task.FromException(refusal) : Task.CompletedTask;
+            Requests.Add(request);
+            if (request.Follow) Published++;
+            else Pushes++;
+            if (OnPush != null) return OnPush(request, t);
+            if (request.Follow && PushError != null) return Task.FromException<PushResult>(PushError);
+            return !request.Follow && Refusals.TryDequeue(out var refusal) ? Task.FromException<PushResult>(refusal)
+                : Task.FromResult(new PushResult(request.Follow));
+        }
+
+        // What the remote says about a push that was cut off.
+        public List<PushRequest> Checks { get; } = [];
+        public Func<IReadOnlyList<PushedPlace>> OnCheck { get; set; } = () => throw new SyncException(SyncFailure.Offline, "fatal: unable to access");
+
+        public Task<IReadOnlyList<PushedPlace>> CheckPushAsync(Repository r, PushRequest request, bool i, IProgress<string>? p,
+            CancellationToken t)
+        {
+            Checks.Add(request);
+            return Task.FromResult(OnCheck());
+        }
+
+        public List<PushRequest> Followed { get; } = [];
+
+        public Task<PushResult> FollowAsync(Repository r, PushRequest request, CancellationToken t)
+        {
+            Followed.Add(request);
+            return Task.FromResult(new PushResult(true));
         }
 
         public Func<bool> Replace { get; set; } = () => true;
@@ -413,12 +442,6 @@ public class RemoteWorkTests
 
         public Exception? PushError { get; set; }
         public int Published { get; private set; }
-
-        public Task PublishAsync(Repository r, bool i, IProgress<string>? p, CancellationToken t)
-        {
-            Published++;
-            return PushError == null ? Task.CompletedTask : Task.FromException(PushError);
-        }
 
         public Task CheckSignInAsync(Repository r, CancellationToken token)
         {

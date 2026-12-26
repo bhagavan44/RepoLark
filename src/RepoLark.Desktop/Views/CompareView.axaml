@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.CompareView">
+  <UserControl.Styles>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="TextBlock.side">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="CommitRow" x:DataType="local:ComparedCommit">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding Tip}"
+            AutomationProperties.Name="{Binding Tip}">
+        <TextBlock Text="{Binding Id}" FontSize="12" Foreground="{DynamicResource Faint}" FontFeatures="+tnum"
+                   VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="8">
+    <!-- The last commit both sides have -->
+    <Button x:Name="BaseButton" Classes="link" IsVisible="False" HorizontalAlignment="Left" Click="BaseClicked">
+      <TextBlock x:Name="BaseText" TextTrimming="CharacterEllipsis" FontFeatures="+tnum" />
+    </Button>
+    <Grid x:Name="Sides" ColumnSpacing="12">
+      <Grid x:Name="OursSide" RowDefinitions="Auto,Auto" RowSpacing="4">
+        <TextBlock x:Name="OursTitle" Classes="side" ToolTip.Tip="{Binding #OursTitle.Text}" />
+        <ListBox Grid.Row="1" x:Name="Ours" ItemTemplate="{StaticResource CommitRow}" />
+      </Grid>
+      <Grid x:Name="TheirsSide" RowDefinitions="Auto,Auto" RowSpacing="4">
+        <TextBlock x:Name="TheirsTitle" Classes="side" ToolTip.Tip="{Binding #TheirsTitle.Text}" />
+        <ListBox Grid.Row="1" x:Name="Theirs" ItemTemplate="{StaticResource CommitRow}" />
+      </Grid>
+      <Grid x:Name="FilesSide" RowDefinitions="Auto,Auto" RowSpacing="4">
+        <TextBlock x:Name="FilesTitle" Classes="side" />
+        <ListBox Grid.Row="1" x:Name="Files" AutomationProperties.Name="Changed files">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:ComparedFile">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding Path}"
+                    AutomationProperties.Name="{Binding Automation}">
+                <TextBlock Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Action}" FontSize="12" Foreground="{DynamicResource Muted}"
+                           IsVisible="{Binding !Overlaps}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="You changed it" FontSize="12" Foreground="{DynamicResource Modified}"
+                           IsVisible="{Binding Overlaps}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Grid>
+  </StackPanel>
+</UserControl>

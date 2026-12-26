@@ -34,6 +34,11 @@ public sealed record PullState(string? Branch, string? Head, string? Remote)
     public bool InProgress { get; init; }
     public int Ahead { get; init; }
     public int Behind { get; init; }
+    // Both sides have commits, and none in common.
+    public bool Unrelated { get; init; }
+    // Null when there are not two commits to compare.
+    public BranchRelation? Relation => Head == null || UpstreamHead == null ? null
+        : BranchComparison.Classify(Ahead, Behind, !Unrelated);
 }
 
 // A merge of one branch of a remote into another, at the commits the user was shown.
@@ -59,18 +64,23 @@ public interface IRemoteSync
     Task<int?> FastForwardAsync(Repository trustedRoot, PullState state, bool allowUncommitted, CancellationToken token);
     // Brings in the upstream commits of a branch that has diverged, by merging or by rebasing onto them.
     // Returns false when that stopped on conflicts, and null, having changed nothing, when the repository no
-    // longer matches the state. Refused with uncommitted changes.
+    // longer matches the state. Refused with uncommitted changes, and when the two share no commit.
     Task<bool?> IntegrateAsync(Repository trustedRoot, PullState state, bool rebase, CancellationToken token);
-    // Pushes the current branch to its upstream. Never forces.
-    Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
+    // Pushes the reviewed commit of the current branch, and nothing when the branch or the destination is no longer as
+    // reviewed. Never forces and never tries twice. When it was stopped after it began it throws PushLostException.
+    Task<PushResult> PushAsync(Repository trustedRoot, PushRequest request, bool interactive, IProgress<string>? progress,
+        CancellationToken token);
+    // Asks every address the push went to where the branch is now, then fetches. Pushes nothing.
+    Task<IReadOnlyList<PushedPlace>> CheckPushAsync(Repository trustedRoot, PushRequest request, bool interactive,
+        IProgress<string>? progress, CancellationToken token);
+    // Makes the branch follow where it was pushed.
+    Task<PushResult> FollowAsync(Repository trustedRoot, PushRequest request, CancellationToken token);
     // Replaces the upstream branch with the current one, and only while the remote still has the commit the state
     // saw: a lease, never a plain force. The replaced commits are kept here under refs/repolark/replaced. Refused
     // on the remote's default branch, which the remote is asked about each time. Returns false, having changed
     // nothing, when the repository no longer matches the state or has nothing to replace.
     Task<bool> ReplaceAsync(Repository trustedRoot, PullState state, bool interactive, IProgress<string>? progress,
         CancellationToken token);
-    // Pushes a branch that follows nothing to origin, or to the only remote, and follows it from then on.
-    Task PublishAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token);
     // Asks the remote for its branches and changes nothing, so the user can see whether sign-in works.
     Task CheckSignInAsync(Repository trustedRoot, CancellationToken token);
     // The folder must not exist yet. A clone that fails or is stopped leaves nothing behind.

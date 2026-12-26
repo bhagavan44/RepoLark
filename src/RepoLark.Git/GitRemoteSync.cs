@@ -6,7 +6,7 @@ using RepoLark.Core;
 
 namespace RepoLark.Git;
 
-public sealed class GitRemoteSync(string executable) : IRemoteSync
+public sealed partial class GitRemoteSync(string executable) : IRemoteSync
 {
     // A fetch can leave a helper or a clean-up running that still holds Git's pipes.
     private static readonly TimeSpan Drain = TimeSpan.FromSeconds(2);
@@ -38,12 +38,16 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     private async Task<bool> FetchFromAsync(string root, string remote, bool prune, bool interactive,
         IProgress<string>? progress, CancellationToken token)
     {
+        // Read again for every fetch, as the config can have changed since the remote was listed.
+        var configured = await RemoteConfig.ReadAsync(Config(root, token), remote);
+        if (configured.Blocked is { } reason)
+            throw new SyncException(SyncFailure.Other, $"RepoLark does not fetch from this remote. {reason}");
         // Pruning removes what a refspec writes to. A mirror writes to local branches.
         var safe = (await LinesAsync(root, token, 1, "config", "--get-all", $"remote.{remote}.fetch"))
             .All(refspec => refspec.StartsWith('^') || refspec.Split(':') is [_, var target] && target.StartsWith("refs/remotes/"));
         await NetworkAsync(root, interactive, progress, token, push: false,
             // Tags are never pruned, whatever the config says.
-            "-c", "fetch.pruneTags=false", "-c", $"remote.{remote}.pruneTags=false",
+            "-c", "protocol.ext.allow=never", "-c", "fetch.pruneTags=false", "-c", $"remote.{remote}.pruneTags=false",
             "fetch", "--progress", "--recurse-submodules=no", prune && safe ? "--prune" : "--no-prune", "--", remote);
         return safe;
     }
@@ -127,6 +131,8 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             var now = await StateAsync(root, token);
             if (now != state || now.InProgress || now is not { Branch: not null, Head: not null, UpstreamHead: not null }
                 || now.Ahead == 0 || now.Behind == 0) return (bool?)null;
+            // A rebase would go ahead even then, and put one history on top of the other.
+            if (now.Unrelated) throw new RefusedException("The two branches share no commit, so RepoLark does not combine them.");
             if (now.Dirty) throw new RefusedException("Commit or discard your changes first.");
             // Git writes over an ignored file where a commit coming in adds one.
             var incoming = Encoding.UTF8.GetString((await RunAsync(root, token,
@@ -153,18 +159,6 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             if (unmerged) return false;
             var report = GitMessage.Sanitize($"{result.Errors}\n{Encoding.UTF8.GetString(result.Output)}".Trim());
             throw new GitException("Git command failed.", report) { ExitCode = result.Exit };
-        });
-
-    public Task PushAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token) =>
-        InRepositoryAsync(trustedRoot, token, async root =>
-        {
-            var (branch, merge, remote, local) = await UpstreamAsync(root, token);
-            if (branch == null || merge == null || remote == null || local)
-                throw new SyncException(SyncFailure.Other, "This branch has no upstream to push to.");
-            // Both sides are named, so no push setting can widen what is sent or force it.
-            await NetworkAsync(root, interactive, progress, token, push: true,
-                "push", "--porcelain", "--progress", "--", remote, $"{branch}:{merge}");
-            return true;
         });
 
     public Task<bool> ReplaceAsync(Repository trustedRoot, PullState state, bool interactive, IProgress<string>? progress,
@@ -197,18 +191,6 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
 
     private static string Short(string reference) =>
         reference.StartsWith("refs/heads/", StringComparison.Ordinal) ? reference[11..] : reference;
-
-    public Task PublishAsync(Repository trustedRoot, bool interactive, IProgress<string>? progress, CancellationToken token) =>
-        InRepositoryAsync(trustedRoot, token, async root =>
-        {
-            var (branch, merge, remote, _) = await UpstreamAsync(root, token);
-            if (branch == null || merge != null)
-                throw new SyncException(SyncFailure.Other, "Only a branch that follows nothing can be published.");
-            if (remote == null) throw new SyncException(SyncFailure.Other, "There is no remote to publish to.");
-            await NetworkAsync(root, interactive, progress, token, push: true,
-                "push", "--porcelain", "--progress", "--set-upstream", "--", remote, $"{branch}:{branch}");
-            return true;
-        });
 
     public Task CheckSignInAsync(Repository trustedRoot, CancellationToken token) =>
         InRepositoryAsync(trustedRoot, token, async root =>
@@ -321,9 +303,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             merge = (await LinesAsync(root, token, 1, "config", "--get", $"branch.{name}.merge")).FirstOrDefault();
         }
         var remotes = await LinesAsync(root, token, 0, "remote");
-        var remote = configured != null && remotes.Contains(configured) ? configured
-            : remotes.Contains("origin") ? "origin"
-            : remotes.Length == 1 ? remotes[0] : null;
+        var remote = GitRemote.DefaultOf(remotes, configured);
         return (branch, configured == null ? null : merge, remote, configured == ".");
     }
 
@@ -339,8 +319,11 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
             : (await LinesAsync(root, token, 1, "rev-parse", "--verify", "--quiet", "@{upstream}^{commit}")).FirstOrDefault();
         var counts = upstream == null || status.Head == null ? ["0", "0"]
             : (await LinesAsync(root, token, 0, "rev-list", "--left-right", "--count", $"{status.Head}...{upstream}"))[0].Split('\t');
+        var unrelated = counts is not ["0", _] and not [_, "0"]
+            && (await LinesAsync(root, token, 1, "merge-base", status.Head!, upstream!)).Length == 0;
         return new(branch, status.Head, remote)
         {
+            Unrelated = unrelated,
             HasUpstream = merge != null,
             LocalUpstream = local,
             UpstreamHead = upstream,
@@ -370,6 +353,18 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
     private async Task<byte[]> NetworkAsync(string directory, bool interactive, IProgress<string>? progress, CancellationToken token,
         bool push, params string[] arguments)
     {
+        var result = await StartNetworkAsync(directory, interactive, progress, token, arguments);
+        if (result.Exit == 0) return result.Output;
+        // push --porcelain names each refused branch on a line starting with "!".
+        var report = GitMessage.Sanitize(Encoding.UTF8.GetString(result.Output));
+        var refused = push && report.Split('\n').Any(line => line.StartsWith('!'));
+        var detail = GitMessage.Sanitize(push ? $"{report}\n{result.Errors}" : result.Errors);
+        throw new SyncException(refused ? SyncFailure.Refused : Classify(detail), detail) { ExitCode = result.Exit };
+    }
+
+    private Task<(byte[] Output, string Errors, int Exit)> StartNetworkAsync(string directory, bool interactive,
+        IProgress<string>? progress, CancellationToken token, string[] arguments)
+    {
         // Sign-in set up through these two keeps working. Without a window, only the SSH command is kept.
         string[] keep = interactive ? ["GIT_SSH_COMMAND", "GIT_ASKPASS"] : ["GIT_SSH_COMMAND"];
         var start = Prepare(directory, interactive ? arguments
@@ -385,13 +380,7 @@ public sealed class GitRemoteSync(string executable) : IRemoteSync
         if (!interactive || string.IsNullOrEmpty(start.Environment.TryGetValue("SSH_ASKPASS", out var helper) ? helper : null))
             start.Environment["SSH_ASKPASS"] = Executable;
         start.Environment["SSH_ASKPASS_REQUIRE"] = "force";
-        var result = await StartAsync(directory, start, progress, token);
-        if (result.Exit == 0) return result.Output;
-        // push --porcelain names each refused branch on a line starting with "!".
-        var report = GitMessage.Sanitize(Encoding.UTF8.GetString(result.Output));
-        var refused = push && report.Split('\n').Any(line => line.StartsWith('!'));
-        var detail = GitMessage.Sanitize(push ? $"{report}\n{result.Errors}" : result.Errors);
-        throw new SyncException(refused ? SyncFailure.Refused : Classify(detail), detail) { ExitCode = result.Exit };
+        return StartAsync(directory, start, progress, token);
     }
 
     private static readonly string[] SignInSigns =

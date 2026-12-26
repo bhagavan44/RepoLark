@@ -252,6 +252,7 @@ internal sealed class AppState
 {
     public RepositoryOperations Operations { get; } = new();
     public OperationFeed Activity { get; } = new();
+    public FetchLog Fetches { get; }
     private readonly Dictionary<RepositoryItem, (long Generation, Task Work)> _pending = [];
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -264,6 +265,7 @@ internal sealed class AppState
     public AppState(IWorkspaceStore? store = null, ISettingsStore? settings = null, IWorkflowStore? workflows = null)
     {
         _store = store;
+        Fetches = new(store as IFetchTimeStore, Guard);
         _settingsStore = settings;
         _workflowStore = workflows;
         Workflows = workflows?.Load() ?? [];
@@ -495,6 +497,7 @@ internal sealed class AppState
         if (_store is ICommitDraftStore drafts && oldTarget != null && found.Target != null
             && new DirectoryInfo(found.Target.GitDirectory) is { Exists: true } git)
             Guard(drafts.MoveDraftAsync(oldTarget, new(found.Target, git.CreationTimeUtc.Ticks)));
+        if (oldTarget != null && found.Target != null) Fetches.Move(oldTarget, found.Target);
         Save();
     }
 
@@ -519,6 +522,9 @@ internal sealed class AppState
         if (!Repositories.Remove(item)) return;
         item.Generation++;
         if (_store is ICommitDraftStore drafts && item.Target != null) Guard(drafts.ForgetDraftAsync(item.Target));
+        // Another worktree of it still shows these.
+        if (item.Target is { } target && !Repositories.Any(r => r.Target != null && SamePath(r.Target.CommonDirectory, target.CommonDirectory)))
+            Fetches.Forget(target);
         // Or the next scan of its folder would bring it straight back.
         if (InAFolder(item.Path)) _excluded.Add(item.Path);
         Save();

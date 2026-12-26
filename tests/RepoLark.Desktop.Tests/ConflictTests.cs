@@ -133,6 +133,9 @@ public class ConflictTests
         try
         {
             workspace.WhenDiverged = () => choice;
+            sync.Head = "0000";
+            reader.Compare = (ours, theirs, _) => Task.FromResult(new BranchComparison(ours, theirs)
+                { Ahead = 1, Behind = 3, Base = new("00000001", [], "Ana", "2026-12-01", "Start") });
             sync.Diverged = "Orchard";
             sync.Integrate = () =>
             {
@@ -143,9 +146,9 @@ public class ConflictTests
             workspace.SyncButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (choice == PullChoice.Ask)
             {
+                await WindowTests.WaitFor(() => workspace.PullReview.IsVisible && !workspace.IsBusy);
                 Assert.Empty(sync.Integrations);
-                var item = (MenuItem)workspace.PullMenu!.Items[1]!;
-                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                workspace.PullReview.Rebase.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
             await WindowTests.WaitFor(() => sync.Pushes == 1 && !workspace.IsBusy);
             Assert.Equal(rebase, Assert.Single(sync.Integrations));

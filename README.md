@@ -84,14 +84,31 @@ available yet.
    **Clone** copies a repository into a new folder and opens it in a tab, which asks
    for trust like any other folder.
 3. Review the current branch, upstream and working changes. **Fetch** shows when
-   the repository was last fetched. The button beside it names the next step:
-   **Pull**, **Push** or **Publish branch**. A pull fast-forwards, and Git
-   refuses one that would touch your uncommitted changes. When you and the remote
-   both have new commits, the button asks whether to merge or rebase, then pushes
-   the result. **Settings > Git** can make the choice for you. This needs a working
+   the repository was last fetched. With more than one remote it fetches the one
+   your branch follows, or `origin`, and the arrow beside it lists them all with their
+   addresses and last fetch. RepoLark hides user names, passwords and tokens there, and
+   does not fetch from an address that runs a helper program. The next button names the next step:
+   **Pull**, **Push** or **Publish branch**. **Pull** fetches, then lists the commits
+   and files coming in and waits for you to confirm. It only fast-forwards, to exactly
+   the commit you were shown, and is off while files it changes also have changes of
+   yours. When you and the remote both have new commits, the button shows what each
+   side has and where they parted, and offers to merge or rebase, then push the result.
+   Select a commit there to open its details in **History**. **Compare**, beside the
+   tabs, shows the same without fetching. Histories that share no commit are not
+   combined. **Settings > Git** can make the choice for you. This needs a working
    tree without uncommitted changes to tracked files. The counts are as of the
    last fetch. Hover over **Changes** for the totals, including untracked files
    and conflicts.
+
+   **Push** and **Publish branch** list the commits going out and wait for you to
+   confirm. They send exactly the commit you were shown, never by force, and your Git
+   hooks run. You can choose the remote when there are several, the name of the branch
+   there, and whether your branch follows it, which is set only once the push worked.
+   Every push address of the remote is named, without user names, passwords or tokens.
+   If one of them runs a helper program, nothing is pushed. Where the remote branch has
+   commits yours lacks, both sides are shown instead of a push. If a push is canceled
+   or the connection is lost after it began, **Check** asks the remote whether it
+   arrived. RepoLark never repeats a push by itself.
 
    When the remote refuses a push, a notice under the header says so, shows Git's
    message and stays until you deal with it. If the remote has commits you do not,
@@ -137,7 +154,8 @@ available yet.
    **Cancel** in the status bar stops a slow hook.
 
    **Commit and push** commits, then lists the commits it would push and where, and
-   waits for **Push**. A branch without an upstream is published instead. **Not now**
+   waits for **Push**. A branch without an upstream is published instead. With several
+   remotes to publish to, or several push addresses, the list from step 3 opens. **Not now**
    keeps the commit on this computer. If the branch moved meanwhile, nothing is
    pushed. The button is off when the push would be refused, such as when the branch
    is behind. After a commit, **Undo** in the message at the bottom takes it back

@@ -54,6 +54,8 @@ public partial class WorkspaceView : UserControl
         WireConflicts();
         WireRefusal();
         WireNewBranch();
+        WirePullReview();
+        WirePushReview();
         LocalView.SuggestBranch = SuggestBranch;
         LocalView.NewBranchRequested += async name => await MoveChangesAsync(name);
         LocalView.StageRequested += async (files, unstage) => await MoveAsync(files, unstage);
@@ -225,7 +227,9 @@ public partial class WorkspaceView : UserControl
         LocalView.Conflicts.Ready = !busy;
         Refused.Ready = !busy;
         NewBranch.Ready = !busy && Writer != null;
-        Fetch.IsEnabled = !busy && Sync() != null;
+        PullReview.Ready = CompareButton.IsEnabled = !busy;
+        PushReview.Ready = !busy && Sync() != null;
+        Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
         SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
         StatusChanged?.Invoke();
@@ -325,6 +329,7 @@ public partial class WorkspaceView : UserControl
                 return;
             }
             var branches = await Reader.BranchesAsync(repository, operation.Token);
+            var remotes = await ReadRemotesAsync(repository, operation.Token);
             var history = new HistoryViewModel(status.Head, refs.CurrentBranch);
             if (Repository == repository && status.Head != null && _history != null)
             {
@@ -352,6 +357,8 @@ public partial class WorkspaceView : UserControl
                 HideBar();
                 ForgetRefusal();
                 NewBranch.Close();
+                ClosePullReview();
+                ForgetPushes();
             }
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
@@ -363,6 +370,7 @@ public partial class WorkspaceView : UserControl
             ShowConflicts(conflicts);
             Pending.IsVisible = false;
             Body.IsVisible = true;
+            _remotes = remotes;
             ShowFetched();
             _lastRefresh = $"Last refresh {DateTime.Now:T}";
             Report(_lastRefresh);
@@ -457,6 +465,8 @@ public partial class WorkspaceView : UserControl
             ? "No local changes. Your working tree matches the last commit." : "Select a file to review its changes.";
         ShowSync(status);
         UpdateNewBranch();
+        UpdatePullReview();
+        UpdatePushReview();
         RepositoryOpened?.Invoke(status);
     }
 

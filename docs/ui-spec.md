@@ -93,7 +93,7 @@ Minimum window size: 960 × 600.
 
 ### Workspace
 - **Sidebar**, about 264 wide, collapses to a 48 rail with the panel button; remember the choice. Filter box, then repos grouped by parent folder. Each row: name, branch, ↑ahead ↓behind in `Muted`, ● and changed-file count in `Modified`. Click opens the repo or focuses its tab.
-- **Header**: name and path, branch button (lock icon when protected; opens Branches), Fetch with the time of the last fetch, and one sync button that names the next step:
+- **Header**: name and path, branch button (lock icon when protected; opens Branches), Fetch with the time of the last fetch (and, with several remotes, a menu to fetch another), and one sync button that names the next step:
 
 | State | Button | Style |
 |---|---|---|
@@ -202,6 +202,8 @@ A workflow describes how changes reach a release. A repo follows one workflow or
 - **Trust:** before running any Git command in a repo for the first time, show the trust prompt with folder, remote and hooks. Without trust, run nothing.
 - **Undo:** discarding, committing, switching branch, moving changes and deleting merged branches show a message with Undo. Save what is needed to restore before acting, and keep discarded work for the period set in Settings; if that is not possible, ask for confirmation instead and do not offer Undo.
 - **Bulk pull:** fast-forward only. Skip repos that have diverged, have uncommitted changes or need sign-in, and name each skipped repo with its reason. Show progress per repo, with Stop.
+- **Pull:** fetches, shows the incoming commits, the changed files and any overlap with local changes under the header, and fast-forwards to the commit shown once confirmed. When both sides have commits, it shows both and the last commit in common first; merging or rebasing is a separate choice there, unless Settings makes it.
+- **Push and publish:** show the destination, the commit and the outgoing commits under the header, with the remote (when there are several), the branch name there and whether to follow it on one line, and push that commit once confirmed. A destination with commits of its own is compared instead. A push cut off after it began says that its outcome is unknown and offers to check the remote.
 - **Refused push:** stays under the header until resolved, says that nothing was lost, shows Git's message, and offers "Pull, then push again".
 - **Merge conflict:** replaces the file list. Per file: Keep mine, Take the other branch (by name), Open in editor. Finish merge is enabled only when every file is resolved.
 - **Search (Ctrl K / ⌘K):** repos, branches of the current repo, actions and views. Actions for the current repo come first. Arrow keys move, Enter runs, Esc closes.

@@ -34,7 +34,8 @@ public class RefusedPushTests
         window.Show();
         await window.OpenAsync(new("Projects/Orchard"));
         var workspace = window.ActiveView!.Workspace;
-        await Click(window, workspace, workspace.SyncButton);
+        await PushReviewTests.ConfirmAsync(workspace);
+        window.UpdateLayout();
         return (window, reader, workspace, sync);
     }
 

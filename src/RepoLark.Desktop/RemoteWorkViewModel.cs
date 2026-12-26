@@ -128,6 +128,7 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
                     }
                     var result = await sync.FetchAsync(row.Item.Repository, prune, interactive, Progress(row, "Fetching"), own);
                     (row.Item.SignInNeeded, row.Item.FetchedAt) = (false, DateTimeOffset.Now);
+                    state.Fetches.Note(row.Item, result.Remote);
                     fetched[result.Remote] = row;
                     row.Done(result.PruneSkipped ? "Fetched, kept deleted branches" : "Fetched");
                     row.Run.Succeed();
@@ -183,7 +184,12 @@ internal sealed partial class RemoteWorkViewModel(AppState state) : ObservableOb
             {
                 using var lease = await state.Operations.WriteAsync(item, () => state.IsTrusted(item), own, own);
                 row.Run.Begin();
-                await BulkPull.RunAsync(sync, [item.Repository], state.Settings.PruneOnFetch, done, fetching, own);
+                var outcomes = await BulkPull.RunAsync(sync, [item.Repository], state.Settings.PruneOnFetch, done, fetching, own);
+                if (outcomes[0].Fetched is { } remote)
+                {
+                    item.FetchedAt = DateTimeOffset.Now;
+                    state.Fetches.Note(item, remote);
+                }
             }
             catch (OperationCanceledException) when (own.IsCancellationRequested) { }
             catch (Exception ex) when (IsFailure(ex))

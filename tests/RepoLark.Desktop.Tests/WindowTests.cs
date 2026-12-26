@@ -2247,8 +2247,11 @@ public class WindowTests
         }
     }
 
-    internal sealed class Reader : IRepositoryReader, IRepositoryWriter
+    internal sealed class Reader : IRepositoryReader, IRepositoryWriter, IRemoteReader, IBranchComparer, IPushPlanner
     {
+        public IReadOnlyList<GitRemote> Remotes { get; set; } = [];
+        public Task<IReadOnlyList<GitRemote>> RemotesAsync(Repository trustedRoot, CancellationToken token) => Task.FromResult(Remotes);
+
         // Writes change Files the way Git would, so the next status read shows them.
         public List<string> Writes { get; } = [];
         public Exception? WriteError { get; set; }
@@ -2593,6 +2596,29 @@ public class WindowTests
 
         public Task<IReadOnlyList<Commit>> IncomingAsync(Repository trustedRoot, string head, string upstream,
             CancellationToken token) => Task.FromResult(Incoming);
+
+        // What comparing two branches finds. Without one, their side has the incoming commits.
+        public Func<string, string, CancellationToken, Task<BranchComparison>>? Compare { get; set; }
+
+        public Task<BranchComparison> CompareAsync(Repository trustedRoot, string ours, string theirs, CancellationToken token) =>
+            Compare?.Invoke(ours, theirs, token)
+            ?? Task.FromResult(new BranchComparison(ours, theirs) { Behind = Incoming.Count, OnlyTheirs = Incoming });
+
+        // What a push would send. Without one, the branch and counts of the status, to its upstream or to origin.
+        public Func<string?, string?, PushPlan>? Plan { get; set; }
+
+        public async Task<PushPlan> PlanPushAsync(Repository trustedRoot, string? remote, string? target, CancellationToken token)
+        {
+            if (Plan != null) return Plan(remote, target);
+            var status = await ReadAsync(trustedRoot, token);
+            var origin = new GitRemote("origin", [], [RemoteAddress.Parse("https://example.com/orchard.git")]) { IsDefault = true };
+            var known = status.Upstream == null ? null : "b";
+            return new(status.Branch, status.Head!, [origin], origin, status.Upstream?["origin/".Length..] ?? status.Branch,
+                new(status.Head!, known ?? "") { Ahead = status.Ahead ?? 0, OnlyOurs = Incoming })
+            {
+                Known = known, Follows = known != null, FollowsTarget = known != null
+            };
+        }
 
         public Task<HistoryPage> HistoryAsync(Repository trustedRoot, string head, int skip, CancellationToken token)
         {

@@ -26,13 +26,7 @@ public partial class WorkspaceView
     // When this repository was last fetched: by RepoLark, or by whatever last wrote FETCH_HEAD.
     internal void ShowFetched()
     {
-        var fetched = Item?.FetchedAt;
-        if (fetched == null && Repository != null)
-        {
-            var head = new FileInfo(Path.Combine(Repository.RootPath, ".git", "FETCH_HEAD"));
-            // A fetch that failed leaves the file empty.
-            if (head.Exists && head.Length > 0) fetched = head.LastWriteTimeUtc;
-        }
+        var fetched = LastFetched();
         FetchedText.Text = fetched is not { } time ? "" : RelativeTime.Format(time, DateTimeOffset.Now) ?? time.LocalDateTime.ToString("d");
         FetchedText.IsVisible = fetched != null;
     }
@@ -43,6 +37,8 @@ public partial class WorkspaceView
         _step = LocalView.Conflicts.State is { Operation: not GitOperation.None } stopped
             ? new("Finish first", SyncKind.None, OperationRules.Blocked(stopped.Operation, stopped.Unresolved > 0)!)
             : SyncStep.For(status, detached);
+        CompareButton.IsVisible = _currentBranch != null && status is { Ahead: > 0, Behind: > 0 }
+            && LocalView.Conflicts.State is not { Operation: not GitOperation.None };
         LocalView.Model.Push = Sync() == null ? default : SyncStep.AfterCommit(status, detached);
         SyncText.Text = _step.Label;
         SyncButton.IsEnabled = _step.Enabled && !IsBusy && Sync() != null;
@@ -62,38 +58,20 @@ public partial class WorkspaceView
     private async void SyncNow(object? sender, RoutedEventArgs e) => await SyncAsync();
 
     // Does what the sync button says. Returns whether it worked. The menu of ways to pull opens at the anchor.
-    // A push the user was asked about sends only the branch and commit they were shown.
-    private async Task<bool> SyncAsync(Control? anchor = null, RepositoryStatus? reviewed = null)
+    private async Task<bool> SyncAsync(Control? anchor = null)
     {
-        async Task StillReviewedAsync(Repository repository, CancellationToken token)
-        {
-            if (reviewed == null) return;
-            var now = await Reader!.ReadAsync(repository, token);
-            if (now.Branch != reviewed.Branch || now.Head != reviewed.Head || now.Upstream != reviewed.Upstream)
-                throw new RefusedException("The branch changed since the commit. Nothing was pushed.");
-        }
-
         switch (_step?.Kind)
         {
             case SyncKind.Pull:
-                return await NetworkAsync(OperationKind.Pull, "Pulling…", "Cannot pull. Nothing was changed.", PullAsync);
-            case SyncKind.Push:
-                return await NetworkAsync(OperationKind.Push, "Pushing…", "Cannot push.", async (sync, repository, progress, token) =>
-                {
-                    await StillReviewedAsync(repository, token);
-                    await sync.PushAsync(repository, interactive: true, progress, token);
-                    return "Pushed";
-                });
-            case SyncKind.Publish:
-                return await NetworkAsync(OperationKind.Publish, "Publishing the branch…", "Cannot publish the branch.", async (sync, repository, progress, token) =>
-                {
-                    await StillReviewedAsync(repository, token);
-                    await sync.PublishAsync(repository, interactive: true, progress, token);
-                    return "Published the branch";
-                });
+                return await ReviewPullAsync();
+            case SyncKind.Push or SyncKind.Publish:
+                await StartPushAsync();
+                return false;
             case SyncKind.Integrate:
                 if (WhenDiverged() is var choice && choice != PullChoice.Ask) return await IntegrateAsync(choice == PullChoice.Rebase);
-                AskHowToPull(anchor ?? SyncButton);
+                // The notice of a refused push lists the commits itself.
+                if (anchor == null) return await ReviewPullAsync();
+                AskHowToPull(anchor);
                 return false;
             default:
                 return false;
@@ -118,14 +96,16 @@ public partial class WorkspaceView
         PullMenu.ShowAt(anchor);
     }
 
-    // Fetches, merges or rebases, and pushes the result. Conflicts stop it before the push.
-    private async Task<bool> IntegrateAsync(bool rebase)
+    // Fetches, merges or rebases, and pushes the result. Conflicts stop it before the push. What the user reviewed is
+    // brought in as it was, without fetching more.
+    private async Task<bool> IntegrateAsync(bool rebase, PullState? reviewed = null)
     {
         var stopped = false;
         var pulled = await NetworkAsync(OperationKind.Pull, "Pulling…", "Cannot pull. Nothing was changed.", async (sync, repository, progress, token) =>
         {
-            await FetchAsync(sync, repository, progress, token);
-            var state = await sync.ReadPullStateAsync(repository, token);
+            if (reviewed == null) await FetchAsync(sync, repository, progress, token);
+            var state = reviewed == null ? await sync.ReadPullStateAsync(repository, token)
+                : await AsReviewedAsync(sync, repository, reviewed, token);
             // The fetch can show that only one side has anything new after all.
             if (state is not { Ahead: > 0, Behind: > 0 }) return "Fetched";
             switch (await sync.IntegrateAsync(repository, state, rebase, token))
@@ -141,32 +121,13 @@ public partial class WorkspaceView
             }
         });
         // The push is a step of its own, so that its failure says it was the push.
-        return pulled && !stopped && _step?.Kind == SyncKind.Push ? await SyncAsync() : pulled;
+        return pulled && !stopped && _step?.Kind == SyncKind.Push ? await PushCombinedAsync() : pulled;
     }
 
     private async Task FetchAsync(IRemoteSync sync, Repository repository, IProgress<string> progress, CancellationToken token)
     {
-        await sync.FetchAsync(repository, Prune(), interactive: true, progress, token);
-        if (Item != null) (Item.FetchedAt, Item.SignInNeeded) = (DateTimeOffset.Now, false);
-    }
-
-    // Fast-forward only. Local changes stay: Git refuses, changing nothing, if the pull would touch them.
-    private async Task<string> PullAsync(IRemoteSync sync, Repository repository, IProgress<string> progress, CancellationToken token)
-    {
-        await FetchAsync(sync, repository, progress, token);
-        var state = await sync.ReadPullStateAsync(repository, token);
-        if (BulkPull.Check(state with { Dirty = false }) is { } reason)
-            throw new IOException(reason switch
-            {
-                PullSkip.Diverged => "Both sides have new commits.",
-                PullSkip.InProgress => "Finish the merge or rebase first.",
-                PullSkip.UpstreamGone => "The branch this one follows no longer exists.",
-                _ => "This branch has nothing it can pull from."
-            });
-        if (state.Behind == 0) return "Already up to date";
-        return await sync.FastForwardAsync(repository, state, allowUncommitted: true, token) is { } count
-            ? $"Pulled {(count == 1 ? "1 commit" : $"{count:N0} commits")}"
-            : throw new IOException("The repository changed while pulling.");
+        NoteFetched((await sync.FetchAsync(repository, Prune(), interactive: true, progress, token)).Remote);
+        if (Item != null) Item.SignInNeeded = false;
     }
 
     private async Task<bool> NetworkAsync(OperationKind kind, string starting, string failed,

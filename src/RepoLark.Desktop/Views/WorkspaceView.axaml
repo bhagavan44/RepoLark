@@ -69,14 +69,22 @@
               <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
             </StackPanel>
           </Button>
-          <Button Grid.Column="2" x:Name="Fetch" Classes="action" IsEnabled="False" Click="FetchNow">
-            <StackPanel>
-              <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
-              <TextBlock Text="Fetch" VerticalAlignment="Center" />
-              <TextBlock x:Name="FetchedText" IsVisible="False" FontWeight="Normal" Foreground="{DynamicResource Faint}"
-                         VerticalAlignment="Center" FontFeatures="+tnum" />
-            </StackPanel>
-          </Button>
+          <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <Button x:Name="Fetch" Classes="action" IsEnabled="False" Click="FetchNow">
+              <StackPanel>
+                <local:LineIcon Data="{x:Static local:Icons.Fetch}" />
+                <TextBlock Text="Fetch" VerticalAlignment="Center" />
+                <TextBlock x:Name="FetchedText" IsVisible="False" FontWeight="Normal" Foreground="{DynamicResource Faint}"
+                           VerticalAlignment="Center" FontFeatures="+tnum" />
+              </StackPanel>
+            </Button>
+            <!-- Shown when there is more than one remote to choose from. -->
+            <Button x:Name="FetchFrom" Classes="action" IsVisible="False" IsEnabled="False" Margin="-1,0,0,0" Padding="8,0"
+                    CornerRadius="0,8,8,0" Click="ChooseRemote" AutomationProperties.Name="Fetch another remote"
+                    ToolTip.Tip="Fetch another remote">
+              <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.ChevronDown}" />
+            </Button>
+          </StackPanel>
           <Button Grid.Column="3" x:Name="SyncButton" Classes="action" IsEnabled="False" MinWidth="140"
                   HorizontalContentAlignment="Center" Click="SyncNow">
             <TextBlock x:Name="SyncText" Text="Up to date" FontWeight="SemiBold" FontFeatures="+tnum" />
@@ -93,10 +101,12 @@
         <local:ErrorNote x:Name="Problem" />
         <local:RefusedPushView x:Name="Refused" IsVisible="False" />
         <local:NewBranchView x:Name="NewBranch" IsVisible="False" />
+        <local:PullReviewView x:Name="PullReview" IsVisible="False" />
+        <local:PushReviewView x:Name="PushReview" IsVisible="False" />
       </StackPanel>
     </Border>
     <Border Grid.Row="1" Padding="12,0,20,0" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="Auto,*">
+      <Grid ColumnDefinitions="Auto,*,Auto">
         <ListBox x:Name="Nav" Classes="switcher" SelectedIndex="0" SelectionChanged="ChangeView"
                  AutomationProperties.Name="Repository views">
           <ListBox.ItemsPanel>
@@ -119,6 +129,9 @@
         <TextBlock Grid.Column="1" x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12"
                    FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
                    HorizontalAlignment="Right" VerticalAlignment="Center" />
+        <Button Grid.Column="2" x:Name="CompareButton" Classes="small" Content="Compare" IsVisible="False" Margin="10,0,0,0"
+                VerticalAlignment="Center" Click="CompareNow" ToolTip.Tip="See the commits that only one side has"
+                AutomationProperties.Name="Compare with the upstream branch" />
       </Grid>
     </Border>
     <local:ChangesView Grid.Row="2" x:Name="LocalView" />

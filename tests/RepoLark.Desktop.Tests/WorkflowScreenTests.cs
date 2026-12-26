@@ -396,7 +396,7 @@ public class WorkflowScreenTests
             window.Shell.Open(Folder("Orchard"));
             var workspace = window.ActiveView!.Workspace;
             await WindowTests.WaitFor(() => !workspace.IsBusy && workspace.Repository != null);
-            await Click(workspace, workspace.SyncButton);
+            await PushReviewTests.ConfirmAsync(workspace);
             Assert.True(workspace.Refused.IsVisible);
             Assert.False(workspace.Refused.Replace.IsVisible);
             // The same push from a branch nothing protects offers it.
