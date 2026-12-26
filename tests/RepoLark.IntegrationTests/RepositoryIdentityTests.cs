@@ -65,6 +65,8 @@ public sealed class RepositoryIdentityTests : IDisposable
         {
             string upper = Path.Combine(volume, "Tree"), lower = Path.Combine(volume, "tree");
             _repo.Initialize();
+            // Git set this for the volume the repository is on. It is not true of the one the folders go to.
+            _repo.Run("config", "core.ignorecase", "false");
             _repo.Run("worktree", "add", "--quiet", "-b", "upper", upper);
             _repo.Run("worktree", "add", "--quiet", "-b", "lower", lower);
             var (first, second) = (RepositoryInspector.Locate(upper)!, RepositoryInspector.Locate(lower)!);
