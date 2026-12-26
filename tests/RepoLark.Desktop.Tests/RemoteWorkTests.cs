@@ -26,6 +26,7 @@ public class RemoteWorkTests
         var reader = new WindowTests.Reader
         {
             Files = [],
+            Remotes = [new("origin", [RemoteAddress.Parse("https://github.com/acme/orchard.git")], []) { IsDefault = true }],
             Known = new() { ["api-gateway"] = summary, ["docs-site"] = summary, ["mobile-app"] = summary }
         };
         var window = new MainWindow(reader, store, new SettingsStore { State = new() { Theme = theme } });
@@ -140,8 +141,12 @@ public class RemoteWorkTests
             (sync.SignIn, docs.IsSelected) = (null, true);
             sync.Fetches.Clear();
             Click(window.Home.Fetch);
+            await WindowTests.WaitFor(() => window.FetchReview.StartCommand.CanExecute(null));
+            Assert.Empty(sync.RemotesFetched);
+            window.FetchReview.StartCommand.Execute(null);
             await WindowTests.WaitFor(() => !window.Work.IsRunning);
-            Assert.True(Assert.Single(sync.Fetches).Interactive);
+            Assert.Equal("docs-site origin", Assert.Single(sync.RemotesFetched));
+            Assert.True(sync.LastInteractive);
             Assert.False(docs.SignInNeeded);
         }
         finally
@@ -354,6 +359,7 @@ public class RemoteWorkTests
         // The remote each repository follows, where it is not origin.
         public Dictionary<string, string> Remotes { get; } = [];
         public List<string> RemotesFetched { get; } = [];
+        public bool LastInteractive { get; private set; }
         public List<StageMerge> Merges { get; } = [];
         public Func<StageMerge, Task<bool>> Merge { get; set; } = _ => Task.FromResult(true);
 
@@ -361,6 +367,7 @@ public class RemoteWorkTests
             CancellationToken token)
         {
             RemotesFetched.Add($"{r.Name} {remote}");
+            LastInteractive = interactive;
             OnFetch?.Invoke();
             return Task.CompletedTask;
         }

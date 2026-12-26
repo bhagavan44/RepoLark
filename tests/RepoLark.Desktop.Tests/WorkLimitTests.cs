@@ -62,6 +62,31 @@ public class WorkLimitTests
     }
 
     [AvaloniaFact]
+    public async Task ReviewingAndFetchingARepositoryStartsGitAFewTimes()
+    {
+        using var sample = new AccessibilitySample(changes: false);
+        var (window, started) = await ShowAsync(sample);
+        try
+        {
+            window.RemoteSync = new GitRemoteSync(Path.Combine(sample.Folder, "git-counted"));
+            window.Shell.State.Repositories[0].IsSelected = true;
+            await IdleAsync(window);
+            started();
+            window.Home.Fetch.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Until(() => window.FetchReview.StartCommand.CanExecute(null));
+            var lines = started();
+            Assert.True(lines.Length is > 0 and <= 6, string.Join('\n', lines));
+            window.FetchReview.StartCommand.Execute(null);
+            await Until(() => window.Work.Rows is [{ IsDone: true }]);
+            // Reading the row again afterwards can have begun.
+            lines = started();
+            Assert.Single(lines, line => line.Contains(" fetch --progress ", StringComparison.Ordinal));
+            Assert.True(lines.Length <= 20, string.Join('\n', lines));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task ALongHistoryDrawsOnlyWhatIsOnScreen()
     {
         var window = new MainWindow(new WindowTests.Reader());
