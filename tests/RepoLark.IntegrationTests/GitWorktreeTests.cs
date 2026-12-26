@@ -18,7 +18,8 @@ public sealed class GitWorktreeTests : IDisposable
     private string Main => Path.Combine(_root.FullName, "orchard");
     private string Common => Path.Combine(Main, ".git");
     private Repository Repository => new(Main);
-    private string At(string name) => Path.Combine(_root.FullName, name);
+    // As the app writes paths, also for names with "/" in them.
+    private string At(string name) => Path.GetFullPath(Path.Combine(_root.FullName, name));
 
     public void Dispose()
     {
@@ -73,7 +74,7 @@ public sealed class GitWorktreeTests : IDisposable
     private Task<WorktreeRemoval> PreviewAsync(string path) => Writer.PreviewRemoveWorktreeAsync(Repository, Folder(path), Token);
 
     private string[] Listed() => Run(Main, "worktree", "list", "--porcelain", "-z").Split('\0').Where(line => line.StartsWith("worktree ", StringComparison.Ordinal))
-        .Select(line => line["worktree ".Length..]).ToArray();
+        .Select(line => Path.GetFullPath(line["worktree ".Length..])).ToArray(); // Git writes "/" on every system.
 
     // Every file under the folder, byte for byte.
     private static Dictionary<string, string> Files(string folder, params string[] except) => Directory.GetFiles(folder, "*", new EnumerationOptions
@@ -103,17 +104,19 @@ public sealed class GitWorktreeTests : IDisposable
     public void AListThatIsNotCertainIsRejected()
     {
         const string id = "0123456789012345678901234567890123456789";
-        var good = $"worktree /a\nHEAD {id}\nbranch refs/heads/main\n\nworktree /b c\nHEAD {new string('0', 40)}\nbranch refs/heads/new\nlocked\nprunable gone\n\n";
+        // A full path on this system, as Git writes it.
+        var root = OperatingSystem.IsWindows() ? "C:/" : "/";
+        var good = $"worktree {root}a\nHEAD {id}\nbranch refs/heads/main\n\nworktree {root}b c\nHEAD {new string('0', 40)}\nbranch refs/heads/new\nlocked\nprunable gone\n\n";
         var trees = GitReader.ParseWorktrees(good, '\n');
-        Assert.Equal([new("/a") { IsMain = true, Head = id, Branch = "refs/heads/main" },
-            new("/b c") { Branch = "refs/heads/new", IsLocked = true, IsMissing = true }], trees);
+        Assert.Equal([new(Path.GetFullPath(root + "a")) { IsMain = true, Head = id, Branch = "refs/heads/main" },
+            new(Path.GetFullPath(root + "b c")) { Branch = "refs/heads/new", IsLocked = true, IsMissing = true }], trees);
         Assert.Equal(trees, GitReader.ParseWorktrees(good.Replace('\n', '\0'), '\0'));
 
         foreach (var bad in new[]
                  {
                      // A path with a line break in it, and one that pretends to be another entry.
-                     $"worktree /a\nb\nHEAD {id}\ndetached\n\n", $"worktree /a\n\nworktree /b\nHEAD {id}\ndetached\n\n",
-                     $"worktree /a\nHEAD {id}\ndetached\nsomething new\n\n", $"worktree a\nHEAD {id}\ndetached\n\n", $"worktree /a\nHEAD {id}\ndetached\n", ""
+                     $"worktree {root}a\nb\nHEAD {id}\ndetached\n\n", $"worktree {root}a\n\nworktree {root}b\nHEAD {id}\ndetached\n\n",
+                     $"worktree {root}a\nHEAD {id}\ndetached\nsomething new\n\n", $"worktree a\nHEAD {id}\ndetached\n\n", $"worktree {root}a\nHEAD {id}\ndetached\n", ""
                  })
             Assert.Throws<InvalidDataException>(() => GitReader.ParseWorktrees(bad, '\n'));
     }
