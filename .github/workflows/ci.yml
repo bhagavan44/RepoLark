@@ -129,6 +129,17 @@ jobs:
           path: artifacts/RepoLark-*.*
           if-no-files-found: error
           retention-days: 14
+      - &packages
+        name: Install, upgrade, interrupt, repair and remove the package
+        if: needs.changes.outputs.code == 'true' && runner.os != 'macOS'
+        shell: pwsh
+        run: |
+          if ($IsLinux) {
+            xvfb-run -a pwsh -NoProfile -File ./build/test-packages.ps1 -Runtime ${{ matrix.runtime }}
+            if ($LASTEXITCODE) { throw 'Package test failed.' }
+          } else {
+            ./build/test-packages.ps1 -Runtime ${{ matrix.runtime }}
+          }
       - &preview
         name: Measure the preview and launch the extracted archive
         if: needs.changes.outputs.preview == 'true'
@@ -170,6 +181,7 @@ jobs:
       - *build
       - *publish
       - *upload
+      - *packages
       - *preview
       - *evidence
 

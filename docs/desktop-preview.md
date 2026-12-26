@@ -34,7 +34,10 @@ Record the revision, OS version, architecture, Git version and report link for
 each row. Start the extracted or installed build from Explorer, Finder or the
 desktop menu, once without Git and once with it. Check the icon there and in the
 taskbar or Dock. On Linux cover both X11 and Wayland with XWayland. Install and
-remove the package, and check that a repository you opened is unchanged. Check
+remove the package, and check that a repository you opened is unchanged. Upgrade
+from the previous release with a commit draft and changed settings, and check that
+both are there. On Windows also run the installer and the removal by hand while
+RepoLark is open, and note what SmartScreen says. Check
 title bar controls, keyboard navigation and shortcuts, 100% and 150% scaling,
 light and dark themes, missing Git feedback and a rejecting pre-commit hook.
 Stage one of two tracked edits, commit and check both HEAD and the remaining

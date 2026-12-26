@@ -41,6 +41,8 @@ repositories. To start with nothing, move the whole folder away.
 
 ## Upgrades
 
+[Install, upgrade and remove](installation.md) has the steps for each system. This is what happens to your data.
+
 A new version can change how the workspace is saved. It does so in one step that either happens in full or not at all,
 so a crash, a full disk or a power cut leaves the old workspace, and the next launch tries again. Before the first change
 RepoLark copies the database to `workspace.before-upgrade.db`. There is one such copy, and the next upgrade
