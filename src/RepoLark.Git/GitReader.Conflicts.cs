@@ -119,6 +119,11 @@ public sealed partial class GitReader
                 var folder = found[merge ? "rebase-merge" : "rebase-apply"];
                 // Git's own counters for a merge rebase include the labels and resets of --rebase-merges.
                 var done = merge ? Commands(Path.Combine(folder, "done")) : 0;
+                // Commits that go back on top of the ones before them, in another order.
+                if (merge && File.Exists(Path.Combine(folder, "interactive")) && (File.Exists(Path.Combine(folder, "squash-onto"))
+                        || Line(Path.Combine(folder, "onto")) is { } onto && IsId(onto) && Line(Path.Combine(folder, "orig-head")) is { } orig && IsId(orig)
+                            && (await ExecuteAsync(root, token, 1024, ["merge-base", "--is-ancestor", onto, orig])).Code == 0))
+                    return ("the earlier commits", done, done + Commands(Path.Combine(folder, "git-rebase-todo")));
                 return (await NameAsync(root, Line(Path.Combine(folder, "onto")), Line(Path.Combine(folder, "head-name")), token),
                     merge ? done : Number(Path.Combine(folder, "next")),
                     merge ? done + Commands(Path.Combine(folder, "git-rebase-todo")) : Number(Path.Combine(folder, "last")));
@@ -133,7 +138,7 @@ public sealed partial class GitReader
 
     // How many lines of a rebase's list make or change a commit.
     private static int Commands(string path) => !File.Exists(path) ? 0 : File.ReadLines(path)
-        .Count(line => line.Split(' ')[0] is "pick" or "p" or "merge" or "m" or "edit" or "e" or "reword" or "r"
+        .Count(line => !line.StartsWith("fixup -C ", StringComparison.Ordinal) && line.Split(' ')[0] is "pick" or "p" or "merge" or "m" or "edit" or "e" or "reword" or "r"
             or "squash" or "s" or "fixup" or "f");
 
     // A branch at the commit, or else its short ID. A local branch is preferred to a remote one.

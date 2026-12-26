@@ -60,6 +60,8 @@ public sealed partial class GitWriter
     {
         var state = await StateAsync(trustedRoot, token);
         if (state.Unresolved > 0) throw new RefusedException("Resolve every file first.");
+        if (state.Operation == GitOperation.Rebase && await PlanAsync(trustedRoot, token) is { } plan)
+            return await ContinueEditAsync(trustedRoot, plan, token);
         // The message Git prepared is used as it is, so no editor opens.
         string[] quiet = ["-c", "core.editor=true"];
         var committed = await CommitAsPickedAsync(trustedRoot, state.Operation, token);
@@ -132,8 +134,11 @@ public sealed partial class GitWriter
             GitOperation.Revert => "revert",
             _ => throw new RefusedException("There is nothing to abort here.")
         };
+        var edit = preview.Operation == GitOperation.Rebase ? await StoppedAsync(trustedRoot, token) : null;
         // Stopping an abort part way would leave the working tree half restored.
         await RunAsync(trustedRoot, [], CancellationToken.None, command, "--abort");
+        if (edit != null && await LineAsync(trustedRoot, CancellationToken.None, "rev-parse", "--quiet", "--verify", "HEAD") == edit.Before)
+            await ForgetKeptAsync(trustedRoot, edit.Kept);
     }
 
     // Checked right before a commit or checkout, as another program can stop part way at any time. A checkout

@@ -51,6 +51,7 @@ public partial class CommitView : UserControl
     internal event Action<Commit>? BranchRequested;
     internal event Action<Commit>? TagRequested;
     internal event Action<Commit>? ResetRequested;
+    internal event Action<Commit>? EditRequested;
     internal event Action? CompareRequested;
 
     private void CompareClicked(object? sender, RoutedEventArgs e) => CompareRequested?.Invoke();
@@ -60,6 +61,7 @@ public partial class CommitView : UserControl
     internal void SetTargets(IReadOnlyList<string> branches, bool canWrite, string? resets = null)
     {
         ResetButton.IsVisible = canWrite && resets != null && BaseId == null;
+        EditButton.IsVisible = ResetButton.IsVisible && DataContext is Commit { Parents.Length: < 2 };
         ResetButton.Content = new TextBlock { Text = $"Reset {resets} to this commit…", TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
         CherryPickButton.IsVisible &= canWrite;
         RevertButton.IsVisible &= canWrite;
@@ -118,6 +120,11 @@ public partial class CommitView : UserControl
         if (DataContext is Commit commit) ResetRequested?.Invoke(commit);
     }
 
+    private void EditClicked(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is Commit commit) EditRequested?.Invoke(commit);
+    }
+
     private void RevertClicked(object? sender, RoutedEventArgs e)
     {
         // A merge opens a menu of its parents instead.
@@ -143,7 +150,7 @@ public partial class CommitView : UserControl
         Attribution.Text = $"{commit.Author}, {RelativeTime.Format(commit.When, DateTimeOffset.Now) ?? commit.Date} · {commit.ShortId}";
         // A comparison is of two commits, so there is no one commit to act on.
         CherryPickButton.IsVisible = RevertButton.IsVisible = BranchButton.IsVisible = TagButton.IsVisible = from == null;
-        ResetButton.IsVisible = false; // Until SetTargets says what it would reset.
+        ResetButton.IsVisible = EditButton.IsVisible = false; // Until SetTargets says what it would reset.
         RevertButton.Flyout = null;
         if (commit.Parents.Length > 1)
         {

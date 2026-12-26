@@ -74,7 +74,7 @@ public sealed partial class GitWriter(string executable) : IRepositoryWriter
 
     // With a result, what Git writes on standard output is kept there whole, for reading files back.
     private Task RunAsync(Repository repository, byte[] input, CancellationToken token, MemoryStream? result,
-        string[] arguments) =>
+        string[] arguments, (string Name, string Value)? variable = null) =>
         Task.Run(async () =>
         {
             token.ThrowIfCancellationRequested();
@@ -82,7 +82,9 @@ public sealed partial class GitWriter(string executable) : IRepositoryWriter
             if (!Path.IsPathFullyQualified(Executable) || !File.Exists(Executable))
                 throw new FileNotFoundException("Git Executable unavailable.");
 
-            using var process = Process.Start(GitProcess.Prepare(Executable, root, arguments))
+            var start = GitProcess.Prepare(Executable, root, arguments);
+            if (variable is { } extra) start.Environment[extra.Name] = extra.Value;
+            using var process = Process.Start(start)
                 ?? throw new IOException("Cannot start Git.");
             using var registration = token.Register(() => GitProcess.Stop(process));
             var errors = GitMessage.ReadAsync(process.StandardError.BaseStream);
