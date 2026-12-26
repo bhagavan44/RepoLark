@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.SearchFiltersView"
+             x:DataType="local:HistorySearchForm" KeyDown="OnKeyDown">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Width="280" Margin="4" Spacing="12">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="label" Text="Author" />
+      <TextBox x:Name="Author" Text="{Binding Author, Mode=TwoWay}" PlaceholderText="Part of a name or email"
+               AutomationProperties.Name="Author" />
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Classes="label" Text="Committed" />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+        <TextBox x:Name="From" Text="{Binding From, Mode=TwoWay}" PlaceholderText="From 2026-01-31"
+                 AutomationProperties.Name="From date, year-month-day" />
+        <TextBox Grid.Column="1" x:Name="To" Text="{Binding To, Mode=TwoWay}" PlaceholderText="To 2026-01-31"
+                 AutomationProperties.Name="To date, year-month-day" />
+      </Grid>
+      <TextBlock Text="A rebase or cherry-pick gives a commit a new date." FontSize="11" Foreground="{DynamicResource Muted}"
+                 TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Classes="label" Text="Changed file or folder" />
+      <TextBox x:Name="Path" Text="{Binding Path, Mode=TwoWay}" PlaceholderText="Full path, such as src/app"
+               AutomationProperties.Name="Changed file or folder" />
+    </StackPanel>
+    <TextBlock x:Name="Problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"
+               FontSize="12" Foreground="{DynamicResource Deleted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <Button x:Name="Search" Classes="primary" Content="Search all commits" HorizontalAlignment="Stretch" Click="SearchClicked" />
+      <Button Grid.Column="1" x:Name="Clear" Content="Clear" MinHeight="36" Command="{Binding ClearFiltersCommand}"
+              AutomationProperties.Name="Clear search filters" />
+    </Grid>
+  </StackPanel>
+</UserControl>

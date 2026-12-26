@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -8,8 +7,6 @@ public partial class WorkspaceView
 {
     // The branch to go back to when a cherry-pick from another one is aborted.
     private string? _abortBack;
-
-    internal Action<string> OpenInEditor { get; set; } = EditorLauncher.Open;
 
     private void WireConflicts()
     {
@@ -136,16 +133,5 @@ public partial class WorkspaceView
         Report(back == null ? "Aborted." : $"Aborted. You are back on {back}.");
     }
 
-    private void OpenConflict(string path)
-    {
-        LocalView.Conflicts.Problem.Text = null;
-        try
-        {
-            OpenInEditor(Path.Combine(Repository!.RootPath, path));
-        }
-        catch (Exception ex) when (ex is IOException or Win32Exception or UnauthorizedAccessException)
-        {
-            LocalView.Conflicts.Problem.Text = $"Cannot open {path}. {ex.Message}";
-        }
-    }
+    private async void OpenConflict(string path) => await OpenFileAsync(path, LocalView.Conflicts.Problem);
 }

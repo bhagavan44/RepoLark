@@ -35,6 +35,7 @@ public partial class WorkspaceView
         var details = Stashes.Details;
         details.TreeChanged += tree => FilesAsTreeChanged?.Invoke(tree);
         details.CommitDiff.WrapToggled += wrap => WrapChanged?.Invoke(wrap);
+        details.CommitDiff.SplitToggled += split => SplitChanged?.Invoke(split);
         details.FileSelected += async file => await OpenStashedAsync(file);
         StashForm.CloseRequested += CloseStashForm;
         StashForm.Accepted += async () =>
