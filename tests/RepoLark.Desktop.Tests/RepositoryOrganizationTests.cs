@@ -18,7 +18,7 @@ public sealed class RepositoryOrganizationTests : IDisposable
     {
         // Git leaves its objects read-only.
         foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.Attributes = FileAttributes.Normal;
-        _root.Delete(recursive: true);
+        TestFolder.Delete(_root);
     }
 
     // Enough of a repository to be located and trusted. No Git runs in it: these tests use a fake reader.

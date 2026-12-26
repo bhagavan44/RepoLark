@@ -17,9 +17,7 @@ public sealed class RecoverTests : IDisposable
 
     public void Dispose()
     {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private sealed class Logs(WindowTests.Reader reader) : IRecoveryReader, IRecoveryKeeper
