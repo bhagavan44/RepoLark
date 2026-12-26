@@ -2132,7 +2132,9 @@ public class WindowTests
 
     internal static async Task WaitFor(Func<bool> done)
     {
-        for (var i = 0; i < 100 && !done(); i++)
+        // Time for real Git on a slow build machine. A condition that holds is not waited for.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!done() && waited.Elapsed < TimeSpan.FromSeconds(10))
             await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
     }
