@@ -50,7 +50,7 @@ public sealed record RefLogPage(RefLogState State, IReadOnlyList<RefLogEntry> En
 }
 
 // The write that a recovery ref was made for. Other is one that this version does not know.
-public enum RecoveryKind { Other, Amend, Reset, Rebase, Replace }
+public enum RecoveryKind { Other, Amend, Reset, Rebase, Replace, Worktree }
 
 // A private ref that keeps one commit. When is null for those that do not record it.
 public sealed record RecoveryRef(string Name, string Commit, RecoveryKind Kind, DateTimeOffset? When);
@@ -72,7 +72,7 @@ public static class RecoveryRefs
     // refs/repolark/recovery/20261225T101500123Z-1a2b3c4d-amend
     public static string Name(RecoveryKind kind, string commit, DateTimeOffset now)
     {
-        if (kind is not (RecoveryKind.Amend or RecoveryKind.Reset or RecoveryKind.Rebase))
+        if (kind is not (RecoveryKind.Amend or RecoveryKind.Reset or RecoveryKind.Rebase or RecoveryKind.Worktree))
             throw new ArgumentOutOfRangeException(nameof(kind));
         return $"{Folder}{now.UtcDateTime.ToString(Time, CultureInfo.InvariantCulture)}-{commit[..8]}-{kind.ToString().ToLowerInvariant()}";
     }
@@ -90,6 +90,7 @@ public static class RecoveryRefs
             "amend" => RecoveryKind.Amend,
             "reset" => RecoveryKind.Reset,
             "rebase" => RecoveryKind.Rebase,
+            "worktree" => RecoveryKind.Worktree,
             _ => RecoveryKind.Other
         } : RecoveryKind.Other;
         return new(name, commit, kind, when);

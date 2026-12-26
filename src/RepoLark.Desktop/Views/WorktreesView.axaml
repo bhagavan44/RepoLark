@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:RepoLark.Desktop"
+             x:Class="RepoLark.Desktop.WorktreesView"
+             x:DataType="local:RefsViewModel">
+  <StackPanel x:Name="Section" IsVisible="False" Margin="0,16,0,0">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,0,4">
+      <TextBlock Text="Worktrees" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <WrapPanel Grid.Column="1" x:Name="Actions" ItemSpacing="8" LineSpacing="4" HorizontalAlignment="Right">
+        <Button x:Name="Clear" Classes="small" Content="Clear missing entries…" IsEnabled="{Binding CanAct}" Click="ClearClicked" />
+        <Button x:Name="Add" Classes="small" Content="Add worktree…" IsEnabled="{Binding CanAct}" Click="AddClicked" />
+      </WrapPanel>
+    </Grid>
+    <local:ErrorNote x:Name="Problem" />
+    <ItemsControl x:Name="Rows" AutomationProperties.Name="Worktrees">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="local:WorktreeRow">
+          <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="4,8" MinHeight="50"
+                  AutomationProperties.Name="{Binding Automation}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <TextBlock Text="{Binding At}" ToolTip.Tip="{Binding At}" FontSize="14" FontWeight="Medium" MaxWidth="320"
+                             FontFeatures="+tnum" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding Note}" ToolTip.Tip="{Binding Note}" Foreground="{DynamicResource Muted}"
+                             FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding Path}" ToolTip.Tip="{Binding Path}" Foreground="{DynamicResource Muted}"
+                           TextTrimming="PrefixCharacterEllipsis" HorizontalAlignment="Left" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="small" Content="Remove…" Click="RemoveClicked" VerticalAlignment="Center"
+                      IsVisible="{Binding CanRemove}" AutomationProperties.Name="{Binding RemoveName}"
+                      IsEnabled="{Binding $parent[ItemsControl].((local:RefsViewModel)DataContext).CanAct}" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

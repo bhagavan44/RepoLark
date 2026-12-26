@@ -235,6 +235,7 @@ public partial class MainWindow : Window
                 if (open != view && affected.Contains(other.Item)) open.Workspace.Changed(null);
             RefreshRepositories(affected);
         };
+        WireWorktrees(tab, view.Workspace);
         view.Workspace.DraftStore = _database;
         view.Workspace.DraftWarning = () => StatusBar.Warn("Cannot load or save the commit draft. Keep a copy before closing.");
         view.Workspace.Sync = () => RemoteSync;
