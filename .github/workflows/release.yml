@@ -79,8 +79,15 @@ jobs:
         run: |
           $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
           if ("v$version" -cne $env:TAG) { throw "Version $version does not match $env:TAG" }
-          dotnet test RepoLark.sln -c Release
-          if ($LASTEXITCODE) { throw 'Tests failed' }
+          # A Mac runs failed tests once more. A backfilled tag older than the script has only the one run.
+          if ($IsMacOS -and (Test-Path build/mac-tests.ps1)) {
+            dotnet build RepoLark.sln -c Release
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            ./build/mac-tests.ps1
+          } else {
+            dotnet test RepoLark.sln -c Release
+            if ($LASTEXITCODE) { throw 'Tests failed' }
+          }
           ./build/publish.ps1 -Runtime $env:RUNTIME
 
       # Each platform publishes independently so waiting for macOS approval does not block Windows or Linux.

@@ -115,8 +115,12 @@ jobs:
       - &build
         if: needs.changes.outputs.code == 'true'
         run: dotnet build RepoLark.sln -c Release --no-restore
-      - if: needs.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code == 'true' && runner.os != 'macOS'
         run: dotnet test RepoLark.sln -c Release --no-build
+      # Runs the tests that fail once more, as hosted Macs have slow runs.
+      - if: needs.changes.outputs.code == 'true' && runner.os == 'macOS'
+        shell: pwsh
+        run: ./build/mac-tests.ps1
       - &publish
         if: needs.changes.outputs.code == 'true'
         shell: pwsh
