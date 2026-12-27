@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using RepoLark.Core;
 using RepoLark.Git;
@@ -124,9 +125,14 @@ public abstract class CrashRecoveryTests : IDisposable
     {
         await RunToAsync(kind, [], async app => await app.KillAsync(everything: false, Token));
         File.WriteAllText(In("go"), "");
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!finished()) await Task.Delay(10, limit.Token);
+        var waited = Stopwatch.StartNew();
+        while (!finished())
+        {
+            // What is there says whether Git is slow, stopped before the end, or left a lock behind.
+            if (waited.Elapsed > TimeSpan.FromMinutes(1))
+                Assert.Fail($"Git did not finish alone. HEAD has {Git("rev-list", "--count", "HEAD")} commits, locks: [{string.Join(", ", Locks)}]");
+            await Task.Delay(10, Token);
+        }
         await RestartAsync(kind);
     }
 

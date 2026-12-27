@@ -55,6 +55,11 @@ public class WorkLimitTests
             // The last of them reads the status again once the folder is watched, as something can have changed until then.
             await AtMostAsync(21, "Opening", window, started, () => window.Shell.Open(sample.Local));
             var workspace = window.ActiveView!.Workspace;
+            // The watcher can report late what was written before it, on a Mac by a long way, and each report reads the
+            // status again. Without it, only what Refresh and History start themselves is counted.
+            await Until(() => workspace.IsWatching);
+            workspace.PauseWatching();
+            await Until(() => !workspace.IsBehind);
             await AtMostAsync(20, "Refreshing", window, started, workspace.Reload);
             await AtMostAsync(4, "History", window, started, () => workspace.Nav.SelectedIndex = 1);
         }

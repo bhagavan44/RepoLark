@@ -13,6 +13,8 @@ public partial class WorkspaceView
     // Changes seen while the view could not take them. All is set when it is not known which.
     private readonly HashSet<string> _changed = new(StringComparer.Ordinal);
     private bool _stale, _allChanged, _refreshing, _recheck;
+    // Something that changed has not been taken in yet.
+    internal bool IsBehind => _stale || _refreshing;
     // When the last full read began.
     private DateTime _readAt;
 
