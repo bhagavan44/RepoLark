@@ -26,7 +26,12 @@ synthetic data. Describe the platforms tested.
 
 CI builds and archives each target. The macOS jobs, on pull requests and on main,
 wait until a maintainer selects **Review deployments** on the workflow run and
-approves them. Release Please tracks conventional commits on main, updates the
+approves them.
+
+On macOS, CI and the Release workflow run tests that fail once more (`build/mac-tests.ps1`),
+as hosted Macs have slow runs. A test that passes only then is listed as a warning on the run.
+
+Release Please tracks conventional commits on main, updates the
 changelog and version, and creates a GitHub release when the release PR merges.
 
 The Release workflow tests each tagged build and attaches its unsigned test
