@@ -74,7 +74,7 @@ public sealed class GitWorktreeTests : IDisposable
     private Task<WorktreeRemoval> PreviewAsync(string path) => Writer.PreviewRemoveWorktreeAsync(Repository, Folder(path), Token);
 
     private string[] Listed() => Run(Main, "worktree", "list", "--porcelain", "-z").Split('\0').Where(line => line.StartsWith("worktree ", StringComparison.Ordinal))
-        .Select(line => Path.GetFullPath(line["worktree ".Length..])).ToArray(); // Git writes "/" on every system.
+        .Select(line => MacPaths.Short(Path.GetFullPath(line["worktree ".Length..]))).ToArray(); // Git writes "/" on every system.
 
     // Every file under the folder, byte for byte.
     private static Dictionary<string, string> Files(string folder, params string[] except) => Directory.GetFiles(folder, "*", new EnumerationOptions
@@ -236,7 +236,7 @@ public sealed class GitWorktreeTests : IDisposable
         }
         // A rebase still needs its branch, although nothing is on it.
         Run(At("first"), "commit", "--quiet", "--allow-empty", "-m", "Prune");
-        Run(At("first"), "-c", "sequence.editor=sed -i s/pick/edit/", "rebase", "--quiet", "-i", "--keep-empty", "HEAD~1");
+        Run(At("first"), "-c", "sequence.editor=sed -i.bak s/pick/edit/", "rebase", "--quiet", "-i", "--keep-empty", "HEAD~1");
         await Assert.ThrowsAsync<RefusedException>(() => Writer.AddWorktreeAsync(Repository,
             Request(At("second"), "feature/login", Run(Main, "rev-parse", "feature/login")), Token));
         Assert.False(Path.Exists(At("second")));
@@ -458,7 +458,7 @@ public sealed class GitWorktreeTests : IDisposable
         await BlockedAsync("bisect");
         Run(tree, "bisect", "reset");
         Run(tree, "commit", "--quiet", "--allow-empty", "-m", "Prune");
-        Run(tree, "-c", "sequence.editor=sed -i s/pick/edit/", "rebase", "--quiet", "-i", "--keep-empty", "HEAD~1");
+        Run(tree, "-c", "sequence.editor=sed -i.bak s/pick/edit/", "rebase", "--quiet", "-i", "--keep-empty", "HEAD~1");
         await BlockedAsync("rebase");
         Run(tree, "rebase", "--abort");
         var inner = Path.Combine(tree, "build", "inner");

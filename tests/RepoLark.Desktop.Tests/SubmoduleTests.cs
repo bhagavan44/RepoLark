@@ -331,7 +331,7 @@ public sealed class SubmoduleTests : IDisposable
             await Until(() => !workspace.IsBusy && !Rows(workspace)[2].State.Contains("changed"));
             Assert.Contains("ahead", Rows(workspace)[2].State);
             // None of it ran in the one that is not trusted.
-            Assert.DoesNotContain(File.ReadAllLines(log), line => line.StartsWith(Inside("libs/seeds") + "|", StringComparison.Ordinal));
+            Assert.DoesNotContain(File.ReadAllLines(log), line => MacPaths.Short(line).StartsWith(Inside("libs/seeds") + "|", StringComparison.Ordinal));
         }
         finally { window.Close(); }
     }

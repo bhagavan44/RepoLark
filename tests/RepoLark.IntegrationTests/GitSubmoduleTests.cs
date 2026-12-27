@@ -245,7 +245,7 @@ public sealed class GitSubmoduleTests : IDisposable
         // Then only the one that was approved.
         await UpdateAsync(plans[1]);
         var contacted = File.ReadAllLines(calls).Where(line => Network.Any((line + " ").Contains)).ToArray();
-        Assert.StartsWith(Inside("libs/tools") + ":", Assert.Single(contacted));
+        Assert.StartsWith(Inside("libs/tools") + ":", MacPaths.Short(Assert.Single(contacted)));
         Assert.Contains("--recurse-submodules=no", contacted[0]);
         Assert.Equal(later, Run(Inside("libs/tools"), "rev-parse", "HEAD"));
         Assert.Empty(Directory.GetFileSystemEntries(Inside("libs/seeds")));

@@ -74,8 +74,8 @@ public sealed partial class GitReader : IWorktreeReader
         return trees;
     }
 
-    // Git writes "/" on every system.
-    private static string Local(string path) => OperatingSystem.IsWindows() && Path.IsPathFullyQualified(path) ? Path.GetFullPath(path) : path;
+    // Git writes "/" on every system, and on macOS follows the links to /var and /tmp.
+    private static string Local(string path) => OperatingSystem.IsWindows() && Path.IsPathFullyQualified(path) ? Path.GetFullPath(path) : MacPaths.Short(path);
 
     internal static bool SamePath(string a, string b) => string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
@@ -91,7 +91,7 @@ public sealed partial class GitReader : IWorktreeReader
             var (place, held) = (Path.Combine(entry, "gitdir"), Path.Combine(entry, "locked"));
             if (!File.Exists(place) || !File.Exists(held)) continue;
             var git = Path.GetFullPath(File.ReadAllText(place).TrimEnd('\r', '\n'), entry);
-            locks[Path.GetDirectoryName(git)!] = File.ReadAllText(held).Trim() is { Length: > 0 } reason ? reason : null;
+            locks[MacPaths.Short(Path.GetDirectoryName(git)!)] = File.ReadAllText(held).Trim() is { Length: > 0 } reason ? reason : null;
         }
         return locks;
     }
