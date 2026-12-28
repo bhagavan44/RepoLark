@@ -217,7 +217,7 @@ internal static class OperationText
         OperationKind.Push or OperationKind.Publish or OperationKind.ReplaceCommits or OperationKind.MergeStage =>
             "Fetch, then compare with the remote branch before trying again.",
         OperationKind.AddRemote or OperationKind.RenameRemote or OperationKind.ChangeRemote or OperationKind.RemoveRemote =>
-            "Check the remotes in Branches before trying again.",
+            "Check the Remotes tab before trying again.",
         OperationKind.AddWorktree or OperationKind.RemoveWorktree or OperationKind.ClearWorktrees =>
             "Check the worktrees in Branches, and the folder, before trying again.",
         OperationKind.UpdateSubmodule => "Check the submodule in Branches before trying again.",

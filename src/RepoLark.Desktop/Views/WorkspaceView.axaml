@@ -138,6 +138,7 @@
           <ListBoxItem>Branches</ListBoxItem>
           <ListBoxItem>Stashes</ListBoxItem>
           <ListBoxItem x:Name="PullRequestsNav" IsVisible="False">Pull requests</ListBoxItem>
+          <ListBoxItem x:Name="RemotesNav">Remotes</ListBoxItem>
         </ListBox>
         <TextBlock Grid.Column="1" x:Name="Tracking" ToolTip.Tip="{Binding #Tracking.Text}" FontSize="12"
                    FontFeatures="+tnum" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
@@ -152,6 +153,9 @@
     <local:BranchesView Grid.Row="2" x:Name="Branches" IsVisible="False" />
     <local:StashesView Grid.Row="2" x:Name="Stashes" IsVisible="False" />
     <local:PullRequestsView Grid.Row="2" x:Name="PullRequests" IsVisible="False" />
+    <ScrollViewer Grid.Row="2" x:Name="RemotesPanel" IsVisible="False" Padding="20,16" HorizontalScrollBarVisibility="Disabled">
+      <local:RemotesView x:Name="RemoteList" />
+    </ScrollViewer>
     <!-- Offers to undo a discard, or asks before one that cannot be undone. -->
     <Border Grid.Row="2" x:Name="Bar" Classes="message" IsVisible="False" HorizontalAlignment="Center"
             VerticalAlignment="Bottom" Margin="16,0,16,16" KeyDown="BarKeyDown">

@@ -107,7 +107,37 @@ public sealed class WorktreeTests : IDisposable
         window.UpdateLayout();
     }
 
-    private static WorktreeRow[] Rows(WorkspaceView workspace) => workspace.Branches.WorktreeList.Rows.Items.Cast<WorktreeRow>().ToArray();
+    private static WorktreeRow[] Rows(WorkspaceView workspace)
+    {
+        static IEnumerable<WorktreeRow> Leaves(WorktreeNode node) => node is WorktreeGroup group
+            ? group.Children.SelectMany(Leaves) : [(WorktreeRow)node];
+        return workspace.Branches.WorktreeList.Rows.Items.Cast<WorktreeNode>().SelectMany(Leaves).ToArray();
+    }
+
+    [AvaloniaFact]
+    public void WorktreeFoldersKeepTheirExpansionAndFullPaths()
+    {
+        var view = new WorktreesView { DataContext = new RefsViewModel { CanAct = true } };
+        var window = new Window { Content = view, Width = 750, Height = 450 };
+        var tree = new Worktree("checkout") { Branch = "refs/heads/feature/ui/login" };
+        try
+        {
+            view.Show([tree, new Worktree("other") { Head = "abcdef0123456789" }], true, null);
+            window.Show();
+            window.UpdateLayout();
+            WindowTests.Capture(window, "worktree-folders");
+            var feature = Assert.IsType<WorktreeGroup>(view.Rows.Items[0]);
+            var ui = Assert.IsType<WorktreeGroup>(Assert.Single(feature.Children));
+            var row = Assert.IsType<WorktreeRow>(Assert.Single(ui.Children));
+            Assert.Equal(("feature", "ui", "login", "checkout"), (feature.Name, ui.Name, row.Label, row.Key));
+            Assert.Equal("Detached at abcdef01", Assert.IsType<WorktreeRow>(view.Rows.Items[1]).At);
+            Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => ReferenceEquals(b.DataContext, row) && b.IsEffectivelyEnabled);
+            view.GetVisualDescendants().OfType<TreeViewItem>().Single(i => ReferenceEquals(i.DataContext, feature)).IsExpanded = false;
+            view.Show([tree], true, null);
+            Assert.False(Assert.IsType<WorktreeGroup>(Assert.Single(view.Rows.Items)).IsExpanded);
+        }
+        finally { window.Close(); }
+    }
 
     private static Button Remove(WorkspaceView workspace, string path) => workspace.Branches.WorktreeList.GetVisualDescendants().OfType<Button>()
         .Single(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == $"Remove worktree {path}");
@@ -166,7 +196,7 @@ public sealed class WorktreeTests : IDisposable
             {
                 window.Shell.ActiveTab = window.Shell.Tabs[2];
                 await Until(() => Rows(sibling).Length == rows && !sibling.IsBusy);
-                Assert.Equal(free, sibling.Branches.Locals.Items.Cast<BranchRow>().Single(row => row.Name == "feature/login").CanSwitch);
+                Assert.Equal(free, BranchTests.Rows(sibling.Branches.Locals).Single(row => row.Name == "feature/login").CanSwitch);
             }
             await SiblingAsync(3, free: false);
 
@@ -247,7 +277,11 @@ public sealed class WorktreeTests : IDisposable
             window.Shell.ActiveTab = window.Shell.Tabs[1];
             await IdleAsync(window, workspace);
             await Press(window, workspace, list.Add, () => form.IsVisible);
-            await Press(window, workspace, workspace.Branches.RemoteList.Add, () => workspace.RemoteForm.IsVisible);
+            workspace.Nav.SelectedItem = workspace.RemotesNav;
+            window.UpdateLayout();
+            await Press(window, workspace, workspace.RemoteList.Add, () => workspace.RemoteForm.IsVisible);
+            workspace.Nav.SelectedIndex = 2;
+            window.UpdateLayout();
             Assert.False(form.IsVisible);
             await Press(window, workspace, list.Add, () => form.IsVisible);
             Assert.False(workspace.RemoteForm.IsVisible);

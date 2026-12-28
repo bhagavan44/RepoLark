@@ -514,15 +514,15 @@ public class AccessibilityTests
         try
         {
             var form = workspace.RemoteForm;
-            await ViewAsync(window, 2);
-            var remotes = workspace.Branches.RemoteList;
+            await ViewAsync(window, workspace.Nav.Items.IndexOf(workspace.RemotesNav));
+            var remotes = workspace.RemoteList;
             await CardAsync(audit, window, "add remote", form, () => remotes.Add, () => Press(window, remotes.Add, () => form.IsVisible), elsewhere: 0);
             foreach (var item in new[] { "Rename", "Change address", "Remove" })
                 await CardAsync(audit, window, $"{item} remote", form,
                     () => remotes.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "More actions for backup"),
                     () => Choose(window, remotes, "backup", item, () => form.IsVisible), elsewhere: 0);
 
-            workspace.Branches.RemoteList.FocusFetch("backup");
+            remotes.FocusFetch("backup");
             var push = workspace.PushReview;
             await CardAsync(audit, window, "push", push, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => push.IsVisible));
             sample.Git(sample.Local, "branch", "--unset-upstream");

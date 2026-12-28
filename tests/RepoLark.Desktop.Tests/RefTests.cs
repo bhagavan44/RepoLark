@@ -116,6 +116,32 @@ public class RefTests
             : new BranchComparison(ours, theirs) { Behind = 1, Base = new(ours, [], "Avery Chen", "2026-06-11", "Tidy the toolbar") })
     };
 
+    [AvaloniaFact]
+    public async Task MissingUpstreamsAreFilteredAndReviewedBeforeDeletion()
+    {
+        var reader = Repository();
+        reader.Report = reader.Report! with
+        {
+            Branches = reader.Report.Branches.Select(b => b.Name == "done"
+                ? b with { Ahead = null, Behind = null } : b).ToArray()
+        };
+        using var screen = new Screen(reader);
+        await screen.OpenAsync(2);
+        var view = screen.Workspace.Branches;
+        Assert.False(view.Cleanup.IsVisible);
+        view.MissingOnly.IsChecked = true;
+        screen.Window.UpdateLayout();
+        Assert.Equal(["done", "mine"], BranchTests.Rows(view.Locals).Select(row => row.Name));
+        screen.Capture("missing-upstreams");
+        var review = view.Locals.GetVisualDescendants().OfType<Button>().Single(b =>
+            b.Content is "Review deletion…" && b.DataContext is BranchRow { Name: "done" });
+        await screen.ClickAsync(review);
+        Assert.Contains("Upstream: origin/done, which is gone", Facts(screen.Workspace));
+        Assert.Empty(reader.Writes);
+        await screen.ClickAsync(screen.Workspace.RefReview.Delete);
+        Assert.Equal("delete done at bbbbbbbb on refs/remotes/origin/main", reader.Writes[^1]);
+    }
+
     private sealed class Screen : IDisposable
     {
         public Screen(WindowTests.Reader reader, ThemePreference theme = ThemePreference.Light)
@@ -218,7 +244,7 @@ public class RefTests
         Assert.Equal("rename done finished at bbbbbbbb", reader.Writes[^1]);
         Assert.False(form.IsVisible);
         Assert.Equal("Renamed done to finished. It still follows origin/done.", workspace.BarText.Text);
-        Assert.Contains(workspace.Branches.Locals.Items, row => ((BranchRow)row!).Name == "finished");
+        Assert.Contains(BranchTests.Rows(workspace.Branches.Locals), row => row.Name == "finished");
         await screen.ClickAsync(workspace.BarAction);
         Assert.Equal("rename back finished done", reader.Writes[^1]);
         Assert.Equal("The branch is named done again.", workspace.BarText.Text);
@@ -265,7 +291,7 @@ public class RefTests
         Assert.Equal("delete done at bbbbbbbb on refs/remotes/origin/main", reader.Writes[^1]);
         Assert.False(review.IsVisible);
         Assert.Equal("Deleted done from this computer.", workspace.BarText.Text);
-        Assert.DoesNotContain(workspace.Branches.Locals.Items, row => ((BranchRow)row!).Name == "done");
+        Assert.DoesNotContain(BranchTests.Rows(workspace.Branches.Locals), row => row.Name == "done");
         await screen.ClickAsync(workspace.BarAction);
         Assert.Equal("restore branches done", reader.Writes[^1]);
 

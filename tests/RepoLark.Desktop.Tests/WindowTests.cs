@@ -945,11 +945,14 @@ public class WindowTests
             IReadOnlyList<RefNode> Roots() => Assert.IsAssignableFrom<IReadOnlyList<RefNode>>(window.ActiveView!.Workspace.Branches.Refs.ItemsSource);
             var roots = Roots();
             Assert.Equal(["Remotes", "Tags", "Submodules"], roots.Select(r => r.Name));
-            // Local branches are a list of their own, with the current one first.
+            // Local folders use the same order as remotes.
             var locals = window.ActiveView!.Workspace.Branches.Locals;
-            string[] Listed() => locals.Items.Cast<BranchRow>().Select(row => row.Name).ToArray();
-            Assert.Equal(["feat/small-windows", "feat/severity-colour", "fix/grid-input-hardening", "main"], Listed());
-            Assert.True(((BranchRow)locals.Items[0]!).IsCurrent);
+            RefNode LocalRoot() => Assert.IsType<RefNode>(Assert.Single(locals.Items));
+            Assert.Equal(["feat", "fix", "main"], LocalRoot().Children.Select(node => node.Name));
+            LocalRoot().Children[1].IsExpanded = false;
+            string[] Listed() => BranchTests.Rows(locals).Select(row => row.Name).ToArray();
+            Assert.Equal(["feat/severity-colour", "feat/small-windows", "fix/grid-input-hardening", "main"], Listed());
+            Assert.Equal("feat/small-windows", BranchTests.Rows(locals).Single(row => row.IsCurrent).Name);
             var origin = Assert.Single(roots[0].Children);
             Assert.Equal("origin", origin.Name);
             Assert.True(origin.IsExpanded);
@@ -972,6 +975,7 @@ public class WindowTests
             Assert.True(roots[0].Children[0].Children[0].IsExpanded);
 
             window.ActiveView!.Workspace.Branches.RefFilter.Text = "GRID";
+            Assert.True(Assert.Single(LocalRoot().Children).IsExpanded);
             Assert.Equal(["fix/grid-input-hardening"], Listed());
             var remotes = Assert.Single(Roots());
             Assert.Equal("Remotes", remotes.Name);
@@ -986,6 +990,7 @@ public class WindowTests
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.Null(window.ActiveView!.Workspace.Branches.RefFilter.Text);
             Assert.Equal(3, Roots().Count);
+            Assert.False(LocalRoot().Children[1].IsExpanded);
             Assert.False(Roots()[1].IsExpanded);
             Assert.False(window.ActiveView!.Workspace.Branches.NoRefs.IsEffectivelyVisible);
             window.Width = window.MinWidth;

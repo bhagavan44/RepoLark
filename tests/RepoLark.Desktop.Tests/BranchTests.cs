@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using RepoLark.Core;
@@ -8,6 +10,13 @@ namespace RepoLark.Desktop.Tests;
 
 public class BranchTests
 {
+    internal static IEnumerable<BranchRow> Rows(TreeView tree)
+    {
+        static IEnumerable<BranchRow> Leaves(RefNode node) =>
+            node.Local is { } row ? [row] : node.Children.SelectMany(Leaves);
+        return tree.Items.Cast<RefNode>().SelectMany(Leaves);
+    }
+
     private static LocalBranch Branch(string name, int ahead, int behind) => new(name, name) { BaseAhead = ahead, BaseBehind = behind };
 
     private static BranchReport Report => new("refs/remotes/origin/main", "main",
@@ -56,8 +65,18 @@ public class BranchTests
 
             workspace.Nav.SelectedIndex = 2;
             window.UpdateLayout();
-            Assert.Equal("feat/small-windows", ((BranchRow)view.Locals.Items[0]!).Name);
+            Assert.Equal("feat/small-windows", Rows(view.Locals).Single(row => row.IsCurrent).Name);
             Assert.False(Switch("feat/small-windows").IsVisible);
+            var start = view.Locals.GetVisualDescendants().OfType<Button>().Single(b =>
+                b.Classes.Contains("iconButton") && b.DataContext is BranchRow { IsCurrent: true } &&
+                Avalonia.Automation.AutomationProperties.GetName(b) == "New branch from feat/small-windows");
+            view.RefFilter.Focus();
+            for (var i = 0; i < 15 && !start.IsFocused; i++)
+            {
+                window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            }
+            Assert.True(start.IsFocused);
             Assert.False(Switch("elsewhere").IsEffectivelyEnabled);
             Assert.Equal("2 local branches are already merged into main.", view.MergedText.Text);
             Assert.Equal("done, old/spike", view.MergedNames.Text);
@@ -78,7 +97,7 @@ public class BranchTests
             await Click(view.DeleteMerged);
             Assert.Equal("delete done old/spike on refs/remotes/origin/main", reader.Writes[^1]);
             Assert.False(view.Cleanup.IsVisible);
-            Assert.Equal(4, view.Locals.ItemCount);
+            Assert.Equal(4, Rows(view.Locals).Count());
             Assert.Equal("Deleted 2 merged local branches.", workspace.BarText.Text);
             WindowTests.Capture(window, $"{theme}-branches-deleted");
             // An undo pressed while the repository is being read again is not lost.
@@ -101,7 +120,7 @@ public class BranchTests
             window.UpdateLayout();
             Assert.Equal(0, view.Locals.ItemCount);
             view.RefFilter.Text = "OPEN";
-            Assert.Equal("open", ((BranchRow)Assert.Single(view.Locals.Items)!).Name);
+            Assert.Equal("open", Assert.Single(Rows(view.Locals)).Name);
             window.Width = window.MinWidth;
             view.RefFilter.Text = null;
             window.UpdateLayout();

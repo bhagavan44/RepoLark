@@ -22,7 +22,7 @@ public partial class WorkspaceView
 
     private void WireRemoteForm()
     {
-        var list = Branches.RemoteList;
+        var list = RemoteList;
         list.AddRequested += AskForRemote;
         list.FetchRequested += async name => await FetchRemoteAsync(name);
         list.RenameRequested += async (name, opener) => await PreviewRemoteAsync(RemoteAsk.Rename, name, opener);
@@ -63,7 +63,7 @@ public partial class WorkspaceView
         NewBranch.Close();
         ClosePullReview();
         ClosePushReview();
-        Branches.Problem.Text = null;
+        RemoteList.Problem.Text = null;
         return true;
     }
 
@@ -123,7 +123,7 @@ public partial class WorkspaceView
         }
     }
 
-    private void ShowRemoteRows() => Branches.RemoteList.Show(
+    private void ShowRemoteRows() => RemoteList.Show(
         _remotes.Select(remote => RemoteRow.Create(remote, FetchedNote(remote.Name), RemoteWriter != null)).ToArray(), RemoteWriter != null);
 
     private string FetchedNote(string remote)
@@ -175,14 +175,14 @@ public partial class WorkspaceView
         }
         catch (Exception ex) when (IsFailure(ex))
         {
-            if (asked == _remoteAsked) ShowProblem(Branches.Problem, $"Cannot read {name}. Refresh, then try again.", ex);
+            if (asked == _remoteAsked) ShowProblem(RemoteList.Problem, $"Cannot read {name}. Refresh, then try again.", ex);
             return;
         }
         // Something else was asked for, or changed, while this was read.
         if (asked != _remoteAsked || Repository != repository || _writing) return;
         if (setup == null)
         {
-            Branches.Problem.Text = $"There is no remote named {name} any more. Refresh to update the list.";
+            RemoteList.Problem.Text = $"There is no remote named {name} any more. Refresh to update the list.";
             return;
         }
         _remoteAsk = (ask, setup);
@@ -351,7 +351,7 @@ public partial class WorkspaceView
         });
         else Tell(said);
         NoteRemoteProblem(said, added);
-        Branches.RemoteList.FocusFetch(name);
+        RemoteList.FocusFetch(name);
     }
 
     private async Task RenameRemoteAsync(RemoteSetup setup, string name)
@@ -383,7 +383,7 @@ public partial class WorkspaceView
         });
         else Tell(said);
         NoteRemoteProblem(said, renamed);
-        Branches.RemoteList.FocusFetch(name);
+        RemoteList.FocusFetch(name);
     }
 
     private DateTimeOffset? FetchTimeOf(string remote) => Item == null ? null : State?.Fetches.Of(Item, remote);
@@ -427,7 +427,7 @@ public partial class WorkspaceView
         });
         else Tell(said);
         NoteRemoteProblem(said, changed);
-        Branches.RemoteList.FocusFetch(name);
+        RemoteList.FocusFetch(name);
     }
 
     private void ForgetFetched(string remote)
@@ -447,6 +447,6 @@ public partial class WorkspaceView
             }, RemoteForm.Problem)) return;
         Tell($"Removed {name} from this repository." + (setup.Followers.Count == 0 ? ""
             : $" No longer following it: {Few(setup.Followers)}."));
-        Branches.RemoteList.Add.Focus(Avalonia.Input.NavigationMethod.Tab);
+        RemoteList.Add.Focus(Avalonia.Input.NavigationMethod.Tab);
     }
 }

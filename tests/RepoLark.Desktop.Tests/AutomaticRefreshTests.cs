@@ -28,7 +28,7 @@ public class AutomaticRefreshTests
             await Until(() => workspace.IsBusy || i > 0, "nothing was read");
             window.KeyTextInput(typed[i].ToString());
         }
-        await Until(() => !workspace.IsBusy && workspace.Branches.Locals.Items.Cast<BranchRow>().Any(row => row.Name == name), "the new branch does not show");
+        await Until(() => !workspace.IsBusy && BranchTests.Rows(workspace.Branches.Locals).Any(row => row.Name == name), "the new branch does not show");
         await Until(() => focused.IsFocused, $"{focused.Name} lost the focus to {window.FocusManager!.GetFocusedElement()}");
         await IdleAsync(window);
         Assert.True(focused.IsFocused);
