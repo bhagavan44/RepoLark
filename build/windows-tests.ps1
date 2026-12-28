@@ -27,6 +27,10 @@ $target, $filter = switch ($Shard) {
     'integration-2' { 'RepoLark.sln', (Without (@('RepoLark.Desktop.Tests.') + $integration)) }
 }
 
-# Normal verbosity records how long each test took.
-dotnet test (Join-Path (Split-Path $PSScriptRoot) $target) -c Release --no-build --filter $filter --logger 'console;verbosity=normal'
-if ($LASTEXITCODE) { throw 'Tests failed' }
+$root = Split-Path $PSScriptRoot
+$results = Join-Path $root "artifacts/test-results/$Shard/$([guid]::NewGuid())"
+dotnet test (Join-Path $root $target) -c Release --no-build --filter $filter `
+    --logger 'console;verbosity=normal' --logger 'trx;LogFilePrefix=tests' --results-directory $results
+$code = $LASTEXITCODE
+if (Test-Path $results) { & "$PSScriptRoot/test-timings.ps1" -Folder $results }
+if ($code) { throw 'Tests failed' }

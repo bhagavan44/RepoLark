@@ -93,7 +93,7 @@ public sealed class SqliteWorkspaceTests : IDisposable
         {
             await db.OpenAsync(Token);
             await using var command = db.CreateCommand();
-            command.CommandText = "ALTER TABLE worktrees DROP COLUMN grp; PRAGMA user_version=2;";
+            command.CommandText = "ALTER TABLE worktrees DROP COLUMN display_name; ALTER TABLE worktrees DROP COLUMN grp; PRAGMA user_version=2;";
             await command.ExecuteNonQueryAsync(Token);
         }
         store = await SqliteWorkspaceStore.OpenAsync(Database, Token);

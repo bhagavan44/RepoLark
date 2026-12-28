@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using RepoLark.Core;
 using RepoLark.Desktop;
 using RepoLark.Git;
@@ -45,6 +46,58 @@ public sealed class RepositoryOrganizationTests : IDisposable
         window.Home.List.Items.Cast<RepositoryItem>().Select(r => r.Name).ToArray();
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaFact]
+    public async Task DisplayNameSurvivesRestartAndCanReturnToTheFolderName()
+    {
+        var path = Fake("atlas");
+        var database = Path.Combine(_root.FullName, "workspace.db");
+        var store = await SqliteWorkspaceStore.OpenAsync(database, Token);
+        await store.SaveAsync(new WorkspaceState { Repositories = [Saved(path), Saved(Fake("birch"))] });
+        var window = new MainWindow(new WindowTests.Reader { Files = [] }, store);
+        window.Show();
+        try
+        {
+            var home = window.Home;
+            var state = window.Shell.State;
+            var item = state.Get(path);
+            window.UpdateLayout();
+            var more = home.List.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.DataContext == item && button.Flyout is MenuFlyout);
+            var menu = (MenuFlyout)more.Flyout!;
+            menu.ShowAt(more);
+            menu.Items.OfType<MenuItem>().Single(action => action.Header as string == "Rename…")
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            Assert.Equal("atlas", home.DisplayNameBox.Text);
+            home.DisplayNameBox.Text = " ";
+            Click(home.RenameSave);
+            Assert.True(home.RenamePanel.IsVisible);
+            home.DisplayNameBox.Text = "  Atlas API  ";
+            Click(home.RenameSave);
+            Assert.False(home.RenamePanel.IsVisible);
+            Assert.Equal("atlas", item.Repository.Name);
+            window.Shell.AllRepositories.Query = "API";
+            Assert.Equal(["Atlas API"], Rows(window));
+            await store.FlushAsync();
+            var reopened = new AppState(await SqliteWorkspaceStore.OpenAsync(database, Token));
+            Assert.Equal("Atlas API", reopened.Get(path).Name);
+
+            home.OpenRename(item);
+            WindowTests.Capture(window, "rename-repository");
+            Click(home.RenameReset);
+            Assert.Empty(Rows(window));
+            Assert.Equal("atlas", item.Name);
+            await store.FlushAsync();
+            Assert.Null((await SqliteWorkspaceStore.OpenAsync(database, Token)).Load().Repositories[0].DisplayName);
+
+            state.Rename(item, "birch");
+            Assert.NotEqual(item.ActionName, state.Repositories[1].ActionName);
+            state.Rename(item, null);
+            Assert.All(state.Repositories, entry => Assert.Null(entry.Location));
+        }
+        finally { window.Close(); }
+    }
 
     [AvaloniaFact]
     public async Task FiftyProjectsShowEveryDirtyOneAfterARestartAndKeepTheirFiltersAcrossATab()

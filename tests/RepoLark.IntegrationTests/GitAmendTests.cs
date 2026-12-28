@@ -3,13 +3,19 @@ using RepoLark.Git;
 
 namespace RepoLark.IntegrationTests;
 
-public class GitAmendTests
+public class GitAmendTests(GitRepositoryTemplate template) : IClassFixture<GitRepositoryTemplate>
 {
     private static GitWriter Writer => new(GitReader.Discover()!);
     private static GitReader Reader => new(GitReader.Discover()!);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static Repository Prepare(RepositoryFixture repo, string format = "sha1", bool commit = true)
+    private Repository Prepare(RepositoryFixture repo, string format = "sha1", bool commit = true)
+    {
+        template.Initialize(repo.Root, () => CreateHistory(repo, format, commit), $"{format}/{commit}");
+        return new(repo.Root);
+    }
+
+    private static void CreateHistory(RepositoryFixture repo, string format, bool commit)
     {
         repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Amender"), ("user.email", "amender@example.invalid"), ("commit.gpgSign", "false"),
@@ -19,14 +25,14 @@ public class GitAmendTests
             Commit(repo, "First", ("a.txt", "one\n"));
             Commit(repo, "Second\n\nWhy it was made.", ("a.txt", "two\n"), ("b.txt", "b\n"));
         }
-        return new(repo.Root);
     }
 
     private static string At(RepositoryFixture repo, string path) => Path.Combine(repo.Root, path);
 
     private static void Commit(RepositoryFixture repo, string message, params (string Path, string Text)[] files)
     {
-        foreach (var (path, text) in files) Stage(repo, path, text);
+        foreach (var (path, text) in files) File.WriteAllText(At(repo, path), text);
+        repo.Run(["add", "--", .. files.Select(file => file.Path)]);
         repo.Run("commit", "--quiet", "-m", message);
     }
 

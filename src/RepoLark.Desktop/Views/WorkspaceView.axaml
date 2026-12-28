@@ -43,7 +43,7 @@
   <Panel Background="{DynamicResource Panel}">
   <!-- Shown until the first read succeeds -->
   <StackPanel x:Name="Pending" Spacing="10" MaxWidth="480" VerticalAlignment="Center">
-    <TextBlock x:Name="PendingName" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    <TextBlock x:Name="PendingName" x:DataType="local:RepositoryItem" Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
     <TextBlock x:Name="PendingText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
     <local:ErrorNote x:Name="PendingProblem" HorizontalAlignment="Center" />
     <Button x:Name="Retry" Content="Try again" HorizontalAlignment="Center" IsVisible="False" Click="TryAgain" />
@@ -53,7 +53,7 @@
       <StackPanel Spacing="12">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
           <StackPanel Spacing="2" VerticalAlignment="Center">
-            <TextBlock x:Name="Project" ToolTip.Tip="{Binding #Project.Text}" FontSize="20" FontWeight="Bold"
+            <TextBlock x:Name="Project" x:DataType="local:RepositoryItem" Text="{Binding Name}" ToolTip.Tip="{Binding #Project.Text}" FontSize="20" FontWeight="Bold"
                        TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="RepositoryPath" ToolTip.Tip="{Binding #RepositoryPath.Text}" FontSize="12"
                        Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />

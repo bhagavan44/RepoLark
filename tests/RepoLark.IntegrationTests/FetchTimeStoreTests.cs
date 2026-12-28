@@ -53,7 +53,7 @@ public sealed class FetchTimeStoreTests : IDisposable
             Assert.Equal(i, store.FetchTimes.Count);
             await store.SaveFetchTimeAsync(new("common", 7, "origin", At));
         }
-        Assert.Equal(4L, await Run("PRAGMA user_version"));
+        Assert.Equal((long)OldWorkspaces.Current, await Run("PRAGMA user_version"));
     }
 
     [Fact]

@@ -314,7 +314,7 @@ public partial class WorkspaceView : UserControl
         var finished = new TaskCompletionSource();
         _reading = finished.Task;
         _requested = repository;
-        PendingName.Text = repository.Name;
+        if (Item == null) PendingName.Text = repository.Name;
         Retry.IsVisible = false;
         SetBusy(true, listStays: selected != null || file != null);
         // Reading one file or page leaves the write buttons alone, so they do not blink on every click.
@@ -330,7 +330,7 @@ public partial class WorkspaceView : UserControl
             Problem.Text = PendingProblem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
             HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = RemoteList.Problem.Text = Stashes.Problem.Text = null;
         }
-        Report(historyOnly ? "Reading history…" : $"Reading {repository.Name}…");
+        Report(historyOnly ? "Reading history…" : $"Reading {Item?.Name ?? repository.Name}…");
         try
         {
             using var slot = await EnterReadAsync(operation.Token);
@@ -448,7 +448,7 @@ public partial class WorkspaceView : UserControl
             _currentBranch = refs.CurrentBranch;
             LocalView.Model.CommitTarget = destination;
             _defaultBranch = branches.Base?["refs/remotes/".Length..];
-            Project.Text = repository.Name;
+            if (Item == null) Project.Text = repository.Name;
             RepositoryPath.Text = Item?.ShortPath ?? repository.RootPath;
             ShowFiles(status, reset);
             if (reset) RestoreDraft();

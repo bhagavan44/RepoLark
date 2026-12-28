@@ -10,11 +10,13 @@ using RepoLark.Git;
 namespace RepoLark.Desktop.Tests;
 
 // Making, reading, applying and popping stashes in the window with Git itself, in a repository made for the test.
-public sealed class StashTests : IDisposable
+public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-stash-ui-");
 
-    public StashTests()
+    public StashTests(GitRepositoryTemplate template) => template.Initialize(_root.FullName, Prepare);
+
+    private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
@@ -332,7 +334,7 @@ public sealed class StashTests : IDisposable
     [AvaloniaFact]
     public async Task WhatGitCouldNotFinishIsSaidAndNeverCalledDone()
     {
-        Git("stash", "store", "-m", "On main: Kept", Git("stash", "create") is { Length: > 0 } made ? made : MakeOne());
+        Git("stash", "store", "-m", "On main: Kept", MakeOne());
         Mixed();
         var (window, workspace) = await OpenAsync();
         try

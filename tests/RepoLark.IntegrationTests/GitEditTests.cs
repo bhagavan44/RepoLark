@@ -4,7 +4,7 @@ using RepoLark.Git;
 namespace RepoLark.IntegrationTests;
 
 // Reordering and combining commits with Git itself.
-public sealed class GitEditTests : IDisposable
+public sealed class GitEditTests(GitRepositoryTemplate template) : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly RepositoryFixture _repo = new();
     private static GitWriter Writer => new(GitReader.Discover()!);
@@ -14,7 +14,10 @@ public sealed class GitEditTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     // Base, then One to Four: each adds a file of its own, and Two and Three change the same line of same.txt.
-    private void Prepare(string format = "sha1")
+    private void Prepare(string format = "sha1") =>
+        template.Initialize(_repo.Root, () => CreateHistory(format), format);
+
+    private void CreateHistory(string format)
     {
         _repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
         foreach (var (key, value) in new[] { ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
@@ -35,11 +38,10 @@ public sealed class GitEditTests : IDisposable
         {
             Directory.CreateDirectory(Path.GetDirectoryName(At(path))!);
             File.WriteAllText(At(path), text);
-            _repo.Run("add", "--force", "--", path);
         }
-        _repo.Run("-c", $"author.name={subject} author", "commit", "--quiet", "--allow-empty", "-m", $"{subject}\n\n- # body of {subject}");
-        // The fixture sets the author in the environment, so it is changed here.
-        _repo.Run("commit", "--quiet", "--amend", "--allow-empty", "--no-edit", $"--author={subject} author <{subject.ToLowerInvariant().Replace(' ', '.')}@example.invalid>");
+        if (files.Length > 0) _repo.Run(["add", "--force", "--", .. files.Select(file => file.Path)]);
+        _repo.Run("commit", "--quiet", "--allow-empty", $"--author={subject} author <{subject.ToLowerInvariant().Replace(' ', '.')}@example.invalid>",
+            "-m", $"{subject}\n\n- # body of {subject}");
     }
 
     private string Id(string revision) => _repo.Run("rev-parse", revision);

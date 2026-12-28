@@ -51,13 +51,15 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
             store.Transaction(tx =>
             {
                 var version = tx.Query("PRAGMA user_version", r => r.GetInt32(0)).Single();
+                WorkspaceState? imported = null;
+                AppSettings? values = null;
                 if (version == 0)
                 {
                     var legacy = Path.Combine(directory.FullName, "workspace.json");
                     var settings = Path.Combine(directory.FullName, "settings.json");
-                    var imported = File.Exists(legacy) ? Import(legacy, file => JsonWorkspaceStore.Parse(File.ReadAllBytes(file))) : new();
+                    imported = File.Exists(legacy) ? Import(legacy, file => JsonWorkspaceStore.Parse(File.ReadAllBytes(file))) : new();
                     var preferences = File.Exists(settings) ? settings : legacy;
-                    var values = File.Exists(preferences) ? Import(preferences, file => Parse(File.ReadAllText(file))) : new AppSettings();
+                    values = File.Exists(preferences) ? Import(preferences, file => Parse(File.ReadAllText(file))) : new AppSettings();
                     tx.Execute("""
                         CREATE TABLE worktrees(position INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL,
                             pinned INTEGER NOT NULL, last_used TEXT NOT NULL, from_folder INTEGER NOT NULL,
@@ -68,18 +70,11 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                         PRAGMA user_version=1;
                         """);
                     version = 1;
-                    Upgrade(tx);
-                    Write(tx, imported);
-                    Write(tx, values);
-                    hooks?.BeforeCommit?.Invoke();
                 }
-                else if (version is < 0 or > 4)
+                else if (version is < 0 or > 5)
                     throw WorkspaceFailure.Of(version < 0 ? WorkspaceProblem.Damaged : WorkspaceProblem.Newer, path);
-                else if (version < 4)
-                {
-                    KeepCopy(path);
-                    if (version < 3) Upgrade(tx);
-                }
+                else if (version < 5) KeepCopy(path);
+                if (version < 3) Upgrade(tx);
                 if (version < 2)
                     tx.Execute("""
                         CREATE TABLE drafts(root TEXT, git_dir TEXT, common_dir TEXT, created INTEGER,
@@ -87,6 +82,17 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
                             PRIMARY KEY(root,git_dir,common_dir,created));
                         """);
                 if (version < 4) tx.Execute(CreateFetches);
+                if (version < 5)
+                {
+                    tx.Execute("ALTER TABLE worktrees ADD COLUMN display_name TEXT;");
+                    tx.Execute("PRAGMA user_version=5;");
+                }
+                if (imported != null)
+                {
+                    Write(tx, imported);
+                    Write(tx, values!);
+                    hooks?.BeforeCommit?.Invoke();
+                }
                 store._workspace = Read(tx);
                 store._settings = Parse(tx.Query("SELECT value FROM preferences WHERE id=1", r => r.GetString(0)).Single());
                 token.ThrowIfCancellationRequested();
@@ -192,10 +198,10 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
         tx.Execute("DELETE FROM paths; DELETE FROM worktrees;");
         var position = 0;
         foreach (var entry in state.Repositories.DistinctBy(r => r.Path))
-            tx.Execute("INSERT INTO worktrees VALUES($0,$1,$2,$3,$4,$5,$6,$7,$8)",
+            tx.Execute("INSERT INTO worktrees VALUES($0,$1,$2,$3,$4,$5,$6,$7,$8,$9)",
                 position++, entry.Path, entry.Pinned, entry.LastUsed.ToString("O", CultureInfo.InvariantCulture),
                 entry.FromFolder, entry.Target?.WorkTree, entry.Target?.GitDirectory, entry.Target?.CommonDirectory,
-                entry.Group);
+                entry.Group, entry.DisplayName);
         void Paths(string kind, IReadOnlyList<string> paths)
         {
             for (var i = 0; i < paths.Count; i++)
@@ -213,7 +219,7 @@ public sealed partial class SqliteWorkspaceStore : IWorkspaceStore, ISettingsSto
             new SavedRepository(r.GetString(1), r.GetBoolean(2),
                 DateTimeOffset.ParseExact(r.GetString(3), "O", CultureInfo.InvariantCulture), r.GetBoolean(4),
                 r.IsDBNull(5) ? null : new(r.GetString(5), r.GetString(6), r.GetString(7)),
-                r.IsDBNull(8) ? null : r.GetString(8)));
+                r.IsDBNull(8) ? null : r.GetString(8), DisplayName: r.IsDBNull(9) ? null : r.GetString(9)));
         string[] Paths(string kind) => tx.Query("SELECT path FROM paths WHERE kind=$0 ORDER BY position",
             r => r.GetString(0), kind).ToArray();
         var state = new WorkspaceState

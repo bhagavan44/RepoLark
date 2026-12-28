@@ -16,9 +16,9 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
     [Fact]
     public async Task ANewerVersionIsRefusedAndNotTouched()
     {
-        Write(4);
+        Write(OldWorkspaces.Current);
         WriteOldTrust();
-        OldWorkspaces.Change(Database, "CREATE TABLE later(x); PRAGMA user_version=5;");
+        OldWorkspaces.Change(Database, "CREATE TABLE later(x); PRAGMA user_version=6;");
         var before = Files();
         for (var i = 0; i < 2; i++) Assert.Equal(WorkspaceProblem.Newer, await FailsAsync(() => OpenAsync()));
         Assert.Equal(before, Files());
@@ -28,7 +28,7 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
     [Fact]
     public async Task SettingsThisVersionDoesNotKnowStay()
     {
-        Write(4);
+        Write(OldWorkspaces.Current);
         OldWorkspaces.Change(Database, "UPDATE preferences SET value=json_set(value,'$.SomethingLater','kept')");
         await (await OpenAsync()).SaveAsync(OldWorkspaces.Settings with { Theme = ThemePreference.Light });
         Assert.Equal(1, OldWorkspaces.Ask(Database, "SELECT json_extract(value,'$.SomethingLater')='kept' FROM preferences"));
@@ -42,7 +42,7 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
     [InlineData("DROP TABLE fetches; CREATE TABLE fetches(broken TEXT)")]
     public async Task ADamagedCacheIsStartedAgainAndNothingElseChanges(string damage)
     {
-        Write(4);
+        Write(OldWorkspaces.Current);
         OldWorkspaces.Change(Database, damage);
         var store = await OpenAsync();
         await store.RecordChecksAsync([Trusted.WorkTree]);
@@ -57,7 +57,7 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
     private async Task Same(SqliteWorkspaceStore store)
     {
         static WorkspaceState Trust(WorkspaceState state) => state with { Repositories = state.Repositories.Select(r => r with { CheckedAt = null }).ToArray() };
-        Assert.Equal(JsonSerializer.Serialize(Trust(OldWorkspaces.State(4, Folder, Trusted))), JsonSerializer.Serialize(Trust(store.Load())));
+        Assert.Equal(JsonSerializer.Serialize(Trust(OldWorkspaces.State(OldWorkspaces.Current, Folder, Trusted))), JsonSerializer.Serialize(Trust(store.Load())));
         Assert.Equal(OldWorkspaces.Settings, ((ISettingsStore)store).Load());
         Assert.Equal(OldWorkspaces.Draft, await store.ReadDraftAsync(OldWorkspaces.Key(Trusted)));
     }
@@ -70,7 +70,7 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
     [InlineData("preferences", false)]
     public async Task ADamagedPageStopsTheWorkspaceOnlyWhereItCannotBeReadAgain(string table, bool opens)
     {
-        Write(4);
+        Write(OldWorkspaces.Current);
         WriteOldTrust();
         var page = OldWorkspaces.Ask(Database, $"SELECT rootpage FROM sqlite_master WHERE name='{table}'");
         var size = OldWorkspaces.Ask(Database, "PRAGMA page_size");
@@ -121,7 +121,7 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
     [Fact]
     public async Task AFullDiskStopsASaveAndKeepsTheLastOne()
     {
-        Write(4);
+        Write(OldWorkspaces.Current);
         var full = false;
         var store = await OpenAsync(opened: db =>
         {
@@ -130,7 +130,7 @@ public sealed class WorkspaceFailureTests : OldWorkspaceTests
         full = true;
         var more = Enumerable.Range(0, 200).Select(i => At($"more-{i}-{new string('y', 100)}")).ToArray();
         Assert.Equal(WorkspaceProblem.DiskFull, await FailsAsync(() => store.SaveAsync(new WorkspaceState { Folders = more })));
-        await CheckAsync(await OpenAsync(), 4);
+        await CheckAsync(await OpenAsync(), OldWorkspaces.Current);
         full = false;
         await store.SaveAsync(new WorkspaceState { Folders = more });
         Assert.Equal(more, (await OpenAsync()).Load().Folders);

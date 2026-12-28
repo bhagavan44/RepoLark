@@ -323,6 +323,7 @@
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <MenuItem Header="Locate…" Click="LocateItem" IsVisible="{Binding IsUnavailable}"
                                       ToolTip.Tip="Choose where this repository is now, and review it before trusting it." />
+                            <MenuItem Header="Rename…" Click="RenameItem" />
                             <MenuItem Header="Set group…" Click="GroupItem" />
                             <MenuItem Header="Remove from RepoLark" Click="ForgetItem"
                                       ToolTip.Tip="Forget this repository, its trust and saved commit draft. The folder stays on disk." />
@@ -391,6 +392,25 @@
         <Button x:Name="CloseWork" Content="Close" Command="{Binding CloseCommand}" />
       </StackPanel>
     </StackPanel>
+  </Border>
+
+  <Border x:Name="RenamePanel" Classes="scrim" IsVisible="False" KeyDown="RenameKeyDown">
+    <Border Classes="card" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+      <StackPanel Spacing="14">
+        <TextBlock Text="Rename repository" FontSize="16" FontWeight="SemiBold" />
+        <StackPanel Spacing="6">
+          <TextBlock Text="Display name" FontWeight="SemiBold" />
+          <TextBox x:Name="DisplayNameBox" AutomationProperties.Name="Display name" TextChanged="NameChanged" />
+          <TextBlock Text="Only the name in RepoLark changes." />
+          <TextBlock x:Name="RenamePath" TextWrapping="Wrap" FontSize="12" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="RenameSave" Classes="primary" Content="Save" Click="SaveName" />
+          <Button x:Name="RenameReset" Content="Use folder name" Click="ResetName" />
+          <Button Content="Cancel" Click="CancelRename" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
   </Border>
 
   <!-- Put repositories in a group -->

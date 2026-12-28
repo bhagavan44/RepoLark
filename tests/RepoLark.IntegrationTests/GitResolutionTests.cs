@@ -5,13 +5,15 @@ using RepoLark.Git;
 namespace RepoLark.IntegrationTests;
 
 // Resolving a conflicted text file by lines, with Git itself.
-public sealed class GitResolutionTests : IDisposable
+public sealed class GitResolutionTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly RepositoryFixture _repo = new();
     private static GitWriter Writer => new(GitReader.Discover()!);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public GitResolutionTests()
+    public GitResolutionTests(GitRepositoryTemplate template) => template.Initialize(_repo.Root, Prepare);
+
+    private void Prepare()
     {
         _repo.Initialize();
         _repo.Run("config", "user.name", "Fixture");

@@ -19,7 +19,11 @@ internal sealed partial class RepositoryItem(string path) : ObservableObject
     internal long Generation { get; set; }
     // When a background read was last asked for, whether or not it worked.
     internal DateTime TriedAt { get; set; }
-    public string Name => Repository.Name;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(ActionName), nameof(OpenDescription), nameof(ActionDescription), nameof(Description))]
+    public partial string? DisplayName { get; set; }
+
+    public string Name => DisplayName ?? Repository.Name;
     public string Path => Repository.RootPath;
 
     [ObservableProperty]
@@ -278,7 +282,8 @@ internal sealed class AppState
             .Where(r => !r.FromFolder || Covers(r.Path))
             .Select(r => new RepositoryItem(r.Path)
             {
-                IsPinned = r.Pinned, LastUsed = r.LastUsed, FromFolder = r.FromFolder, Group = r.Group, CheckedAt = r.CheckedAt
+                DisplayName = r.DisplayName, IsPinned = r.Pinned, LastUsed = r.LastUsed,
+                FromFolder = r.FromFolder, Group = r.Group, CheckedAt = r.CheckedAt
             }));
         foreach (var group in Repositories.GroupBy(item => item.Name))
             Distinguish(group.ToArray());
@@ -301,7 +306,9 @@ internal sealed class AppState
             if (items.Length == 1) items[0].Location = null;
             return;
         }
-        var remaining = items.Select(item => (Item: item, Parent: Path.GetDirectoryName(item.Path), Suffix: "")).ToArray();
+        var includeFolder = items.Any(item => item.DisplayName != null);
+        var remaining = items.Select(item => (Item: item,
+            Parent: includeFolder ? item.Path : Path.GetDirectoryName(item.Path), Suffix: "")).ToArray();
         while (remaining.Length > 0)
         {
             var next = new List<(RepositoryItem Item, string? Parent, string Suffix)>();
@@ -484,6 +491,7 @@ internal sealed class AppState
         if (found == old) return;
         found.IsPinned |= old.IsPinned;
         found.Group ??= old.Group;
+        if (found.DisplayName == null && old.DisplayName != null) SetDisplayName(found, old.DisplayName);
         var assigned = _settings.Workflows.FirstOrDefault(a => SamePath(a.Repository, old.Path))?.Workflow;
         if (assigned != null && WorkflowOf(found) == null) Assign(found, assigned);
         Assign(old, null);
@@ -499,6 +507,21 @@ internal sealed class AppState
             Guard(drafts.MoveDraftAsync(oldTarget, new(found.Target, DirectoryAge.Of(found.Target.GitDirectory))));
         if (oldTarget != null && found.Target != null) Fetches.Move(oldTarget, found.Target);
         Save();
+    }
+
+    public void Rename(RepositoryItem item, string? name)
+    {
+        if (!Repositories.Contains(item)) return;
+        SetDisplayName(item, name?.Trim() is { Length: > 0 } trimmed && trimmed != item.Repository.Name ? trimmed : null);
+        Save();
+    }
+
+    private void SetDisplayName(RepositoryItem item, string? name)
+    {
+        var previous = item.Name;
+        item.DisplayName = name;
+        Distinguish(Repositories.Where(r => r.Name == previous).ToArray());
+        Distinguish(Repositories.Where(r => r.Name == item.Name).ToArray());
     }
 
     public void TogglePin(RepositoryItem item)
@@ -569,9 +592,9 @@ internal sealed class AppState
     {
         var added = paths.Where(path => Covers(path) && !Repositories.Any(r => SamePath(r.Path, path)))
             .Select(path => new RepositoryItem(path) { FromFolder = true }).ToArray();
-        // Repositories that moved or were deleted leave too, unless pinned, grouped or open. A folder that cannot be
+        // Repositories that moved or were deleted leave too, unless pinned, named, grouped or open. A folder that cannot be
         // reached, such as on an unplugged drive, keeps its list.
-        var gone = Repositories.Where(item => item.FromFolder && !item.IsPinned && !item.IsOpen && item.Group == null
+        var gone = Repositories.Where(item => item.FromFolder && !item.IsPinned && !item.IsOpen && item.Group == null && item.DisplayName == null
             && !paths.Any(path => SamePath(path, item.Path))
             && Folders.Any(folder => TrustRule.Covers(folder, item.Path, PathComparison) && Directory.Exists(folder))).ToArray();
         foreach (var item in gone) Repositories.Remove(item);
@@ -695,7 +718,7 @@ internal sealed class AppState
             await _store.SaveAsync(new()
             {
                 Repositories = Repositories.Select(r => new SavedRepository(r.Path, r.IsPinned, r.LastUsed, r.FromFolder, r.Target,
-                    r.Group, r.CheckedAt)).ToArray(),
+                    r.Group, r.CheckedAt, r.DisplayName)).ToArray(),
                 Folders = Folders.ToArray(),
                 Excluded = _excluded.ToArray(),
                 OpenTabs = OpenTabs,
