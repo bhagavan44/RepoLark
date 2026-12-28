@@ -92,6 +92,7 @@ public partial class MainWindow : Window
         Home.OpenRequested += item => _shell.Open(item.Path);
         Home.ForgetRequested += _shell.Forget;
         Home.PinRequested += _state.TogglePin;
+        Home.RenameRequested += _state.Rename;
         // Tunnel, so Ctrl+Tab arrives before focus navigation uses it.
         AddHandler(KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
         _ = new FocusKeeper(this);
@@ -226,6 +227,7 @@ public partial class MainWindow : Window
             if (added || moved) RefreshRepositories([tab.Item]); // Reads the remote and last commit, which the status lacks.
         };
         view.Workspace.Item = tab.Item;
+        view.Workspace.Project.DataContext = view.Workspace.PendingName.DataContext = tab.Item;
         view.Workspace.State = _state;
         view.Workspace.WriteFinished = () =>
         {

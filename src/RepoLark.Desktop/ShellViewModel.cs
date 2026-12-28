@@ -15,7 +15,6 @@ internal sealed class SettingsTab : ShellTab;
 internal sealed class RepositoryTab(RepositoryItem item) : ShellTab
 {
     public RepositoryItem Item { get; } = item;
-    public string CloseText => $"Close {Item.Name}";
 }
 
 internal sealed partial class ShellViewModel : ObservableObject

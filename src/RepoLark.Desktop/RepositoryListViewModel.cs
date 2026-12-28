@@ -174,7 +174,7 @@ internal sealed partial class RepositoryListViewModel : ObservableObject
         else if (e.PropertyName is nameof(RepositoryItem.Status) or nameof(RepositoryItem.IsPinned) or nameof(RepositoryItem.LastUsed)
             or nameof(RepositoryItem.LastCommit) or nameof(RepositoryItem.Remote) or nameof(RepositoryItem.Problem)
             or nameof(RepositoryItem.SignInNeeded) or nameof(RepositoryItem.Group) or nameof(RepositoryItem.IsMissing)
-            or nameof(RepositoryItem.IsReplaced)) Rebuild();
+            or nameof(RepositoryItem.Name) or nameof(RepositoryItem.IsReplaced)) Rebuild();
     }
 
     // Larger comes first. Names settle the rest.

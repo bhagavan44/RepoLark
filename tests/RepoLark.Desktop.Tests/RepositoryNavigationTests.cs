@@ -159,6 +159,17 @@ public class RepositoryNavigationTests
             var remove = home.List.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>().Single(b => b.Flyout != null);
             remove.Focus(NavigationMethod.Tab);
             Key(PhysicalKey.Enter);
+            Key(PhysicalKey.Enter);
+            Assert.True(home.RenamePanel.IsVisible);
+            Assert.True(home.DisplayNameBox.IsFocused);
+            home.DisplayNameBox.Text = "Canceled name";
+            Key(PhysicalKey.Escape);
+            Assert.False(home.RenamePanel.IsVisible);
+            Assert.Null(item.DisplayName);
+
+            remove.Focus(NavigationMethod.Tab);
+            Key(PhysicalKey.Enter);
+            Key(PhysicalKey.ArrowDown);
             Key(PhysicalKey.ArrowDown);
             Key(PhysicalKey.Enter);
             Assert.DoesNotContain(item, window.Shell.State.Repositories);

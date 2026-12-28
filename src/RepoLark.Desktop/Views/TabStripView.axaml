@@ -84,7 +84,7 @@
                     <Ellipse Grid.Column="1" Classes="dirty" Width="7" Height="7" Fill="{DynamicResource Modified}"
                              IsVisible="{Binding Item.IsDirty}" ToolTip.Tip="Uncommitted changes" VerticalAlignment="Center" />
                     <Button Grid.Column="2" Classes="iconButton" Click="CloseTab"
-                            AutomationProperties.Name="{Binding CloseText}" ToolTip.Tip="{Binding CloseText}">
+                            AutomationProperties.Name="{Binding Item.Name, StringFormat='Close {0}'}" ToolTip.Tip="{Binding Item.Name, StringFormat='Close {0}'}">
                       <local:LineIcon Width="12" Height="12" Data="{x:Static local:Icons.Close}" />
                     </Button>
                   </Grid>

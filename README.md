@@ -66,6 +66,10 @@ Rebasing onto another branch yourself is not available yet.
    ticks only those that failed or were stopped, and shows the review again. A fetch never
    changes your branches or files.
 
+   To change a repository's display name, choose **Rename…** in its **⋯** menu.
+   The name is local to RepoLark. The folder and remote stay unchanged.
+   Choose **Use folder name** to restore the default.
+
    To organize the list, select **Set group…** in a row's **⋯** menu, or tick
    several repositories and select it below the table. A repository is in one group
    at most, and a group lasts while it has a member. The group box beside **Sort**
@@ -79,10 +83,10 @@ Rebasing onto another branch yourself is not available yet.
 
    **Missing** lists repositories whose folder is gone or now leads elsewhere.
    RepoLark runs no Git there. **Locate…** asks where one is now and shows the trust
-   prompt again before reading it. Its pin, group and workflow move with it, and so
+   prompt again before reading it. Its display name, pin, group and workflow move with it, and so
    does its commit draft when the Git directory is the same one that moved. One
    found by a trusted folder stays listed after it disappears only while it is
-   pinned, grouped or open.
+   pinned, renamed, grouped or open.
 
    **New repository** starts version control in an empty folder. Choose the folder,
    which the folder picker can also make, and the name of the first branch, which

@@ -8,7 +8,6 @@ public sealed partial class SqliteWorkspaceStore : IFetchTimeStore
     private const string CreateFetches = """
         CREATE TABLE IF NOT EXISTS fetches(common_dir TEXT, created INTEGER, remote TEXT, fetched_at INTEGER NOT NULL,
             PRIMARY KEY(common_dir,created,remote));
-        PRAGMA user_version=4;
         """;
 
     public IReadOnlyList<FetchTime> FetchTimes { get; private set; } = [];

@@ -135,6 +135,51 @@ public partial class RepositoriesView : UserControl
 
     private void LocateItem(object? sender, RoutedEventArgs e) => LocateRequested?.Invoke(ItemOf(sender));
 
+    internal event Action<RepositoryItem, string?>? RenameRequested;
+    private RepositoryItem? _renaming;
+
+    private void RenameItem(object? sender, RoutedEventArgs e) => OpenRename(ItemOf(sender));
+
+    internal void OpenRename(RepositoryItem item)
+    {
+        _renaming = item;
+        RenamePath.Text = item.ShortPath;
+        DisplayNameBox.Text = item.Name;
+        RenameReset.IsVisible = item.DisplayName != null;
+        RenamePanel.IsVisible = true;
+        Page.IsEnabled = false;
+        DisplayNameBox.Focus(NavigationMethod.Tab);
+        DisplayNameBox.SelectAll();
+    }
+
+    private void NameChanged(object? sender, TextChangedEventArgs e) =>
+        RenameSave.IsEnabled = !string.IsNullOrWhiteSpace(DisplayNameBox.Text);
+
+    private void RenameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) CloseRename();
+        else if (e.Key == Key.Enter && DisplayNameBox.IsFocused) SaveName(sender, e);
+        else return;
+        e.Handled = true;
+    }
+
+    private void SaveName(object? sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(DisplayNameBox.Text)) CloseRename(true, DisplayNameBox.Text);
+    }
+
+    private void ResetName(object? sender, RoutedEventArgs e) => CloseRename(true);
+    private void CancelRename(object? sender, RoutedEventArgs e) => CloseRename();
+
+    private void CloseRename(bool save = false, string? name = null)
+    {
+        if (save && _renaming != null) RenameRequested?.Invoke(_renaming, name);
+        _renaming = null;
+        RenamePanel.IsVisible = false;
+        Page.IsEnabled = true;
+        Search.Focus();
+    }
+
     private void GroupItem(object? sender, RoutedEventArgs e) => OpenGroups([ItemOf(sender)]);
 
     // The four columns are Select, Pin, Open and More, in visual order.
