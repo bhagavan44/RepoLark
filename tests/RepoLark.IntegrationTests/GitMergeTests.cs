@@ -4,7 +4,7 @@ using RepoLark.Git;
 namespace RepoLark.IntegrationTests;
 
 // Merging a reviewed branch, finishing a merge resolved in another program, and aborting one.
-public sealed class GitMergeTests : IDisposable
+public sealed class GitMergeTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly RepositoryFixture _repo = new();
     // A new one each time, as after a restart. Nothing is remembered between calls.
@@ -12,7 +12,9 @@ public sealed class GitMergeTests : IDisposable
     private static GitReader Reader => new(GitReader.Discover()!);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public GitMergeTests()
+    public GitMergeTests(GitRepositoryTemplate template) => template.Initialize(_repo.Root, Prepare);
+
+    private void Prepare()
     {
         _repo.Initialize();
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),

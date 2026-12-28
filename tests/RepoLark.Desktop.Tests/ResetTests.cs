@@ -11,11 +11,13 @@ using RepoLark.Git;
 namespace RepoLark.Desktop.Tests;
 
 // Resetting in the window with Git itself, in a repository made for the test.
-public sealed class ResetTests : IDisposable
+public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-reset-ui-");
 
-    public ResetTests()
+    public ResetTests(GitRepositoryTemplate template) => template.Initialize(_root.FullName, Prepare);
+
+    private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main_line", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
@@ -30,12 +32,7 @@ public sealed class ResetTests : IDisposable
         Commit("Show files as a tree");
     }
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string At(string path) => Path.Combine(_root.FullName, path);
 

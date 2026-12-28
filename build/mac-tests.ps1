@@ -13,7 +13,9 @@ function Invoke-Tests([string]$target, [string]$folder, [string[]]$options) {
     Remove-Item $folder -Recurse -Force -ErrorAction Ignore
     dotnet test $target -c Release --no-build --logger 'trx;LogFilePrefix=tests' --results-directory $folder @options |
         Out-Host
-    $LASTEXITCODE
+    $code = $LASTEXITCODE
+    if (Test-Path $folder) { & "$PSScriptRoot/test-timings.ps1" -Folder $folder | Out-Host }
+    $code
 }
 
 # What one result file says: the tests that passed, those that failed, and any error that is not one test's.

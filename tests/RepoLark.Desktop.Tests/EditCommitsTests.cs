@@ -12,11 +12,13 @@ using RepoLark.Git;
 namespace RepoLark.Desktop.Tests;
 
 // Editing commits in the window with Git itself, in a repository made for the test.
-public sealed class EditCommitsTests : IDisposable
+public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-edit-ui-");
 
-    public EditCommitsTests()
+    public EditCommitsTests(GitRepositoryTemplate template) => template.Initialize(_root.FullName, Prepare);
+
+    private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main_line", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
@@ -34,12 +36,7 @@ public sealed class EditCommitsTests : IDisposable
         Commit("Add a menu");
     }
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string At(string path) => Path.Combine(_root.FullName, path);
 

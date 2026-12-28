@@ -62,12 +62,12 @@ public class KeyboardFlowTests
             Key(window, PhysicalKey.Home);
             await IdleAsync(window);
             Key(window, PhysicalKey.Space);
-            await Until(() => sample.Git(sample.Local, "diff", "--cached", "--name-only").Trim() == "README.md", "Space does not stage the file");
+            await Until(() => !workspace.IsBusy && sample.Git(sample.Local, "diff", "--cached", "--name-only").Trim() == "README.md", "Space does not stage the file");
             await IdleAsync(window);
             await ReachAsync(window, changes.CommitSubject);
             window.KeyTextInput("Write down ideas");
             await PressAsync(window, changes.CommitButton);
-            await Until(() => sample.Git(sample.Local, "log", "-1", "--format=%s").Trim() == "Write down ideas");
+            await Until(() => !workspace.IsBusy && sample.Git(sample.Local, "log", "-1", "--format=%s").Trim() == "Write down ideas");
             await IdleAsync(window);
             Assert.Equal("src/Tree.cs", sample.Git(sample.Local, "diff", "--name-only").Trim());
 
@@ -75,7 +75,7 @@ public class KeyboardFlowTests
             await PressAsync(window, workspace.SyncButton);
             await Until(() => workspace.PushReview.IsVisible && workspace.PushReview.Push.IsEffectivelyEnabled);
             await PressAsync(window, workspace.PushReview.Push);
-            await Until(() => sample.Git(sample.Remote, "branch", "--list", "feature/ideas").Trim() == "feature/ideas");
+            await Until(() => !workspace.IsBusy && sample.Git(sample.Remote, "branch", "--list", "feature/ideas").Trim() == "feature/ideas");
             await IdleAsync(window);
 
             // Someone else goes on from there. Fetch, then move forward. The unstaged edit stays.
@@ -86,7 +86,7 @@ public class KeyboardFlowTests
             await PressAsync(window, workspace.SyncButton);
             await Until(() => workspace.PullReview.IsVisible && workspace.PullReview.Pull.IsEffectivelyEnabled);
             await PressAsync(window, workspace.PullReview.Pull);
-            await Until(() => sample.Git(sample.Local, "log", "-1", "--format=%s").Trim() == "Explain Orchard");
+            await Until(() => !workspace.IsBusy && sample.Git(sample.Local, "log", "-1", "--format=%s").Trim() == "Explain Orchard");
             await IdleAsync(window);
             Assert.Equal("src/Tree.cs", sample.Git(sample.Local, "diff", "--name-only").Trim());
             Assert.Equal("0\t0", sample.Git(sample.Local, "rev-list", "--left-right", "--count", "HEAD...@{upstream}").Trim());
