@@ -78,9 +78,10 @@ internal sealed class RepositoryFixture : IDisposable
             try
             {
                 // Git objects can be read-only on Windows.
-                foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories))
+                if (OperatingSystem.IsWindows())
                 {
-                    file.IsReadOnly = false;
+                    foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories))
+                        if (file.IsReadOnly) file.IsReadOnly = false;
                 }
 
                 _root.Delete(recursive: true);

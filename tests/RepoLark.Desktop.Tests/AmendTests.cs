@@ -11,11 +11,13 @@ using RepoLark.Git;
 namespace RepoLark.Desktop.Tests;
 
 // Amending in the window with Git itself, in a repository made for the test.
-public sealed class AmendTests : IDisposable
+public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-amend-ui-");
 
-    public AmendTests()
+    public AmendTests(GitRepositoryTemplate template) => template.Initialize(_root.FullName, Prepare);
+
+    private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),

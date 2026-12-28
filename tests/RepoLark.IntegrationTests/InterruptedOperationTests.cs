@@ -27,7 +27,14 @@ public sealed class InterruptedOperationTests : IDisposable
         return [.. found];
     }
 
-    private int Closed() => File.ReadAllLines(Log).Count(line => line.Contains("\"state\":\"Interrupted\""));
+    private int CountState(string state)
+    {
+        using var reader = new StreamReader(File.Open(Log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        var count = 0;
+        while (reader.ReadLine() is { } line)
+            if (line.Contains($"\"state\":\"{state}\"")) count++;
+        return count;
+    }
 
     [Fact]
     public async Task OnlyWhatHadBegunAndHasNoOutcomeIsToldAndOnlyOnce()
@@ -37,10 +44,10 @@ public sealed class InterruptedOperationTests : IDisposable
         // The system does not always take the file of a run that crashed away.
         File.WriteAllText(Path.Combine(Folder, Dead + ".running"), "");
         Assert.Equal([OperationKind.Push], await StartAsync());
-        Assert.Equal(2, Closed());
+        Assert.Equal(2, CountState("Interrupted"));
         Assert.Empty(Marks);
         Assert.Empty(await StartAsync());
-        Assert.Equal(2, Closed());
+        Assert.Equal(2, CountState("Interrupted"));
     }
 
     [Fact]
@@ -52,14 +59,18 @@ public sealed class InterruptedOperationTests : IDisposable
         Assert.True(await first.Alone);
         var run = feed.Start(OperationKind.Push, "orchard", "/a", () => { });
         run.Begin();
-        for (var i = 0; i < 500 && (Marks.Length == 0 || !File.Exists(Log)); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        // The file exists as soon as the queued event is opened. Wait for the running
+        // event to reach disk before a second instance tries to inspect it.
+        bool Running() => File.Exists(Log) && CountState("Running") > 0;
+        for (var i = 0; i < 500 && !Running(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(Running());
 
         var second = new OperationLog(Folder);
         Assert.Empty(await second.Interrupted);
         Assert.False(await second.Alone);
         await second.CloseAsync();
         Assert.Single(Marks);
-        Assert.Equal(0, Closed());
+        Assert.Equal(0, CountState("Interrupted"));
 
         // What ended in the last moment is written before the log closes.
         run.Succeed();
@@ -86,7 +97,7 @@ public sealed class InterruptedOperationTests : IDisposable
         Assert.Equal(["mine", "mine"], [File.ReadAllText(other), File.ReadAllText(mine)]);
         // The new line is one of its own.
         Assert.StartsWith("{\"time\"", File.ReadAllLines(Log)[^1]);
-        Assert.Equal(1, Closed());
+        Assert.Equal(1, CountState("Interrupted"));
         Assert.Empty(await StartAsync());
     }
 

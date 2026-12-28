@@ -12,11 +12,13 @@ using RepoLark.Git;
 namespace RepoLark.Desktop.Tests;
 
 // Resolving a conflicted file line by line in the window with Git itself, in a repository made for the test.
-public sealed class ResolutionTests : IDisposable
+public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-resolve-ui-");
 
-    public ResolutionTests()
+    public ResolutionTests(GitRepositoryTemplate template) => template.Initialize(_root.FullName, Prepare);
+
+    private void Prepare()
     {
         Git(0, "init", "--quiet", "--initial-branch=main", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
@@ -29,12 +31,7 @@ public sealed class ResolutionTests : IDisposable
         Commit("Mine", Text((3, "    var apples = Count(\"apples\");"), (20, "    return apples;"), (36, "    // only mine"), (45, "    Close(apples);")));
     }
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private const string Name = "src/Basket.cs";
     private string Full => Path.Combine(_root.FullName, "src", "Basket.cs");

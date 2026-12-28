@@ -16,13 +16,7 @@ public sealed class WorktreeTests : IDisposable
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-worktrees-");
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        if (OperatingSystem.IsWindows())
-            foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Main => At("orchard");
     private string At(string name) => Path.Combine(_root.FullName, name);

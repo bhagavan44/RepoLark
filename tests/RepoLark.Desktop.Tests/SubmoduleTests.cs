@@ -16,13 +16,7 @@ public sealed class SubmoduleTests : IDisposable
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-submodules-");
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose()
-    {
-        // Git objects can be read-only on Windows.
-        if (OperatingSystem.IsWindows())
-            foreach (var file in _root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
-        _root.Delete(recursive: true);
-    }
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Main => At("orchard");
     private string At(string name) => Path.GetFullPath(Path.Combine(_root.FullName, name));
@@ -106,7 +100,7 @@ public sealed class SubmoduleTests : IDisposable
     {
         await Until(() => !workspace.IsBusy && button.IsEffectivelyEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Until(() => done() && !workspace.IsBusy);
+        await Until(() => !workspace.IsBusy && done());
         window.UpdateLayout();
     }
 

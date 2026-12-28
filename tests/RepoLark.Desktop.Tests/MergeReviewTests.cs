@@ -12,11 +12,13 @@ using RepoLark.Git;
 namespace RepoLark.Desktop.Tests;
 
 // Merging, resolving and aborting in the window with Git itself, in a repository made for the test.
-public sealed class MergeReviewTests : IDisposable
+public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("repolark-merge-ui-");
 
-    public MergeReviewTests()
+    public MergeReviewTests(GitRepositoryTemplate template) => template.Initialize(_root.FullName, Prepare);
+
+    private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),

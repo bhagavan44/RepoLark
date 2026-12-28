@@ -3,13 +3,19 @@ using RepoLark.Git;
 
 namespace RepoLark.IntegrationTests;
 
-public class GitResetTests
+public class GitResetTests(GitRepositoryTemplate template) : IClassFixture<GitRepositoryTemplate>
 {
     private static GitWriter Writer => new(GitReader.Discover()!);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // Three commits: a.txt changes in each, b.txt comes with the second and c.txt with the third.
-    private static Repository Prepare(RepositoryFixture repo, string format = "sha1", string crlf = "false")
+    private Repository Prepare(RepositoryFixture repo, string format = "sha1", string crlf = "false")
+    {
+        template.Initialize(repo.Root, () => CreateHistory(repo, format, crlf), $"{format}/{crlf}");
+        return new(repo.Root);
+    }
+
+    private static void CreateHistory(RepositoryFixture repo, string format, string crlf)
     {
         repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
@@ -18,7 +24,6 @@ public class GitResetTests
         Commit(repo, "First", ("a.txt", "one\n"), ("same.txt", "same\n"), ("mine.txt", "mine\n"), ("dir/deep.txt", "deep\n"), (".gitignore", "*.log\n"));
         Commit(repo, "Second", ("a.txt", "two\n"), ("b.txt", "b\n"));
         Commit(repo, "Third", ("a.txt", "three\n"), ("c.txt", "c\n"));
-        return new(repo.Root);
     }
 
     private static string At(RepositoryFixture repo, string path) => Path.Combine(repo.Root, path);
@@ -37,7 +42,8 @@ public class GitResetTests
 
     private static void Commit(RepositoryFixture repo, string message, params (string Path, string Text)[] files)
     {
-        foreach (var (path, text) in files) Stage(repo, path, text);
+        foreach (var (path, text) in files) Write(repo, path, text);
+        repo.Run(["add", "--", .. files.Select(file => file.Path)]);
         repo.Run("commit", "--quiet", "-m", message);
     }
 

@@ -14,7 +14,11 @@ internal static class TestFolder
             try
             {
                 // Git objects can be read-only on Windows.
-                foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories)) file.IsReadOnly = false;
+                if (OperatingSystem.IsWindows())
+                {
+                    foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories))
+                        if (file.IsReadOnly) file.IsReadOnly = false;
+                }
                 root.Delete(recursive: true);
                 return;
             }
