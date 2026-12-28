@@ -101,7 +101,7 @@ public partial class MainWindow
     private void StartJump()
     {
         var workspace = ActiveView?.Workspace;
-        TitleBar.JumpView.DataContext = new QuickJumpViewModel(_state.Repositories, workspace?.Repository?.Name,
+        TitleBar.JumpView.DataContext = new QuickJumpViewModel(_state.Repositories, workspace?.Item?.Name ?? workspace?.Repository?.Name,
             workspace?.Refs, workspace?.LoadedCommits);
     }
 

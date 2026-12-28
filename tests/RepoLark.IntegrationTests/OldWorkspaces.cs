@@ -37,7 +37,9 @@ internal static class OldWorkspaces
         PRAGMA user_version=4;
         """;
 
-    public const int Current = 4;
+    private const string Version5 = "ALTER TABLE worktrees ADD COLUMN display_name TEXT; PRAGMA user_version=5;";
+
+    public const int Current = 5;
 
     // More than fits in SQLite's smallest cache.
     private const int Others = 40;
@@ -119,7 +121,7 @@ internal static class OldWorkspaces
             for (var i = 0; i < values.Length; i++) command.Parameters.AddWithValue("$" + i, values[i] ?? DBNull.Value);
             command.ExecuteNonQuery();
         }
-        foreach (var step in new[] { Version1, Version2, Version3, Version4 }.Take(version)) Run(step);
+        foreach (var step in new[] { Version1, Version2, Version3, Version4, Version5 }.Take(version)) Run(step);
         foreach (var (r, i) in state.Repositories.Select((r, i) => (r, i)))
         {
             Run("INSERT INTO worktrees(position,path,pinned,last_used,from_folder,root,git_dir,common_dir) VALUES($0,$1,$2,$3,$4,$5,$6,$7)",

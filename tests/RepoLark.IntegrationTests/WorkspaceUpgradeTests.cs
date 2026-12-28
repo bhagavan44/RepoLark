@@ -77,6 +77,7 @@ public sealed class WorkspaceUpgradeTests : OldWorkspaceTests
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task EveryVersionIsReadInFullAndASecondTimeTheSame(int version)
     {
         Write(version);
@@ -112,6 +113,7 @@ public sealed class WorkspaceUpgradeTests : OldWorkspaceTests
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task TheSplitViewIsRememberedAfterAnUpgrade(int version)
     {
         Write(version);
@@ -147,6 +149,7 @@ public sealed class WorkspaceUpgradeTests : OldWorkspaceTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
+    [InlineData(4)]
     public async Task AFailureBeforeAnyStatementChangesNothing(int version)
     {
         Write(version);
@@ -170,7 +173,7 @@ public sealed class WorkspaceUpgradeTests : OldWorkspaceTests
                 if (version == 0) Assert.Equal("", Files()["workspace.db"]);
             }
         }
-        Assert.InRange(stopped, version == 3 ? 1 : 2, 100);
+        Assert.InRange(stopped, 2, 100);
         await CheckAsync(await OpenAsync(), version);
     }
 
@@ -180,6 +183,7 @@ public sealed class WorkspaceUpgradeTests : OldWorkspaceTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
+    [InlineData(4)]
     public async Task AnUpgradeKilledPartWayIsDoneAgainInFull(int version)
     {
         Write(version);
