@@ -324,13 +324,17 @@ Rebasing onto another branch yourself is not available yet.
    Only commits can be recovered this way. Changes you never committed, even staged ones, and untracked files
    are not listed. By default Git drops entries after about 90 days, or 30 for commits that no branch has, and
    may then delete the commit. A repository that keeps its logs in the newer reftable format is not supported.
-   **Branches** lists local branches. The current one shows how it compares with
+   **Branches** lists local branches, with names such as `feature/login` grouped in folders.
+   The current one shows how it compares with
    the branch it follows, and the others how they compare with the remote's
    default branch. **Switch** checks one out and takes uncommitted changes along;
    Git refuses, changing nothing, when that would write over a file. When local
    branches are already merged into the default branch, **Delete merged branches**
    removes them from this computer only. Both offer **Undo**. When the remote does
-   not record a default branch, nothing is offered for deletion. Remote branches,
+   not record a default branch, nothing is offered for deletion.
+   A branch whose upstream is gone is highlighted, and **Delete merged branches** leaves it out,
+   merged or not. **Review deletion…** beside it opens the same preview as **Delete…**, and
+   **Show only affected locals** hides the other local branches. Remote branches,
    tags and submodules follow in a tree. **+** beside a local branch, **New branch…**
    beside a tag and **Check out…** beside a remote branch make a local branch there.
    The form above the views shows the commit it starts at and the branch and changes
@@ -339,7 +343,7 @@ Rebasing onto another branch yourself is not available yet.
    from has moved, or when switching would write over a file. A branch that another
    working tree has checked out cannot be switched to. **Undo** removes the new
    branch and takes you back, unless it has new commits.
-   **⋯** beside a branch or tag, or **Shift+F10** on a tag or remote branch, has the rest.
+   **⋯** beside a branch or tag, or **Shift+F10** on a branch or tag, has the rest.
    **Merge into …**, beside another branch and in the comparison with the remote, shows what
    merging it into the current branch would do: both parents, where they parted, the commits
    and files coming in, whether it is a fast-forward or makes a merge commit, and which files
@@ -365,15 +369,15 @@ Rebasing onto another branch yourself is not available yet.
    stays. Both first show the files, the conflicts Git expects, whether staged changes can be staged
    again, and what of yours is in the way. They act on the stash you were shown, wherever it is in the
    list by then. **Undo** is offered when it can restore exactly what was there.
-   **Remote addresses** lists where each remote fetches from and pushes to, without user
+   **Remotes**, a tab of its own, lists under **Remote addresses** where each remote fetches from and pushes to, without user
    names, passwords or tokens. **Add remote…** and the **⋯** beside each add, rename or
    remove one, or change its address. Each shows first which branches and settings it
    touches, and a removal names the commits you would lose. Nothing is contacted: press
    **Fetch** beside the remote afterwards. A stored address with a password in it is never
    shown, only replaced. Remotes with several addresses, mirrors, rules of their own or
    settings from outside the repository are left for Git where a change would lose any of that.
-   **Worktrees** lists every worktree of the repository, with its branch, and whether it is locked or its
-   folder is missing. **Add worktree…**, or **Open in a new worktree…** in the **⋯** of a branch, checks out
+   **Worktrees**, in **Branches**, lists every worktree of the repository in folders that follow its
+   branch name, and says whether it is locked or its folder is missing. **Add worktree…**, or **Open in a new worktree…** in the **⋯** of a branch, checks out
    a branch, or a new one, in a folder of its own, and opens it in a tab. Files that Git does not track or
    ignores are not copied. Once Git has started, adding or removing one cannot be stopped part way.
    **Remove…** deletes the folder of a linked worktree after a review, from the tab of another one. Its branch
