@@ -136,7 +136,7 @@
       </StackPanel>
     </DataTemplate>
   </UserControl.DataTemplates>
-  <Grid x:Name="Page" RowDefinitions="Auto,*" MaxWidth="1376" Margin="32,24,32,12" RowSpacing="18">
+  <Grid x:Name="Page" RowDefinitions="Auto,Auto,*" MaxWidth="1376" Margin="32,24,32,12" RowSpacing="18">
     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
       <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="1" AutomationProperties.Name="Page">
         <ListBoxItem Content="Repositories" />
@@ -155,8 +155,26 @@
       </ListBox>
       <Button Grid.Column="3" x:Name="SetUp" Content="Set up workflows" MinHeight="36" Click="SetUpClicked" />
     </Grid>
+    <StackPanel Grid.Row="1" Spacing="8">
+      <ListBox x:Name="WorkflowTabs" Classes="workflowTabs" ItemsSource="{Binding Tabs}"
+               SelectedItem="{Binding SelectedTab, Mode=TwoWay}" IsEnabled="{Binding IsIdle}"
+               IsVisible="{Binding !!Tabs.Count}" AutomationProperties.Name="Workflow">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="local:WorkflowTab">
+            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              <Border Classes="workflowCount" CornerRadius="10" Padding="7,2">
+                <TextBlock Text="{Binding Count}" FontFeatures="+tnum" FontSize="12" />
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Text="{Binding FetchProblem}" Foreground="{DynamicResource Deleted}" TextWrapping="Wrap"
+                 IsVisible="{Binding FetchProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
     <!-- The scroll bar sits in the page's margin, clear of what it scrolls. -->
-    <ScrollViewer Grid.Row="1" x:Name="Scroller" Margin="0,0,-16,0" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Grid.Row="2" x:Name="Scroller" Margin="0,0,-16,0" HorizontalScrollBarVisibility="Disabled">
       <Grid x:Name="Body" Margin="0,0,16,0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20"
             RowSpacing="20">
         <StackPanel Spacing="20">
@@ -170,7 +188,7 @@
               <DataTemplate x:DataType="local:ReleaseGroup">
                 <StackPanel Spacing="8">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="30">
-                    <TextBlock Classes="heading" Text="{Binding Name}" />
+                    <TextBlock Classes="heading" Text="Stages" />
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Path}" VerticalAlignment="Center">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -187,7 +205,7 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Grid.Column="2" Classes="link" Content="Edit" FontWeight="SemiBold" Click="EditClicked"
+                    <Button Grid.Column="2" Classes="link" Content="Edit workflow" FontWeight="SemiBold" Click="EditClicked"
                             AutomationProperties.Name="{Binding EditName}" />
                   </Grid>
                   <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
@@ -198,7 +216,7 @@
                       <StackPanel Margin="0,0,0,-1">
                         <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Border}"
                                 BorderThickness="0,0,0,1" CornerRadius="11,11,0,0" Height="37">
-                          <ItemsControl ItemsSource="{Binding Header}">
+                          <ItemsControl ItemsSource="{Binding Header}" Margin="0,0,92,0">
                             <ItemsControl.ItemsPanel>
                               <ItemsPanelTemplate>
                                 <local:ReleaseRowPanel x:DataType="local:ReleaseGroup" Columns="{Binding Columns}" />
@@ -210,13 +228,25 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:ReleaseRow">
                               <Border MinHeight="54" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
-                                <ItemsControl ItemsSource="{Binding Cells}">
-                                  <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                      <local:ReleaseRowPanel x:DataType="local:ReleaseRow" Columns="{Binding Columns}" />
-                                    </ItemsPanelTemplate>
-                                  </ItemsControl.ItemsPanel>
-                                </ItemsControl>
+                                <Grid ColumnDefinitions="*,92">
+                                  <ItemsControl ItemsSource="{Binding Cells}">
+                                    <ItemsControl.ItemsPanel>
+                                      <ItemsPanelTemplate>
+                                        <local:ReleaseRowPanel x:DataType="local:ReleaseRow" Columns="{Binding Columns}" />
+                                      </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                  </ItemsControl>
+                                  <Panel Grid.Column="1" ToolTip.Tip="{Binding FetchName}" IsEnabled="{Binding Remote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <Button Classes="rowFetch" Click="FetchClicked" AutomationProperties.Name="{Binding FetchName}"
+                                            IsEnabled="{Binding $parent[local:ReleaseFlowView].((local:ReleaseFlowViewModel)DataContext).IsIdle}">
+                                      <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Fetch}"
+                                                        IsVisible="{Binding !Fetching}" />
+                                        <TextBlock Text="{Binding FetchLabel}" />
+                                      </StackPanel>
+                                    </Button>
+                                  </Panel>
+                                </Grid>
                               </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>

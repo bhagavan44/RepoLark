@@ -586,6 +586,49 @@
     </Style>
   </Style>
 
+  <Style Selector="Button.rowFetch">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Width" Value="78" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+  </Style>
+  <Style Selector="ListBox.workflowTabs">
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="6" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Style Selector="^ ListBoxItem">
+      <Setter Property="Height" Value="42" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="BorderThickness" Value="0,0,0,3" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="^ Border.workflowCount">
+      <Setter Property="Background" Value="{DynamicResource Chrome}" />
+    </Style>
+    <Style Selector="^ ListBoxItem:selected Border.workflowCount">
+      <Setter Property="Background" Value="{DynamicResource Selection}" />
+    </Style>
+    <Style Selector="^ ListBoxItem:selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="^ ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ^ ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+    </Style>
+  </Style>
   <!-- Segmented control: a short set of choices of which one is always selected -->
   <Style Selector="ListBox.segmented">
     <Setter Property="SelectionMode" Value="Single,AlwaysSelected" />
