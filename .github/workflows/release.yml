@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release missing portable archives (e.g. v1.2.0)
+        description: Existing release with missing packages (e.g. v1.2.0)
         type: string
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # Reads the conventional commits since the last release and keeps a release PR open that bumps
@@ -22,14 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
       pull-requests: write
     outputs:
+      created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.target.outputs.tag }}
     steps:
-      - uses: googleapis/release-please-action@v5
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         if: github.event_name == 'push'
         with:
+          # With the token of the workflow itself, CI would not start on the release PR.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
       - name: Select a new release or validate a manual backfill
@@ -44,8 +48,8 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   # CI tests the same commit on main, so the packages wait for its required checks instead of testing again. A
-  # check that failed stops the release: run it again in CI, then the failed jobs here. Without a result, the
-  # publish jobs run the tests themselves, as they do for a manual backfill.
+  # check that failed stops the release: run it again in CI, then the failed jobs here. A target whose check has
+  # no result runs the tests itself, as every target does for a manual backfill.
   ci:
     needs: release-please
     if: github.event_name == 'push' && needs.release-please.outputs.tag != ''
@@ -54,16 +58,12 @@ jobs:
     permissions:
       contents: read
       checks: read
-    outputs:
-      passed: ${{ steps.checks.outputs.passed }}
     steps:
-      - id: checks
-        env:
+      - env:
           TAG: ${{ needs.release-please.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
-          passed=true
           for check in 'build-and-test (ubuntu-24.04, linux-x64)' 'build-and-test (windows-latest, win-x64)'; do
             result=
             # The check is listed only once the jobs before it are done.
@@ -74,121 +74,55 @@ jobs:
             done
             echo "$check: ${result:-no result}"
             case "$result" in
-              success) ;;
               failure|timed_out) echo "::error::CI failed on $TAG: $check"; exit 1 ;;
-              *) passed=false ;;
             esac
           done
-          echo "passed=$passed" >> "$GITHUB_OUTPUT"
 
-  publish:
+  # One job for each system, so that what is waiting for a Mac holds up nothing else.
+  windows:
     needs: [release-please, ci]
     # A manual backfill skips the job that waits for CI.
-    if: >-
+    if: &ready >-
       !cancelled() && needs.release-please.result == 'success' && needs.release-please.outputs.tag != ''
       && (needs.ci.result == 'success' || needs.ci.result == 'skipped')
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            runtime: win-x64
-          - os: ubuntu-24.04
-            runtime: linux-x64
-          - os: macos-15
-            runtime: osx-arm64
-          - os: macos-15-intel
-            runtime: osx-x64
-    runs-on: ${{ matrix.os }}
-    environment: ${{ startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
-    timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 60 || 45 }}
-    permissions:
+    permissions: &write
       contents: write
       checks: read
-    env:
-      TAG: ${{ needs.release-please.outputs.tag }}
-      RUNTIME: ${{ matrix.runtime }}
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: refs/tags/${{ needs.release-please.outputs.tag }}
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - name: Test what CI did not, and build the tagged version
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CI_PASSED: ${{ needs.ci.outputs.passed }}
-          CHECK: build-and-test (${{ matrix.os }}, ${{ matrix.runtime }})
-        run: |
-          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
-          if ("v$version" -cne $env:TAG) { throw "Version $version does not match $env:TAG" }
-          $tested = $env:CI_PASSED -eq 'true'
-          # CI's macOS jobs wait for approval, so they may not have run. Only a finished one counts.
-          if ($IsMacOS -and $env:GITHUB_EVENT_NAME -eq 'push') {
-            $commit = git rev-parse HEAD
-            $result = gh api -X GET "repos/$env:GITHUB_REPOSITORY/commits/$commit/check-runs" -f check_name="$env:CHECK" `
-              -f filter=latest --jq '.check_runs[0].conclusion // ""'
-            $tested = !$LASTEXITCODE -and $result -eq 'success'
-          }
-          Write-Host "Tested by CI: $tested"
-          # A Mac runs failed tests once more. A backfilled tag older than the script has only the one run.
-          if ($IsMacOS -and (Test-Path build/mac-tests.ps1)) {
-            # On an Intel Mac, CI leaves the Desktop tests to this workflow.
-            if (!$tested -or $env:RUNTIME -eq 'osx-x64') {
-              dotnet build RepoLark.sln -c Release
-              if ($LASTEXITCODE) { throw 'Build failed' }
-              if ($tested) { ./build/mac-tests.ps1 -Tests Desktop } else { ./build/mac-tests.ps1 }
-            }
-          } elseif (!$tested) {
-            dotnet test RepoLark.sln -c Release
-            if ($LASTEXITCODE) { throw 'Tests failed' }
-          }
-          ./build/publish.ps1 -Runtime $env:RUNTIME
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      targets: >-
+        [{ "os": "windows-latest", "runtime": "win-x64" },
+         { "os": "windows-11-arm", "runtime": "win-arm64" }]
 
-      # Each platform publishes independently so waiting for macOS approval does not block Windows or Linux.
-      - name: Verify and attach the packages and SHA-256 checksums
-        working-directory: artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $name = "RepoLark-$($env:TAG.Substring(1))-$env:RUNTIME"
-          # A backfilled tag older than the native packages builds only the portable archive.
-          $native = Test-Path ../build/Packages.ps1
-          $installer = Test-Path ../build/RepoLark.iss
-          $packages = if ($IsWindows) { $installer ? @("$name.zip", "$name-setup.exe") : @("$name.zip") }
-            elseif ($IsMacOS) { @($native ? "$name.dmg" : "$name.tar.gz") }
-            elseif ($native) { @("$name.tar.gz", "$name.deb") }
-            else { @("$name.tar.gz") }
+  linux:
+    needs: [release-please, ci]
+    if: *ready
+    permissions: *write
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      targets: >-
+        [{ "os": "ubuntu-24.04", "runtime": "linux-x64" },
+         { "os": "ubuntu-24.04-arm", "runtime": "linux-arm64" }]
 
-          foreach ($package in $packages) {
-            if ($package -like '*.dmg') {
-              hdiutil verify $package
-              if ($LASTEXITCODE) { throw "Invalid disk image: $package" }
-            } elseif ($package -like '*-setup.exe') {
-              if ((Get-Item $package).VersionInfo.FileVersionRaw -ne [version]"$($env:TAG.Substring(1)).0") { throw "Invalid installer: $package" }
-            } else {
-              $executable = switch -Wildcard ($package) {
-                '*.zip' { 'RepoLark.Desktop.exe' }
-                '*.tar.gz' { "$name/RepoLark.Desktop" }
-                '*.deb' { './usr/lib/repolark/RepoLark.Desktop' }
-              }
-              $entries = if ($package -like '*.deb') { dpkg-deb --fsys-tarfile $package | tar -t } else { tar -tf $package }
-              if ($LASTEXITCODE -or $entries -cnotcontains $executable) { throw "Invalid package: $package" }
-            }
-            $hash = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $package" | Set-Content "$package.sha256" -Encoding ascii
-            $assets = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
-            if ($LASTEXITCODE) { throw 'Could not read release assets' }
-            if ($assets -contains $package -and $assets -contains "$package.sha256") { continue }
-            # Do not replace published files or pair an existing package with a rebuilt checksum.
-            if ($assets -contains $package -or $assets -contains "$package.sha256") {
-              throw "Incomplete upload for $package. Review the existing asset before retrying."
-            }
-            gh release upload $env:TAG --repo $env:GITHUB_REPOSITORY "$package#Unsigned test build ($env:RUNTIME) - $package" "$package.sha256"
-            if ($LASTEXITCODE) { throw "Upload failed: $package" }
-          }
+  macos:
+    needs: [release-please, ci]
+    if: *ready
+    permissions: *write
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      targets: >-
+        [{ "os": "macos-15", "runtime": "osx-arm64" },
+         { "os": "macos-15-intel", "runtime": "osx-x64" }]
+    # All optional: package.yml says what they are.
+    secrets:
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}

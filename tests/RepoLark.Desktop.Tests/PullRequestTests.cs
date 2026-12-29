@@ -575,6 +575,29 @@ public class PullRequestTests
         Assert.Equal(("Mine", true), (scene.Form.TitleBox.Text, scene.Form.Create.IsEnabled));
     }
 
+    [AvaloniaFact]
+    public async Task AskingAgainBeforeTheComparisonIsDoneStillSuggestsATitle()
+    {
+        using var scene = new Scene();
+        scene.Reader.RefCommits = new() { ["refs/remotes/origin/main"] = Tip };
+        var compared = new List<TaskCompletionSource<BranchComparison>>();
+        scene.Reader.Compare = (_, _, _) =>
+        {
+            compared.Add(new());
+            return compared[^1].Task;
+        };
+        await scene.OpenAsync();
+        await scene.ListAsync();
+        Press(scene.Workspace.PullRequests.Create);
+        await Until(() => compared.Count == 1);
+        Press(scene.Workspace.PullRequests.Create);
+        compared[0].SetResult(new(Tip, Head) { Behind = 2 });
+        await Until(() => compared.Count == 2);
+        compared[1].SetResult(new(Tip, Head) { Behind = 2 });
+        await Until(() => scene.Form.Compare.IsVisible);
+        Assert.Equal(("Login", true), (scene.Form.TitleBox.Text, scene.Form.Create.IsEnabled));
+    }
+
     // Everything a whole session writes, looked through for the token and for what was typed.
     [AvaloniaFact]
     public async Task NoSecretIsWrittenAnywhere()
