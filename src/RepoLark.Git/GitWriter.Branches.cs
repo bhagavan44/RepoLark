@@ -79,23 +79,29 @@ public sealed partial class GitWriter
                     != branch.Tip || awaited.Contains(name)
                 || !await ContainsAsync(trustedRoot, baseRef, branch.Tip, token))
                 continue;
-            var config = await BranchConfigAsync(trustedRoot, branch.Name, token);
-            // Git deletes the ref only if it still points at that commit.
-            await RunAsync(trustedRoot, [], token, "update-ref", "-d", name, branch.Tip);
-            try
-            {
-                if (config.Count > 0)
-                    await RunAsync(trustedRoot, [], CancellationToken.None, "config", "--local", "--remove-section",
-                        "branch." + branch.Name);
-            }
-            catch (GitException)
-            {
-                // The branch is gone all the same. Its settings are still there if it comes back.
-                config = [];
-            }
-            deleted.Add(new(branch.Name, branch.Tip, config));
+            deleted.Add(await RemoveLocalAsync(trustedRoot, branch, token));
         }
         return deleted;
+    }
+
+    private async Task<DeletedBranch> RemoveLocalAsync(Repository trustedRoot, LocalBranch branch, CancellationToken token)
+    {
+        var name = "refs/heads/" + branch.Name;
+        var config = await BranchConfigAsync(trustedRoot, branch.Name, token);
+        // Git deletes the ref only if it still points at that commit.
+        await RunAsync(trustedRoot, [], token, "update-ref", "--no-deref", "-d", name, branch.Tip);
+        try
+        {
+            if (config.Count > 0)
+                await RunAsync(trustedRoot, [], CancellationToken.None, "config", "--local", "--remove-section",
+                    "branch." + branch.Name);
+        }
+        catch (GitException)
+        {
+            // The branch is gone all the same. Its settings are still there if it comes back.
+            config = [];
+        }
+        return new(branch.Name, branch.Tip, config);
     }
 
     // Returns the branches it could not bring back because one of the same name exists again.

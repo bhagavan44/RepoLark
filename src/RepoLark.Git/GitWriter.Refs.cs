@@ -75,8 +75,14 @@ public sealed partial class GitWriter : IRefEditor
         }
     }
 
-    public async Task<DeletedBranch> DeleteBranchAsync(Repository trustedRoot, string baseRef, LocalBranch branch,
-        CancellationToken token)
+    public Task<DeletedBranch> DeleteBranchAsync(Repository trustedRoot, string baseRef, LocalBranch branch,
+        CancellationToken token) => DeleteLocalAsync(trustedRoot, baseRef, branch, null, token);
+
+    public Task<DeletedBranch> DeleteMissingAsync(Repository trustedRoot, string baseRef, string baseTip, LocalBranch branch,
+        CancellationToken token) => DeleteLocalAsync(trustedRoot, baseRef, branch, baseTip, token);
+
+    private async Task<DeletedBranch> DeleteLocalAsync(Repository trustedRoot, string baseRef, LocalBranch branch,
+        string? reviewedBase, CancellationToken token)
     {
         var name = branch.Name;
         await RequireNothingStoppedAsync(trustedRoot, token);
@@ -88,6 +94,16 @@ public sealed partial class GitWriter : IRefEditor
         if (baseRef.Split('/', 4) is ["refs", "remotes", _, var main] && main == name)
             throw new RefusedException($"{name} is the default branch.");
         await RequireFreeAsync(trustedRoot, name, token);
+        if (reviewedBase != null)
+        {
+            var report = await new GitReader(Executable).BranchesAsync(trustedRoot, token);
+            if (report.Base != baseRef || report.BaseName == name || !report.Branches.Contains(branch)
+                || branch is not { Upstream: not null, Ahead: null, Behind: null, Worktree: null }
+                || await LineAsync(trustedRoot, token, "rev-parse", "--verify", baseRef) != reviewedBase)
+                throw new RefusedException($"Review {name} again. The branch, its upstream or the default branch changed.");
+            await KeepAsync(trustedRoot, branch.Tip, RecoveryKind.Branch, token);
+            return await RemoveLocalAsync(trustedRoot, branch, token);
+        }
         if (!await ContainsAsync(trustedRoot, baseRef, branch.Tip, token))
             throw new RefusedException($"{name} has commits that are not in {baseRef["refs/remotes/".Length..]}.");
         return (await DeleteMergedAsync(trustedRoot, baseRef, [branch], token)).SingleOrDefault()

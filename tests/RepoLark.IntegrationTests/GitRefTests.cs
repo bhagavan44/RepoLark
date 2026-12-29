@@ -41,6 +41,30 @@ public class GitRefTests
         return new(local.Root);
     }
 
+    [Fact]
+    public async Task MissingUpstreamDeletionChecksTheReviewAndKeepsTheTip()
+    {
+        using var remote = new RepositoryFixture();
+        using var local = new RepositoryFixture();
+        var root = Prepare(remote, local);
+        local.Run("branch", "--set-upstream-to=origin/topic", "open");
+        local.Run("branch", "-dr", "origin/topic");
+        var report = await Reader.BranchesAsync(root, Token);
+        var branch = report.Branches.Single(b => b.Name == "open");
+        var main = local.Run("rev-parse", report.Base!);
+        Task<DeletedBranch> Delete() => Writer.DeleteMissingAsync(root, report.Base!, main, branch, Token);
+        await RefusedAsync(local, () => Writer.DeleteBranchAsync(root, report.Base!, branch, Token));
+        local.Run("fetch", "origin");
+        await RefusedAsync(local, Delete);
+        local.Run("branch", "-dr", "origin/topic");
+        await RefusedAsync(local, () => Writer.DeleteMissingAsync(root, report.Base!, branch.Tip, branch, Token));
+        var deleted = await Delete();
+        Assert.Empty(local.Run("branch", "--list", "open"));
+        Assert.Equal(branch.Tip, local.Run("for-each-ref", "--format=%(objectname)", RecoveryRefs.Folder));
+        Assert.Empty(await Writer.RestoreBranchesAsync(root, [deleted], Token));
+        Assert.Equal(branch, (await Reader.BranchesAsync(root, Token)).Branches.Single(b => b.Name == "open"));
+    }
+
     // Everything a refusal or an undo must leave as it was.
     private static string State(RepositoryFixture repo) => string.Join('\n',
         repo.Run("for-each-ref", "--format=%(refname) %(objectname) %(symref)"), File.ReadAllText(PathOf(repo, ".git/HEAD")),

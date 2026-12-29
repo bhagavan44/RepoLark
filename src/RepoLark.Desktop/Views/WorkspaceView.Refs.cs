@@ -9,7 +9,7 @@ public partial class WorkspaceView
     // What the open form or preview is about. At most one is set.
     private LocalBranch? _renaming;
     private BranchStart? _tagging;
-    private (LocalBranch Branch, string Base, string? BaseTip)? _deleting;
+    private (LocalBranch Branch, string Base, string? BaseTip, bool MissingReview)? _deleting;
     private TagDetails? _removing;
     // Only the latest preview asked for is shown.
     private int _previewed;
@@ -36,7 +36,7 @@ public partial class WorkspaceView
         RefForm.Closed += () => (_renaming, _tagging) = (null, null);
         RefReview.DeleteRequested += async () =>
         {
-            if (_deleting is { } branch) await DeleteBranchAsync(branch.Branch, branch.Base);
+            if (_deleting is { } branch) await DeleteBranchAsync(branch.Branch, branch.Base, branch.MissingReview ? branch.BaseTip : null);
             else if (_removing is { } tag) await DeleteTagAsync(tag);
         };
         RefReview.Closed += () => (_deleting, _removing) = (null, null);
@@ -130,6 +130,7 @@ public partial class WorkspaceView
         RefForm.Check();
 
         if (_deleting is { } deleting && (Local(deleting.Branch.Name) != deleting.Branch
+                || _refs.Workflow?.HasStage(deleting.Branch.Name) == true || deleting.Base != _refs.Report.Base
                 || deleting.Branch.Name == _currentBranch || BaseTip() != deleting.BaseTip))
             RefReview.Block($"{deleting.Branch.Name} or the default branch changed since this was read. Close this and look again.");
         // Which object the tag holds is checked again before it is deleted.
@@ -229,29 +230,40 @@ public partial class WorkspaceView
         facts.Add(new("Upstream", branch.Upstream == null ? "None" : branch.Ahead == null ? $"{branch.Upstream}, which is gone"
             : branch.Ahead > 0 ? $"{branch.Upstream}, which lacks {branch.Ahead:N0} of its commits" : branch.Upstream));
         facts.Add(new("Checked out", name == _currentBranch ? "Here" : branch.Worktree ?? "Nowhere"));
+        var missingReview = own > 0 && BranchRow.IsMissing(branch);
         var blocked = name == _currentBranch ? $"You are on {name}. Switch to another branch first."
             : branch.Worktree != null ? $"{name} is checked out in another working tree, so it cannot be deleted."
             : comparison == null ? "The remote does not record a default branch, so RepoLark cannot tell whether this one is merged."
             : name == report.BaseName ? $"{name} is the default branch, so it is not deleted."
             : _refs.Workflow is { } workflow && workflow.HasStage(name)
                 ? $"{name} is a stage of the workflow {workflow.Name}, so it is not deleted."
+            : missingReview ? null
             : own > 0 ? $"{(own == 1 ? "1 commit" : $"{own:N0} commits")} on {name} {(own == 1 ? "is" : "are")} not in {into}. "
-                + "RepoLark only deletes a branch that is merged."
+                + "This branch must be merged before deletion."
             : null;
-        _deleting = (branch, report.Base ?? "", baseTip);
-        RefReview.Open($"Delete {name}?", facts,
-            $"Every commit on it is in {into}. Only the branch on this computer is deleted. Any copy on a remote stays.",
-            "Delete branch", blocked, opener);
+        var effect = $"Every commit on it is in {into}. Only the branch on this computer is deleted. Any copy on a remote stays.";
+        if (missingReview && blocked == null)
+        {
+            var commits = comparison!.OnlyOurs;
+            facts.AddRange(commits.Select(c => At("Unmerged", c.Id[..8], c.Subject)));
+            var count = own == 1 ? "1 commit is" : $"{own:N0} commits are";
+            var shown = commits.Count < own ? $" Showing the newest {commits.Count:N0}." : "";
+            effect = $"{count} not in {into}.{shown} RepoLark will keep the tip in Recover lost commits before deleting the local branch.";
+        }
+        _deleting = (branch, report.Base ?? "", baseTip, missingReview);
+        RefReview.Open($"Delete {name}?", facts, effect, "Delete branch", blocked, opener, missingReview);
     }
 
-    private async Task DeleteBranchAsync(LocalBranch branch, string baseRef)
+    private async Task DeleteBranchAsync(LocalBranch branch, string baseRef, string? reviewedBase)
     {
         if (Editor is not { } editor || Repository is not { } repository) return;
         HideBar();
         RefReview.Problem.Text = null;
         DeletedBranch? deleted = null;
         var done = await ChangeAsync(OperationKind.DeleteBranch, $"Deleting {branch.Name}…",
-            async token => deleted = await editor.DeleteBranchAsync(repository, baseRef, branch, token),
+            async token => deleted = reviewedBase == null
+                ? await editor.DeleteBranchAsync(repository, baseRef, branch, token)
+                : await editor.DeleteMissingAsync(repository, baseRef, reviewedBase, branch, token),
             $"Cannot delete {branch.Name}. Check what Git says, then try again.", "", RefReview.Problem, refs: true);
         if (!done) return;
         RefReview.Close();
