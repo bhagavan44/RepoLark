@@ -2,7 +2,7 @@
 # repository beside it. Run the Release build first. On Windows it uses the account it runs in, so it refuses one that has
 # RepoLark already. On Linux dpkg works in a temporary root, and Xvfb or a desktop is needed.
 param(
-    [Parameter(Mandatory)][ValidateSet('win-x64', 'linux-x64')][string]$Runtime
+    [Parameter(Mandatory)][ValidateSet('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64')][string]$Runtime
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -104,7 +104,7 @@ function Test-Windows {
     }
     $compiler = Find-InnoSetup
     Assert ([bool]$compiler) 'Inno Setup is not installed.'
-    New-WindowsInstaller $compiler $priorPublish $old $prior
+    New-WindowsInstaller $compiler $priorPublish $old $prior $Runtime
     $priorSetup = "$root\artifacts\$prior-setup.exe"
 
     function Invoke-Installer([string]$Program, [string[]]$More = @()) {
@@ -182,7 +182,7 @@ function Test-Debian {
     $app = "$system/usr/lib/repolark"
     New-Item "$system/var/lib/dpkg/info", "$system/var/lib/dpkg/updates" -ItemType Directory | Out-Null
     New-Item "$system/var/lib/dpkg/status" -ItemType File | Out-Null
-    New-DebianPackage $priorPublish $old $prior
+    New-DebianPackage $priorPublish $old $prior $Runtime
     $priorDeb = "$root/artifacts/$prior.deb"
     $deb = "$root/artifacts/RepoLark-$version-$Runtime.deb"
     # The root has no other packages, so this cannot say whether the dependencies are right.
@@ -249,7 +249,8 @@ function Stop-Leftover {
 }
 
 try {
-    if ($IsWindows -ne ($Runtime -eq 'win-x64')) { throw "Test $Runtime on the system it is for." }
+    $system = $IsWindows ? 'win' : 'linux'
+    if ($Runtime -ne "$system-$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)") { throw "Test $Runtime on the system it is for." }
     $data = $IsWindows ? "$env:LOCALAPPDATA\RepoLark" : "$temp/system/home/RepoLark"
 
     # An earlier version, with files that this one no longer has.

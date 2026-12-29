@@ -16,9 +16,9 @@ No package is signed by a developer yet. Compare a download with its `.sha256` f
 Close RepoLark before an upgrade. An older version cannot open data that a newer one has changed: see
 [upgrades](data-and-recovery.md#upgrades) for what happens to the data and how to go back.
 
-## Windows x64
+## Windows
 
-**Install.** Run `RepoLark-<version>-win-x64-setup.exe`. It installs for you only and needs no administrator. RepoLark is
+**Install.** Run `RepoLark-<version>-win-x64-setup.exe`, or `win-arm64` on an Arm computer. It installs for you only and needs no administrator. RepoLark is
 then in the Start menu and in **Settings > Apps > Installed apps**. A desktop shortcut is optional.
 
 The installer is unsigned, so Microsoft Defender SmartScreen can say that it protected your PC. If the checksum is right,
@@ -48,9 +48,9 @@ stay. macOS can ask you to allow it again. If the copy was interrupted, do it ag
 
 **Remove.** Quit RepoLark and move it from Applications to the Bin.
 
-## Ubuntu 24.04 or Debian 13 x64
+## Ubuntu 24.04 or Debian 13
 
-**Install or upgrade.** Close RepoLark and run `sudo apt install ./RepoLark-<version>-linux-x64.deb`. The package manager does not
+**Install or upgrade.** Close RepoLark and run `sudo apt install ./RepoLark-<version>-linux-x64.deb`, or `linux-arm64` on Arm. The package manager does not
 notice an open RepoLark, which can fail until you restart it.
 
 **If it was interrupted,** run the same command again.
@@ -71,6 +71,6 @@ Dependencies on Ubuntu 24.04: libc6 2.39, libgcc-s1 and libstdc++6 14, libicu74 
 20240203, libfontconfig1 2.15.0, libx11-6 1.8.7, libice6 1.0.10, libsm6 1.2.3, libxext6 1.3.4, libxrandr2 1.5.2, libxi6 1.8.1,
 libxcursor1 1.2.1, xdg-utils 1.1.3.
 
-CI runs `build/test-packages.ps1` on Windows and Ubuntu for each change to the code, and its log is the record for Windows.
+CI installs the Debian package with apt and runs `build/test-packages.ps1` on Windows and Ubuntu, x64 and Arm64, for each change to the code, and its log is the record for Windows.
 Debian 13 and the macOS steps have no such record yet. [Desktop preview qualification](desktop-preview.md) lists
 what still needs a person at a real desktop.

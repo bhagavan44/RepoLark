@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: RepoLark
+Source: https://github.com/bhagavan44/RepoLark
+
+Files: *
+Copyright: RepoLark contributors
+License: GPL-3
+ The full text is in /usr/share/common-licenses/GPL-3.
+Comment:
+ RepoLark contains software of others. /usr/lib/repolark/licenses/THIRD-PARTY-NOTICES.md
+ names it, with its copyright and licence.

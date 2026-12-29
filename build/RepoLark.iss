@@ -1,5 +1,5 @@
 ; The Windows installer, for one user and without an administrator. New-WindowsInstaller in Packages.ps1 compiles
-; it and passes AppVersion, Publish and FileList.
+; it and passes AppVersion, Architecture, Publish and FileList.
 ;
 ; Program files go in one fixed folder. RepoLark's data is in another, AppData\Local\RepoLark, and nothing here
 ; reads, writes or removes that or a repository.
@@ -24,8 +24,8 @@ UninstallDisplayName=RepoLark
 UninstallDisplayIcon={app}\{#Executable}
 SetupIconFile=..\src\RepoLark.Desktop\Assets\RepoLark.ico
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architecture}
+ArchitecturesInstallIn64BitMode={#Architecture}
 ; The first Windows 10 that .NET 10 supports.
 MinVersion=10.0.14393
 DefaultDirName={#Folder}

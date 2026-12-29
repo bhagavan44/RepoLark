@@ -50,6 +50,8 @@ try {
 
     dotnet publish src/RepoLark.Desktop -c Release -r win-x64 --self-contained -o $layout "-p:Version=$version" -p:DebugType=None
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }
+    . "$PSScriptRoot/Packages.ps1"
+    Add-Licenses $layout win-x64
     Compress-Archive -Path "$layout/*" -DestinationPath $zip
     $manifest = Get-Content "$PSScriptRoot/AppxManifest.xml.in" -Raw
     $manifest.Replace('$VERSION', $version) | Set-Content "$layout/AppxManifest.xml"

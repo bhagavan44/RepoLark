@@ -569,9 +569,11 @@ Git is not included in any package. Install Git 2.25 or later separately.
 RepoLark starts without it and says that it cannot run Git.
 
 These builds are for testing and no developer identity signs them. Check the
-download against its `.sha256` file first.
+download against its `.sha256` file first. After 1.8.0 you can also run
+`gh attestation verify <file> --repo bhagavan44/RepoLark`, which shows that the release
+workflow of this repository built it.
 
-- **Windows x64**: run `RepoLark-<version>-win-x64-setup.exe`. It installs for you
+- **Windows**: run `RepoLark-<version>-win-x64-setup.exe`, or `win-arm64` on an Arm computer. It installs for you
   only, without an administrator, and adds RepoLark to the Start menu. The installer
   is not signed either, so Microsoft Defender SmartScreen can stop it. After checking
   the download, select **More info > Run anyway**. To install nothing, extract the ZIP
@@ -580,11 +582,11 @@ download against its `.sha256` file first.
   `osx-x64` for Intel) and drag RepoLark to Applications. The app has only an
   ad-hoc signature and is not notarized, so macOS blocks the first launch. Open
   **System Settings > Privacy & Security** and select **Open Anyway**.
-- **Ubuntu 24.04 or Debian 13 x64**: run
-  `sudo apt install ./RepoLark-<version>-linux-x64.deb`, then start RepoLark from
+- **Ubuntu 24.04 or Debian 13**: run
+  `sudo apt install ./RepoLark-<version>-linux-x64.deb`, or `linux-arm64` on Arm, then start RepoLark from
   the applications menu or with `repolark`. Remove it with
   `sudo apt remove repolark`.
-- **Other Linux x64**: extract the tar.gz and run `RepoLark.Desktop`.
+- **Other Linux**: extract the tar.gz and run `RepoLark.Desktop`.
 
 Removing RepoLark leaves your repositories and settings in place. See
 [install, upgrade and remove](docs/installation.md) for each system.
@@ -605,17 +607,17 @@ builds under `artifacts/`.
 
 | Target | Runtime | Output | Built on |
 | --- | --- | --- | --- |
-| Windows x64 | win-x64 | ZIP and installer | Windows with Inno Setup for the installer |
+| Windows | win-x64, win-arm64 | ZIP and installer | Windows with Inno Setup for the installer |
 | macOS Apple Silicon | osx-arm64 | DMG with RepoLark.app | macOS |
 | macOS Intel | osx-x64 | DMG with RepoLark.app | macOS |
-| Linux x64 | linux-x64 | tar.gz and Debian package | Linux for the Debian package |
+| Linux | linux-x64, linux-arm64 | tar.gz and Debian package | Linux for the Debian package |
 
 The Debian package needs `dpkg-deb`. On another system the script writes the
 tar.gz only and says so. The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php)
 6.3 or later, and without it the script writes the ZIP only and says so.
 
 After a Release build and `publish.ps1`, `pwsh build/test-packages.ps1 -Runtime win-x64`
-or `linux-x64` installs an earlier version, upgrades it, interrupts and repairs that, and
+or `linux-x64`, or their Arm64 twins on Arm, installs an earlier version, upgrades it, interrupts and repairs that, and
 removes it. It compares settings, a commit draft and a repository before and after. On
 Windows, use an account that does not have RepoLark. On Linux it changes nothing outside a
 temporary folder. CI runs it on both.
@@ -664,3 +666,8 @@ from package verification.
 
 Read the [contributor guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md).
 Report sensitive issues using the [security policy](SECURITY.md).
+
+## License
+
+[GNU General Public License v3.0](LICENSE). The downloads contain software of others, see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
