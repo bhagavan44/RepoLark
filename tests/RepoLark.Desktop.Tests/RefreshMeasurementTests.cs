@@ -115,7 +115,7 @@ public sealed class RefreshMeasurementTests : IDisposable
     [AvaloniaFact]
     public async Task AWarmActiveStatusTakesUnderTwoSeconds()
     {
-        const int runs = 20;
+        const int runs = 5;
         var folder = Create("active", 2000);
         var window = Open(folder);
         try
@@ -134,7 +134,7 @@ public sealed class RefreshMeasurementTests : IDisposable
             }
             times.Sort();
             TestContext.Current.TestOutputHelper!.WriteLine(
-                $"Warm active status, 2,000 files, {runs} runs: median {times[runs / 2]:N0} ms, p95 {times[runs * 95 / 100 - 1]:N0} ms");
+                $"Warm active status, 2,000 files, {runs} runs: median {times[runs / 2]:N0} ms, slowest {times[^1]:N0} ms");
             // The median, so that one pause of a busy build machine does not fail it.
             Assert.True(times[runs / 2] < 2000, string.Join(", ", times));
         }

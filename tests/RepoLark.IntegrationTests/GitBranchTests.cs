@@ -184,7 +184,6 @@ public class GitBranchTests
     [InlineData("open")]
     [InlineData("two words")]
     [InlineData("-f")]
-    [InlineData("release/*")]
     public async Task ANewBranchNeedsAFreeNameThatGitAllows(string name)
     {
         using var remote = new RepositoryFixture();

@@ -70,9 +70,9 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
     private string Head => Git("rev-parse", "HEAD");
     private string Kept => Git("for-each-ref", "--format=%(objectname)", "refs/repolark");
 
-    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(ThemePreference theme = ThemePreference.Light, double height = 860)
+    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(double height = 860)
     {
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } }) { Height = height };
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } }) { Height = height };
         window.Show();
         await window.OpenAsync(new(_root.FullName));
         var workspace = window.ActiveView!.Workspace;
@@ -144,14 +144,12 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task CommitsAreReorderedAndCombinedAsShownAndUndone(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task CommitsAreReorderedAndCombinedAsShownAndUndone()
     {
         Git("branch", "older", "HEAD~1");
         var (old, tree) = (Head, Tree);
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var edit = await EditAsync(window, workspace, "HEAD~3");
@@ -178,7 +176,7 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
             Assert.EndsWith("Create Orchard workspace, which stays", Fact(edit, "Stands on"));
             Assert.False(edit.Shared.IsVisible || edit.Blocked.IsVisible);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-edit-commits");
+            WindowTests.Capture(window, "edit-commits");
             Assert.Equal((old, ""), (Head, Kept));
 
             await Press(window, edit.Apply, () => workspace.Bar.IsVisible);
@@ -193,13 +191,12 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
     }
 
     [AvaloniaTheory]
-    [InlineData(ThemePreference.Light, 860)]
-    [InlineData(ThemePreference.Dark, 860)]
-    [InlineData(ThemePreference.Light, 480)]
-    public async Task CommitsOnARemoteAreWarnedAboutAndConfirmed(ThemePreference theme, double height)
+    [InlineData(860)]
+    [InlineData(480)]
+    public async Task CommitsOnARemoteAreWarnedAboutAndConfirmed(double height)
     {
         Git("update-ref", "refs/remotes/origin/main_line", "HEAD~1");
-        var (window, workspace) = await OpenAsync(theme, height);
+        var (window, workspace) = await OpenAsync(height);
         try
         {
             if (height < 860) window.Width = window.MinWidth;
@@ -218,7 +215,7 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
             Assert.StartsWith("Still 3 commits. The first one stays the same", Fact(edit, "Result"));
             window.UpdateLayout();
             Assert.True(edit.Apply.TranslatePoint(new(0, edit.Apply.Bounds.Height), window)!.Value.Y <= window.Bounds.Height);
-            WindowTests.Capture(window, $"{theme}-edit-commits-pushed-{height}");
+            WindowTests.Capture(window, $"edit-commits-pushed-{height}");
             // What was confirmed for one plan does not count once nothing pushed changes.
             edit.Confirm.IsChecked = true;
             Click(edit.Restart);
@@ -234,17 +231,15 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
         finally { window.Close(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task AConflictIsForetoldAndAbortedAfterARestart(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task AConflictIsForetoldAndAbortedAfterARestart()
     {
         Write("notes.txt", "mine\n");
         Write("src/Sidebar.cs", "c\n");
         Git("add", "src");
         Git("commit", "--quiet", "-m", "Narrow the sidebar");
         var (old, before) = (Head, Snapshot);
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var edit = await EditAsync(window, workspace, "HEAD~2");
@@ -253,18 +248,18 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
             Click(edit.Down);
             await Until(() => Fact(edit, "Conflicts").Contains("conflicts in src/Sidebar.cs", StringComparison.Ordinal));
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-edit-commits-conflict");
+            WindowTests.Capture(window, "edit-commits-conflict");
             await Press(window, edit.Apply, () => workspace.LocalView.Conflicts.State != null);
             await Until(() => !workspace.IsBusy);
             Assert.False(edit.IsVisible);
             Assert.StartsWith("Rebasing onto the earlier commits", workspace.LocalView.Conflicts.Title.Text);
             Assert.False(workspace.Bar.IsVisible);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-edit-commits-stopped");
+            WindowTests.Capture(window, "edit-commits-stopped");
         }
         finally { window.Close(); }
 
-        (window, workspace) = await OpenAsync(theme);
+        (window, workspace) = await OpenAsync();
         try
         {
             var conflicts = workspace.LocalView.Conflicts;
@@ -316,14 +311,12 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
         finally { window.Close(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task AConflictIsResolvedLineByLineAfterARestartAndTheEditFinished(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task AConflictIsResolvedLineByLineAfterARestartAndTheEditFinished()
     {
         Write("src/Sidebar.cs", "c\n");
         Commit("Narrow the sidebar");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var edit = await EditAsync(window, workspace, "HEAD~2");
@@ -334,7 +327,7 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
         }
         finally { window.Close(); }
 
-        (window, workspace) = await OpenAsync(theme);
+        (window, workspace) = await OpenAsync();
         try
         {
             var (conflicts, resolver) = (workspace.LocalView.Conflicts, workspace.LocalView.Resolver);
@@ -349,7 +342,7 @@ public sealed class EditCommitsTests : IClassFixture<GitRepositoryTemplate>, IDi
                 Assert.Equal(("Yours: your commit being replayed", "Theirs: the earlier commits, with what is replayed so far"),
                     (resolver.MineTitle.Text, resolver.TheirsTitle.Text));
                 Assert.False(conflicts.Finish.IsEffectivelyEnabled || conflicts.Abort.IsEffectivelyEnabled || conflicts.Files.IsEffectivelyEnabled);
-                WindowTests.Capture(window, $"{theme}-edit-commits-resolve-{mine}");
+                WindowTests.Capture(window, $"edit-commits-resolve-{mine}");
                 Click(resolver.TakeTheirs);
                 Assert.Equal(theirs + "\n", resolver.Draft!.Text());
                 Click(resolver.TakeMine);

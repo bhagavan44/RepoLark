@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the run before it. Every other run has a group of its own, so each
+# commit on main keeps its result, which the Release workflow relies on.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   changes:
     # The build matrix needs this job, so drafts skip both jobs without starting runners.
@@ -42,7 +48,16 @@ jobs:
           if ! git diff --quiet "$BASE" HEAD -- build/preview.ps1 tests/RepoLark.IntegrationTests/DesktopPreviewTests.cs; then
             echo "preview=true" >> "$GITHUB_OUTPUT"
           fi
-          if git diff --quiet --no-renames "$BASE" HEAD -- . \
+          # A pull request that only raises the version, as release-please's does, is tested on main after the merge.
+          # Not so on main: Release publishes what CI tested there.
+          version=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] &&
+            changes=$(git diff --unified=0 "$BASE" HEAD -- Directory.Build.props | grep -E '^[-+]' | grep -vE '^(---|\+\+\+) ') &&
+            ! grep -qvE '^[-+] *<Version>[0-9.]+</Version> <!-- x-release-please-version -->\s*$' <<< "$changes"
+          then
+            version=(':(exclude)Directory.Build.props')
+          fi
+          if git diff --quiet --no-renames "$BASE" HEAD -- . "${version[@]}" \
             ':(exclude)*.md' \
             ':(exclude)docs' \
             ':(exclude)design' \
@@ -117,10 +132,11 @@ jobs:
         run: dotnet build RepoLark.sln -c Release --no-restore
       - if: needs.changes.outputs.code == 'true' && runner.os != 'macOS'
         run: dotnet test RepoLark.sln -c Release --no-build
-      # Runs the tests that fail once more, as hosted Macs have slow runs.
+      # Runs the tests that fail once more, as hosted Macs have slow runs. The Desktop tests take most of an hour on
+      # an Intel Mac, so there only the Release workflow runs them.
       - if: needs.changes.outputs.code == 'true' && runner.os == 'macOS'
         shell: pwsh
-        run: ./build/mac-tests.ps1
+        run: ./build/mac-tests.ps1 -Tests ${{ matrix.runtime == 'osx-x64' && 'NoDesktop' || 'All' }}
       - &publish
         if: needs.changes.outputs.code == 'true'
         shell: pwsh
@@ -189,10 +205,10 @@ jobs:
       - *preview
       - *evidence
 
-  # Runners differ too much for a limit, so this reports and never fails a pull request.
+  # Runners differ too much for a limit, so this only reports. For a branch, start the workflow by hand.
   benchmark:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     continue-on-error: true

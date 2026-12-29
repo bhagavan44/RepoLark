@@ -275,25 +275,30 @@ public class GitRecoveryTests
         Assert.All((await LogAsync(root)).Entries, entry => Assert.Contains(entry.Commit, c => c != '0'));
     }
 
-    [Theory]
-    [InlineData("clone: from https://user:s3cret@example.com/team/app.git", "clone: from example.com/team/app")]
-    [InlineData("pull https://s3cret@example.com/app.git?key=s3cret main: Fast-forward", "pull example.com/app main: Fast-forward")]
-    [InlineData("pull https://user:s3/cret@example.com/app.git: Fast-forward", "pull An address that cannot be read: Fast-forward")]
-    [InlineData("pull user:s3cret@example.com:app.git: Fast-forward", "pull An address that cannot be read: Fast-forward")]
-    [InlineData("pull git@example.com:team/app.git: Fast-forward", "pull example.com/team/app: Fast-forward")]
-    [InlineData("pull ext::sh -c s3cret main: Fast-forward", "pull ext::…")]
-    [InlineData("pull origin main: Fast-forward", "pull origin main: Fast-forward")]
-    [InlineData("commit: Use std::vector and see https://s3cret@example.com/x", "commit: Use std::vector and see https://example.com/x")]
-    [InlineData("commit: \u001b[31mred", "commit: red")]
-    public async Task AddressesAreShownWithoutSecrets(string recorded, string shown)
+    [Fact]
+    public async Task AddressesAreShownWithoutSecrets()
     {
+        // The newest entry comes first, as Git's log ends with it.
+        (string Recorded, string Shown)[] cases =
+        [
+            ("clone: from https://user:s3cret@example.com/team/app.git", "clone: from example.com/team/app"),
+            ("pull https://s3cret@example.com/app.git?key=s3cret main: Fast-forward", "pull example.com/app main: Fast-forward"),
+            ("pull https://user:s3/cret@example.com/app.git: Fast-forward", "pull An address that cannot be read: Fast-forward"),
+            ("pull user:s3cret@example.com:app.git: Fast-forward", "pull An address that cannot be read: Fast-forward"),
+            ("pull git@example.com:team/app.git: Fast-forward", "pull example.com/team/app: Fast-forward"),
+            ("pull ext::sh -c s3cret main: Fast-forward", "pull ext::…"),
+            ("pull origin main: Fast-forward", "pull origin main: Fast-forward"),
+            ("commit: Use std::vector and see https://s3cret@example.com/x", "commit: Use std::vector and see https://example.com/x"),
+            ("commit: \u001b[31mred", "commit: red"),
+        ];
         using var repo = new RepositoryFixture();
         var root = Prepare(repo);
         var tip = repo.Run("rev-parse", "HEAD");
-        File.WriteAllText(PathOf(repo, ".git/logs/HEAD"), $"{tip} {tip} Fixture <test@example.invalid> 1735689600 +0000\t{recorded}\n");
-        var entry = Assert.Single((await LogAsync(root)).Entries);
-        Assert.Equal(shown, entry.Recorded);
-        Assert.DoesNotContain("s3", entry.ToString());
+        File.WriteAllText(PathOf(repo, ".git/logs/HEAD"), string.Concat(cases.Reverse().Select(entry =>
+            $"{tip} {tip} Fixture <test@example.invalid> 1735689600 +0000\t{entry.Recorded}\n")));
+        var entries = (await LogAsync(root)).Entries;
+        Assert.Equal(cases.Select(entry => entry.Shown), entries.Select(entry => entry.Recorded));
+        Assert.All(entries, entry => Assert.DoesNotContain("s3", entry.ToString()));
     }
 
     [Theory]

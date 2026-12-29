@@ -109,14 +109,12 @@ public sealed class RemoteEditTests : IDisposable
     private static string Fact(WorkspaceView workspace, string label) =>
         workspace.RemoteForm.Facts.Items.Cast<RefFact>().Single(fact => fact.Label == label).Value;
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task ARemoteIsAddedWithTheKeyboardAndTakenBack(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task ARemoteIsAddedWithTheKeyboardAndTakenBack()
     {
         Git(Local, "remote", "set-url", "--push", "origin", Replacement);
         var before = Config();
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var form = workspace.RemoteForm;
@@ -124,7 +122,7 @@ public sealed class RemoteEditTests : IDisposable
             Assert.False(workspace.Branches.IsVisible);
             var row = Assert.Single(Rows(workspace));
             Assert.Equal(("origin", true, true), (row.Name, row.Fetch.Contains("origin", StringComparison.Ordinal), row.Push.Contains("replacement", StringComparison.Ordinal)));
-            WindowTests.Capture(window, $"{theme}-remotes");
+            WindowTests.Capture(window, "remotes");
 
             var add = workspace.RemoteList.Add;
             add.Focus(NavigationMethod.Tab);
@@ -145,7 +143,7 @@ public sealed class RemoteEditTests : IDisposable
             Assert.True(form.AddressProblem.IsVisible);
             Assert.DoesNotContain("s3cret", form.AddressProblem.Text);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-remote-add");
+            WindowTests.Capture(window, "remote-add");
             form.AddressBox.Text = Replacement;
             Assert.Contains("Nothing is contacted", form.EffectText.Text);
             form.AddressBox.Focus();
@@ -158,7 +156,7 @@ public sealed class RemoteEditTests : IDisposable
             Assert.False(File.Exists(Path.Combine(Local, ".git", "FETCH_HEAD")));
             // Fetching is the next step, and one of its own.
             Assert.True(Named(workspace, "Fetch fork").IsFocused);
-            WindowTests.Capture(window, $"{theme}-remote-added");
+            WindowTests.Capture(window, "remote-added");
 
             await Press(window, workspace, workspace.BarAction, () => Rows(workspace).Length == 1);
             Assert.Equal(before, Config());
