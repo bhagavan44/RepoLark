@@ -85,7 +85,7 @@ branch management. RepoLark has its own interface and shortcuts.
 
 ## Evidence on Hand
 
-- [README](README.md) describes the current workflow and limits.
+- [README](README.md) and the guides it links describe the current workflow and limits.
 - [Delivery plan](docs/RepoLark-Plan.md) defines release scenarios and platform validation.
 - [Desktop views](src/RepoLark.Desktop/Views/) and
   [headless tests](tests/RepoLark.Desktop.Tests/WindowTests.cs) show the current interactions.
