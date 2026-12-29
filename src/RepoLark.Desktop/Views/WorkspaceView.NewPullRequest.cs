@@ -256,7 +256,7 @@ public partial class WorkspaceView
     // One commit says it all. More of them have only the name of the branch in common.
     private void SuggestTitle(PullRequestReview review, BranchComparison? comparison)
     {
-        if (!string.IsNullOrEmpty(PullRequestForm.TitleBox.Text) || _written.ContainsKey(review.Plan.Branch)) return;
+        if (!string.IsNullOrEmpty(PullRequestForm.TitleBox.Text)) return;
         PullRequestForm.TitleBox.Text = comparison is { Behind: 1, OnlyTheirs: [var only] } ? only.Subject : TitleFrom(review.Plan.Branch);
     }
 
