@@ -1,6 +1,10 @@
 name: Store
 
+# Publishing a release builds its package and submits it to the Microsoft Store once the owner approves. A manual run
+# only builds. README.md says what to set up first.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       mode:
@@ -14,22 +18,36 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: repolark-store-package
-  cancel-in-progress: false
+  actions: read
 
 jobs:
   package:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    env:
+      MODE: ${{ github.event_name == 'release' && 'candidate' || inputs.mode }}
+      TAG: ${{ github.event.release.tag_name }}
+    outputs:
+      version: ${{ steps.store.outputs.version }}
+      artifact: ${{ steps.protection.outputs.artifact }}
+      sha256: ${{ steps.protection.outputs.sha256 }}
+      approval_attempt: ${{ steps.protection.outputs.attempt }}
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Require a stable release tag on main
+        if: github.event_name == 'release'
+        run: |
+          if ($env:TAG -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+\z') { throw 'Expected vMAJOR.MINOR.PATCH' }
+          if ((git rev-parse "refs/tags/$env:TAG^{commit}") -cne $env:GITHUB_SHA) { throw 'Release tag moved' }
+          git merge-base --is-ancestor $env:GITHUB_SHA refs/remotes/origin/main
+          if ($LASTEXITCODE) { throw 'Release commit is outside main' }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -37,8 +55,6 @@ jobs:
         run: ./build/test-store.ps1
       - name: Build, test and verify unsigned MSIX
         id: store
-        env:
-          MODE: ${{ inputs.mode }}
         run: |
           if ($env:MODE -notin 'verification', 'candidate') { throw 'Unknown mode.' }
           ./build/publish.ps1 -Runtime win-x64 -Store -VerifyOnly:($env:MODE -eq 'verification')
@@ -51,7 +67,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Retain validated candidate and checksums
-        if: inputs.mode == 'candidate' && steps.store.outputs.mode == 'candidate'
+        if: env.MODE == 'candidate' && steps.store.outputs.mode == 'candidate'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: RepoLark-${{ steps.store.outputs.version }}-win-x64-${{ github.run_id }}-${{ github.run_attempt }}
@@ -59,3 +75,117 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+      # Without a required reviewer, the submit job would not wait for anyone.
+      - name: Check Store protection before requesting approval
+        id: protection
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.store.outputs.version }}
+          DIRECTORY: ${{ steps.store.outputs.directory }}
+        run: |
+          if ($env:TAG -cne "v$($env:VERSION -replace '\.0\z')") { throw "Package $env:VERSION is not of $env:TAG" }
+          $target = gh api "repos/$env:GITHUB_REPOSITORY/environments/microsoft-store" | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$target.id) { throw 'Cannot verify microsoft-store environment' }
+          $rule = @($target.protection_rules | Where-Object type -CEQ 'required_reviewers')
+          if ($rule.Count -ne 1 -or $rule[0].reviewers.Count -ne 1 -or
+              $rule[0].reviewers[0].type -cne 'User' -or
+              $rule[0].reviewers[0].reviewer.login -cne 'bhagavan44') {
+            throw 'Require bhagavan44 as the sole microsoft-store reviewer'
+          }
+          $hash = (Get-Content -LiteralPath "$env:DIRECTORY/release.json" -Raw | ConvertFrom-Json).sha256
+          "sha256=$hash", "attempt=$env:GITHUB_RUN_ATTEMPT",
+            "artifact=RepoLark-$env:VERSION-win-x64-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+          "After checking Partner Center, approve with comment: Submit $env:TAG attempt $env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_STEP_SUMMARY
+
+  submit:
+    needs: package
+    if: github.event_name == 'release' && needs.package.outputs.approval_attempt == github.run_attempt
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: microsoft-store
+    concurrency:
+      group: repolark-store-submit
+      cancel-in-progress: false
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      VERSION: ${{ needs.package.outputs.version }}
+      PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Require explicit owner approval for this release and attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:PRODUCT -cnotmatch '\A[A-Z0-9]{12}\z') { throw 'Set STORE_PRODUCT_ID on the microsoft-store environment' }
+          $reviews = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/approvals" | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw 'Cannot verify deployment approval' }
+          $confirmation = "Submit $env:TAG attempt $env:GITHUB_RUN_ATTEMPT"
+          $approved = @($reviews | Where-Object {
+            $_.state -ceq 'approved' -and $_.user.login -ceq 'bhagavan44' -and
+            $_.environments.name -ccontains 'microsoft-store' -and $_.comment -ceq $confirmation
+          })
+          if ($approved.Count -ne 1) { throw 'Missing explicit Store approval for this attempt' }
+
+      # This job has the Store credentials, so it has no source checkout and builds nothing.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: incoming
+
+      - name: Check the transferred package
+        env:
+          EXPECTED: ${{ needs.package.outputs.sha256 }}
+        run: |
+          $package = "incoming/RepoLark-$env:VERSION-win-x64.msix"
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $env:EXPECTED) {
+            throw 'Package checksum mismatch'
+          }
+
+      - name: Require a newer version than the Store has published
+        env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          $token = (Invoke-RestMethod -Method Post "https://login.microsoftonline.com/$env:TENANT/oauth2/token" -Body @{
+            grant_type = 'client_credentials'; client_id = $env:CLIENT; client_secret = $env:CLIENT_SECRET
+            resource = 'https://manage.devcenter.microsoft.com'
+          }).access_token
+          if (!$token) { throw 'No Store access token' }
+          Write-Host "::add-mask::$token"
+          $headers = @{ Authorization = "Bearer $token" }
+          $app = "https://manage.devcenter.microsoft.com/v1.0/my/applications/$env:PRODUCT"
+          $published = (Invoke-RestMethod $app -Headers $headers).lastPublishedApplicationSubmission.id
+          if (!$published) { throw 'The app has no published Store submission' }
+          $submission = Invoke-RestMethod "$app/submissions/$published" -Headers $headers
+          $live = $submission.applicationPackages | Where-Object fileStatus -CNE 'PendingDelete' |
+            ForEach-Object { [version]$_.version } | Sort-Object | Select-Object -Last 1
+          if (!$live) { throw 'The published submission lists no package version' }
+          if ([version]$env:VERSION -le $live) { throw "Update $env:VERSION must be newer than the published $live." }
+          "The Store has $live published; submitting $env:VERSION." >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+
+      - name: Authenticate to the Store
+        env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER: ${{ secrets.SELLER_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          foreach ($key in 'TENANT','SELLER','CLIENT','CLIENT_SECRET') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) {
+              throw "Missing Store credential for $key"
+            }
+          }
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER `
+            --clientId $env:CLIENT --clientSecret $env:CLIENT_SECRET
+          if ($LASTEXITCODE) { throw 'Store authentication configuration failed' }
+
+      - name: Submit the verified MSIX for RepoLark
+        run: |
+          msstore publish "incoming/RepoLark-$env:VERSION-win-x64.msix" -id $env:PRODUCT
+          if ($LASTEXITCODE) { throw 'Store submission failed' }
