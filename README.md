@@ -626,7 +626,7 @@ temporary folder. CI runs it on both.
 
 Use a clean checkout on Windows x64 with Git, .NET 10, PowerShell 7.4 or later
 and MakeAppx from the Windows SDK or the local Microsoft.Windows.SDK.BuildTools
-cache. In GitHub Actions, run **Store package** manually on a trusted revision.
+cache. In GitHub Actions, run **Store** manually on a trusted revision.
 The workflow has read-only repository permissions and no Partner Center step.
 
 | Mode | Local command from the repository root | GitHub Actions artifact |
