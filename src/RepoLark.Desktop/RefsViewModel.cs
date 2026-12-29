@@ -27,9 +27,12 @@ internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent,
 {
     // Changes reach it by review request only.
     public bool IsProtected { get; init; }
+    public bool MissingUpstream { get; init; }
+    public string ShortName => Name[(Name.LastIndexOf('/') + 1)..];
     public bool CanSwitch => !IsCurrent && Elsewhere == null;
     public bool ShowSwitch => !IsCurrent;
     public string ToolTip => Elsewhere == null ? Name : $"Checked out in {Elsewhere}";
+    public string ReviewName => $"Review deletion of {Name}";
     public string SwitchName => $"Switch to {Name}";
     public string Tip { get; init; } = "";
     public string StartName => $"New branch from {Name}";
@@ -40,15 +43,21 @@ internal sealed record BranchRow(string Name, string Comparison, bool IsCurrent,
     public static BranchRow Create(LocalBranch branch, BranchReport report, string? current)
     {
         var isCurrent = branch.Name == current;
+        var missing = IsMissing(branch);
         var comparison = isCurrent || branch.Name == report.BaseName || report.BaseName == null
             ? AgainstUpstream(branch)
-            : Compare(branch.BaseAhead, branch.BaseBehind, report.BaseName);
-        return new(branch.Name, comparison, isCurrent, isCurrent ? null : branch.Worktree) { Tip = branch.Tip };
+            : (missing ? $"Upstream gone · {branch.Upstream} · " : "") + Compare(branch.BaseAhead, branch.BaseBehind, report.BaseName);
+        return new(branch.Name, comparison, isCurrent, isCurrent ? null : branch.Worktree)
+        {
+            Tip = branch.Tip, MissingUpstream = missing
+        };
     }
+
+    public static bool IsMissing(LocalBranch branch) => branch is { Upstream: not null, Ahead: null, Behind: null };
 
     private static string AgainstUpstream(LocalBranch branch) =>
         branch.Upstream == null ? "No upstream"
-        : branch.Ahead == null ? "Upstream gone"
+        : IsMissing(branch) ? $"Upstream gone · {branch.Upstream}"
         : branch is { Ahead: 0, Behind: 0 } ? $"Up to date with {branch.Upstream}"
         : Compare(branch.Ahead, branch.Behind, branch.Upstream);
 
@@ -71,7 +80,8 @@ internal sealed partial class RefNode(string key, string name, RefKind kind, Geo
     public bool IsSection => Kind == RefKind.Section;
     public bool HasIcon => Icon != null;
     public bool IsLeaf => Kind is RefKind.Branch or RefKind.Tag or RefKind.Submodule;
-    public string Automation => Name;
+    public BranchRow? Local { get; init; }
+    public string Automation => Local?.Automation ?? Name;
     // Where a branch made from this one starts. Null for what is not at a commit.
     public BranchStart? Start { get; init; }
     public string StartText => Kind == RefKind.Tag ? "New branch…" : "Check out…";
@@ -105,9 +115,16 @@ internal sealed partial class RefsViewModel : ObservableObject
     [ObservableProperty]
     public partial string? StashQuery { get; set; }
 
-    // The local branches that match the filter.
     [ObservableProperty]
-    public partial IReadOnlyList<BranchRow> Locals { get; private set; } = [];
+    public partial IReadOnlyList<RefNode> LocalRoots { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string? MissingText { get; private set; }
+
+    [ObservableProperty]
+    public partial bool MissingOnly { get; set; }
+
+    partial void OnMissingOnlyChanged(bool value) => Rebuild();
 
     // "3 local branches are already merged into main.", or null when there are none.
     [ObservableProperty]
@@ -122,9 +139,9 @@ internal sealed partial class RefsViewModel : ObservableObject
 
     public BranchReport Report => _report;
 
-    // A workflow's stages are never cleared out, merged or not.
+    // Missing upstreams need individual review. Workflow stages are never cleared out.
     public IReadOnlyList<LocalBranch> Merged => _report.Merged(_refs.CurrentBranch)
-        .Where(branch => _workflow?.HasStage(branch.Name) != true).ToArray();
+        .Where(branch => !BranchRow.IsMissing(branch) && _workflow?.HasStage(branch.Name) != true).ToArray();
 
     private Workflow? _workflow;
 
@@ -174,6 +191,7 @@ internal sealed partial class RefsViewModel : ObservableObject
         {
             _repository = repository;
             _expansion.Clear();
+            MissingOnly = false;
             Query = StashQuery = null;
         }
         _refs = refs;
@@ -184,6 +202,14 @@ internal sealed partial class RefsViewModel : ObservableObject
 
     private void Show()
     {
+        var missing = _report.Branches.Count(BranchRow.IsMissing);
+        MissingText = missing switch
+        {
+            0 => null,
+            1 => "1 local branch has a missing upstream.",
+            _ => $"{missing:N0} local branches have missing upstreams."
+        };
+        if (missing == 0) MissingOnly = false;
         var merged = Merged;
         MergedText = merged.Count == 0 ? null : merged.Count == 1
             ? $"1 local branch is already merged into {_report.BaseName}."
@@ -215,16 +241,22 @@ internal sealed partial class RefsViewModel : ObservableObject
     {
         var query = Query?.Trim();
         var filtering = !string.IsNullOrEmpty(query);
-        _remember = !filtering; // A search opens every match without changing the saved layout.
-        Locals = _report.Branches.Where(b => !filtering || b.Name.Contains(query!, StringComparison.OrdinalIgnoreCase))
-            .Select(b => BranchRow.Create(b, _report, _refs.CurrentBranch) with { IsProtected = _workflow?.Protects(b.Name) == true })
-            .OrderByDescending(row => row.IsCurrent).ToArray();
+        var locals = _report.Branches.Where(b => !MissingOnly || BranchRow.IsMissing(b))
+            .Where(b => !filtering || b.Name.Contains(query!, StringComparison.OrdinalIgnoreCase))
+            .Select(b => BranchRow.Create(b, _report, _refs.CurrentBranch) with { IsProtected = _workflow?.Protects(b.Name) == true }).ToArray();
+
+        _remember = !filtering && !MissingOnly;
+        var local = Section("local", "Local branches", RefKind.Section, null);
+        AddPaths(local, "local", locals.Select(row => (row.Name, row.Name, (BranchRow?)row)));
+        if (!_remember) Expand(local);
+        LocalRoots = locals.Length == 0 ? [] : [local];
+        _remember = !filtering;
 
         var remotes = Section("remotes", "Remotes", RefKind.Section, null);
         foreach (var group in _refs.RemoteBranches.GroupBy(r => r.Remote))
         {
             var remote = Section($"remotes/{group.Key}", group.Key, RefKind.Remote, Icons.Remote);
-            AddPaths(remote, $"remotes/{group.Key}", group.Select(r => (r.Name, $"{r.Remote}/{r.Name}")));
+            AddPaths(remote, $"remotes/{group.Key}", group.Select(r => (r.Name, $"{r.Remote}/{r.Name}", (BranchRow?)null)));
             remotes.Children.Add(remote);
         }
 
@@ -243,7 +275,7 @@ internal sealed partial class RefsViewModel : ObservableObject
             foreach (var root in roots) Expand(root);
         }
         Roots = roots;
-        NoMatches = filtering && roots.Length == 0 && Locals.Count == 0;
+        NoMatches = filtering && roots.Length == 0 && locals.Length == 0;
     }
 
     private static void Expand(RefNode node)
@@ -286,10 +318,10 @@ internal sealed partial class RefsViewModel : ObservableObject
     }
 
     // Names such as feat/login become a feat folder holding login.
-    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full)> items)
+    private void AddPaths(RefNode parent, string prefix, IEnumerable<(string Path, string Full, BranchRow? Local)> items)
     {
         var folders = new Dictionary<string, RefNode>();
-        foreach (var (path, full) in items)
+        foreach (var (path, full, local) in items)
         {
             var segments = path.Split('/');
             var owner = parent;
@@ -299,14 +331,15 @@ internal sealed partial class RefsViewModel : ObservableObject
                 key += "/" + folder;
                 if (!folders.TryGetValue(key, out var node))
                 {
-                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), expanded: false);
+                    folders[key] = node = Track(new RefNode(key, folder, RefKind.Folder, Icons.Folder), expanded: local != null);
                     owner.Children.Add(node);
                 }
                 owner = node;
             }
             owner.Children.Add(new RefNode($"{prefix}/{path}", segments[^1], RefKind.Branch, Icons.Branch, full)
             {
-                Start = Start("refs/remotes/" + full)
+                Local = local,
+                Start = local == null ? Start("refs/remotes/" + full) : null
             });
         }
         // Folders first, then names, so a long list stays easy to scan.

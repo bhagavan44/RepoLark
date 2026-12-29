@@ -64,7 +64,7 @@ public sealed class RemoteEditPushTests
         var workspace = window.ActiveView!.Workspace;
         var editor = new Editor(reader);
         (workspace.RemoteEditor, workspace.RemoteSetups) = (editor, editor);
-        workspace.Nav.SelectedIndex = 2;
+        workspace.Nav.SelectedItem = workspace.RemotesNav;
         await RemoteEditTests.Press(window, workspace, workspace.Refresh, () => true);
         return (window, workspace, sync, editor);
     }

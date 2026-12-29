@@ -385,7 +385,7 @@ public sealed class PushReviewTests : IDisposable
             workspace.RefEditor = new Renamer(Name);
             var review = workspace.PushReview;
             workspace.Nav.SelectedIndex = 2;
-            await Press(workspace, workspace.Refresh, () => workspace.Branches.Locals.ItemCount == 1);
+            await Press(workspace, workspace.Refresh, () => BranchTests.Rows(workspace.Branches.Locals).Count() == 1);
             await ReviewAsync(workspace);
             sync.OnPush = (_, _) => throw new PushLostException("");
             await Press(workspace, review.Push, () => review.Check.IsEffectivelyVisible);

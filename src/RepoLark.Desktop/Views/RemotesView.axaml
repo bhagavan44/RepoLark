@@ -3,7 +3,8 @@
              xmlns:local="using:RepoLark.Desktop"
              x:Class="RepoLark.Desktop.RemotesView"
              x:DataType="local:RefsViewModel">
-  <StackPanel x:Name="Section" IsVisible="False" Margin="0,16,0,0">
+  <StackPanel>
+    <local:ErrorNote x:Name="Problem" />
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,0,4">
       <TextBlock Text="Remote addresses" FontWeight="SemiBold" VerticalAlignment="Center" />
       <Button Grid.Column="1" x:Name="Add" Classes="small" Content="Add remote…" IsEnabled="{Binding CanAct}" Click="AddClicked" />

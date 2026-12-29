@@ -27,7 +27,7 @@ internal sealed record RemoteRow(string Name, string Fetch, string Push, string 
     }
 }
 
-// Where the repository fetches from and pushes to, in the Branches view.
+// Where the repository fetches from and pushes to.
 public partial class RemotesView : UserControl
 {
     public RemotesView() => InitializeComponent();
@@ -47,7 +47,6 @@ public partial class RemotesView : UserControl
         if (Rows.ItemsSource is not IReadOnlyList<RemoteRow> shown || !shown.SequenceEqual(rows)) Rows.ItemsSource = rows;
         None.IsVisible = rows.Count == 0;
         Add.IsVisible = canEdit;
-        Section.IsVisible = canEdit || rows.Count > 0;
     }
 
     // After a change, the next thing to do is to fetch.

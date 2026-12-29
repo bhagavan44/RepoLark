@@ -65,7 +65,7 @@ public sealed class RemoteEditTests : IDisposable
         await window.OpenAsync(new(Local));
         var workspace = window.ActiveView!.Workspace;
         workspace.Writer = new GitWriter(GitReader.Discover()!);
-        workspace.Nav.SelectedIndex = 2;
+        workspace.Nav.SelectedItem = workspace.RemotesNav;
         await Until(() => !workspace.IsBusy);
         // Turns the buttons on, as the writer came after the first read.
         workspace.Reload();
@@ -88,7 +88,7 @@ public sealed class RemoteEditTests : IDisposable
         window.UpdateLayout();
     }
 
-    private static Button Named(WorkspaceView workspace, string name) => workspace.Branches.RemoteList.GetVisualDescendants()
+    private static Button Named(WorkspaceView workspace, string name) => workspace.RemoteList.GetVisualDescendants()
         .OfType<Button>().Single(button => AutomationProperties.GetName(button) == name);
 
     internal static async Task Choose(MainWindow window, WorkspaceView workspace, string remote, string item)
@@ -97,14 +97,14 @@ public sealed class RemoteEditTests : IDisposable
         workspace.RemoteForm.Close();
         window.UpdateLayout();
         Named(workspace, $"More actions for {remote}").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        var menu = workspace.Branches.RemoteList.RowMenu!;
+        var menu = workspace.RemoteList.RowMenu!;
         menu.Items.Cast<MenuItem>().Single(i => (string)i.Header! == item).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         await Until(() => workspace.RemoteForm.IsVisible);
         window.UpdateLayout();
     }
 
-    internal static RemoteRow[] Rows(WorkspaceView workspace) => workspace.Branches.RemoteList.Rows.Items.Cast<RemoteRow>().ToArray();
+    internal static RemoteRow[] Rows(WorkspaceView workspace) => workspace.RemoteList.Rows.Items.Cast<RemoteRow>().ToArray();
 
     private static string Fact(WorkspaceView workspace, string label) =>
         workspace.RemoteForm.Facts.Items.Cast<RefFact>().Single(fact => fact.Label == label).Value;
@@ -120,11 +120,13 @@ public sealed class RemoteEditTests : IDisposable
         try
         {
             var form = workspace.RemoteForm;
+            Assert.True(workspace.RemoteList.IsEffectivelyVisible);
+            Assert.False(workspace.Branches.IsVisible);
             var row = Assert.Single(Rows(workspace));
             Assert.Equal(("origin", true, true), (row.Name, row.Fetch.Contains("origin", StringComparison.Ordinal), row.Push.Contains("replacement", StringComparison.Ordinal)));
             WindowTests.Capture(window, $"{theme}-remotes");
 
-            var add = workspace.Branches.RemoteList.Add;
+            var add = workspace.RemoteList.Add;
             add.Focus(NavigationMethod.Tab);
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -260,7 +262,7 @@ public sealed class RemoteEditTests : IDisposable
             Assert.Empty(Rows(workspace));
             Assert.Equal("", Git(Local, "remote"));
             Assert.DoesNotContain("refs/remotes", Git(Local, "for-each-ref"));
-            Assert.True(workspace.Branches.RemoteList.Add.IsFocused);
+            Assert.True(workspace.RemoteList.Add.IsFocused);
         }
         finally
         {

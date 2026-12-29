@@ -1,14 +1,22 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
 
-// A working tree in the list. At is what it has checked out.
-internal sealed record WorktreeRow(string Path, string At, string Note, bool CanRemove)
+internal abstract record WorktreeNode
 {
+    public bool IsExpanded { get; set; } = true;
+    public abstract string Automation { get; }
+}
+
+// A working tree in the list. At is what it has checked out.
+internal sealed record WorktreeRow(string Path, string At, string Note, bool CanRemove) : WorktreeNode
+{
+    public string Label => At[(At.LastIndexOf('/') + 1)..];
     public string RemoveName => $"Remove worktree {Path}";
-    public string Automation => $"{At}, {Path}{(Note.Length == 0 ? "" : $", {Note}")}";
+    public override string Automation => $"{At}, {Path}{(Note.Length == 0 ? "" : $", {Note}")}";
     // As Git lists it, where the path on screen leaves out control characters.
     public string Key { get; init; } = Path;
 
@@ -26,21 +34,63 @@ internal sealed record WorktreeRow(string Path, string At, string Note, bool Can
     }
 }
 
+internal sealed record WorktreeGroup(string Name) : WorktreeNode
+{
+    public override string Automation => Name;
+    public List<WorktreeNode> Children { get; } = [];
+}
+
 // The working trees of the repository, in the Branches view.
 public partial class WorktreesView : UserControl
 {
-    public WorktreesView() => InitializeComponent();
+    public WorktreesView()
+    {
+        InitializeComponent();
+        Tree.AddHandler(KeyDownEvent, BranchesView.TabThroughActions, RoutingStrategies.Tunnel);
+    }
 
     internal event Action<Control>? AddRequested;
     internal event Action<Control>? ClearRequested;
     internal event Action<string, Control>? RemoveRequested;
+
+    private WorktreeRow[] _shown = [];
+    private Dictionary<string, WorktreeGroup> _folders = [];
+
+    private void ShowRows(WorktreeRow[] rows)
+    {
+        if (_shown.SequenceEqual(rows)) return;
+        var roots = new List<WorktreeNode>();
+        var folders = new Dictionary<string, WorktreeGroup>();
+        foreach (var row in rows)
+        {
+            var children = roots;
+            var key = "";
+            foreach (var part in row.At.Split('/')[..^1])
+            {
+                key += "/" + part;
+                if (!folders.TryGetValue(key, out var folder))
+                {
+                    folders[key] = folder = new WorktreeGroup(part)
+                    {
+                        IsExpanded = _folders.GetValueOrDefault(key)?.IsExpanded ?? true
+                    };
+                    children.Add(folder);
+                }
+                children = folder.Children;
+            }
+            children.Add(row);
+        }
+        _shown = rows;
+        _folders = folders;
+        Rows.ItemsSource = roots;
+    }
 
     // Null when the list could not be read, with what to say about it.
     internal void Show(IReadOnlyList<Worktree>? trees, bool canEdit, string? problem)
     {
         var rows = trees?.Select(tree => WorktreeRow.Create(tree, canEdit)).ToArray() ?? [];
         // The same rows keep the focus where it is.
-        if (Rows.ItemsSource is not IReadOnlyList<WorktreeRow> shown || !shown.SequenceEqual(rows)) Rows.ItemsSource = rows;
+        ShowRows(rows);
         Problem.Text = problem;
         Add.IsVisible = canEdit && trees != null;
         Clear.IsVisible = canEdit && trees?.Any(tree => tree is { IsMissing: true, IsLocked: false, IsTemporary: false, IsMain: false }) == true;

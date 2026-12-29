@@ -12,7 +12,7 @@ namespace RepoLark.Desktop;
 public partial class WorkspaceView : UserControl
 {
     // The order of the switcher.
-    private enum View { Changes, History, Branches, Stashes, PullRequests }
+    private enum View { Changes, History, Branches, Stashes, PullRequests, Remotes }
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly RefsViewModel _refs = new();
@@ -46,7 +46,7 @@ public partial class WorkspaceView : UserControl
     public WorkspaceView()
     {
         InitializeComponent();
-        Branches.DataContext = Stashes.DataContext = _refs;
+        RemoteList.DataContext = Branches.DataContext = Stashes.DataContext = _refs;
         // The header note takes its height from the view below, so it shows three to eight lines of Git's message.
         SizeChanged += (_, _) => Problem.DetailHeight = Math.Clamp(Bounds.Height - 520, 51, 136);
         SizeChanged += (_, _) => Refused.Fit(Bounds.Height);
@@ -220,6 +220,7 @@ public partial class WorkspaceView : UserControl
         LocalView.IsVisible = view == View.Changes;
         Branches.IsVisible = view == View.Branches;
         Stashes.IsVisible = view == View.Stashes;
+        RemotesPanel.IsVisible = view == View.Remotes;
         PullRequests.IsVisible = view == View.PullRequests;
         _syncingNav = true;
         Nav.SelectedIndex = (int)view;
@@ -327,7 +328,7 @@ public partial class WorkspaceView : UserControl
         else
         {
             Problem.Text = PendingProblem.Text = LocalView.Problem.Text = LocalView.CommitProblem.Text = null;
-            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = Stashes.Problem.Text = null;
+            HistoryView.Problem.Text = details.Problem.Text = Branches.Problem.Text = RemoteList.Problem.Text = Stashes.Problem.Text = null;
         }
         Report(historyOnly ? "Reading history…" : $"Reading {Item?.Name ?? repository.Name}…");
         try

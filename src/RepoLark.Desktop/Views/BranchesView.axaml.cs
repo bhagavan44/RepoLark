@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using RepoLark.Core;
 
 namespace RepoLark.Desktop;
@@ -13,6 +14,23 @@ public partial class BranchesView : UserControl
         InitializeComponent();
         // Rows take Enter to open and close themselves, so it is read on the way down.
         Refs.AddHandler(KeyDownEvent, RefKeyDown, RoutingStrategies.Tunnel);
+        Locals.AddHandler(KeyDownEvent, TabThroughActions, RoutingStrategies.Tunnel);
+        Locals.AddHandler(KeyDownEvent, RefKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    // TreeView normally tabs out after a single item. Include the actions of expanded rows.
+    internal static void TabThroughActions(object? sender, KeyEventArgs e)
+    {
+        if (sender is not TreeView tree || e.Key != Key.Tab || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift))
+            return;
+
+        var backwards = e.KeyModifiers == KeyModifiers.Shift;
+        var controls = tree.GetVisualDescendants();
+        if (backwards) controls = controls.Reverse();
+        var next = controls.SkipWhile(c => c != e.Source).Skip(1).OfType<Button>()
+            .FirstOrDefault(b => b is not Avalonia.Controls.Primitives.ToggleButton
+                && b.IsEffectivelyVisible && b.IsEffectivelyEnabled && b.Focusable);
+        if (next != null) e.Handled = next.Focus(NavigationMethod.Tab, e.KeyModifiers);
     }
 
     internal event Action<string>? SwitchRequested;
@@ -33,17 +51,18 @@ public partial class BranchesView : UserControl
 
     private void RefKeyDown(object? sender, KeyEventArgs e)
     {
+        if (sender is not TreeView tree || tree.SelectedItem is not RefNode node) return;
         if ((e.Key == Key.Apps || e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
-            && Refs.SelectedItem is RefNode { HasMore: true } node && (DataContext as RefsViewModel)?.CanAct == true)
+            && (node.Local != null || node.HasMore) && (DataContext as RefsViewModel)?.CanAct == true)
         {
-            ShowMenu(node, Refs.TreeContainerFromItem(node) ?? Refs);
+            ShowMenu((object?)node.Local ?? node, tree.TreeContainerFromItem(node) ?? tree);
             e.Handled = true;
             return;
         }
         // Enter on a button inside a row presses that button.
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || e.Source is Button
-            || Refs.SelectedItem is not RefNode { Start: { } start }) return;
-        StartRequested?.Invoke(start, Refs.TreeContainerFromItem(Refs.SelectedItem) ?? Refs);
+            || node.Start is not { } start) return;
+        StartRequested?.Invoke(start, tree.TreeContainerFromItem(node) ?? tree);
         e.Handled = true;
     }
 
@@ -103,6 +122,11 @@ public partial class BranchesView : UserControl
         else return;
         RowMenu = menu;
         menu.ShowAt(at);
+    }
+
+    private void ReviewClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: BranchRow row } button) DeleteRequested?.Invoke(row.Name, button);
     }
 
     private void SwitchClicked(object? sender, RoutedEventArgs e)
