@@ -43,9 +43,50 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  publish:
+  # CI tests the same commit on main, so the packages wait for its required checks instead of testing again. A
+  # check that failed stops the release: run it again in CI, then the failed jobs here. Without a result, the
+  # publish jobs run the tests themselves, as they do for a manual backfill.
+  ci:
     needs: release-please
-    if: needs.release-please.outputs.tag != ''
+    if: github.event_name == 'push' && needs.release-please.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      passed: ${{ steps.checks.outputs.passed }}
+    steps:
+      - id: checks
+        env:
+          TAG: ${{ needs.release-please.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          passed=true
+          for check in 'build-and-test (ubuntu-24.04, linux-x64)' 'build-and-test (windows-latest, win-x64)'; do
+            result=
+            # The check is listed only once the jobs before it are done.
+            until [[ -n "$result" || $SECONDS -gt 3000 ]]; do
+              result=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs" -f check_name="$check" -f filter=latest \
+                --jq '.check_runs[0].conclusion // ""') || result=
+              [[ -n "$result" ]] || sleep 30
+            done
+            echo "$check: ${result:-no result}"
+            case "$result" in
+              success) ;;
+              failure|timed_out) echo "::error::CI failed on $TAG: $check"; exit 1 ;;
+              *) passed=false ;;
+            esac
+          done
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [release-please, ci]
+    # A manual backfill skips the job that waits for CI.
+    if: >-
+      !cancelled() && needs.release-please.result == 'success' && needs.release-please.outputs.tag != ''
+      && (needs.ci.result == 'success' || needs.ci.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +102,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     environment: ${{ startsWith(matrix.os, 'macos') && 'macos-approval' || '' }}
     timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 60 || 45 }}
+    permissions:
+      contents: write
+      checks: read
     env:
       TAG: ${{ needs.release-please.outputs.tag }}
       RUNTIME: ${{ matrix.runtime }}
@@ -75,16 +119,32 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Test and build the tagged version
+      - name: Test what CI did not, and build the tagged version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_PASSED: ${{ needs.ci.outputs.passed }}
+          CHECK: build-and-test (${{ matrix.os }}, ${{ matrix.runtime }})
         run: |
           $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
           if ("v$version" -cne $env:TAG) { throw "Version $version does not match $env:TAG" }
+          $tested = $env:CI_PASSED -eq 'true'
+          # CI's macOS jobs wait for approval, so they may not have run. Only a finished one counts.
+          if ($IsMacOS -and $env:GITHUB_EVENT_NAME -eq 'push') {
+            $commit = git rev-parse HEAD
+            $result = gh api -X GET "repos/$env:GITHUB_REPOSITORY/commits/$commit/check-runs" -f check_name="$env:CHECK" `
+              -f filter=latest --jq '.check_runs[0].conclusion // ""'
+            $tested = !$LASTEXITCODE -and $result -eq 'success'
+          }
+          Write-Host "Tested by CI: $tested"
           # A Mac runs failed tests once more. A backfilled tag older than the script has only the one run.
           if ($IsMacOS -and (Test-Path build/mac-tests.ps1)) {
-            dotnet build RepoLark.sln -c Release
-            if ($LASTEXITCODE) { throw 'Build failed' }
-            ./build/mac-tests.ps1
-          } else {
+            # On an Intel Mac, CI leaves the Desktop tests to this workflow.
+            if (!$tested -or $env:RUNTIME -eq 'osx-x64') {
+              dotnet build RepoLark.sln -c Release
+              if ($LASTEXITCODE) { throw 'Build failed' }
+              if ($tested) { ./build/mac-tests.ps1 -Tests Desktop } else { ./build/mac-tests.ps1 }
+            }
+          } elseif (!$tested) {
             dotnet test RepoLark.sln -c Release
             if ($LASTEXITCODE) { throw 'Tests failed' }
           }

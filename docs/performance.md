@@ -7,7 +7,7 @@ Two things look after them:
   repository is opened or refreshed, how many history rows are made, and whether
   watchers and views are gone once tabs are closed. It has no time limit.
 - `build/Benchmark` measures time. It is not part of the solution or the tests. CI runs
-  it on Linux and shows the report in the job summary. A slow result fails nothing.
+  it on Linux, on main or when started by hand, and shows the report in the job summary. A slow result fails nothing.
 
 ## Measure
 

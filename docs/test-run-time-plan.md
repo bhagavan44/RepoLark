@@ -1,6 +1,7 @@
 # Plan: shorter test runs
 
-Status: step 0 is done. The other steps are proposals and change nothing yet.
+Status: steps 0 to 4 and the Intel Mac change are done, but the workflows have not run on GitHub yet.
+Steps 5 to 8 are proposals.
 
 ## Where the time goes
 
@@ -43,41 +44,55 @@ Runner minutes add up all jobs.
 Together that is about 260 of 2,810 seconds, 9%. The savings marked "about" are
 estimates from the CI log.
 
-## Next steps
+## Steps 1 to 4: do less work twice (done)
 
-In this order: the first four change only the workflows and save the most.
+The savings are estimates from the runs above.
 
 ### 1. Test a release commit once
 
-Let the Release workflow wait for CI's result on the same commit, then only build and
-upload. Keep the tests for a manual run on an older tag, and for a macOS job that CI
-did not run because nobody approved it.
+The Release workflow waits for CI's Linux and Windows checks on the same commit, then
+only builds and uploads. A failed check stops the release: run it again in CI, then run
+the failed jobs of the release again. When CI gave no result within 50 minutes, or was
+canceled, the release runs the tests itself. So does a manual run on an older tag.
 
-- Saves: about 105 runner minutes for each release.
-- Risk: a release has to wait for CI. It must stop when CI failed or was canceled.
+Each macOS job looks for its own CI job. It skips what that job passed, and runs
+everything when that job was not approved or has not finished. **Approve the macOS jobs
+of CI first, and those of the release once CI's are done.**
+
+- Saves: about 55 runner minutes for each release, when CI's macOS jobs passed. It would
+  be about 105 if the Intel Mac did not run its Desktop tests here.
+- Costs: Windows and Linux packages appear after CI's Windows check, about 17 minutes in.
+  A Linux runner waits for that time.
 
 ### 2. Stop runs that a newer push replaced
 
-Add a `concurrency` group for each pull request with `cancel-in-progress`. Leave main
-out, so every commit there keeps its result. This also clears old runs that wait for
-macOS approval: there are at least 50.
+A new push to a pull request cancels the run before it. Every commit on main keeps its
+own run. Runs that started before this change are not in the group, so the old ones that
+wait for macOS approval have to be canceled by hand.
 
 - Saves: up to 50 runner minutes for each push that is replaced while CI runs.
-- Risk: none for the result of the latest commit.
 
 ### 3. Skip the tests on the release pull request
 
-It changes only the changelog, the manifest and the version. Treat a change of only the
-`<Version>` line in `Directory.Build.props` as no code. Main tests the commit after the
-merge.
+A pull request in which only the version line of `Directory.Build.props` changes counts
+as no code. On main the same change is tested, as step 1 relies on that.
 
 - Saves: about 55 runner minutes each time the release pull request is updated.
-- Risk: the check must look at the line, not the file, as the file also sets package versions.
 
 ### 4. Run the benchmark on main only
 
-It reports and never fails, and it takes 5 to 8 minutes on every pull request. Keep
-`workflow_dispatch` for a branch that changes performance.
+It only reports, and took 5 to 8 minutes on every pull request. For a branch that changes
+performance, start the CI workflow by hand.
+
+### The Intel Mac
+
+In CI it runs the Core and integration tests and builds the package. The Release workflow
+runs its Desktop tests. The Arm Mac runs everything in CI.
+
+- Saves: about 18 runner minutes for each approved CI run.
+- Risk: a Desktop problem on Intel Macs only shows up at the release.
+
+## Next steps
 
 ### 5. Start the real Git on Windows
 
@@ -117,16 +132,6 @@ the output on, and cache the NuGet packages.
 
 - Saves: up to 5 runner minutes for each run.
 - Risk: passing the output on costs time too. Measure before keeping it.
-
-## To decide: the Intel Mac
-
-It takes 40 minutes in CI and 47 in Release, the longest job in both. Options:
-
-1. **Recommended:** on pull requests and main, run Core and integration tests and the
-   package build. Run the Desktop tests there only for a release. The Arm Mac keeps
-   running everything. This needs the release to run or require that full Intel run.
-2. Run the Intel job for releases only.
-3. Leave it as it is.
 
 ## What not to do
 

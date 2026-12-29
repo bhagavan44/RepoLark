@@ -1,6 +1,12 @@
 # CI's and the release's tests on macOS, after a Release build. Hosted Macs, Intel ones above all, have slow runs in
 # which a test that waits on the clock gives up, so tests that fail are run once more. Windows and Linux are held
 # to the first run.
+param(
+    # An Intel Mac leaves the Desktop tests to the release.
+    [ValidateSet('All', 'Desktop', 'NoDesktop')]
+    [string]$Tests = 'All'
+)
+
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot
@@ -8,9 +14,8 @@ $results = Join-Path $root 'artifacts/test-results'
 # More failures at once than this is not a slow runner.
 $most = 5
 
-# Runs the tests of a project or the solution, leaving one result file for each project, and gives the exit code.
+# Runs the tests of a project or the solution, adding one result file for each project, and gives the exit code.
 function Invoke-Tests([string]$target, [string]$folder, [string[]]$options) {
-    Remove-Item $folder -Recurse -Force -ErrorAction Ignore
     dotnet test $target -c Release --no-build --logger 'trx;LogFilePrefix=tests' --results-directory $folder @options |
         Out-Host
     $code = $LASTEXITCODE
@@ -40,9 +45,15 @@ function Read-Run([string]$file) {
     }
 }
 
-if (!(Invoke-Tests (Join-Path $root 'RepoLark.sln') $results)) { return }
+$projects = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Filter '*Tests.csproj' | Where-Object {
+    $Tests -eq 'All' -or ($_.BaseName -eq 'RepoLark.Desktop.Tests') -eq ($Tests -eq 'Desktop')
+})
+if (!$projects) { throw 'No test project found.' }
+Remove-Item $results -Recurse -Force -ErrorAction Ignore
+$targets = $Tests -eq 'All' ? @(Join-Path $root 'RepoLark.sln') : $projects.FullName
+$codes = @($targets | ForEach-Object { Invoke-Tests $_ $results })
+if (!($codes -ne 0)) { return }
 
-$projects = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Filter '*Tests.csproj')
 $files = @(Get-ChildItem $results -Filter '*.trx' -ErrorAction Ignore)
 if ($files.Count -ne $projects.Count) { throw 'Tests failed, and not every project left its results.' }
 $runs = @($files | ForEach-Object { Read-Run $_.FullName })
