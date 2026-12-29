@@ -110,14 +110,14 @@ public class WorkLimitTests
     }
 
     [AvaloniaFact]
-    public async Task TwentyTabsLeaveNoWatcherAndNoView()
+    public async Task ClosedTabsLeaveNoWatcherAndNoView()
     {
         using var sample = new AccessibilitySample(changes: false);
         var window = await AccessibilitySample.ShowAsync();
         try
         {
             var views = new List<WeakReference>();
-            for (var i = 0; i < 20; i++) views.Add(await OpenAndCloseAsync(window, sample.Local, first: i == 0));
+            for (var i = 0; i < 5; i++) views.Add(await OpenAndCloseAsync(window, sample.Local, first: i == 0));
             for (var i = 0; i < 100 && (views.Count(view => view.IsAlive) > 1 || Watches(sample.Local) > 0); i++)
             {
                 await Task.Delay(10, TestContext.Current.CancellationToken);

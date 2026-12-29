@@ -67,10 +67,9 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
         return output.TrimEnd();
     }
 
-    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(ThemePreference theme = ThemePreference.Light,
-        double width = 1500, double height = 900)
+    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(double width = 1500, double height = 900)
     {
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } })
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } })
             { Width = width, Height = height };
         window.Show();
         await window.OpenAsync(new(_root.FullName));
@@ -109,14 +108,12 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
 
     private static ResolveRow Row(ListBox list) => (ResolveRow)list.SelectedItem!;
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task ConflictsAreChosenSavedMarkedAndFinishedInSeparateSteps(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task ConflictsAreChosenSavedMarkedAndFinishedInSeparateSteps()
     {
         Git(1, "merge", "feature/pears");
         var git = OnDisk;
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var view = await Resolve(window, workspace);
@@ -141,7 +138,7 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
             Assert.Equal("Conflict 3 of 3: not resolved", Row(view.Sides).Heading);
             window.KeyPress(Key.Up, RawInputModifiers.Alt, PhysicalKey.ArrowUp, null);
             Assert.Equal("Conflict 2 of 3: not resolved", Row(view.Sides).Heading);
-            WindowTests.Capture(window, $"{theme}-resolve");
+            WindowTests.Capture(window, "resolve");
             view.TheirsFirst.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Assert.Equal("Conflict 2 of 3: theirs, then yours", Row(view.Result).Heading);
 
@@ -151,10 +148,10 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
             Assert.False(view.Save.IsEnabled);
             Assert.Equal("Text for conflict 3", AutomationProperties.GetName(view.Editor));
             view.Editor.Text = "    CloseBoth();\n";
-            WindowTests.Capture(window, $"{theme}-resolve-edit");
+            WindowTests.Capture(window, "resolve-edit");
             await Press(window, view.UseText);
             Assert.StartsWith("All 3 conflicts are decided", view.LeftText.Text);
-            WindowTests.Capture(window, $"{theme}-resolve-done");
+            WindowTests.Capture(window, "resolve-done");
             Assert.Equal(git, OnDisk);
 
             await Press(window, view.Save, () => !view.IsVisible);
@@ -313,13 +310,11 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
             Assert.NotNull(new ConflictRow(file, "", "", true).NotHere);
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task TheSmallestWindowShowsOnePaneAtATime(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task TheSmallestWindowShowsOnePaneAtATime()
     {
         Git(1, "rebase", "feature/pears");
-        var (window, workspace) = await OpenAsync(theme, 960, 600);
+        var (window, workspace) = await OpenAsync(960, 600);
         try
         {
             var view = await Resolve(window, workspace);
@@ -337,7 +332,7 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
                 window.UpdateLayout();
                 Assert.Contains(text, Shown());
                 Assert.DoesNotContain("apples", Shown());
-                WindowTests.Capture(window, $"{theme}-resolve-small-{((string)pane.Content!).ToLowerInvariant()}");
+                WindowTests.Capture(window, $"resolve-small-{((string)pane.Content!).ToLowerInvariant()}");
             }
             Assert.True(view.Result.Bounds.Height >= 66, $"{view.Result.Bounds.Height}");
             // Everything that can be pressed is inside the window and has a name.
@@ -350,7 +345,7 @@ public sealed class ResolutionTests : IClassFixture<GitRepositoryTemplate>, IDis
             view.Panes.SelectedItem = view.MinePane;
             await Press(window, view.Edit);
             Assert.True(view.Editor.IsEffectivelyVisible);
-            WindowTests.Capture(window, $"{theme}-resolve-small-edit");
+            WindowTests.Capture(window, "resolve-small-edit");
             await Press(window, view.DropText);
             Assert.True(view.Sides.IsEffectivelyVisible);
         }

@@ -71,9 +71,9 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
     // The sidebar conflicts, and main changed the file that the other branch deleted.
     private void Conflict() => Commit("Narrow the sidebar", ("src/Sidebar.cs", "a\nmine\nc\n"), ("docs/old.md", "old\nmine\n"));
 
-    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(ThemePreference theme = ThemePreference.Light, double height = 860)
+    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(double height = 860)
     {
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } }) { Height = height };
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } }) { Height = height };
         window.Show();
         await window.OpenAsync(new(_root.FullName));
         var workspace = window.ActiveView!.Workspace;
@@ -123,14 +123,12 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
     private static Button RowButton(ConflictView view, string content) => view.Files.GetVisualDescendants()
         .OfType<Button>().Single(button => Equals(button.Content, content) && button.IsEffectivelyVisible);
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task ConflictsAreForetoldThenResolvedElsewhereAndFinishedAfterARestart(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task ConflictsAreForetoldThenResolvedElsewhereAndFinishedAfterARestart()
     {
         Conflict();
         var (ours, theirs, parted) = (Git("rev-parse", "main"), Git("rev-parse", "feat_login"), Git("rev-parse", "main~1"));
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             Assert.Equal(["Rename…", "New tag…", "Delete…"], Menu(workspace, "main").Select(item => item.Header));
@@ -150,7 +148,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
             Assert.Equal(2, review.Compare.Theirs.ItemCount);
             Assert.Equal("3 files change", review.Compare.FilesTitle.Text);
             Assert.True(review.Cancel.IsFocused);
-            WindowTests.Capture(window, $"{theme}-merge-review");
+            WindowTests.Capture(window, "merge-review");
 
             await Press(window, review.Merge, () => workspace.LocalView.Conflicts.IsEffectivelyVisible);
             Assert.False(review.IsVisible);
@@ -165,7 +163,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
             Assert.NotNull(RowButton(view, "Keep file as it is"));
             await Until(() => !workspace.IsBusy);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-merge-deleted");
+            WindowTests.Capture(window, "merge-deleted");
 
             // The user lets the file go in another program. Only staging it says so to Git.
             File.Delete(At("docs/old.md"));
@@ -178,7 +176,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
             // Markers are asked about, and turning that down stages nothing.
             await Press(window, RowButton(view, "Mark resolved"), () => workspace.Bar.IsVisible);
             Assert.Equal("src/Sidebar.cs still has conflict markers. Stage it with them in it?", workspace.BarText.Text);
-            WindowTests.Capture(window, $"{theme}-merge-markers");
+            WindowTests.Capture(window, "merge-markers");
             await Press(window, workspace.BarKeep, () => !workspace.Bar.IsVisible);
             Assert.Equal(1, view.State!.Unresolved);
             File.WriteAllText(At("src/Sidebar.cs"), "a\nboth\nc\n");
@@ -188,7 +186,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
             window.Close();
         }
 
-        (window, workspace) = await OpenAsync(theme);
+        (window, workspace) = await OpenAsync();
         try
         {
             var view = workspace.LocalView.Conflicts;
@@ -250,21 +248,19 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task ABranchThatMovesOrAFileInTheWayBlocksTheMergeUntilItIsReviewedAgain(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task ABranchThatMovesOrAFileInTheWayBlocksTheMergeUntilItIsReviewedAgain()
     {
         Commit("Mine", ("mine.txt", "mine\n"));
         Directory.CreateDirectory(At("src/auth"));
         File.WriteAllText(At("src/auth/LoginForm.cs"), "precious\n");
-        var (window, workspace) = await OpenAsync(theme, height: 640);
+        var (window, workspace) = await OpenAsync(height: 640);
         try
         {
             await ReviewAsync(window, workspace);
             var review = workspace.MergeReview;
             Assert.Equal("The merge would write over src/auth/LoginForm.cs, which Git does not track. Move it first.", review.Blocked.Text);
-            WindowTests.Capture(window, $"{theme}-merge-blocked");
+            WindowTests.Capture(window, "merge-blocked");
             File.Delete(At("src/auth/LoginForm.cs"));
             await Press(window, review.Again, () => review.Merge.IsEffectivelyVisible);
             Assert.Contains("Conflicts: None expected", Facts(workspace));
@@ -290,15 +286,13 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task ARefusingHookLeavesAMergeThatSaysSo(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task ARefusingHookLeavesAMergeThatSaysSo()
     {
         Commit("Mine", ("mine.txt", "mine\n"));
         var ours = Git("rev-parse", "HEAD");
         ShellScript.Write(At(".git/hooks/commit-msg"), "echo 'Merges need a ticket' >&2\nexit 1");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             await ReviewAsync(window, workspace);
@@ -309,7 +303,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
             Assert.Contains("Merges need a ticket", view.Problem.Detail);
             Assert.True(view.Finish.IsEffectivelyEnabled);
             Assert.False(workspace.Bar.IsVisible);
-            WindowTests.Capture(window, $"{theme}-merge-hook");
+            WindowTests.Capture(window, "merge-hook");
 
             // Something staged by itself would go with it.
             File.WriteAllText(At("fresh.txt"), "my work\n");

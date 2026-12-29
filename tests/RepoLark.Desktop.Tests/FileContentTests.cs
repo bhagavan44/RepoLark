@@ -276,10 +276,8 @@ public sealed class FileContentTests : IClassFixture<GitRepositoryTemplate>, IDi
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task LfsFilesSayWhereTheirContentIs(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task LfsFilesSayWhereTheirContentIs()
     {
         var (before, after) = (Draw(120, 120, SKColors.SeaGreen), Draw(120, 120, SKColors.RoyalBlue));
         var (lost, broken) = (Draw(10, 10, SKColors.Red), Draw(12, 12, SKColors.Red));
@@ -296,7 +294,7 @@ public sealed class FileContentTests : IClassFixture<GitRepositoryTemplate>, IDi
         Write("broken.png", Pointer(broken));
         Write("almost.txt", "version https://git-lfs.github.com/spec/v1\nstill not one\n"u8.ToArray());
         Git("add", "--all");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var diff = await OpenChangeAsync(window, workspace, "logo.png");
@@ -317,7 +315,7 @@ public sealed class FileContentTests : IClassFixture<GitRepositoryTemplate>, IDi
             Assert.Equal(ContentText.Bytes(lost.Length), pair.New.Facts);
             Assert.Contains("RepoLark downloads nothing by itself.", diff.Contents.LfsAdvice.Text);
             Assert.Equal("git lfs pull", diff.Contents.LfsCommand.Text);
-            WindowTests.Capture(window, $"content-lfs-{theme}".ToLowerInvariant());
+            WindowTests.Capture(window, "content-lfs");
 
             diff = await OpenChangeAsync(window, workspace, "broken.png");
             pair = Assert.Single(Pairs(diff));

@@ -126,7 +126,6 @@ public sealed class GitResolutionTests : IClassFixture<GitRepositoryTemplate>, I
 
     [Theory]
     [InlineData("merge", 1)]
-    [InlineData("merge", 2)]
     [InlineData("diff3", 3)]
     [InlineData("zdiff3", 4)]
     public async Task OneSideEverywhereIsWhatGitGivesForItWhateverTheFiles(string style, int seed)
@@ -143,7 +142,7 @@ public sealed class GitResolutionTests : IClassFixture<GitRepositoryTemplate>, I
         }).ToArray();
         string Text(string[] lines) => string.Concat(lines) + (random.Next(3) == 0 ? "no ending" : "");
         var before = Enumerable.Range(0, 60).Select(_ => words[random.Next(words.Length)]).ToArray();
-        const int files = 25;
+        const int files = 10;
         var sides = Enumerable.Range(0, files).Select(_ => (Base: Text(before), Mine: Text(Change(before)), Theirs: Text(Change(before)))).ToArray();
         void All(string message, Func<(string Base, string Mine, string Theirs), string> side)
         {

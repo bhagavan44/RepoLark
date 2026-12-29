@@ -5,7 +5,7 @@ Two things look after them:
 
 - `WorkLimitTests`, in the normal test run, counts work: how often Git starts when a
   repository is opened or refreshed, how many history rows are made, and whether
-  watchers and views are gone after 20 tabs. It has no time limit.
+  watchers and views are gone once tabs are closed. It has no time limit.
 - `build/Benchmark` measures time. It is not part of the solution or the tests. CI runs
   it on Linux and shows the report in the job summary. A slow result fails nothing.
 

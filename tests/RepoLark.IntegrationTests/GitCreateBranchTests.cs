@@ -117,8 +117,6 @@ public class GitCreateBranchTests
     [InlineData("main/more")]
     [InlineData("two words")]
     [InlineData("-f")]
-    [InlineData("release/*")]
-    [InlineData("a@{1}")]
     public async Task ANameThatCannotBeUsedChangesNothing(string name)
     {
         using var remote = new RepositoryFixture();

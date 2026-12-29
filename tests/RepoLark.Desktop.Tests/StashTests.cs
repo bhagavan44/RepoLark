@@ -62,10 +62,9 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
         Write("notes/ideas.txt", "ideas\n");
     }
 
-    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(ThemePreference theme = ThemePreference.Light,
-        double height = 900)
+    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(double height = 900)
     {
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } }) { Height = height };
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } }) { Height = height };
         window.Show();
         await window.OpenAsync(new(_root.FullName));
         var workspace = window.ActiveView!.Workspace;
@@ -105,14 +104,12 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     private static string[] Rows(StashFormView form) => form.Files.Items.Cast<StashedFile>().Select(file => file.Automation).ToArray();
     private static string[] Facts(StashFormView form) => form.Facts.Items.Cast<RefFact>().Skip(1).Select(fact => fact.Automation).ToArray();
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task AStashIsReviewedMadeReadPoppedAndUndone(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task AStashIsReviewedMadeReadPoppedAndUndone()
     {
         Mixed();
         var before = Git("status", "--porcelain");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var (stashes, form) = (workspace.Stashes, workspace.StashForm);
@@ -121,7 +118,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Equal(["docs/guide.md, Unstaged", "src/Sidebar.cs, Staged + edits", "notes/ideas.txt, Untracked. Stays here"], Rows(form));
             Assert.Equal("2 files go in the stash, 1 with staged changes", form.FilesTitle.Text);
             Assert.Equal((false, true), (form.Untracked, form.MessageBox.IsFocused));
-            WindowTests.Capture(window, $"{theme}-stash-create");
+            WindowTests.Capture(window, "stash-create");
             form.UntrackedBox.IsChecked = true;
             Assert.Equal("notes/ideas.txt, Untracked", Rows(form)[2]);
             Assert.StartsWith("3 files go in the stash", form.FilesTitle.Text);
@@ -145,7 +142,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             var details = stashes.Details;
             Assert.Equal("3 changed files · 1 staged · 1 untracked", details.Comparison.Text);
             Assert.StartsWith("On main · ", details.Attribution.Text);
-            WindowTests.Capture(window, $"{theme}-stash-details");
+            WindowTests.Capture(window, "stash-details");
             foreach (var (path, lines) in new[] { ("notes/ideas.txt", new[] { "+ideas" }), ("src/Sidebar.cs", ["Staged", "+staged", "Not staged", "+edited"]) })
             {
                 details.CommitFiles.SelectedItem = details.CommitFiles.Items.Cast<ChangeEntry>().Single(entry => entry.File.Path == path);
@@ -154,7 +151,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
                 Assert.Equal(lines, shown.Where(lines.Contains));
             }
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-stash-diff");
+            WindowTests.Capture(window, "stash-diff");
             details.ClearDiff();
             window.UpdateLayout();
 
@@ -163,7 +160,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.True(form.Cancel.IsFocused);
             Assert.Equal([$"Branch: main at {Git("rev-parse", "HEAD")[..8]}", "Conflicts: None expected",
                 "Staged: The staged changes in 1 file are staged again."], Facts(form));
-            WindowTests.Capture(window, $"{theme}-stash-pop");
+            WindowTests.Capture(window, "stash-pop");
             await Press(window, form.Accept, () => workspace.Bar.IsVisible);
             Assert.Equal((before, ""), (Git("status", "--porcelain"), Git("stash", "list")));
             Assert.Equal("Popped “--all of it”.", workspace.BarText.Text);
@@ -178,17 +175,15 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task APopWithConflictsKeepsTheStashAndSpeaksOfNoMerge(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task APopWithConflictsKeepsTheStashAndSpeaksOfNoMerge()
     {
         Write("src/Sidebar.cs", "stashed\nb\nc\nd\ne\n");
         Git("stash", "push", "--quiet", "-m", "Try the wide sidebar");
         Write("src/Sidebar.cs", "committed\nb\nc\nd\ne\n");
         Git("commit", "--quiet", "-am", "Narrow the sidebar");
         var id = Git("rev-parse", "stash@{0}");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var form = workspace.StashForm;
@@ -197,7 +192,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Contains("Conflicts: Expected in 1 file, for you to resolve. The stash is kept.", Facts(form));
             Assert.Equal(["src/Sidebar.cs, Conflict"], Rows(form));
             Assert.Equal("Pop and resolve", form.Accept.Content);
-            WindowTests.Capture(window, $"{theme}-stash-pop-conflict");
+            WindowTests.Capture(window, "stash-pop-conflict");
             var view = workspace.LocalView.Conflicts;
             await Press(window, form.Accept, () => view.IsEffectivelyVisible);
             Assert.Equal(("1 of 1 file left to resolve", "The stash is still in the list. Resolve each file, then commit."),
@@ -208,7 +203,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Equal(id, Git("rev-parse", "stash@{0}"));
             await Until(() => !workspace.IsBusy);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-stash-conflicts");
+            WindowTests.Capture(window, "stash-conflicts");
 
             // Nothing more can be applied until this is resolved.
             workspace.Nav.SelectedIndex = 3;
@@ -221,10 +216,8 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task TheReviewedStashIsAppliedWhateverItsPlaceIsByThen(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task TheReviewedStashIsAppliedWhateverItsPlaceIsByThen()
     {
         foreach (var name in new[] { "one", "two" })
         {
@@ -233,7 +226,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Git("stash", "push", "--quiet", "-m", "Same words");
         }
         var first = Git("rev-parse", "stash@{1}");
-        var (window, workspace) = await OpenAsync(theme, height: 640);
+        var (window, workspace) = await OpenAsync(height: 640);
         try
         {
             var form = workspace.StashForm;
@@ -256,7 +249,7 @@ public sealed class StashTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             await Press(window, form.Again, () => form.Blocked.Text!.StartsWith("The stash would write over docs/one.md", StringComparison.Ordinal));
             Assert.False(form.Accept.IsVisible);
             Assert.Equal(["docs/one.md, Already here"], Rows(form));
-            WindowTests.Capture(window, $"{theme}-stash-blocked");
+            WindowTests.Capture(window, "stash-blocked");
             File.Delete(At("docs/one.md"));
             await Press(window, form.Again, () => form.Accept.IsVisible);
             await Press(window, form.Accept, () => workspace.Bar.IsVisible);

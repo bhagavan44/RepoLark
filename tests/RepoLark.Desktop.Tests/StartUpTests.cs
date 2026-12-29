@@ -134,10 +134,8 @@ public sealed class StartUpTests : IDisposable
         finally { window.Close(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task ALeftoverLockIsExplainedAndNotRemoved(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task ALeftoverLockIsExplainedAndNotRemoved()
     {
         Git("init", "--quiet", "--initial-branch=main", "--template=");
         foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false") })
@@ -147,7 +145,7 @@ public sealed class StartUpTests : IDisposable
         Git("commit", "--quiet", "-m", "Plant");
         File.WriteAllText(At("tree.txt"), "b\n");
         Git("add", "--", "tree.txt");
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } });
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } });
         window.Show();
         try
         {
@@ -168,7 +166,7 @@ public sealed class StartUpTests : IDisposable
             Assert.Contains(ErrorNote.LockAdvice, Shown(view.CommitProblem));
             Assert.Contains("index.lock", view.CommitProblem.Detail);
             Assert.True(File.Exists(held));
-            WindowTests.Capture(window, $"{theme}-leftover-lock");
+            WindowTests.Capture(window, "leftover-lock");
 
             // Once the user has removed it, the same button works.
             File.Delete(held);

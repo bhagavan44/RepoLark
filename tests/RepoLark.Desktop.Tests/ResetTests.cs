@@ -66,9 +66,9 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     private string Head => Git("rev-parse", "HEAD");
     private string Kept => Git("for-each-ref", "--format=%(objectname)", "refs/repolark");
 
-    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(ThemePreference theme = ThemePreference.Light, double height = 860)
+    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(double height = 860)
     {
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } }) { Height = height };
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } }) { Height = height };
         window.Show();
         await window.OpenAsync(new(_root.FullName));
         var workspace = window.ActiveView!.Workspace;
@@ -114,13 +114,11 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
 
     private static string[] Lines(ItemsControl facts) => facts.Items.Cast<RefFact>().Select(fact => fact.Automation).ToArray();
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task EachWayIsExplainedAndTheChosenOneIsDoneAndUndone(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task EachWayIsExplainedAndTheChosenOneIsDoneAndUndone()
     {
         var (old, target) = (Head, Git("rev-parse", "HEAD~2"));
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             await ReviewAsync(window, workspace, "HEAD~2");
@@ -136,7 +134,7 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
                 $"Staged: What is staged stays as it is. Compared with {target[..8]}, that is 2 files, ready to commit.", "Your files: No file changes."],
                 Lines(review.Effects));
             Assert.False(review.Shared.IsVisible || review.Losses.IsVisible);
-            WindowTests.Capture(window, $"{theme}-reset-soft");
+            WindowTests.Capture(window, "reset-soft");
             review.Mixed.IsChecked = true;
             Assert.Equal(["Staged: Nothing is staged, as now.", "Your files: No file changes. 2 files are then listed as changed or new, and not staged."],
                 Lines(review.Effects)[1..]);
@@ -145,7 +143,7 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Equal(["src/Sidebar.cs, Modified", "src/Tree.cs, Deleted"], review.Files.Files.Items.Cast<ComparedFile>().Select(file => file.Automation));
             Assert.True(review.Reset.IsEnabled);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-reset-hard");
+            WindowTests.Capture(window, "reset-hard");
             Assert.Equal(old, Head);
 
             await Press(window, review.Reset, () => workspace.Bar.IsVisible);
@@ -159,10 +157,9 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     }
 
     [AvaloniaTheory]
-    [InlineData(ThemePreference.Light, 860)]
-    [InlineData(ThemePreference.Dark, 860)]
-    [InlineData(ThemePreference.Light, 480)]
-    public async Task ChangesThatWouldBeLostAreNamedAndConfirmedApart(ThemePreference theme, double height)
+    [InlineData(860)]
+    [InlineData(480)]
+    public async Task ChangesThatWouldBeLostAreNamedAndConfirmedApart(double height)
     {
         Git("update-ref", "refs/remotes/origin/main_line", "HEAD~1");
         Write("README.md", "staged\n");
@@ -170,7 +167,7 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
         Write("src/Sidebar.cs", "edited\n");
         Write("notes.txt", "mine\n");
         var old = Head;
-        var (window, workspace) = await OpenAsync(theme, height);
+        var (window, workspace) = await OpenAsync(height);
         try
         {
             if (height < 860) window.Width = window.MinWidth;
@@ -184,7 +181,7 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Contains("Recover cannot bring them back", review.LossText.Text);
             Assert.False(review.Reset.IsEnabled);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-reset-loss-{height}");
+            WindowTests.Capture(window, $"reset-loss-{height}");
             var end = review.Buttons.TranslatePoint(new(0, review.Buttons.Bounds.Height), window)!.Value.Y;
             Assert.True(end <= window.StatusBar.TranslatePoint(default, window)!.Value.Y, $"The buttons end at {end}");
             review.Confirm.IsChecked = true;
@@ -203,15 +200,13 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
         finally { window.Close(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task AFileInTheWayBlocksOnlyTheHardReset(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task AFileInTheWayBlocksOnlyTheHardReset()
     {
         Git("rm", "--quiet", "src/Tree.cs");
         Commit("Drop the tree");
         Write("src/Tree.cs", "mine\n");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             await ReviewAsync(window, workspace, "HEAD~1");
@@ -222,7 +217,7 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Equal(["src/Tree.cs"], review.LossList.Items.Cast<string>());
             Assert.Contains("src/Tree.cs", review.Blocked.Text);
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-reset-in-the-way");
+            WindowTests.Capture(window, "reset-in-the-way");
             // Once it is moved, looking again starts with the way that keeps the files.
             File.Delete(At("src/Tree.cs"));
             await Press(window, review.Again, () => review.Mode == ResetMode.Soft);

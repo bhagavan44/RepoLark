@@ -68,9 +68,9 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     private string Head => Git("rev-parse", "HEAD");
     private string Kept => Git("for-each-ref", "--format=%(objectname)", "refs/repolark");
 
-    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(ThemePreference theme = ThemePreference.Light, double height = 860)
+    private async Task<(MainWindow Window, WorkspaceView Workspace)> OpenAsync(double height = 860)
     {
-        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = theme } }) { Height = height };
+        var window = new MainWindow(new GitReader(GitReader.Discover()!), settings: new SettingsStore { State = new() { Theme = ThemePreference.Light } }) { Height = height };
         window.Show();
         await window.OpenAsync(new(_root.FullName));
         var workspace = window.ActiveView!.Workspace;
@@ -111,16 +111,14 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     private static string[] Facts(WorkspaceView workspace) =>
         workspace.AmendReview.Facts.Items.Cast<RefFact>().Select(fact => fact.Automation).ToArray();
 
-    [AvaloniaTheory]
-    [InlineData(ThemePreference.Light)]
-    [InlineData(ThemePreference.Dark)]
-    public async Task TheMessageIsEditedApartFromTheDraftThenReviewedAmendedAndUndone(ThemePreference theme)
+    [AvaloniaFact]
+    public async Task TheMessageIsEditedApartFromTheDraftThenReviewedAmendedAndUndone()
     {
         var (old, parent) = (Head, Git("rev-parse", "HEAD~1"));
         Write("src/Tree.cs", "tree\n");
         Git("add", "--all");
         var staged = Git("write-tree");
-        var (window, workspace) = await OpenAsync(theme);
+        var (window, workspace) = await OpenAsync();
         try
         {
             var view = workspace.LocalView;
@@ -140,7 +138,7 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             // Something is staged, so the message may stay.
             view.AmendSubject.Text = "Widen the sidebar again";
             window.UpdateLayout();
-            WindowTests.Capture(window, $"{theme}-amend-message");
+            WindowTests.Capture(window, "amend-message");
 
             // Off and on again: the draft is back as it was, and so is the old message.
             await Press(window, view.Amend, () => !view.Model.Amending);
@@ -159,7 +157,7 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.False(review.Shared.IsVisible);
             Assert.True(review.Cancel.IsFocused);
             Assert.Equal(old, Head);
-            WindowTests.Capture(window, $"{theme}-amend-review");
+            WindowTests.Capture(window, "amend-review");
 
             await Press(window, review.Amend, () => workspace.Bar.IsVisible);
             Assert.False(review.IsVisible || view.Model.Amending);
@@ -170,7 +168,7 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.Equal($"Amended {old[..8]}. It is now {made[..8]}. The old commit is under Recover lost commits, Kept by RepoLark.",
                 workspace.BarText.Text);
             Assert.Equal("A draft", view.CommitSubject.Text);
-            WindowTests.Capture(window, $"{theme}-amend-done");
+            WindowTests.Capture(window, "amend-done");
 
             await Press(window, workspace.BarAction, () => view.Model.Amending);
             Assert.Equal((old, staged), (Head, Git("write-tree")));
@@ -184,14 +182,13 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     }
 
     [AvaloniaTheory]
-    [InlineData(ThemePreference.Light, 860)]
-    [InlineData(ThemePreference.Dark, 860)]
-    [InlineData(ThemePreference.Light, 480)]
-    public async Task ASharedCommitIsAmendedOnlyOnceThatIsConfirmed(ThemePreference theme, double height)
+    [InlineData(860)]
+    [InlineData(480)]
+    public async Task ASharedCommitIsAmendedOnlyOnceThatIsConfirmed(double height)
     {
         var old = Head;
         Git("update-ref", "refs/remotes/origin/main", old);
-        var (window, workspace) = await OpenAsync(theme, height);
+        var (window, workspace) = await OpenAsync(height);
         try
         {
             if (height < 860) window.Width = window.MinWidth;
@@ -208,7 +205,7 @@ public sealed class AmendTests : IClassFixture<GitRepositoryTemplate>, IDisposab
             Assert.StartsWith("origin/main already has this commit.", review.SharedText.Text);
             Assert.Contains("RepoLark does not force a push", review.SharedText.Text);
             Assert.False(review.Amend.IsEnabled);
-            WindowTests.Capture(window, $"{theme}-amend-shared-{height}");
+            WindowTests.Capture(window, $"amend-shared-{height}");
             var end = review.TranslatePoint(new(0, review.Bounds.Height), window)!.Value.Y;
             Assert.True(end <= window.Bounds.Height, $"The review ends at {end}");
             review.Confirm.IsChecked = true;

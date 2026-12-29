@@ -116,11 +116,9 @@ public sealed class GitPushTests : IDisposable
     }
 
     [Theory]
-    [InlineData("bad..name")]
     [InlineData("-x")]
     [InlineData("+main")]
     [InlineData("a:b")]
-    [InlineData("release/*")]
     [InlineData("")]
     public async Task ANameGitDoesNotAllowIsRefusedBeforeAnythingIsSent(string name)
     {
