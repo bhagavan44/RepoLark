@@ -31,6 +31,31 @@ foreach ($field in 'BhagavanReddy.RepoLark','CN=E70CCDCF','Bhagavan Reddy','x64'
 Assert-Rejected { Assert-StoreManifest ([xml]$manifest.Replace('runFullTrust','other')) '1.0.2.0' } 'capabilities'
 Assert-Rejected { Get-StoreTestCounts $PSScriptRoot } 'Missing Release test suite'
 
+# Each suite's report: its credential test, and one test that is skipped for this system.
+$reports = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "store-$([guid]::NewGuid())")
+function Write-Report([string]$Suite, [string]$Test, [string]$Outcome = 'Passed', [int]$Executed = 1) {
+    @"
+<TestRun>
+  <Results>
+    <UnitTestResult testName="$Suite.$Test" outcome="$Outcome" />
+    <UnitTestResult testName="$Suite.Skipped" outcome="NotExecuted" />
+  </Results>
+  <TestDefinitions><UnitTest><TestMethod codeBase="$Suite.dll" /></UnitTest></TestDefinitions>
+  <ResultSummary><Counters total="2" executed="$Executed" passed="1" failed="0" /></ResultSummary>
+</TestRun>
+"@ | Set-Content "$reports/$Suite.trx"
+}
+try {
+    Write-Report 'RepoLark.Core.Tests' 'CloneAddressTests.RejectsUnsafeAddresses'
+    Write-Report 'RepoLark.Desktop.Tests' 'RemoteWorkTests.UnsafeCloneAddressNeverReachesSyncOrTheSuggestedFolder'
+    Write-Report 'RepoLark.IntegrationTests' 'RemoteSyncTests.RejectsCredentialsBeforeStartingGitOrCreatingFiles'
+    if ((Get-StoreTestCounts $reports).Count -ne 3) { throw 'Skipped tests were not accepted.' }
+    Write-Report 'RepoLark.Core.Tests' 'CloneAddressTests.RejectsUnsafeAddresses' 'NotExecuted'
+    Assert-Rejected { Get-StoreTestCounts $reports } 'incomplete'
+    Write-Report 'RepoLark.Core.Tests' 'CloneAddressTests.RejectsUnsafeAddresses' -Executed 2
+    Assert-Rejected { Get-StoreTestCounts $reports } 'incomplete'
+} finally { Remove-Item -LiteralPath $reports.FullName -Recurse -Force }
+
 # Exercise the 64 KiB boundary, a partial final block, truncation and tampering.
 $bytes = [byte[]]::new(65537)
 $bytes[-1] = 42

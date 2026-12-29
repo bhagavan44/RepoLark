@@ -144,9 +144,11 @@ function Get-StoreTestCounts([string]$Directory) {
         $run = ([xml](Get-Content -LiteralPath $report.FullName -Raw)).TestRun
         $suite = [IO.Path]::GetFileNameWithoutExtension(@($run.TestDefinitions.UnitTest)[0].TestMethod.codeBase)
         $summary = $run.ResultSummary.Counters
+        # A test skipped for this system counts in total, not in executed. The credential tests must run.
+        $credential = @($run.Results.UnitTestResult | Where-Object testName -Like "$suite.$($required[$suite])*")
         if (!$required.ContainsKey($suite) -or $counts.Contains($suite) -or [int]$summary.failed -or
-            ![int]$summary.passed -or $summary.passed -ne $summary.total -or
-            !($run.Results.UnitTestResult.testName -like "$suite.$($required[$suite])*")) {
+            ![int]$summary.passed -or $summary.passed -ne $summary.executed -or
+            !$credential.Count -or ($credential | Where-Object outcome -CNE 'Passed')) {
             throw "Missing credential coverage or incomplete test results in $suite."
         }
         $counts[$suite] = [int]$summary.passed
