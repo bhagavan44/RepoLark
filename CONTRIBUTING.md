@@ -39,14 +39,28 @@ Release Please tracks conventional commits on main, updates the
 changelog and version, and creates a GitHub release when the release PR merges.
 
 The Release workflow waits for CI's Linux and Windows checks on the tagged commit, then builds and attaches its unsigned test
-packages with a SHA-256 checksum for each: a ZIP and an installer for Windows, a DMG for each Mac
-processor, and a tar.gz and Debian package for Linux. Approve CI's two macOS jobs first, and those
+packages with a SHA-256 checksum for each and a record of where they were built: a ZIP and an installer for
+Windows, a DMG for macOS, and a tar.gz and Debian package for Linux, each for x64 and Arm64. Approve CI's two macOS jobs first, and those
 on the Release run once CI's are done: they then skip the tests that passed. If a CI check failed,
-run it again, then run the failed jobs of the Release run again. Windows and Linux publish independently. To fill in missing
+run it again, then run the failed jobs of the Release run again. Windows, Linux and macOS publish independently. To fill in missing
 downloads on an existing release, use **Actions → Release → Run workflow** on
-`main` and enter the trusted release tag (for example, `v1.2.0`). Existing pairs
-are preserved. If only one file of a pair exists, inspect it before retrying.
-A tag older than the native packages gets the portable archive it can build.
+`main` and enter the trusted release tag (for example, `v1.2.0`). A published file is
+never replaced, and one without a checksum gets that of the published file. A checksum
+without its package stops the job, so inspect the release before retrying. An older tag
+gets the packages and targets it can build.
+
+The macOS app is signed ad hoc, and macOS blocks its first launch. With an Apple Developer
+certificate, set the secrets listed in [package.yml](.github/workflows/package.yml), and the app
+is signed and notarized.
+
+`build/publish.ps1` refuses a NuGet package that is not in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Check that its licence allows use in a
+GPL-3.0 program, then add it there.
 
 Maintainers should enable GitHub Actions pull request creation and private
 vulnerability reporting in repository settings.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the
+[GNU General Public License v3.0](LICENSE), the same license as the project.

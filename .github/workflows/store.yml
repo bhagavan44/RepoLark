@@ -27,12 +27,12 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
       - name: Test Store safeguards
         run: ./build/test-store.ps1
       - name: Build, test and verify unsigned MSIX
@@ -44,7 +44,7 @@ jobs:
           ./build/publish.ps1 -Runtime win-x64 -Store -VerifyOnly:($env:MODE -eq 'verification')
       - name: Retain verification report only
         if: steps.store.outputs.mode == 'verification'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Store-verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.store.outputs.directory }}/release.json
@@ -52,7 +52,7 @@ jobs:
           retention-days: 14
       - name: Retain validated candidate and checksums
         if: inputs.mode == 'candidate' && steps.store.outputs.mode == 'candidate'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: RepoLark-${{ steps.store.outputs.version }}-win-x64-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.store.outputs.directory }}/
