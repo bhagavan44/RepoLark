@@ -18,7 +18,7 @@ temporary directory: the ZIP, the app from the DMG, or both the tar.gz and the
 unpacked Debian package. Download the matching `preview-<runtime>` text artifact.
 It lists each package with its size, entry count and SHA-256.
 For a local run use a disposable desktop account with no saved repositories.
-Run the README Release build and tests, then `pwsh build/publish.ps1 -Runtime win-x64`
+Run the [Release build and tests](building.md#run-locally), then `pwsh build/publish.ps1 -Runtime win-x64`
 and `pwsh build/preview.ps1 -Runtime win-x64`, substituting the native runtime.
 
 The fixture uses 100,000 commits and 10,000 tracked files. Both parents of row

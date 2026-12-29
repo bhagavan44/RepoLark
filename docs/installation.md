@@ -3,7 +3,14 @@
 RepoLark's program files are kept apart from [your data](data-and-recovery.md) and your repositories. No package
 reads, moves or deletes either of those. Git is not included, so install Git 2.25 or later separately.
 
-No package is signed by a developer yet. Compare a download with its `.sha256` file before you run it.
+.NET is included. RepoLark starts without Git and says that it cannot run it. Removing RepoLark leaves your
+repositories and settings in place.
+
+## Check a download
+
+These builds are for testing and no developer identity signs them. Compare a download with its `.sha256` file before
+you run it. After 1.8.0 you can also run `gh attestation verify <file> --repo bhagavan44/RepoLark`, which shows that
+the release workflow of this repository built it.
 
 | | Program files | Your data |
 | --- | --- | --- |
@@ -35,29 +42,47 @@ itself. It does not install an older version over a newer one.
 **Without anyone present.** `/VERYSILENT /SUPPRESSMSGBOXES` installs with no window, and `/TASKS=desktopicon` adds the desktop
 shortcut. When RepoLark is open or newer, the installer changes nothing and ends with exit code 7.
 
-**ZIP.** Extract it to a new folder for each version, and delete the old folder. Extracting over an old version can leave files
+**ZIP.** To install nothing, extract it and run `RepoLark.Desktop.exe`. Use a new folder for each version, and delete the old
+folder. Extracting over an old version can leave files
 that do not belong. The ZIP and the installer hold the same program and use the same data.
 
 ## macOS
 
-**Install.** Open the DMG for your processor and drag RepoLark to Applications. The app is not notarized, so macOS blocks
-the first launch. Open **System Settings > Privacy & Security** and select **Open Anyway**.
+**Install.** Open the DMG for your processor (`osx-arm64` for Apple Silicon,
+`osx-x64` for Intel) and drag RepoLark to Applications. The app has only an ad-hoc signature and is not notarized, so macOS
+blocks the first launch. Open **System Settings > Privacy & Security** and select **Open Anyway**.
 
 **Upgrade.** Quit RepoLark, drag the new one to Applications and choose **Replace**. That replaces the whole app, so no old files
 stay. macOS can ask you to allow it again. If the copy was interrupted, do it again.
 
 **Remove.** Quit RepoLark and move it from Applications to the Bin.
 
-## Ubuntu 24.04 or Debian 13
+## Linux
+
+Linux needs an X11 session, or Wayland with XWayland.
+
+### Ubuntu 24.04 or Debian 13
 
 **Install or upgrade.** Close RepoLark and run `sudo apt install ./RepoLark-<version>-linux-x64.deb`, or `linux-arm64` on Arm. The package manager does not
-notice an open RepoLark, which can fail until you restart it.
+notice an open RepoLark, which can fail until you restart it. Start RepoLark from the applications menu or with
+`repolark`.
 
 **If it was interrupted,** run the same command again.
 
 **Remove.** Run `sudo apt remove repolark`. The package has no scripts and nothing outside `/usr`.
 
-**tar.gz.** Extract it to a new folder for each version, as with the ZIP.
+**tar.gz.** Extract it to a new folder for each version, as with the ZIP, and run `RepoLark.Desktop`. Install the libraries
+below yourself.
+
+### System libraries
+
+The
+Debian package installs these system libraries: the C and C++ runtimes, ICU,
+OpenSSL, CA certificates, fontconfig and the X11 libraries libX11, libICE, libSM,
+libXext, libXrandr, libXi and libXcursor. It also recommends Git, xdg-utils and libsecret,
+which keeps the token of an account.
+With the tar.gz, install the same libraries yourself. The exact package names are
+in [build/debian-control.in](../build/debian-control.in).
 
 ## What was tested
 

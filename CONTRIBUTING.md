@@ -1,7 +1,7 @@
 # Contributing to RepoLark
 
 Start with the [development plan](docs/RepoLark-Plan.md) and the
-[local build instructions](README.md#run-locally). Work on a topic branch and
+[local build instructions](docs/building.md#run-locally). Work on a topic branch and
 keep each pull request focused on a single change.
 
 ## Project layout
