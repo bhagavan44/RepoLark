@@ -105,12 +105,11 @@ jobs:
     timeout-minutes: 30
     environment: microsoft-store
     concurrency:
-      group: repolark-store-submit
+      group: repolark-store-9MV5JGSWDPMX
       cancel-in-progress: false
     env:
       TAG: ${{ github.event.release.tag_name }}
       VERSION: ${{ needs.package.outputs.version }}
-      PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
     defaults:
       run:
         shell: pwsh
@@ -119,7 +118,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ($env:PRODUCT -cnotmatch '\A[A-Z0-9]{12}\z') { throw 'Set STORE_PRODUCT_ID on the microsoft-store environment' }
           $reviews = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/approvals" | ConvertFrom-Json
           if ($LASTEXITCODE) { throw 'Cannot verify deployment approval' }
           $confirmation = "Submit $env:TAG attempt $env:GITHUB_RUN_ATTEMPT"
@@ -157,7 +155,7 @@ jobs:
           if (!$token) { throw 'No Store access token' }
           Write-Host "::add-mask::$token"
           $headers = @{ Authorization = "Bearer $token" }
-          $app = "https://manage.devcenter.microsoft.com/v1.0/my/applications/$env:PRODUCT"
+          $app = "https://manage.devcenter.microsoft.com/v1.0/my/applications/9MV5JGSWDPMX"
           $published = (Invoke-RestMethod $app -Headers $headers).lastPublishedApplicationSubmission.id
           if (!$published) { throw 'The app has no published Store submission' }
           $submission = Invoke-RestMethod "$app/submissions/$published" -Headers $headers
@@ -187,5 +185,5 @@ jobs:
 
       - name: Submit the verified MSIX for RepoLark
         run: |
-          msstore publish "incoming/RepoLark-$env:VERSION-win-x64.msix" -id $env:PRODUCT
+          msstore publish "incoming/RepoLark-$env:VERSION-win-x64.msix" -id 9MV5JGSWDPMX
           if ($LASTEXITCODE) { throw 'Store submission failed' }

@@ -14,8 +14,7 @@ RepoLark submission.
   `bhagavan44`), disable administrator bypass and allow deployments only from
   `v*` tags.
 - In that environment, add the secrets `AZURE_AD_TENANT_ID`, `SELLER_ID`,
-  `AZURE_AD_APPLICATION_CLIENT_ID` and `AZURE_AD_APPLICATION_SECRET`, and the
-  variable `STORE_PRODUCT_ID` with the Product ID from Partner Center.
+  `AZURE_AD_APPLICATION_CLIENT_ID` and `AZURE_AD_APPLICATION_SECRET`.
 
 ## Approving an update
 
