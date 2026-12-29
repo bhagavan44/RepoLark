@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.8.0](https://github.com/bhagavan44/RepoLark/compare/v1.7.0...v1.8.0) (2026-12-29)
+
+
+### Features
+
+* let users rename repositories in RepoLark ([#157](https://github.com/bhagavan44/RepoLark/issues/157)) ([fdc1455](https://github.com/bhagavan44/RepoLark/commit/fdc1455f9c66c261ef5aa036acd66a0c77ec5e1f11e644afa236289f8146d486))
+* organize branches and worktrees as trees and move remotes to a tab ([#158](https://github.com/bhagavan44/RepoLark/issues/158)) ([48abd00](https://github.com/bhagavan44/RepoLark/commit/48abd00da32a69839936ef7e4d24ee7ab2f50057a5560f5f7a7cd6ef4b3bded8))
+
+
+### Performance
+
+* reuse isolated Git test fixtures and report test timings ([#156](https://github.com/bhagavan44/RepoLark/issues/156)) ([644926b](https://github.com/bhagavan44/RepoLark/commit/644926bf9d917d052f2f5cbf36f69cfa2b91a26db695fcf3624da0e5c3fe466a))
+
 ## [1.7.0](https://github.com/bhagavan44/RepoLark/compare/v1.6.0...v1.7.0) (2026-12-27)
 
 
