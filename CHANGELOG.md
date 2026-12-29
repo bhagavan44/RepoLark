@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/bhagavan44/RepoLark/compare/v1.8.0...v1.9.0) (2026-12-29)
+
+
+### Features
+
+* add Arm64 packages and publish each platform on its own ([#164](https://github.com/bhagavan44/RepoLark/issues/164)) ([d95c9f3](https://github.com/bhagavan44/RepoLark/commit/d95c9f341a50b8a4f372c7fc6bd340784088a640e9eb751f12ed0542cf41cc86))
+
 ## [1.8.0](https://github.com/bhagavan44/RepoLark/compare/v1.7.0...v1.8.0) (2026-12-29)
 
 
