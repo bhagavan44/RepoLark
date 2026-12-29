@@ -25,8 +25,9 @@ the sidebar away. On the home tab, **F5** reads every repository again.
 
 ## Open files and folders
 
-The folder button in a repository's header opens it in your file manager or a
-terminal, or opens its remote's page in the browser. The page is offered for
+The folder button in a repository's header opens it in your file manager, a
+terminal or VS Code. **Open in VS Code** opens the current worktree folder.
+The same menu opens the remote's page in the browser. The page is offered for
 GitHub, GitLab, Azure DevOps, bitbucket.org and hosts you gave a type under
 **Settings > Hosts**, always over `https` and without any name or password from
 the address. **Open** above a diff opens that file in your text editor or shows it

@@ -118,6 +118,11 @@ public partial class WorkspaceView
             await Tools.OpenTerminalAsync(repository);
             return null;
         }, "Cannot open a terminal.", Problem)));
+        menu.Items.Add(MenuEntry("Open in VS Code", async () => await OpenWithAsync(async () =>
+        {
+            await Tools.OpenVsCodeAsync(repository);
+            return null;
+        }, "Cannot open VS Code.", Problem)));
         menu.Items.Add(page);
         menu.ShowAt(OpenButton);
         var (link, why) = await FindPageAsync(repository);

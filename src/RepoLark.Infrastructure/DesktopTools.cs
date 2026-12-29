@@ -49,11 +49,15 @@ public sealed class DesktopTools(DesktopPlatform? platform = null, IProgramLaunc
         return note;
     });
 
-    public Task OpenTerminalAsync(Repository trustedRoot) => Task.Run(() =>
+    public Task OpenTerminalAsync(Repository trustedRoot) => OpenFolderAsync(trustedRoot, ToolAction.Terminal, "terminal");
+
+    public Task OpenVsCodeAsync(Repository trustedRoot) => OpenFolderAsync(trustedRoot, ToolAction.VsCode, "VS Code installation");
+
+    private Task OpenFolderAsync(Repository trustedRoot, ToolAction action, string kind) => Task.Run(() =>
     {
         var (root, _) = Inside(trustedRoot, null);
         if (!Directory.Exists(root)) throw new IOException("The repository folder is no longer on disk.");
-        Start(ToolCommands.For(_platform, ToolAction.Terminal, root, root, isFile: false), "terminal");
+        Start(ToolCommands.For(_platform, action, root, root, isFile: false), kind);
     });
 
     private void Start(IReadOnlyList<ProgramStart> starts, string kind)
