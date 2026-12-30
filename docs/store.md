@@ -1,17 +1,17 @@
 # Microsoft Store updates
 
-Publishing a stable GitHub release starts the **Store** workflow. It waits for
-CI's Linux and Windows x64 checks on the released commit, builds a candidate
-without running the tests again, waits for your approval and submits it to
-Partner Center. If a check failed or has no result, run it again in CI, then all
-jobs of the **Store** run. A manual run of **Store** waits for the same checks and
-only builds. Updates only: the Store must already have a published RepoLark
-submission.
+Publishing a stable GitHub release starts the **Release** workflow. Once its
+Windows packages are attached, its **store** jobs build a candidate, wait for your
+approval and submit it to Partner Center. They skip the tests, which passed on main
+before the release was published. A release whose commit has no such result is
+tested first. A manual run of the **Store** workflow tests and builds, and submits
+nothing. Updates only: the Store must already have a published RepoLark submission.
 
 ## One-time setup
 
 - Keep the `RELEASE_PLEASE_TOKEN` repository secret. A release published with the
-  workflow's own token does not start **Store**.
+  workflow's own token would not start **Release**, so main refuses to publish without
+  the secret.
 - Create the `microsoft-store` environment. Make `bhagavan44` its only required
   reviewer, leave **Prevent self-review** off (the token publishes releases as
   `bhagavan44`), disable administrator bypass and allow deployments only from
@@ -25,7 +25,8 @@ submission.
 2. In **Review deployments**, select **microsoft-store**, enter the comment the
    run summary gives, such as `Submit v1.10.0 attempt 1`, and approve.
 3. The workflow submits only a version newer than the one the Store has published.
-   For a retry, check Partner Center first, then rerun all jobs and approve again.
+   For a retry, check Partner Center first, then rerun the **store / package** job of
+   the **Release** run, which also runs the submission again, and approve again.
 
 ## Building by hand
 
@@ -41,8 +42,8 @@ cache.
 Run `pwsh build/test-store.ps1` for quick offline checks, which CI runs too. Both
 build modes run the Release tests, require the clone credential regressions,
 unpack the MSIX and check the identity, permissions, versions, commit, icons,
-payload and block hashes. The **Store** workflow passes `-SkipTests`, so it
-relies on CI for the tests. Local output goes under `artifacts/store/verification/<run>/` or
+payload and block hashes. A release passes `-SkipTests` when its commit passed the
+tests on main. Local output goes under `artifacts/store/verification/<run>/` or
 `artifacts/store/candidate/<version>/`. Never distribute a verification build.
 
 ## Choosing an update version
@@ -52,7 +53,7 @@ relies on CI for the tests. Local output goes under `artifacts/store/verificatio
    separately. Its manifest is not a record of Store uploads.
 2. Check all previous Partner Center uploads, including removed or pending
    packages. A candidate must exceed the floor in `build/StoreChecks.ps1`,
-   1.0.1.0. Before submitting, the **Store** workflow also compares it with the
+   1.0.1.0. Before submitting, the **Release** workflow also compares it with the
    published Store version. That check does not see pending uploads.
 3. Keep the approved candidate and its checksums outside the expiring Actions
    artifacts. Verify the MSIX SHA-256 against the run summary and release.json.

@@ -1,0 +1,64 @@
+name: Main
+
+# Tests each commit on main. The merge of a release PR is tagged and published once its tests pass, which starts
+# release.yml.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    with:
+      benchmark: true
+
+  # Reads the conventional commits since the last release and keeps a release PR open that bumps the version in
+  # Directory.Build.props and updates CHANGELOG.md. It does nothing while a merged release PR has no tag yet.
+  release-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          # With the token of the workflow itself, the tests would not start on the release PR.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-release: true
+
+  # Only in the run of the release commit. Release Please tags whichever release PR was merged, so the run of an earlier
+  # commit that ends first would publish one whose tests are not done.
+  publish:
+    needs: test
+    if: needs.test.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require the token that starts release.yml
+        env:
+          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          [[ -n "$TOKEN" ]] || {
+            echo '::error::RELEASE_PLEASE_TOKEN is not set. A release published without it does not start release.yml.'
+            exit 1
+          }
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - name: Require a release
+        env:
+          CREATED: ${{ steps.release.outputs.release_created }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          [[ "$CREATED" == true ]] || { echo '::error::Release Please published nothing.'; exit 1; }
+          echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,203 @@
+name: Test
+
+# Every test of a commit, called by pr.yml and main.yml. Both call it from a job named test, so that the main ruleset
+# needs one check for both: "test / required".
+on:
+  workflow_call:
+    inputs:
+      macos:
+        description: Test on macOS too, after approval
+        type: boolean
+        default: false
+      benchmark:
+        description: Run the benchmark, which only reports
+        type: boolean
+        default: false
+    outputs:
+      release:
+        description: Whether this push to main merged a release PR
+        value: ${{ jobs.changes.outputs.release }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+      preview: ${{ steps.changes.outputs.preview }}
+      workflows: ${{ steps.changes.outputs.workflows }}
+      release: ${{ steps.changes.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          # A pull request is checked out as its merge commit, whose first parent is the base branch.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: bash .github/scripts/changes.sh
+
+  # The release workflows do most of their work in a release, so this is their one check before it.
+  lint:
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+          shellcheck .github/scripts/*.sh
+
+  linux:
+    name: linux (${{ matrix.runtime }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            runtime: linux-x64
+          - os: ubuntu-24.04-arm
+            runtime: linux-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - if: matrix.runtime == 'linux-x64'
+        shell: pwsh
+        run: ./build/test-store.ps1
+      - run: dotnet test RepoLark.sln -c Release --no-build
+      - uses: ./.github/actions/packages
+        with:
+          runtime: ${{ matrix.runtime }}
+          preview: ${{ needs.changes.outputs.preview }}
+
+  # Starting Git is slow on Windows, so its tests run on several runners at once, on x64 only.
+  windows-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [desktop-1, desktop-2, integration-1, integration-2]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    # The runner is thrown away afterwards, so the test that writes to Windows Credential Manager can use its own.
+    env:
+      REPOLARK_TEST_VAULT: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - run: ./build/windows-tests.ps1 -Shard ${{ matrix.shard }}
+
+  windows-packages:
+    name: windows-packages (${{ matrix.runtime }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            runtime: win-x64
+          - os: windows-11-arm
+            runtime: win-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - uses: ./.github/actions/packages
+        with:
+          runtime: ${{ matrix.runtime }}
+          preview: ${{ needs.changes.outputs.preview }}
+
+  macos:
+    name: macos (${{ matrix.runtime }})
+    needs: changes
+    if: inputs.macos && needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            runtime: osx-arm64
+          - os: macos-15-intel
+            runtime: osx-x64
+    runs-on: ${{ matrix.os }}
+    environment: macos-approval
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - shell: pwsh
+        run: ./build/mac-tests.ps1
+      - uses: ./.github/actions/packages
+        with:
+          runtime: ${{ matrix.runtime }}
+          preview: ${{ needs.changes.outputs.preview }}
+
+  # Runners differ too much for a limit, so this only reports.
+  benchmark:
+    needs: changes
+    if: inputs.benchmark && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build build/Benchmark -c Release
+      - run: |
+          mkdir -p artifacts
+          dotnet run --project build/Benchmark -c Release --no-build -- --report artifacts/benchmark-linux-x64.md
+          cat artifacts/benchmark-linux-x64.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-linux-x64
+          path: artifacts/benchmark-linux-x64.md
+          if-no-files-found: error
+          retention-days: 14
+
+  # The one check the main ruleset requires. It always runs, as GitHub counts a skipped check as passed. macOS waits for
+  # approval, so it is not part of this.
+  required:
+    needs: [changes, lint, linux, windows-tests, windows-packages]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CODE: ${{ needs.changes.outputs.code }}
+      WORKFLOWS: ${{ needs.changes.outputs.workflows }}
+    steps:
+      - run: |
+          failed=0
+          # A job must have passed if it was needed, and have been skipped if not.
+          check() {
+            local expected=skipped
+            [[ "$2" == true ]] && expected=success
+            echo "$1: $3"
+            [[ "$3" == "$expected" ]] || { echo "::error::$1 is $3, not $expected"; failed=1; }
+          }
+          check changes true '${{ needs.changes.result }}'
+          check lint "$WORKFLOWS" '${{ needs.lint.result }}'
+          check linux "$CODE" '${{ needs.linux.result }}'
+          check windows-tests "$CODE" '${{ needs.windows-tests.result }}'
+          check windows-packages "$CODE" '${{ needs.windows-packages.result }}'
+          exit "$failed"

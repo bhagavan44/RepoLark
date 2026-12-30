@@ -1,0 +1,23 @@
+name: PR
+
+# Tests a pull request to main. Start it by hand on a branch to test macOS and measure the preview as well.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run before it.
+concurrency:
+  group: pr-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    uses: ./.github/workflows/test.yml
+    with:
+      macos: ${{ github.event_name == 'workflow_dispatch' }}
+      benchmark: ${{ github.event_name == 'workflow_dispatch' }}

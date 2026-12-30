@@ -11,7 +11,7 @@ The two-edit test verifies the commit and remaining edit through independent Git
 
 ## Reproduce the automated checks
 
-Run **Actions → CI → Run workflow** on the candidate. Approve both macOS jobs.
+Run **Actions → PR → Run workflow** on the candidate. Approve both macOS jobs.
 Changes to the preview script or fixture also run this check in CI.
 Each runner builds, tests and publishes, then opens its packages in a new
 temporary directory: the ZIP, the app from the DMG, or both the tar.gz and the
