@@ -87,6 +87,9 @@ public interface IRefEditor
     // Deletes a branch whose every commit is on the base, a remote branch by its full name. Not the local copy of the
     // base itself, nor a branch that any working tree has checked out or will come back to.
     Task<DeletedBranch> DeleteBranchAsync(Repository trustedRoot, string baseRef, LocalBranch branch, CancellationToken token);
+    // Only after explicit review of commits outside the default branch and a missing upstream.
+    Task<DeletedBranch> DeleteMissingAsync(Repository trustedRoot, string baseRef, string baseTip, LocalBranch branch,
+        CancellationToken token);
     // Returns the object the new tag holds, for taking it away again.
     Task<string> CreateTagAsync(Repository trustedRoot, TagRequest request, CancellationToken token);
     // Deletes the tag only while it still holds that object.

@@ -34,16 +34,21 @@ public partial class RefReviewView : UserControl
     internal void Fit(double height)
     {
         var compact = height < 600;
+        Details.MaxHeight = compact ? 100 : 180;
         Card.Padding = new(compact ? 12 : 16);
         Parts.Spacing = compact ? 6 : 10;
     }
 
-    internal void Open(string title, IReadOnlyList<RefFact> facts, string effect, string accept, string? blocked, Control? opener)
+    internal void Open(string title, IReadOnlyList<RefFact> facts, string effect, string accept, string? blocked, Control? opener,
+        bool confirm = false)
     {
         _opener = opener;
         Problem.Text = null;
         Title.Text = title;
         Facts.ItemsSource = facts;
+        Details.Offset = default;
+        Confirm.IsChecked = false;
+        Confirm.IsVisible = confirm;
         EffectText.Text = effect;
         Delete.Content = accept;
         IsVisible = true;
@@ -56,6 +61,7 @@ public partial class RefReviewView : UserControl
     // Says why it cannot be deleted. Null allows it.
     internal void Block(string? reason)
     {
+        if (reason != null) Confirm.IsVisible = false;
         Blocked.Text = reason;
         Blocked.IsVisible = reason != null;
         EffectText.IsVisible = Delete.IsVisible = reason == null;
@@ -63,7 +69,9 @@ public partial class RefReviewView : UserControl
         Update();
     }
 
-    private void Update() => Delete.IsEnabled = _ready && !Blocked.IsVisible;
+    private void ConfirmationChanged(object? sender, RoutedEventArgs e) => Update();
+
+    private void Update() => Delete.IsEnabled = _ready && !Blocked.IsVisible && (!Confirm.IsVisible || Confirm.IsChecked == true);
 
     internal void Close()
     {

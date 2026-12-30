@@ -53,6 +53,13 @@ public class RefTests
             return Task.CompletedTask;
         }
 
+        public Task<DeletedBranch> DeleteMissingAsync(Repository trustedRoot, string baseRef, string baseTip,
+            LocalBranch branch, CancellationToken token)
+        {
+            Assert.Equal(Main, baseTip);
+            return DeleteBranchAsync(trustedRoot, baseRef, branch, token);
+        }
+
         public Task<DeletedBranch> DeleteBranchAsync(Repository trustedRoot, string baseRef, LocalBranch branch, CancellationToken token)
         {
             Write($"delete {branch.Name} at {branch.Tip[..8]} on {baseRef}");
@@ -140,6 +147,29 @@ public class RefTests
         Assert.Empty(reader.Writes);
         await screen.ClickAsync(screen.Workspace.RefReview.Delete);
         Assert.Equal("delete done at bbbbbbbb on refs/remotes/origin/main", reader.Writes[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task MissingUpstreamWithExtraCommitsNeedsConfirmation()
+    {
+        var reader = Repository();
+        using var screen = new Screen(reader);
+        await screen.OpenAsync(2);
+        var review = screen.Workspace.RefReview;
+        await screen.ChooseAsync("mine", "Delete…");
+        Assert.Contains("Unmerged: cccccccc · Try a wider sidebar", Facts(screen.Workspace));
+        Assert.Contains("1 commit is not in origin/main", review.EffectText.Text);
+        Assert.True(review.Confirm.IsVisible);
+        Assert.False(review.Delete.IsEnabled);
+        screen.Capture("missing-upstream-review");
+        review.Confirm.IsChecked = true;
+        await screen.ClickAsync(review.Cancel);
+        await screen.ChooseAsync("mine", "Delete…");
+        Assert.False(review.Delete.IsEnabled);
+        Assert.Empty(reader.Writes);
+        review.Confirm.IsChecked = true;
+        await screen.ClickAsync(review.Delete);
+        Assert.Equal("delete mine at cccccccc on refs/remotes/origin/main", reader.Writes[^1]);
     }
 
     private sealed class Screen : IDisposable
@@ -275,6 +305,10 @@ public class RefTests
     public async Task ShowsWhatIsKnownOfABranchBeforeDeletingIt(ThemePreference theme)
     {
         var reader = Repository();
+        reader.Report = reader.Report! with
+        {
+            Branches = reader.Report.Branches.Select(b => b.Name == "mine" ? b with { Upstream = null } : b).ToArray()
+        };
         using var screen = new Screen(reader, theme);
         await screen.OpenAsync(2);
         var workspace = screen.Workspace;
@@ -301,7 +335,7 @@ public class RefTests
             Assert.Equal(reason, review.Blocked.Text);
             Assert.False(review.Delete.IsVisible || review.Delete.IsEnabled || review.EffectText.IsVisible);
         }
-        await Blocked("mine", "1 commit on mine is not in origin/main. RepoLark only deletes a branch that is merged.");
+        await Blocked("mine", "1 commit on mine is not in origin/main. This branch must be merged before deletion.");
         Assert.Equal([$"Tip: {Mine} · Try a wider sidebar", $"Merge base: {Old} · Tidy the toolbar"], Facts(workspace)[..2]);
         screen.Capture($"{theme}-ref-delete-blocked");
         await Blocked("feat/small-windows", "You are on feat/small-windows. Switch to another branch first.");
