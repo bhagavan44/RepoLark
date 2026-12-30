@@ -1,5 +1,7 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64')][string]$Runtime
+    [Parameter(Mandatory)][ValidateSet('win-x64','win-arm64','linux-x64','linux-arm64','osx-x64','osx-arm64')][string]$Runtime,
+    # Only starts the packages, without the measurements, which need a Release build of the tests. For the release.
+    [switch]$LaunchOnly
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -9,10 +11,12 @@ $report = "$root/artifacts/preview-$Runtime.txt"
 $temp = [IO.Directory]::CreateTempSubdirectory('RepoLark-preview-')
 $previous = $env:REPOLARK_PREVIEW_REPORT
 try {
-    $env:REPOLARK_PREVIEW_REPORT = $report
-    dotnet test "$root/tests/RepoLark.IntegrationTests" -c Release --no-build --filter FullyQualifiedName~DesktopPreviewTests
-    if ($LASTEXITCODE -or !(Test-Path $report)) { throw 'Preview fixture failed.' }
-    Get-Content $report
+    if (!$LaunchOnly) {
+        $env:REPOLARK_PREVIEW_REPORT = $report
+        dotnet test "$root/tests/RepoLark.IntegrationTests" -c Release --no-build --filter FullyQualifiedName~DesktopPreviewTests
+        if ($LASTEXITCODE -or !(Test-Path $report)) { throw 'Preview fixture failed.' }
+        Get-Content $report
+    }
 
     function Add-Inventory([string]$package, [string[]]$entries) {
         $file = Get-Item $package

@@ -11,7 +11,7 @@ The two-edit test verifies the commit and remaining edit through independent Git
 
 ## Reproduce the automated checks
 
-Run **Actions → CI → Run workflow** on the candidate. Approve both macOS jobs.
+Run **Actions → PR → Run workflow** on the candidate. Approve both macOS jobs.
 Changes to the preview script or fixture also run this check in CI.
 Each runner builds, tests and publishes, then opens its packages in a new
 temporary directory: the ZIP, the app from the DMG, or both the tar.gz and the
@@ -20,6 +20,8 @@ It lists each package with its size, entry count and SHA-256.
 For a local run use a disposable desktop account with no saved repositories.
 Run the [Release build and tests](building.md#run-locally), then `pwsh build/publish.ps1 -Runtime win-x64`
 and `pwsh build/preview.ps1 -Runtime win-x64`, substituting the native runtime.
+With `-LaunchOnly` it opens the packages without the measurements, which is how the
+release checks what it built before publishing it.
 
 The fixture uses 100,000 commits and 10,000 tracked files. Both parents of row
 200 must start the second page. Reports include 20 samples and nearest-rank p95

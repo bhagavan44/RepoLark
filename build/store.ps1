@@ -1,5 +1,5 @@
 # Called by publish.ps1 from the repository root.
-# -SkipTests is for the Store workflow, which first waits for CI to test the same commit.
+# -SkipTests is for a release, whose commit passed its tests on main before it was published.
 param([switch]$VerifyOnly, [switch]$SkipTests)
 
 $ErrorActionPreference = 'Stop'

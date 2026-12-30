@@ -1,4 +1,4 @@
-# One of CI's Windows test jobs, after a Release build. A project's listed classes run in its first job and
+# One of the Windows test jobs, after a Release build. A project's listed classes run in its first job and
 # every other test runs in its second, so both filters come from one list and no test is left out.
 param(
     [Parameter(Mandatory)]

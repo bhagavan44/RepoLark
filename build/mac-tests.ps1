@@ -1,12 +1,6 @@
-# CI's and the release's tests on macOS, after a Release build. Hosted Macs, Intel ones above all, have slow runs in
+# The tests on macOS, after a Release build. Hosted Macs, Intel ones above all, have slow runs in
 # which a test that waits on the clock gives up, so tests that fail are run once more. Windows and Linux are held
 # to the first run.
-param(
-    # An Intel Mac leaves the Desktop tests to the release.
-    [ValidateSet('All', 'Desktop', 'NoDesktop')]
-    [string]$Tests = 'All'
-)
-
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot
@@ -45,14 +39,10 @@ function Read-Run([string]$file) {
     }
 }
 
-$projects = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Filter '*Tests.csproj' | Where-Object {
-    $Tests -eq 'All' -or ($_.BaseName -eq 'RepoLark.Desktop.Tests') -eq ($Tests -eq 'Desktop')
-})
+$projects = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Filter '*Tests.csproj')
 if (!$projects) { throw 'No test project found.' }
 Remove-Item $results -Recurse -Force -ErrorAction Ignore
-$targets = $Tests -eq 'All' ? @(Join-Path $root 'RepoLark.sln') : $projects.FullName
-$codes = @($targets | ForEach-Object { Invoke-Tests $_ $results })
-if (!($codes -ne 0)) { return }
+if (!(Invoke-Tests (Join-Path $root 'RepoLark.sln') $results)) { return }
 
 $files = @(Get-ChildItem $results -Filter '*.trx' -ErrorAction Ignore)
 if ($files.Count -ne $projects.Count) { throw 'Tests failed, and not every project left its results.' }

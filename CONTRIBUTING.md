@@ -24,25 +24,36 @@ Follow .editorconfig and use a conventional title such as
 build and tests before opening a PR. For UI changes, include screenshots with
 synthetic data. Describe the platforms tested.
 
-CI builds and archives each target. The macOS jobs, on pull requests and on main,
-wait until a maintainer selects **Review deployments** on the workflow run and
-approves them.
+Three workflows run one after the other. They share the tests in
+[test.yml](.github/workflows/test.yml) and the steps in `.github/actions`.
 
-On macOS, CI and the Release workflow run tests that fail once more (`build/mac-tests.ps1`),
-as hosted Macs have slow runs. A test that passes only then is listed as a warning on the run.
-On Intel Macs, only the Release workflow runs the Desktop tests.
+| Workflow | Starts on | Does |
+| --- | --- | --- |
+| **PR** | A pull request that is not a draft | Tests on Linux and Windows, and builds and installs the packages |
+| **Main** | A push to main | The same with the benchmark. It keeps the release PR up to date, and publishes a release when that PR merges and its tests pass |
+| **Release** | A published release | Builds and attaches the packages, then submits to the [Microsoft Store](docs/store.md) |
+
+The main ruleset requires one check, `test / required`. It passes when every Linux and Windows job
+that the change needs has passed.
+
+To test macOS before a merge, use **Actions → PR → Run workflow** on the branch. The macOS jobs there and on
+a release wait until a maintainer selects **Review deployments** on the run and approves them. They run tests that
+fail once more (`build/mac-tests.ps1`), as hosted Macs have slow runs. A test that passes only then is listed as a
+warning on the run.
 
 A pull request that changes only the version skips the build and tests, and main tests the
-commit after the merge. The benchmark runs on main, or when you start CI by hand.
+commit after the merge.
 
-Release Please tracks conventional commits on main, updates the
-changelog and version, and creates a GitHub release when the release PR merges.
+Release Please tracks conventional commits on main and updates the changelog and version in the release PR. If a
+test fails after that PR merges, nothing is published: run the failed jobs of the **Main** run again. If the commit
+itself is broken, merge the fix and wait for its **Main** run to pass. Then publish the release by hand, with the
+version of the release PR as its tag and the fix as its target, and change the label of the release PR from
+`autorelease: pending` to `autorelease: tagged`.
 
-The Release workflow waits for CI's Linux and Windows checks on the tagged commit, then builds and attaches its unsigned test
-packages with a SHA-256 checksum for each and a record of where they were built: a ZIP and an installer for
-Windows, a DMG for macOS, and a tar.gz and Debian package for Linux, each for x64 and Arm64. Approve CI's two macOS jobs first, and those
-on the Release run once CI's are done: they then skip the tests that passed. If a CI check failed,
-run it again, then run the failed jobs of the Release run again. Windows, Linux and macOS publish independently. To fill in missing
+The Release workflow attaches unsigned test packages with a SHA-256 checksum for each and a record of where they were
+built: a ZIP and an installer for Windows, a DMG for macOS, and a tar.gz and Debian package for Linux, each for x64
+and Arm64. It skips the tests that passed on main. Main does not test on macOS, so the macOS jobs run every test
+first. Windows, Linux and macOS publish independently. To fill in missing
 downloads on an existing release, use **Actions → Release → Run workflow** on
 `main` and enter the trusted release tag (for example, `v1.2.0`). A published file is
 never replaced, and one without a checksum gets that of the published file. A checksum

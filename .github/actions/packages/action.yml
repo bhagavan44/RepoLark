@@ -1,0 +1,67 @@
+name: Packages
+description: Builds the packages of one system, keeps them with the run, and installs and starts them. Build first.
+
+inputs:
+  runtime:
+    description: The target, such as win-x64
+    required: true
+  preview:
+    description: Also measure the preview and keep its report
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+      run: ./build/publish.ps1 -Runtime $env:RUNTIME
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: RepoLark-${{ inputs.runtime }}
+        path: artifacts/RepoLark-*.*
+        if-no-files-found: error
+        retention-days: 14
+    # Shows that the dependencies of the package exist, and leaves them for the tests below.
+    - name: Install the Debian package with apt
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y xauth xvfb "$(ls "$PWD"/artifacts/RepoLark-*-"$RUNTIME".deb)"
+        command -v repolark
+        sudo apt-get remove -y repolark
+    - name: Install, upgrade, interrupt, repair and remove the package
+      if: runner.os != 'macOS'
+      shell: pwsh
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+      run: |
+        if ($IsLinux) {
+          xvfb-run -a pwsh -NoProfile -File ./build/test-packages.ps1 -Runtime $env:RUNTIME
+          if ($LASTEXITCODE) { throw 'Package test failed.' }
+        } else {
+          ./build/test-packages.ps1 -Runtime $env:RUNTIME
+        }
+    - name: Measure the preview and launch the extracted archive
+      if: inputs.preview == 'true'
+      shell: pwsh
+      env:
+        RUNTIME: ${{ inputs.runtime }}
+      run: |
+        if ($IsLinux) {
+          xvfb-run -a pwsh -NoProfile -File ./build/preview.ps1 -Runtime $env:RUNTIME
+          if ($LASTEXITCODE) { throw 'Preview failed.' }
+        } else {
+          ./build/preview.ps1 -Runtime $env:RUNTIME
+        }
+    - name: Retain preview evidence
+      if: always() && inputs.preview == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: preview-${{ inputs.runtime }}
+        path: artifacts/preview-*.txt
+        if-no-files-found: error
+        retention-days: 14
