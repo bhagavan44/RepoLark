@@ -192,7 +192,7 @@ public partial class WorkspaceView
         async void Take()
         {
             ClosePullRequestForm();
-            await ReviewPullAsync();
+            await PullAsync();
         }
 
         if (_unsettled.ContainsKey(plan.Branch)) return ("It is not known whether the last push of this branch arrived.", "Check the push…", Send);

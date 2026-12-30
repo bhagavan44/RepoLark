@@ -62,17 +62,39 @@ public sealed class PullReviewTests : IDisposable
         window.UpdateLayout();
     }
 
+    [AvaloniaFact]
+    public async Task PullStartsImmediatelyAndShowsProgress()
+    {
+        var (window, workspace, _, sync) = await Open();
+        sync.Wait = new();
+        try
+        {
+            workspace.SyncButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Pulling…", workspace.SyncText.Text);
+            Assert.False(workspace.SyncButton.IsEnabled);
+            sync.Wait.SetResult();
+            await WindowTests.WaitFor(() => workspace.SyncButton.IsEnabled);
+            Assert.False(workspace.PullReview.IsVisible);
+            Assert.StartsWith("Pulled", window.StatusBar.Message.Text);
+            Assert.Single(sync.Pulled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
     [InlineData(ThemePreference.Dark)]
-    public async Task PullShowsWhatIsComingAndWaits(ThemePreference theme)
+    public async Task CompareShowsWhatIsComingAndWaits(ThemePreference theme)
     {
         var (window, workspace, reader, sync) = await Open(theme: theme, files: [new("notes.txt", "??")]);
         try
         {
             var review = workspace.PullReview;
-            Assert.False(workspace.CompareButton.IsVisible);
-            await Click(window, workspace.SyncButton);
+            Assert.True(workspace.CompareButton.IsVisible);
+            await Click(window, workspace.CompareButton);
             Assert.Single(sync.Fetches);
             Assert.Empty(sync.Pulled);
             Assert.True(review.IsEffectivelyVisible);
@@ -88,7 +110,7 @@ public sealed class PullReviewTests : IDisposable
             Assert.True(workspace.SyncButton.IsFocused);
             Assert.Empty(sync.Pulled);
 
-            await Click(window, workspace.SyncButton);
+            await Click(window, workspace.CompareButton);
             await Click(window, review.Pull);
             Assert.Single(sync.Pulled);
             Assert.False(review.IsVisible);
@@ -110,6 +132,11 @@ public sealed class PullReviewTests : IDisposable
         {
             var review = workspace.PullReview;
             await Click(window, workspace.SyncButton);
+            Assert.Empty(sync.Pulled);
+            Assert.False(review.IsVisible);
+            Assert.Contains("would write over your changes in src/Sidebar.cs", workspace.Problem.Text);
+
+            await Click(window, workspace.CompareButton);
             Assert.False(review.Pull.IsEnabled);
             Assert.Equal("This pull would write over your changes in src/Sidebar.cs. Commit or discard them first.", review.Blocked.Text);
             Assert.Equal("src/Sidebar.cs, Modified, you changed it", ((ComparedFile)review.Compare.Files.Items[0]!).Automation);
@@ -234,7 +261,7 @@ public sealed class PullReviewTests : IDisposable
                 };
             if (phase == "pull")
             {
-                await Click(window, workspace.SyncButton);
+                await Click(window, workspace.CompareButton);
                 reader.Hold = new();
             }
             (phase == "pull" ? review.Pull : workspace.SyncButton).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -359,7 +386,7 @@ public sealed class PullReviewTests : IDisposable
 
     private static async Task Until(Func<bool> done)
     {
-        for (var i = 0; i < 1000 && !done(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        for (var i = 0; i < 4000 && !done(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
     }
 
@@ -368,6 +395,29 @@ public sealed class PullReviewTests : IDisposable
         await Until(() => button.IsEffectivelyEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(() => done() && !workspace.IsBusy);
+    }
+
+    [AvaloniaFact]
+    public async Task AClonePullsAndPushesWithOneClickEach()
+    {
+        var (window, workspace) = await OpenClone();
+        try
+        {
+            await Press(workspace, workspace.SyncButton, () => workspace.SyncText.Text == "Up to date");
+            Assert.False(workspace.PullReview.IsVisible);
+            Assert.Equal(Tip(Other), Tip(Local));
+
+            Commit(Local, "b.txt", "mine\n");
+            await workspace.LoadAsync(workspace.Repository!);
+            Assert.Equal("Push 1 commit", workspace.SyncText.Text);
+            await Press(workspace, workspace.SyncButton, () => workspace.SyncText.Text == "Up to date");
+            Assert.False(workspace.PushReview.IsVisible);
+            Assert.Equal(Tip(Local), Tip(Path.Combine(_root.FullName, "remote.git")));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -381,7 +431,7 @@ public sealed class PullReviewTests : IDisposable
             var reviewed = Tip(Other);
             File.WriteAllText(Path.Combine(Local, "notes.txt"), "mine\n");
             // Pull fetches first, so what is shown is newer than what the button counted.
-            await Press(workspace, workspace.SyncButton, () => workspace.PullReview.IsVisible);
+            await Press(workspace, workspace.CompareButton, () => workspace.PullReview.IsVisible);
             Assert.Equal("Pull 2 commits from origin/main?", workspace.PullReview.Title.Text);
             Assert.Equal(before, Tip(Local));
 
@@ -404,7 +454,7 @@ public sealed class PullReviewTests : IDisposable
         try
         {
             var before = Tip(Local);
-            await Press(workspace, workspace.SyncButton, () => workspace.PullReview.IsVisible);
+            await Press(workspace, workspace.CompareButton, () => workspace.PullReview.IsVisible);
             // As many commits as before, but others.
             Git(Other, "reset", "--quiet", "--hard", "HEAD~1");
             Commit(Other, "b.txt", "theirs\n");

@@ -66,13 +66,14 @@ public partial class WorkspaceView
 
     // Shows what there is to push. Contacts nothing, unless the last push of this branch was cut off: then the remote is
     // asked about that one first.
-    private async Task StartPushAsync()
+    private async Task StartPushAsync(bool direct = false)
     {
         if (_currentBranch != null && _unsettled.TryGetValue(_currentBranch, out var lost)) await SettlePushAsync(lost);
-        else await ReviewPushAsync();
+        else await ReviewPushAsync(direct: direct);
     }
 
-    private async Task ReviewPushAsync(string? remote = null, string? target = null, string? note = null, GitException? failure = null)
+    private async Task ReviewPushAsync(string? remote = null, string? target = null, string? note = null,
+        GitException? failure = null, bool direct = false)
     {
         // An open diff can be read again after a write.
         await _reading;
@@ -87,6 +88,12 @@ public partial class WorkspaceView
             {
                 // What is on screen is out of date.
                 Changed(null);
+                return;
+            }
+            if (direct && plan.FollowsTarget && plan.Known != null && IsPlain(plan) && plan.Destination == _status?.Upstream)
+            {
+                ClosePushReview();
+                await PushAsync(plan, follow: false);
                 return;
             }
             ShowPlan(plan, first: true);

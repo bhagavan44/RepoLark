@@ -115,7 +115,7 @@ public class AutomaticRefreshTests
 
             // A push to another branch.
             var push = workspace.PushReview;
-            await Press(window, workspace.SyncButton, () => push.IsVisible);
+            await Press(window, workspace.CompareButton, () => push.IsVisible);
             Type(window, push.TargetBox, "side");
             await Until(() => push.Push.IsEffectivelyEnabled && push.Push.IsVisible, "the other branch was not read");
             push.FollowBox.IsChecked = false;

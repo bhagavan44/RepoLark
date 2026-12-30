@@ -21,7 +21,7 @@ public partial class WorkspaceView
             ClosePullReview();
             await IntegrateAsync(rebase, state);
         };
-        PullReview.ReviewRequested += async () => await ReviewPullAsync();
+        PullReview.ReviewRequested += async () => await PullAsync();
         PullReview.CloseRequested += ClosePullReview;
         PullReview.Compare.CommitOpened += async commit => await OpenComparedAsync(commit);
         SizeChanged += (_, _) => PullReview.Fit(Bounds.Height);
@@ -37,11 +37,12 @@ public partial class WorkspaceView
         if (focused) (SyncButton.IsEnabled ? SyncButton : Fetch).Focus();
     }
 
-    // Fetches, then shows what there is to pull. Nothing is brought in until the user says so.
-    private async Task<bool> ReviewPullAsync()
+    // Only a fast-forward can proceed without a choice after fetching.
+    private async Task<bool> PullAsync(bool direct = false)
     {
         Review? review = null;
-        var fetched = await NetworkAsync(OperationKind.Fetch, "Fetching…", "Cannot pull. Nothing was changed.",
+        var fetched = await NetworkAsync(direct ? OperationKind.Pull : OperationKind.Fetch, direct ? "Pulling…" : "Fetching…",
+            "Cannot pull. Nothing was changed.",
             async (sync, repository, progress, token) =>
             {
                 await FetchAsync(sync, repository, progress, token);
@@ -60,7 +61,10 @@ public partial class WorkspaceView
                 if (state.Relation is BranchRelation.Equal) return "Already up to date";
                 if (state.Relation is not (BranchRelation.Behind or BranchRelation.Diverged or BranchRelation.Unrelated))
                     return "Nothing to pull";
-                review = await CompareAsync(repository, state, token);
+                var comparison = await CompareAsync(repository, state, token);
+                if (direct && state.Relation == BranchRelation.Behind)
+                    return await FastForwardAsync(sync, repository, comparison, token);
+                review = comparison;
                 return "Fetched";
             });
         if (review != null) OpenPullReview(review);
@@ -68,9 +72,19 @@ public partial class WorkspaceView
         return fetched;
     }
 
-    // The sides as they were last fetched. Contacts nothing, so it also works offline and with local changes.
+    // Offer an optional preview. Diverged branches can also be compared offline.
     private async void CompareNow(object? sender, RoutedEventArgs e)
     {
+        if (_step?.Kind == SyncKind.Push)
+        {
+            await StartPushAsync();
+            return;
+        }
+        if (_step?.Kind == SyncKind.Pull)
+        {
+            await PullAsync();
+            return;
+        }
         if (Sync() is not { } sync || Repository is not { } repository || _status is not { } status || IsBusy) return;
         Problem.Text = null;
         try
@@ -153,20 +167,25 @@ public partial class WorkspaceView
     {
         if (_review is not { Comparison.Relation: BranchRelation.Behind } review) return;
         var pulled = await NetworkAsync(OperationKind.Pull, "Pulling…", "Cannot pull. Nothing was changed.",
-            async (sync, repository, _, token) =>
-            {
-                var state = await AsReviewedAsync(sync, repository, review.State, token);
-                using (await EnterReadAsync(token))
-                {
-                    var status = await Reader!.ReadAsync(repository, token);
-                    if (BranchComparison.Overlap(review.Comparison.Files ?? [], status.Files) is { Count: > 0 } overlap)
-                        throw new RefusedException(InTheWay(overlap));
-                }
-                token.ThrowIfCancellationRequested();
-                return await sync.FastForwardAsync(repository, state, allowUncommitted: true, token) is { } count
-                    ? $"Pulled {Count(count)}" : throw new RefusedException("The repository changed while pulling.");
-            });
+            (sync, repository, _, token) => FastForwardAsync(sync, repository, review, token));
         if (pulled) ClosePullReview();
+    }
+
+    private async Task<string> FastForwardAsync(IRemoteSync sync, Repository repository, Review review, CancellationToken token)
+    {
+        var state = await AsReviewedAsync(sync, repository, review.State, token);
+        using (await EnterReadAsync(token))
+        {
+            var status = await Reader!.ReadAsync(repository, token);
+            if (status.Branch != review.Ours || status.Head != review.State.Head || status.Upstream != review.Theirs
+                || state.Head != _status?.Head)
+                throw new RefusedException("The branch or its upstream changed while pulling.");
+            if (BranchComparison.Overlap(review.Comparison.Files ?? [], status.Files) is { Count: > 0 } overlap)
+                throw new RefusedException(InTheWay(overlap));
+        }
+        token.ThrowIfCancellationRequested();
+        return await sync.FastForwardAsync(repository, state, allowUncommitted: true, token) is { } count
+            ? $"Pulled {Count(count)}" : throw new RefusedException("The repository changed while pulling.");
     }
 
     // The state as it is now, which differs from the reviewed one in local changes at most.

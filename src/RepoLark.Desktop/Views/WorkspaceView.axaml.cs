@@ -264,8 +264,8 @@ public partial class WorkspaceView : UserControl
             WorktreeForm.Ready = !busy && Writer != null;
         }
         Fetch.IsEnabled = FetchFrom.IsEnabled = !busy && Sync() != null;
-        SyncButton.IsEnabled = !busy && Sync() != null && _step?.Enabled == true;
         IsBusy = busy;
+        UpdateSyncButton();
         StatusChanged?.Invoke();
     }
 
