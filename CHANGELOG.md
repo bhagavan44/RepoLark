@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/bhagavan44/RepoLark/compare/v1.9.0...v1.9.1) (2026-12-30)
+
+
+### Documentation
+
+* split the user guide out of the README ([#167](https://github.com/bhagavan44/RepoLark/issues/167)) ([5c3a838](https://github.com/bhagavan44/RepoLark/commit/5c3a83833e9cfbf0171658b644b8e6fee55ef4fccbedecb6bf033cc2ba862761))
+
 ## [1.9.0](https://github.com/bhagavan44/RepoLark/compare/v1.8.0...v1.9.0) (2026-12-29)
 
 
