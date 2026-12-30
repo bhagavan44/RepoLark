@@ -150,6 +150,7 @@ public class DesktopToolTests
         await Assert.ThrowsAsync<RepositoryRefusedException>(() => tools.EditAsync(repository, "a.txt"));
         await Assert.ThrowsAsync<RepositoryRefusedException>(() => tools.RevealAsync(repository, null));
         await Assert.ThrowsAsync<RepositoryRefusedException>(() => tools.OpenTerminalAsync(repository));
+        await Assert.ThrowsAsync<RepositoryRefusedException>(() => tools.OpenVsCodeAsync(repository));
         Assert.Empty(launcher.Started);
     }
 
@@ -187,6 +188,28 @@ public class DesktopToolTests
         launcher.Broken.Add("gnome-terminal");
         await tools.OpenTerminalAsync(repository);
         Assert.Equal("xterm", Assert.Single(launcher.Started).Program);
+    }
+
+    [Theory]
+    [InlineData(DesktopPlatform.Windows, "Code.exe")]
+    [InlineData(DesktopPlatform.MacOS, "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code")]
+    [InlineData(DesktopPlatform.Linux, "code")]
+    public async Task VsCodeReceivesTheWorktreeAsOneArgument(DesktopPlatform platform, string program)
+    {
+        var (fixture, repository, launcher, tools) = Setup(platform);
+        using var _ = fixture;
+        await tools.OpenVsCodeAsync(repository);
+        var start = Assert.Single(launcher.Started);
+        Assert.Equal(program, start.Program);
+        Assert.EndsWith(Path.GetFileName(fixture.Root), start.WorkingDirectory);
+        Assert.Equal(start.WorkingDirectory, Assert.Single(start.Arguments));
+        Assert.False(start.UseShell);
+        Assert.Null(start.CommandLine);
+
+        launcher.Present = [];
+        var error = await Assert.ThrowsAsync<IOException>(() => tools.OpenVsCodeAsync(repository));
+        Assert.Contains("VS Code", error.Message);
+        Assert.Single(launcher.Started);
     }
 
     private const string Root = @"C:\work\my app";

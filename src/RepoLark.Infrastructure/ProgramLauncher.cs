@@ -10,6 +10,22 @@ public sealed class ProgramLauncher : IProgramLauncher
     public string? Find(string program)
     {
         if (Path.IsPathFullyQualified(program)) return File.Exists(program) ? program : null;
+        if (OperatingSystem.IsWindows() && program == "Code.exe")
+        {
+            // The installer adds bin to PATH. Use the executable beside bin, never the batch script.
+            if (Find("code.cmd") is { } script && Directory.GetParent(script)?.Parent is { } install)
+            {
+                var executable = Path.Combine(install.FullName, program);
+                if (File.Exists(executable)) return executable;
+            }
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var system = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            foreach (var folder in new[] { Path.Combine(local, "Programs"), system })
+            {
+                var executable = Path.Combine(folder, "Microsoft VS Code", program);
+                if (Path.IsPathFullyQualified(executable) && File.Exists(executable)) return executable;
+            }
+        }
         return (Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Where(Path.IsPathFullyQualified)

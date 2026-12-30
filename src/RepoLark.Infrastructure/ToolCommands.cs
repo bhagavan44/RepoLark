@@ -4,7 +4,7 @@ namespace RepoLark.Infrastructure;
 
 public enum DesktopPlatform { Windows, MacOS, Linux }
 
-public enum ToolAction { Edit, Reveal, Terminal }
+public enum ToolAction { Edit, Reveal, Terminal, VsCode }
 
 // Which programs do an action on each platform. It touches neither the disk nor the environment, so every
 // platform can be checked on any of them.
@@ -21,6 +21,13 @@ public static class ToolCommands
     {
         var starts = (platform, action) switch
         {
+            (DesktopPlatform.Windows, ToolAction.VsCode) => [new ProgramStart("Code.exe", root)],
+            (DesktopPlatform.MacOS, ToolAction.VsCode) =>
+            [
+                new ProgramStart("/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", root),
+                new ProgramStart("code", root)
+            ],
+            (DesktopPlatform.Linux, ToolAction.VsCode) => [new ProgramStart("code", root)],
             (DesktopPlatform.Windows, ToolAction.Edit) => WindowsEdit(target),
             (DesktopPlatform.Windows, ToolAction.Reveal) => [WindowsReveal(target, isFile)],
             (DesktopPlatform.Windows, ToolAction.Terminal) =>
