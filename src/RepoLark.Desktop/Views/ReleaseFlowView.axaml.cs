@@ -19,6 +19,7 @@ public partial class ReleaseFlowView : UserControl
             if (DataContext is ReleaseFlowViewModel model)
                 model.PropertyChanged += (_, e) =>
                 {
+                    if (e.PropertyName == nameof(ReleaseFlowViewModel.SelectedTab)) Scroller.ScrollToHome();
                     if (e.PropertyName == nameof(ReleaseFlowViewModel.Details)) Follow(model.Details);
                 };
         };
@@ -89,6 +90,9 @@ public partial class ReleaseFlowView : UserControl
         UpdateLayout();
         Aside.BringIntoView();
     }
+
+    private async void FetchClicked(object? sender, RoutedEventArgs e) =>
+        await Model.FetchAsync(((ReleaseRow)((Control)sender!).DataContext!).Item);
 
     private void EditClicked(object? sender, RoutedEventArgs e) =>
         SetUpRequested?.Invoke(((ReleaseGroup)((Control)sender!).DataContext!).Id);

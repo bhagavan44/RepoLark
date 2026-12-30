@@ -49,13 +49,24 @@ internal sealed record ErrorCell(string Message, string? Detail)
 
 internal sealed record PathStep(string Name, bool Arrow);
 
-internal sealed record ReleaseRow(RepositoryItem Item, int Columns, IReadOnlyList<object> Cells);
+internal sealed record WorkflowTab(string Id, string Name, int Count)
+{
+    public override string ToString() => $"{Name}, {Count}";
+}
+
+internal sealed record ReleaseRow(RepositoryItem Item, int Columns, IReadOnlyList<object> Cells)
+{
+    public string? Remote { get; init; }
+    public string FetchName => Remote == null ? $"No remote available for {Item.Name}" : $"Fetch {Remote} for {Item.Name}";
+    public bool Fetching { get; init; }
+    public string FetchLabel => Fetching ? "Fetching…" : "Fetch";
+}
 
 internal sealed record ReleaseGroup(string Id, string Name, IReadOnlyList<PathStep> Path, int Columns,
     IReadOnlyList<HeadCell> Header, IReadOnlyList<ReleaseRow> Rows)
 {
     // Narrower than this and the counts no longer fit, so the table scrolls sideways.
-    public double MinWidth => 330 + Columns * 130;
+    public double MinWidth => 360 + Columns * 130;
     public string EditName => $"Edit {Name}";
 }
 
@@ -180,6 +191,58 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     [ObservableProperty]
     public partial IReadOnlyList<ReleaseGroup> Groups { get; private set; } = [];
 
+    [ObservableProperty]
+    public partial IReadOnlyList<WorkflowTab> Tabs { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial WorkflowTab? SelectedTab { get; set; }
+
+    partial void OnSelectedTabChanged(WorkflowTab? value)
+    {
+        if (value == null) return;
+        _selected = null;
+        FetchProblem = null;
+        if (FilterIndex == 0) Show();
+        else FilterIndex = 0;
+    }
+
+    private RepositoryItem? _fetching;
+
+    [ObservableProperty]
+    public partial string? FetchProblem { get; private set; }
+
+    public async Task FetchAsync(RepositoryItem item)
+    {
+        if (!IsIdle || !state.IsTrusted(item) || Sync() is not { } sync
+            || state.WorkflowOf(item) is not { } workflow || workflow.Id != SelectedTab?.Id
+            || Of(item, workflow)?.State?.Remote is not { } remote) return;
+        FetchProblem = null;
+        _fetching = item;
+        IsIdle = false;
+        Status = $"Fetching {item.Name} from {remote}…";
+        Show();
+        try
+        {
+            await FetchRemoteAsync(item, remote, sync);
+            await LoadAsync(item);
+        }
+        catch (OperationCanceledException)
+        {
+            FetchProblem = $"Fetch canceled for {item.Name}.";
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            FetchProblem = $"{item.Name}: {ex.Message}";
+        }
+        finally
+        {
+            _fetching = null;
+            IsIdle = true;
+            Status = FetchProblem == null ? $"Fetched {item.Name} from {remote}." : Compared();
+            Show();
+        }
+    }
+
     public IReadOnlyList<BoardFilter> Filters { get; } = [new("All"), new("Past limit"), new("Missing commits")];
 
     // 0 is every repository, 1 those past a limit, 2 those with missing commits.
@@ -203,7 +266,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     [ObservableProperty]
     public partial string Status { get; private set; } = "";
 
-    // False while a direct merge is fetching or merging.
+    // False while fetching or merging.
     [ObservableProperty]
     public partial bool IsIdle { get; private set; } = true;
 
@@ -216,16 +279,48 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         .Select(item => (Item: item, Workflow: state.WorkflowOf(item)!))
         .Where(pair => pair.Workflow != null);
 
-    // Compares every repository that follows a workflow. It reads what was last fetched, and changes nothing.
-    public async Task LoadAsync()
+    // After a row fetch, compare only that repository and its linked worktrees. If a full
+    // comparison was still running, replace it so no pending repositories are left unread.
+    public async Task LoadAsync(RepositoryItem? fetched = null)
     {
-        _load?.Cancel();
-        var load = _load = new();
-        var token = load.Token;
+        if (_load != null)
+        {
+            _load.Cancel();
+            fetched = null;
+        }
+        using var load = _load = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        try
+        {
+            await CompareAsync(fetched, load.Token);
+        }
+        catch (OperationCanceledException) when (load.IsCancellationRequested && !Lifetime.IsCancellationRequested)
+        {
+            // A newer comparison has taken over.
+        }
+        finally
+        {
+            if (_load == load) _load = null;
+        }
+    }
+
+    private async Task CompareAsync(RepositoryItem? fetched, CancellationToken token)
+    {
+        var counts = Followers().CountBy(pair => pair.Workflow.Id).ToDictionary();
+        var tabs = state.Workflows.Where(w => counts.ContainsKey(w.Id))
+            .Select(w => new WorkflowTab(w.Id, w.Name, counts[w.Id])).ToArray();
+        if (!Tabs.SequenceEqual(tabs))
+        {
+            var id = SelectedTab?.Id;
+            Tabs = tabs;
+            SelectedTab = tabs.FirstOrDefault(tab => tab.Id == id) ?? tabs.FirstOrDefault();
+        }
         Show();
         if (Reader() is not { } reader) return;
-        var all = Followers().Where(pair => state.IsTrusted(pair.Item)).ToArray();
-        Status = all.Length == 0 ? "" : $"Comparing {Plural(all.Length, "repository", "repositories")}…";
+        var all = Followers().Where(pair => fetched == null || pair.Item == fetched
+                || fetched.Target is { } target && pair.Item.Target?.CommonDirectory == target.CommonDirectory)
+            .Where(pair => state.IsTrusted(pair.Item)).ToArray();
+        if (_fetching == null || fetched != null)
+            Status = all.Length == 0 ? "" : $"Comparing {Plural(all.Length, "repository", "repositories")}…";
         using var slots = new SemaphoreSlim(ParallelReads);
         await Task.WhenAll(all.Select(async pair =>
         {
@@ -243,7 +338,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
                 slots.Release();
             }
         }));
-        if (!token.IsCancellationRequested) Status = Compared();
+        if (!token.IsCancellationRequested && _fetching == null) Status = Compared();
     }
 
     // The counts come first, and counted shows them. Looking for missing commits tries them one at a time.
@@ -306,21 +401,25 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
 
     private void Show()
     {
-        var followers = Followers().ToArray();
+        var followers = Followers().Where(pair => pair.Workflow.Id == SelectedTab?.Id).ToArray();
         var (late, lacking, cannotCheck) = (0, 0, false);
         var groups = new List<ReleaseGroup>();
-        foreach (var workflow in state.Workflows)
+        if (state.Workflows.FirstOrDefault(w => w.Id == SelectedTab?.Id) is { } workflow)
         {
             var rows = new List<ReleaseRow>();
-            foreach (var (item, _) in followers.Where(pair => pair.Workflow.Id == workflow.Id)
-                         .OrderBy(pair => pair.Item.Name, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var (item, _) in followers.OrderBy(pair => pair.Item.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                var row = Row(item, workflow, Of(item, workflow));
+                var reading = Of(item, workflow);
+                var row = Row(item, workflow, reading) with
+                {
+                    Fetching = item == _fetching,
+                    Remote = Sync() != null ? reading?.State?.Remote : null
+                };
                 var isLate = row.Cells.OfType<CountCell>().Any(cell => cell.IsLate);
                 if (isLate) late++;
                 var isLacking = ((NameCell)row.Cells[0]).Flag != null;
                 if (isLacking) lacking++;
-                cannotCheck |= Of(item, workflow)?.CannotCheck == true;
+                cannotCheck |= reading?.CannotCheck == true;
                 if (FilterIndex switch { 1 => isLate, 2 => isLacking, _ => true }) rows.Add(row);
             }
             if (rows.Count > 0) groups.Add(Group(workflow, rows));
@@ -445,7 +544,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     {
         var before = Details;
         Details = _selected is var (path, column)
-            && Followers().FirstOrDefault(pair => pair.Item.Path == path) is ({ } item, { } workflow)
+            && Followers().FirstOrDefault(pair => pair.Item.Path == path && pair.Workflow.Id == SelectedTab?.Id) is ({ } item, { } workflow)
             && Of(item, workflow) is { State: { } found } reading && column < ColumnCount(workflow)
                 ? column == MissingColumn
                     ? DescribeMissing(item, workflow, reading, message ?? before?.Message)
@@ -672,6 +771,37 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         await PrepareMergeAsync(details);
     }
 
+    // Release comparisons can use a different remote from the checked-out branch's upstream.
+    private async Task FetchRemoteAsync(RepositoryItem item, string remote, IRemoteSync sync)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
+        using var run = state.Activity.Start(OperationKind.Fetch, item.Name, item.Path, stop.Cancel);
+        try
+        {
+            using (await state.Operations.WriteAsync(item, () => state.IsTrusted(item), Lifetime, stop.Token))
+            {
+                run.Begin();
+                await sync.FetchRemoteAsync(item.Repository, remote, state.Settings.PruneOnFetch, true, null, stop.Token);
+                run.Succeed();
+            }
+            item.SignInNeeded = false;
+            item.FetchedAt = Now();
+            state.Fetches.Note(item, remote);
+            Fetched(item);
+        }
+        catch (OperationCanceledException)
+        {
+            run.Stop();
+            throw;
+        }
+        catch (Exception ex) when (IsFailure(ex))
+        {
+            if (ex is SyncException { Kind: SyncFailure.SignIn }) item.SignInNeeded = true;
+            run.Fail(ex);
+            throw;
+        }
+    }
+
     // Fetches first, so that the question names what is on the remote now.
     private async Task PrepareMergeAsync(ReleaseDetails details)
     {
@@ -680,30 +810,18 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         var item = details.Item;
         IsIdle = false;
         details.Message = $"Fetching {merge.Remote}…";
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Lifetime);
-        using var run = state.Activity.Start(OperationKind.Fetch, item.Name, item.Path, stop.Cancel);
         try
         {
-            using (await state.Operations.WriteAsync(item, () => state.IsTrusted(item), Lifetime, stop.Token))
-            {
-                run.Begin();
-                await sync.FetchRemoteAsync(item.Repository, merge.Remote, state.Settings.PruneOnFetch, true, null, stop.Token);
-                run.Succeed();
-            }
-            item.FetchedAt = Now();
-            state.Fetches.Note(item, merge.Remote);
-            Fetched(item);
+            await FetchRemoteAsync(item, merge.Remote, sync);
             await ReadAsync(reader, item, workflow, Lifetime);
         }
         catch (OperationCanceledException)
         {
-            run.Stop();
             details.Message = "Canceled. Nothing was merged.";
             return;
         }
         catch (Exception ex) when (IsFailure(ex))
         {
-            run.Fail(ex);
             Fail(details, ex);
             return;
         }

@@ -1,9 +1,12 @@
 # Microsoft Store updates
 
-Publishing a stable GitHub release starts the **Store** workflow. It builds a
-candidate, waits for your approval and submits it to Partner Center. A manual run
-of **Store** only builds. Updates only: the Store must already have a published
-RepoLark submission.
+Publishing a stable GitHub release starts the **Store** workflow. It waits for
+CI's Linux and Windows x64 checks on the released commit, builds a candidate
+without running the tests again, waits for your approval and submits it to
+Partner Center. If a check failed or has no result, run it again in CI, then all
+jobs of the **Store** run. A manual run of **Store** waits for the same checks and
+only builds. Updates only: the Store must already have a published RepoLark
+submission.
 
 ## One-time setup
 
@@ -35,10 +38,11 @@ cache.
 | `verification` (default in Actions) | `pwsh build/publish.ps1 -Runtime win-x64 -Store -VerifyOnly` | Validation report only, 14 days |
 | `candidate` | `pwsh build/publish.ps1 -Runtime win-x64 -Store` | Unsigned MSIX, self-contained ZIP, release.json and SHA256SUMS, 30 days |
 
-Run `pwsh build/test-store.ps1` for quick offline checks. Both build modes run
-the Release tests, require the clone credential regressions, unpack the MSIX
-and check the identity, permissions, versions, commit, icons, payload and block
-hashes. Local output goes under `artifacts/store/verification/<run>/` or
+Run `pwsh build/test-store.ps1` for quick offline checks, which CI runs too. Both
+build modes run the Release tests, require the clone credential regressions,
+unpack the MSIX and check the identity, permissions, versions, commit, icons,
+payload and block hashes. The **Store** workflow passes `-SkipTests`, so it
+relies on CI for the tests. Local output goes under `artifacts/store/verification/<run>/` or
 `artifacts/store/candidate/<version>/`. Never distribute a verification build.
 
 ## Choosing an update version

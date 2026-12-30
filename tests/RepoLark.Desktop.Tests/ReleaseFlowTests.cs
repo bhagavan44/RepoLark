@@ -172,7 +172,9 @@ public class ReleaseFlowTests
             Assert.Equal("Compared as of each repository's last fetch", window.StatusBar.Message.Text);
 
             var groups = window.Releases.Groups;
-            Assert.Equal(["Test environments", "Trunk"], groups.Select(g => g.Name));
+            Assert.Equal(["Test environments", "Trunk"], window.Releases.Tabs.Select(tab => tab.Name));
+            Assert.Equal([3, 1], window.Releases.Tabs.Select(tab => tab.Count));
+            Assert.Equal("Test environments", Assert.Single(groups).Name);
             Assert.Equal(["Repository", "Waiting on dev", "Waiting on qa", "Unreleased on main", "Last release"],
                 groups[0].Header.Select(h => h.Text));
             Assert.Equal(["dev", "qa", "main", "release"], groups[0].Path.Select(step => step.Name));
@@ -181,10 +183,9 @@ public class ReleaseFlowTests
                 Cells(window, "Orchard"));
             Assert.Equal("Nothing | No branch | 2 unreleased, 9 days | v1.18.0 3 weeks ago", Cells(window, "Meadow"));
             Assert.Equal("Cannot compare this repository. fatal: unable to read 1234abcd", Cells(window, "Valley"));
-            Assert.Equal("3 unreleased, Today | No release yet", Cells(window, "Brook"));
             Assert.Equal("1 repository without a workflow.", window.Releases.LooseTitle);
             Assert.Equal("Docs", window.Releases.LooseNames);
-            Assert.Equal([4, 1, 0], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal([3, 1, 0], window.Releases.Filters.Select(f => f.Count));
 
             var panel = window.ReleaseFlow;
             Assert.True(panel.NoPick.IsVisible);
@@ -212,19 +213,29 @@ public class ReleaseFlowTests
             Assert.Equal("https://gitlab.com/acme/meadow/-/releases/new?tag_name=v1.19.0", opened[^1].AbsoluteUri);
 
             // A remote with no page to open still has its list.
+            panel.WorkflowTabs.SelectedIndex = 1;
+            window.UpdateLayout();
+            Assert.Null(window.Releases.Details);
+            Assert.Equal("Trunk", Assert.Single(window.Releases.Groups).Name);
+            Assert.Equal([1, 0, 0], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal("3 unreleased, Today | No release yet", Cells(window, "Brook"));
             Click(window, Count(window, "Brook", 0));
             Assert.False(panel.Act.IsVisible);
             Assert.True(panel.Copy.IsVisible);
             Assert.Contains("The remote is not a web address, so copy the list.", panel.Hint.Text);
 
             panel.Filters.SelectedIndex = 1;
+            Assert.Empty(window.Releases.Groups);
+            panel.WorkflowTabs.SelectedIndex = 0;
+            Assert.Equal(0, panel.Filters.SelectedIndex);
+            panel.Filters.SelectedIndex = 1;
             window.UpdateLayout();
             Assert.Equal("Orchard", Assert.Single(Assert.Single(window.Releases.Groups).Rows).Item.Name);
-            Assert.Equal([4, 1, 0], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal([3, 1, 0], window.Releases.Filters.Select(f => f.Count));
             Assert.Equal(1, panel.Filters.SelectedIndex);
             panel.Filters.SelectedIndex = 0;
             window.UpdateLayout();
-            Assert.Equal(2, window.Releases.Groups.Count);
+            Assert.Single(window.Releases.Groups);
 
             // Back to the list, and the same page again the next time.
             panel.Pages.SelectedIndex = 0;
@@ -237,6 +248,87 @@ public class ReleaseFlowTests
             window.Shell.OpenSettings();
             window.Shell.ShowHome();
             Assert.True(panel.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task FourWorkflowsShareOneTableAndSelectionSurvivesAReorder()
+    {
+        var environments = Environments();
+        var window = Open(Sample(environments), environments);
+        try
+        {
+            await Loaded(window);
+            var state = window.Shell.State;
+            var staging = environments with { Id = "w3", Name = "Staging" };
+            var hotfix = environments with { Id = "w4", Name = "Hotfixes" };
+            state.SetWorkflows([environments, Trunk, staging, hotfix]);
+            state.Assign(state.Repositories.Single(item => item.Name == "Meadow"), staging.Id);
+            state.Assign(state.Repositories.Single(item => item.Name == "Valley"), hotfix.Id);
+            var board = window.Releases;
+            await board.LoadAsync();
+            var page = window.ReleaseFlow;
+            window.UpdateLayout();
+            Assert.Equal(4, page.WorkflowTabs.ItemCount);
+            WindowTests.Capture(window, "Light-release-flow-four");
+            for (var i = 0; i < board.Tabs.Count; i++)
+            {
+                page.WorkflowTabs.SelectedIndex = i;
+                window.UpdateLayout();
+                Assert.Equal(board.Tabs[i].Id, Assert.Single(board.Groups).Id);
+                Assert.Single(All<Button>(page), b => b.DataContext is ReleaseRow);
+            }
+            state.SetWorkflows([hotfix, environments, Trunk, staging]);
+            await board.LoadAsync();
+            Assert.Equal(0, page.WorkflowTabs.SelectedIndex);
+            Assert.Equal(hotfix.Id, Assert.Single(board.Groups).Id);
+            state.SetWorkflows([environments, Trunk, staging]);
+            await board.LoadAsync();
+            Assert.Equal(environments.Id, Assert.Single(board.Groups).Id);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task FetchRefreshesTheChosenRepositoryAndKeepsItsWorkflow()
+    {
+        var environments = Environments();
+        var releases = Sample(environments);
+        var sync = new RemoteWorkTests.Sync { Wait = new() };
+        sync.OnFetch = () => releases.Found["Brook"] = () =>
+            new("origin", [Stage(Trunk, 0, null, null)], Since(null, 0, Waiting(6, 0)));
+        var window = Open(releases, environments, sync: sync);
+        try
+        {
+            await Loaded(window);
+            var page = window.ReleaseFlow;
+            page.WorkflowTabs.SelectedIndex = 1;
+            window.UpdateLayout();
+            Button Fetch() => All<Button>(page).Single(b => b.DataContext is ReleaseRow);
+            var reads = releases.Reads;
+            Click(window, Fetch());
+            Assert.True(((ReleaseRow)Fetch().DataContext!).Fetching);
+            Assert.Contains("Brook", window.StatusBar.Message.Text);
+            sync.Wait.SetResult();
+            await WindowTests.WaitFor(() => window.Releases.IsIdle);
+            window.UpdateLayout();
+            Assert.Equal("Fetched Brook from origin.", window.StatusBar.Message.Text);
+            Assert.Equal("Brook origin", Assert.Single(sync.RemotesFetched));
+            Assert.Empty(sync.Fetches);
+            Assert.Equal(reads + 1, releases.Reads);
+            Assert.Equal(1, page.WorkflowTabs.SelectedIndex);
+            Assert.StartsWith("6 unreleased", Cells(window, "Brook"));
+            sync.SignIn = "Brook";
+            Click(window, Fetch());
+            await WindowTests.WaitFor(() => window.Releases.FetchProblem != null);
+            Assert.Contains("Brook: Sign-in is needed.", window.Releases.FetchProblem);
         }
         finally
         {
@@ -277,7 +369,7 @@ public class ReleaseFlowTests
         {
             await Loaded(window);
             var panel = window.ReleaseFlow;
-            Assert.Equal([4, 1, 1], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal([3, 1, 1], window.Releases.Filters.Select(f => f.Count));
             Assert.Equal("2 commits not on dev", ((NameCell)Flag(window, "Orchard").DataContext!).Flag);
             panel.Filters.SelectedIndex = 2;
             window.UpdateLayout();
@@ -309,7 +401,7 @@ public class ReleaseFlowTests
             Assert.Equal("Orchard: nothing missing", panel.DetailTitle.Text);
             Assert.False(panel.Act.IsVisible);
             Assert.False(panel.Pick.IsVisible);
-            Assert.Equal([4, 1, 0], window.Releases.Filters.Select(f => f.Count));
+            Assert.Equal([3, 1, 0], window.Releases.Filters.Select(f => f.Count));
 
             Click(window, panel.UndoSkip);
             Assert.False(panel.UndoSkip.IsVisible);
@@ -530,6 +622,8 @@ public class ReleaseFlowTests
             Click(window, Count(window, "Orchard", 1));
             WindowTests.Capture(window, "Light-release-flow-small");
 
+            page.WorkflowTabs.SelectedIndex = 1;
+            window.UpdateLayout();
             Click(window, All<Button>(page).Single(b => b.DataContext is ReleaseGroup { Name: "Trunk" }));
             Assert.True(window.Workflows.IsVisible);
             Assert.Equal("Trunk", ((WorkflowSetupViewModel)window.Workflows.DataContext!).Selected!.Name);
@@ -562,7 +656,7 @@ public class ReleaseFlowTests
             await Loaded(window);
             var table = All<ScrollViewer>(window.ReleaseFlow.Groups)
                 .First(s => s.DataContext is ReleaseGroup { Name: "Test environments" });
-            Assert.Equal(330 + 5 * 130, table.Extent.Width, 1d);
+            Assert.Equal(360 + 5 * 130, table.Extent.Width, 1d);
             Assert.True(table.Extent.Width > table.Viewport.Width);
             CountsAreReadable(window);
             WindowTests.Capture(window, "Light-release-flow-many");

@@ -13,6 +13,8 @@ public interface IDesktopTools
 
     // Opens a terminal in the repository folder.
     Task OpenTerminalAsync(Repository trustedRoot);
+
+    Task OpenVsCodeAsync(Repository trustedRoot);
 }
 
 // One program to start. Its arguments are passed separately, never through a shell.

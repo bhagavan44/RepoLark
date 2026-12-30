@@ -360,6 +360,8 @@ public sealed class PushReviewTests : IDisposable
             return Task.CompletedTask;
         }
 
+        public Task<DeletedBranch> DeleteMissingAsync(Repository trustedRoot, string baseRef, string baseTip,
+            LocalBranch branch, CancellationToken token) => throw new NotSupportedException();
         public Task<DeletedBranch> DeleteBranchAsync(Repository trustedRoot, string baseRef, LocalBranch branch, CancellationToken token) =>
             throw new NotSupportedException();
         public Task<string> CreateTagAsync(Repository trustedRoot, TagRequest request, CancellationToken token) =>
