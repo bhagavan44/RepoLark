@@ -1,5 +1,6 @@
 # Called by publish.ps1 from the repository root.
-param([switch]$VerifyOnly)
+# -SkipTests is for the Store workflow, which first waits for CI to test the same commit.
+param([switch]$VerifyOnly, [switch]$SkipTests)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/StoreChecks.ps1"
@@ -40,13 +41,16 @@ try {
     $package = "$result/$name.msix"
     $sdk = dotnet --version
     if ($LASTEXITCODE -or $sdk -notlike '10.*') { throw '.NET 10 SDK required.' }
-    dotnet restore RepoLark.sln
-    if ($LASTEXITCODE) { throw 'Restore failed.' }
-    dotnet build RepoLark.sln -c Release --no-restore
-    if ($LASTEXITCODE) { throw 'Release build failed.' }
-    dotnet test RepoLark.sln -c Release --no-build --logger trx --results-directory "$work/tests"
-    if ($LASTEXITCODE) { throw 'Release tests failed.' }
-    $tests = Get-StoreTestCounts "$work/tests"
+    $tests = $null
+    if (!$SkipTests) {
+        dotnet restore RepoLark.sln
+        if ($LASTEXITCODE) { throw 'Restore failed.' }
+        dotnet build RepoLark.sln -c Release --no-restore
+        if ($LASTEXITCODE) { throw 'Release build failed.' }
+        dotnet test RepoLark.sln -c Release --no-build --logger trx --results-directory "$work/tests"
+        if ($LASTEXITCODE) { throw 'Release tests failed.' }
+        $tests = Get-StoreTestCounts "$work/tests"
+    }
 
     dotnet publish src/RepoLark.Desktop -c Release -r win-x64 --self-contained -o $layout "-p:Version=$version" -p:DebugType=None
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }

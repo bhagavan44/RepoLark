@@ -134,6 +134,10 @@ jobs:
       - &build
         if: needs.changes.outputs.code == 'true'
         run: dotnet build RepoLark.sln -c Release --no-restore
+      # Store packages without testing, and waits for this job.
+      - if: needs.changes.outputs.code == 'true' && matrix.runtime == 'linux-x64'
+        shell: pwsh
+        run: ./build/test-store.ps1
       - if: needs.changes.outputs.code == 'true' && runner.os != 'macOS'
         run: dotnet test RepoLark.sln -c Release --no-build
       # Runs the tests that fail once more, as hosted Macs have slow runs. The Desktop tests take most of an hour on
