@@ -41,12 +41,14 @@ jobs:
         # Anything not listed here counts as code, as does a diff that cannot be computed.
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "preview=true" >> "$GITHUB_OUTPUT"
+            printf '%s=true\n' code preview workflows >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if ! git diff --quiet "$BASE" HEAD -- build/preview.ps1 tests/RepoLark.IntegrationTests/DesktopPreviewTests.cs; then
             echo "preview=true" >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$BASE" HEAD -- .github/workflows; then
+            echo "workflows=true" >> "$GITHUB_OUTPUT"
           fi
           # A pull request that only raises the version, as release-please's does, is tested on main after the merge.
           # Not so on main: Release publishes what CI tested there.
@@ -65,9 +67,11 @@ jobs:
             ':(exclude).gitignore' \
             ':(exclude).github/ISSUE_TEMPLATE' \
             ':(exclude).github/CODEOWNERS' \
+            ':(exclude).github/FUNDING.yml' \
             ':(exclude).github/dependabot.yml' \
             ':(exclude).github/workflows/release.yml' \
             ':(exclude).github/workflows/package.yml' \
+            ':(exclude).github/workflows/store.yml' \
             ':(exclude)release-please-config.json' \
             ':(exclude).release-please-manifest.json' &&
             git diff --quiet "$BASE" HEAD -- THIRD-PARTY-NOTICES.md # publish.ps1 checks this one
@@ -77,6 +81,20 @@ jobs:
             code=true
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+      # The workflows left out above do most of their work in a release, so this is their one check before it. A
+      # failure also fails the required Windows checks.
+      - name: Check the workflows
+        if: steps.diff.outputs.workflows == 'true'
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
 
   # Starting Git is slow on Windows, so its tests run on several runners at once.
   windows-tests:
