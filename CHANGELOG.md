@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.0](https://github.com/bhagavan44/RepoLark/compare/v1.9.1...v1.10.0) (2026-12-30)
+
+
+### Features
+
+* allow reviewed deletion of local branches with missing upstreams ([#161](https://github.com/bhagavan44/RepoLark/issues/161)) ([81f87ba](https://github.com/bhagavan44/RepoLark/commit/81f87ba28e5ed66cdf5617b442cc28c3689c5d8eaab0b85163cc8b219c7443ae))
+* open the active worktree in VS Code ([#162](https://github.com/bhagavan44/RepoLark/issues/162)) ([2018732](https://github.com/bhagavan44/RepoLark/commit/20187327dca98120ffeb5ad2e335a5176bf7cd56e6fbc14ae9081d42f4d88fa5))
+* show one release workflow at a time and fetch individual repositories ([#163](https://github.com/bhagavan44/RepoLark/issues/163)) ([3d789b1](https://github.com/bhagavan44/RepoLark/commit/3d789b1e0eb707987af60e46354d60a1a25c24c5482ab75dc8cc309f3fe353b4))
+
 ## [1.9.1](https://github.com/bhagavan44/RepoLark/compare/v1.9.0...v1.9.1) (2026-12-30)
 
 
