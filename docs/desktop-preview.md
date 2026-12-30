@@ -20,6 +20,8 @@ It lists each package with its size, entry count and SHA-256.
 For a local run use a disposable desktop account with no saved repositories.
 Run the [Release build and tests](building.md#run-locally), then `pwsh build/publish.ps1 -Runtime win-x64`
 and `pwsh build/preview.ps1 -Runtime win-x64`, substituting the native runtime.
+With `-LaunchOnly` it opens the packages without the measurements, which is how the
+release checks what it built before publishing it.
 
 The fixture uses 100,000 commits and 10,000 tracked files. Both parents of row
 200 must start the second page. Reports include 20 samples and nearest-rank p95

@@ -163,6 +163,26 @@ jobs:
             }
           }
 
+      # On Linux apt also brings what the package depends on, and Xvfb is the display to start it on. CI tests the
+      # Windows installer, which holds the same files as the ZIP.
+      - name: Start the packages
+        if: env.SKIP != 'true'
+        run: |
+          # The script of a backfilled tag can be older than this check.
+          if (!(Select-String 'LaunchOnly' build/preview.ps1 -SimpleMatch -Quiet -ErrorAction Ignore)) {
+            Write-Host "::notice::$env:TAG has no check that starts its packages."
+            return
+          }
+          if ($IsLinux) {
+            sudo apt-get update
+            sudo apt-get install -y xauth xvfb (Get-Item "artifacts/RepoLark-*-$env:RUNTIME.deb").FullName
+            if ($LASTEXITCODE) { throw 'The Debian package could not be installed' }
+            xvfb-run -a pwsh -NoProfile -File build/preview.ps1 -Runtime $env:RUNTIME -LaunchOnly
+          } else {
+            pwsh -NoProfile -File build/preview.ps1 -Runtime $env:RUNTIME -LaunchOnly
+          }
+          if ($LASTEXITCODE) { throw 'A package did not start' }
+
       - name: Record where the packages were built
         if: env.SKIP != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
