@@ -2,7 +2,8 @@ param(
     [ValidateSet('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')]
     [string]$Runtime = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier,
     [switch]$Store,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,
+    [switch]$SkipTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,10 +12,10 @@ Push-Location $root
 try {
     if ($Store) {
         if (!$IsWindows -or $Runtime -ne 'win-x64') { throw 'Store builds require Windows and win-x64.' }
-        & "$PSScriptRoot/store.ps1" -VerifyOnly:$VerifyOnly
+        & "$PSScriptRoot/store.ps1" -VerifyOnly:$VerifyOnly -SkipTests:$SkipTests
         return
     }
-    if ($VerifyOnly) { throw '-VerifyOnly requires -Store.' }
+    if ($VerifyOnly -or $SkipTests) { throw '-VerifyOnly and -SkipTests require -Store.' }
     if ($Runtime -like 'osx-*' -and !$IsMacOS) { throw 'macOS disk images are built on macOS.' }
 
     $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
