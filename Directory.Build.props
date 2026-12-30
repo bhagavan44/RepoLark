@@ -10,8 +10,8 @@
     <EnableSourceLink>false</EnableSourceLink>
     <Deterministic>true</Deterministic>
     <Authors>RepoLark contributors</Authors>
-    <SqliteBundleVersion>3.0.2</SqliteBundleVersion>
-    <SqliteVersion>10.0.8</SqliteVersion>
+    <SqliteBundleVersion>3.0.5</SqliteBundleVersion>
+    <SqliteVersion>11.0.1</SqliteVersion>
     <AvaloniaVersion>12.2.2</AvaloniaVersion>
     <Product>RepoLark</Product>
   </PropertyGroup>
