@@ -363,13 +363,14 @@ public class RemoteWorkTests
         public List<StageMerge> Merges { get; } = [];
         public Func<StageMerge, Task<bool>> Merge { get; set; } = _ => Task.FromResult(true);
 
-        public Task FetchRemoteAsync(Repository r, string remote, bool prune, bool interactive, IProgress<string>? progress,
+        public async Task FetchRemoteAsync(Repository r, string remote, bool prune, bool interactive, IProgress<string>? progress,
             CancellationToken token)
         {
             RemotesFetched.Add($"{r.Name} {remote}");
             LastInteractive = interactive;
+            if (Wait != null) await Wait.Task.WaitAsync(token);
+            if (r.Name == SignIn) throw new SyncException(SyncFailure.SignIn, "fatal: Authentication failed");
             OnFetch?.Invoke();
-            return Task.CompletedTask;
         }
 
         public Task<bool> MergeStageAsync(Repository r, StageMerge merge, bool interactive, IProgress<string>? progress,
