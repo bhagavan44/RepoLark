@@ -13,6 +13,11 @@ public class TestConfigTests
         TestConfig.Add(repo.Root, settings);
 
         foreach (var (name, value) in settings) Assert.Equal(value, repo.Run("config", "--local", name));
+        // Git refuses to change a name that has two values.
+        repo.Run("config", "core.ignoreCase", "true");
+        TestConfig.Add(repo.Root, ("core.ignoreCase", "false"));
+        repo.Run("config", "core.ignoreCase", "true");
+        Assert.Equal("true", repo.Run("config", "--get-all", "core.ignoreCase"));
         Assert.Empty(repo.Run("status", "--porcelain"));
     }
 }
