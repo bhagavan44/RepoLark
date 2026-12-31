@@ -103,7 +103,7 @@ Measured on 31 December 2026. Hosted runners differ a lot from run to run, so co
 | Windows `integration-1` | 303 to 481 s | 388 and 325 s |
 | Windows `integration-2` | 234 to 399 s | 317 s twice |
 | Intel Mac | 2,572 s in one job | 1,939 s for Desktop, 997 s for the rest, side by side |
-| Arm Mac | 1,546 s in one job | 1,040 s without Desktop |
+| Arm Mac | 1,546 s in one job | 1,001 s for Desktop, 1,040 s for the rest, side by side |
 
 The integration jobs on Windows did not get clearly faster.
 
