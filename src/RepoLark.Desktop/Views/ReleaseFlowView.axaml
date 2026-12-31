@@ -137,7 +137,7 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <Grid x:Name="Page" RowDefinitions="Auto,Auto,*" MaxWidth="1376" Margin="32,24,32,12" RowSpacing="18">
-    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
       <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="1" AutomationProperties.Name="Page">
         <ListBoxItem Content="Repositories" />
         <ListBoxItem Content="Release flow" />
@@ -153,7 +153,13 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <Button Grid.Column="3" x:Name="SetUp" Content="Set up workflows" MinHeight="36" Click="SetUpClicked" />
+      <Button Grid.Column="3" x:Name="FetchAll" MinHeight="36" Click="FetchAllClicked" IsEnabled="{Binding CanFetchAll}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Fetch}" IsVisible="{Binding !IsFetchingAll}" />
+          <TextBlock Text="{Binding FetchAllText}" />
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="4" x:Name="SetUp" Content="Set up workflows" MinHeight="36" Click="SetUpClicked" />
     </Grid>
     <StackPanel Grid.Row="1" Spacing="8">
       <ListBox x:Name="WorkflowTabs" Classes="workflowTabs" ItemsSource="{Binding Tabs}"
