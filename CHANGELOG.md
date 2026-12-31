@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/bhagavan44/RepoLark/compare/v1.10.0...v1.11.0) (2026-12-31)
+
+
+### Features
+
+* run pull and push directly from repository tabs and show progress ([#175](https://github.com/bhagavan44/RepoLark/issues/175)) ([c8c64ea](https://github.com/bhagavan44/RepoLark/commit/c8c64eaef69a538b8302ae81cdd286e5bb8bb8ed75e1616f8e1917d9b5dcde60))
+
 ## [1.10.0](https://github.com/bhagavan44/RepoLark/compare/v1.9.1...v1.10.0) (2026-12-30)
 
 
