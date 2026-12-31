@@ -1,7 +1,7 @@
 # Plan: shorter test runs
 
-Status: steps 0 to 4 and the Intel Mac change are done, but the workflows have not run on GitHub yet.
-Steps 5 to 8 are proposals.
+Status: steps 0 to 6 are done and step 7 in part. Step 8 is a proposal. Since step 1 the workflows were
+rearranged: [CONTRIBUTING.md](../CONTRIBUTING.md) says what runs when.
 
 ## Where the time goes
 
@@ -92,33 +92,41 @@ runs its Desktop tests. The Arm Mac runs everything in CI.
 - Saves: about 18 runner minutes for each approved CI run.
 - Risk: a Desktop problem on Intel Macs only shows up at the release.
 
+## Steps 5 and 6: faster runners (done)
+
+Measured on 31 December 2026. Hosted runners differ a lot from run to run, so compare ranges.
+
+| Job | Before | After |
+| --- | --- | --- |
+| Windows `desktop-1` | 270 to 418 s | 303 and 425 s |
+| Windows `desktop-2` | 432 to 669 s, mostly over 580 s | 347 and 420 s |
+| Windows `integration-1` | 303 to 481 s | 388 and 325 s |
+| Windows `integration-2` | 234 to 399 s | 317 s twice |
+| Intel Mac | 2,572 s in one job | 1,939 s for Desktop, 997 s for the rest, side by side |
+| Arm Mac | 1,546 s in one job | 1,040 s without Desktop |
+
+The integration jobs on Windows did not get clearly faster.
+
+- **Git does not wait for the disk.** On Windows Git flushes every object it writes. The scripts set
+  `core.fsync` to `none` on GitHub's runners, and the fixtures set `GIT_TEST_FSYNC=0`.
+  `AWarmActiveStatus...`, which commits 2,000 files, was the slowest test with 79 seconds. Its whole class
+  now takes 20.
+- **The real Git on Windows.** `Git\cmd\git.exe` is a launcher that starts the real `git.exe` as a second
+  process. Three of the four jobs put the real one first on `PATH`. `integration-2` keeps the launcher, as
+  that is what the app finds for most users.
+- **Test repositories on the work drive** of the Windows runner, not the system drive.
+- **Balanced Desktop jobs.** `AutomaticRefreshTests`, `ResetTests` and `WorktreeTests` moved to `desktop-1`.
+- **Two jobs for each Mac** in `macos.yml`: the Desktop tests, and the others with the packages. The
+  release still runs everything in one.
+
+The effect of each change was not measured on its own.
+
 ## Next steps
-
-### 5. Start the real Git on Windows
-
-`Git\cmd\git.exe` is a launcher that starts the real `git.exe` as a second process.
-On a quiet Windows 11 computer, `git --version` took a median of 126 ms through the
-launcher and 82 ms without it, over 25 starts each. A hosted runner is not measured yet.
-
-Put the folder of the real one first on `PATH` in `build/windows-tests.ps1`, found
-through `git --exec-path`. Keep one job or a few tests on the launcher, as that is what
-the app finds for most users.
-
-- Check first: compare one CI run with and without it, using `build/test-timings.ps1`.
-
-### 6. Balance the Windows jobs
-
-`desktop-2` took 715 seconds and the others 277 to 415, so it sets the length of the
-run. After step 0 the gap is wider: about 580 seconds of tests against 235. Moving
-`AutomaticRefreshTests`, `ResetTests` and `WorktreeTests` to `desktop-1` would make them
-about 420 and 395.
-
-- Saves: about 3 minutes of waiting. Runner minutes stay the same.
 
 ### 7. Start Git less often in the fixtures
 
-- Write the settings into `.git/config` in one go. Most fixtures start Git 4 to 6 times
-  for `git config`.
+- Done: `TestConfig` writes the settings into `.git/config` in one go, and `RepositoryFixture` makes its first
+  commit once for all tests. The app itself starts three of every four Git processes, so this saves little.
 - Use `GitRepositoryTemplate` in more classes. `RemoteSyncTests`, `GitRefTests`,
   `GitCreateBranchTests`, `BranchComparisonTests` and `GitRecoveryTests` still build each
   repository from nothing.
