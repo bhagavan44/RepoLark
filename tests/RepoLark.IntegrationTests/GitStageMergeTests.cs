@@ -17,10 +17,9 @@ public sealed class GitStageMergeTests : IDisposable
         // Somewhere else, so that both branches can be pushed to.
         _remote.Run("switch", "--quiet", "-c", "elsewhere");
         _local.Run("clone", "--quiet", _remote.Root, ".");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
-                     ("merge.ff", "only") })
-            _local.Run("config", key, value);
+        TestConfig.Add(_local.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
+            ("merge.ff", "only"));
         _local.Run("switch", "--quiet", "-c", "work");
     }
 

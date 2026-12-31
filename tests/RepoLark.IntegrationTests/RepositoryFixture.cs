@@ -10,9 +10,21 @@ internal sealed class RepositoryFixture : IDisposable
     public string Root => _root.FullName;
 
     // When the next commands say they happen.
-    public string Date { get; set; } = "2025-01-01T00:00:00Z";
+    public string Date { get; set; } = FirstDate;
+
+    private const string FirstDate = "2025-01-01T00:00:00Z";
+
+    // The same first commit for every test, made by Git once. Each test gets files of its own.
+    private static readonly GitRepositoryTemplate First = new();
+    private static readonly Lock FirstLock = new();
 
     public void Initialize()
+    {
+        if (Date != FirstDate) Create();
+        else lock (FirstLock) First.Initialize(Root, Create);
+    }
+
+    private void Create()
     {
         Run("init", "--initial-branch=main", "--object-format=sha1", "--template=");
         File.WriteAllText(Path.Combine(_root.FullName, "hello world.txt"), "first\n");
@@ -43,6 +55,7 @@ internal sealed class RepositoryFixture : IDisposable
         }
 
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_root.FullName, "empty.gitconfig");
         foreach (var role in new[] { "AUTHOR", "COMMITTER" })
         {

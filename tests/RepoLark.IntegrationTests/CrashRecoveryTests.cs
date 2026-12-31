@@ -25,9 +25,8 @@ public abstract class CrashRecoveryTests : IDisposable
     protected CrashRecoveryTests()
     {
         _repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
-                     ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"), ("credential.helper", "") })
-            Git("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
+            ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"), ("credential.helper", ""));
         _remote = In("remote-" + Secret);
         Git("init", "--quiet", "--bare", "--object-format=sha1", "--template=", "--initial-branch=main", _remote);
         Git("remote", "add", "origin", _remote);

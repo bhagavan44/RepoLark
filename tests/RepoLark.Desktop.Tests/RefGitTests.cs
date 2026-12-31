@@ -28,6 +28,7 @@ public sealed class RefGitTests : IDisposable
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_root.FullName, "empty.gitconfig");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
@@ -86,8 +87,7 @@ public sealed class RefGitTests : IDisposable
         Git(remote, "init", "--quiet", "--initial-branch=main", "--template=");
         Git(remote, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "First");
         Git(_root.FullName, "clone", "--quiet", remote, Local);
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("tag.gpgSign", "false") })
-            Git(Local, "config", key, value);
+        TestConfig.Add(Local, ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("tag.gpgSign", "false"));
         Git(Local, "branch", "done");
         var there = Git(remote, "for-each-ref");
 

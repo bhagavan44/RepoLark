@@ -289,6 +289,7 @@ public sealed class RecoverTests : IDisposable
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_root.FullName, "..", "no.gitconfig");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
@@ -302,9 +303,8 @@ public sealed class RecoverTests : IDisposable
     public async Task AnAbandonedCommitIsRecoveredInTheWindowWithGitItself()
     {
         Git("init", "--quiet", "--initial-branch=main", "--template=");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
-                     ("core.autocrlf", "false") })
-            Git("config", key, value);
+        TestConfig.Add(_root.FullName, ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
+            ("core.autocrlf", "false"));
         var file = Path.Combine(_root.FullName, "a.txt");
         File.WriteAllText(file, "one\n");
         Git("add", "a.txt");

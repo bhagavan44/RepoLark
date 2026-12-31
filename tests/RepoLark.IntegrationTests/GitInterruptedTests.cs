@@ -36,10 +36,9 @@ public sealed class GitInterruptedTests : IDisposable
     private void Diverge()
     {
         _repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
-                     ("core.editor", "true") })
-            Git("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
+            ("core.editor", "true"));
         Commit("Base", "both.txt", "base\n");
         Git("switch", "--quiet", "-c", "dev");
         Commit("Theirs", "both.txt", "theirs\n");

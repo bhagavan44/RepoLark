@@ -28,6 +28,7 @@ public sealed class SubmoduleTests : IDisposable
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = At("empty.gitconfig");
         foreach (var argument in (string[])["-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "protocol.file.allow=always", .. arguments])
             start.ArgumentList.Add(argument);

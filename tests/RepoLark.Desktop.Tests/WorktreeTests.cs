@@ -27,6 +27,7 @@ public sealed class WorktreeTests : IDisposable
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = At("empty.gitconfig");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
@@ -40,8 +41,7 @@ public sealed class WorktreeTests : IDisposable
     {
         Directory.CreateDirectory(Main);
         Git(Main, "init", "--quiet", "--initial-branch=main", "--template=");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"), ("core.autocrlf", "false") })
-            Git(Main, "config", key, value);
+        TestConfig.Add(Main, ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"), ("core.autocrlf", "false"));
         File.WriteAllText(Path.Combine(Main, ".gitignore"), "*.log\nbuild/\n");
         File.WriteAllText(Path.Combine(Main, "readme.txt"), "apples\n");
         Git(Main, "add", "--all");

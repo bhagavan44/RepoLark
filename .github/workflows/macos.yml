@@ -15,10 +15,13 @@ concurrency:
 
 jobs:
   test:
-    name: test (${{ matrix.runtime }})
+    name: test (${{ matrix.runtime }}, ${{ matrix.tests }})
     strategy:
       fail-fast: false
       matrix:
+        # The Desktop tests run one at a time and take about as long as all the others.
+        tests: [Desktop, NoDesktop]
+        runtime: [osx-arm64, osx-x64]
         include:
           - os: macos-15
             runtime: osx-arm64
@@ -30,8 +33,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/build
       - shell: pwsh
-        run: ./build/mac-tests.ps1
+        run: ./build/mac-tests.ps1 -Tests ${{ matrix.tests }}
       - uses: ./.github/actions/packages
+        if: matrix.tests == 'NoDesktop'
         with:
           runtime: ${{ matrix.runtime }}
           preview: true

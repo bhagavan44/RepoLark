@@ -18,9 +18,8 @@ public class GitResetTests(GitRepositoryTemplate template) : IClassFixture<GitRe
     private static void CreateHistory(RepositoryFixture repo, string format, string crlf)
     {
         repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
-                     ("core.autocrlf", crlf), ("core.safecrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
+            ("core.autocrlf", crlf), ("core.safecrlf", "false"), ("core.hooksPath", ".git/hooks"));
         Commit(repo, "First", ("a.txt", "one\n"), ("same.txt", "same\n"), ("mine.txt", "mine\n"), ("dir/deep.txt", "deep\n"), (".gitignore", "*.log\n"));
         Commit(repo, "Second", ("a.txt", "two\n"), ("b.txt", "b\n"));
         Commit(repo, "Third", ("a.txt", "three\n"), ("c.txt", "c\n"));

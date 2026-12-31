@@ -20,9 +20,8 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
     private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main_line", "--template=");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            Git("config", key, value);
+        TestConfig.Add(_root.FullName, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
         Write("src/Sidebar.cs", "a\n");
         Write("README.md", "Orchard\n");
         Commit("Create Orchard workspace");
@@ -54,6 +53,7 @@ public sealed class ResetTests : IClassFixture<GitRepositoryTemplate>, IDisposab
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = At("empty.gitconfig");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;

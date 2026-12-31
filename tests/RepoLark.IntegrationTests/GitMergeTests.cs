@@ -17,9 +17,8 @@ public sealed class GitMergeTests : IClassFixture<GitRepositoryTemplate>, IDispo
     private void Prepare()
     {
         _repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            Git("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
     }
 
     public void Dispose() => _repo.Dispose();
@@ -408,8 +407,8 @@ public sealed class GitMergeTests : IClassFixture<GitRepositoryTemplate>, IDispo
         Git("remote", "add", "origin", At("nowhere"));
         Git("update-ref", "refs/remotes/origin/main", "dev");
         Git("branch", "--quiet", "--set-upstream-to=origin/main", "main");
-        foreach (var (key, value) in new[] { ("merge.ff", "false"), ("pull.ff", "false"), ("pull.rebase", "false"),
-                     ("branch.main.mergeOptions", "--no-ff") }) Git("config", key, value);
+        TestConfig.Add(_repo.Root, ("merge.ff", "false"), ("pull.ff", "false"), ("pull.rebase", "false"),
+            ("branch.main.mergeOptions", "--no-ff"));
         var sync = new GitRemoteSync(GitReader.Discover()!);
         Assert.Equal(2, await sync.FastForwardAsync(Root, await sync.ReadPullStateAsync(Root, Token), true, Token));
         Assert.Equal(Id("dev"), Id("HEAD"));

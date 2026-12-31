@@ -33,6 +33,7 @@ public sealed class GitConfigTests : IDisposable
         foreach (var name in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(name);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = Global;
         foreach (var argument in new[] { "-C", repository, "config", key }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
