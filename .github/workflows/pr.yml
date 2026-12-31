@@ -1,6 +1,7 @@
 name: PR
 
-# Tests a pull request to main. Start it by hand on a branch to test macOS and measure the preview as well.
+# Tests a pull request to main. Start it by hand on a branch to measure the preview and run the
+# benchmark as well. macos.yml tests macOS.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -19,5 +20,4 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     uses: ./.github/workflows/test.yml
     with:
-      macos: ${{ github.event_name == 'workflow_dispatch' }}
       benchmark: ${{ github.event_name == 'workflow_dispatch' }}

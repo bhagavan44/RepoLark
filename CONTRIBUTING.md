@@ -36,10 +36,10 @@ Three workflows run one after the other. They share the tests in
 The main ruleset requires one check, `test / required`. It passes when every Linux and Windows job
 that the change needs has passed.
 
-To test macOS before a merge, use **Actions → PR → Run workflow** on the branch. The macOS jobs there and on
-a release wait until a maintainer selects **Review deployments** on the run and approves them. They run tests that
-fail once more (`build/mac-tests.ps1`), as hosted Macs have slow runs. A test that passes only then is listed as a
-warning on the run.
+To test macOS before a merge, use **Actions → macOS → Run workflow** on the branch. It starts at once, and no
+other run waits for it. The macOS jobs on a release wait until a maintainer selects **Review deployments** on the run
+and approves them. Both run tests that fail once more (`build/mac-tests.ps1`), as hosted Macs have slow runs. A test that
+passes only then is listed as a warning on the run.
 
 A pull request that changes only the version skips the build and tests, and main tests the
 commit after the merge.

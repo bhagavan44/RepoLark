@@ -5,10 +5,6 @@ name: Test
 on:
   workflow_call:
     inputs:
-      macos:
-        description: Test on macOS too, after approval
-        type: boolean
-        default: false
       benchmark:
         description: Run the benchmark, which only reports
         type: boolean
@@ -126,31 +122,6 @@ jobs:
           runtime: ${{ matrix.runtime }}
           preview: ${{ needs.changes.outputs.preview }}
 
-  macos:
-    name: macos (${{ matrix.runtime }})
-    needs: changes
-    if: inputs.macos && needs.changes.outputs.code == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            runtime: osx-arm64
-          - os: macos-15-intel
-            runtime: osx-x64
-    runs-on: ${{ matrix.os }}
-    environment: macos-approval
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/build
-      - shell: pwsh
-        run: ./build/mac-tests.ps1
-      - uses: ./.github/actions/packages
-        with:
-          runtime: ${{ matrix.runtime }}
-          preview: ${{ needs.changes.outputs.preview }}
-
   # Runners differ too much for a limit, so this only reports.
   benchmark:
     needs: changes
@@ -175,8 +146,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The one check the main ruleset requires. It always runs, as GitHub counts a skipped check as passed. macOS waits for
-  # approval, so it is not part of this.
+  # The one check the main ruleset requires. It always runs, as GitHub counts a skipped check as passed. macOS is
+  # tested by macos.yml, which is started by hand, so it is not part of this.
   required:
     needs: [changes, lint, linux, windows-tests, windows-packages]
     if: always()
