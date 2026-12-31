@@ -10,6 +10,7 @@ namespace RepoLark.Desktop;
 public partial class WorkspaceView
 {
     private SyncStep? _step;
+    private string? _syncProgress;
     // Changes seen while the view could not take them. All is set when it is not known which.
     private readonly HashSet<string> _changed = new(StringComparer.Ordinal);
     private bool _stale, _allChanged, _refreshing, _recheck;
@@ -39,11 +40,11 @@ public partial class WorkspaceView
         _step = LocalView.Conflicts.State is { Operation: not GitOperation.None } stopped
             ? new("Finish first", SyncKind.None, OperationRules.Blocked(stopped.Operation, stopped.Unresolved > 0)!)
             : SyncStep.For(status, detached);
-        CompareButton.IsVisible = _currentBranch != null && status is { Ahead: > 0, Behind: > 0 }
-            && LocalView.Conflicts.State is not { Operation: not GitOperation.None };
+        CompareButton.IsVisible = _step.Kind is SyncKind.Pull or SyncKind.Push ||
+            (_currentBranch != null && status is { Ahead: > 0, Behind: > 0 }
+                && LocalView.Conflicts.State is not { Operation: not GitOperation.None });
         LocalView.Model.Push = Sync() == null ? default : SyncStep.AfterCommit(status, detached);
-        SyncText.Text = _step.Label;
-        SyncButton.IsEnabled = _step.Enabled && !IsBusy && Sync() != null;
+        UpdateSyncButton();
         SyncButton.Classes.Set("primary", _step.Enabled);
         ToolTip.SetTip(SyncButton, _step.Why);
         ShowProtection(status);
@@ -57,7 +58,32 @@ public partial class WorkspaceView
             return "Fetched";
         });
 
-    private async void SyncNow(object? sender, RoutedEventArgs e) => await SyncAsync();
+    private void UpdateSyncButton()
+    {
+        SyncText.Text = _syncProgress ?? _step?.Label ?? "Up to date";
+        SyncButton.IsEnabled = _syncProgress == null && !IsBusy && _step?.Enabled == true && Sync() != null;
+    }
+
+    private async void SyncNow(object? sender, RoutedEventArgs e)
+    {
+        if (!SyncButton.IsEnabled) return;
+        _syncProgress = _step?.Kind switch
+        {
+            SyncKind.Pull or SyncKind.Integrate => "Pulling…",
+            SyncKind.Push => "Pushing…",
+            _ => null
+        };
+        UpdateSyncButton();
+        try
+        {
+            await SyncAsync();
+        }
+        finally
+        {
+            _syncProgress = null;
+            UpdateSyncButton();
+        }
+    }
 
     // Does what the sync button says. Returns whether it worked. The menu of ways to pull opens at the anchor.
     private async Task<bool> SyncAsync(Control? anchor = null)
@@ -65,14 +91,17 @@ public partial class WorkspaceView
         switch (_step?.Kind)
         {
             case SyncKind.Pull:
-                return await ReviewPullAsync();
-            case SyncKind.Push or SyncKind.Publish:
+                return await PullAsync(direct: true);
+            case SyncKind.Push:
+                await StartPushAsync(direct: true);
+                return false;
+            case SyncKind.Publish:
                 await StartPushAsync();
                 return false;
             case SyncKind.Integrate:
                 if (WhenDiverged() is var choice && choice != PullChoice.Ask) return await IntegrateAsync(choice == PullChoice.Rebase);
                 // The notice of a refused push lists the commits itself.
-                if (anchor == null) return await ReviewPullAsync();
+                if (anchor == null) return await PullAsync();
                 AskHowToPull(anchor);
                 return false;
             default:
@@ -123,7 +152,13 @@ public partial class WorkspaceView
             }
         });
         // The push is a step of its own, so that its failure says it was the push.
-        return pulled && !stopped && _step?.Kind == SyncKind.Push ? await PushCombinedAsync() : pulled;
+        if (!pulled || stopped || _step?.Kind != SyncKind.Push) return pulled;
+        if (_syncProgress != null)
+        {
+            _syncProgress = "Pushing…";
+            UpdateSyncButton();
+        }
+        return await PushCombinedAsync();
     }
 
     private async Task FetchAsync(IRemoteSync sync, Repository repository, IProgress<string> progress, CancellationToken token)

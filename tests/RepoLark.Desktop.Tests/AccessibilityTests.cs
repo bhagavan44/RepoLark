@@ -524,7 +524,7 @@ public class AccessibilityTests
 
             remotes.FocusFetch("backup");
             var push = workspace.PushReview;
-            await CardAsync(audit, window, "push", push, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => push.IsVisible));
+            await CardAsync(audit, window, "push", push, () => workspace.SyncButton, () => Press(window, workspace.CompareButton, () => push.IsVisible));
             sample.Git(sample.Local, "branch", "--unset-upstream");
             workspace.Reload();
             await IdleAsync(window);
@@ -545,7 +545,7 @@ public class AccessibilityTests
         try
         {
             var pull = workspace.PullReview;
-            await CardAsync(audit, window, "pull", pull, () => workspace.SyncButton, () => Press(window, workspace.SyncButton, () => pull.IsVisible));
+            await CardAsync(audit, window, "pull", pull, () => workspace.SyncButton, () => Press(window, workspace.CompareButton, () => pull.IsVisible));
             sample.Write("src/Tree.cs", "tree\nmine\n");
             sample.Git(sample.Local, "commit", "--quiet", "-am", "Grow the tree");
             workspace.Reload();
@@ -556,7 +556,7 @@ public class AccessibilityTests
             sample.Git(sample.Local, "update-ref", "refs/remotes/origin/main", "HEAD~1");
             workspace.Reload();
             await IdleAsync(window);
-            await Press(window, workspace.SyncButton, () => workspace.PushReview.IsVisible);
+            await Press(window, workspace.CompareButton, () => workspace.PushReview.IsVisible);
             await Press(window, workspace.PushReview.Push, () => workspace.Refused.IsVisible);
             if (!await PlacedAsync(audit)) audit.Report("[focus] refused push: the focus is nowhere");
             audit.Look("refused push");

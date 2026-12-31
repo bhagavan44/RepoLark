@@ -74,7 +74,8 @@ public sealed class PushReviewTests : IDisposable
     }
 
     private static Task ReviewAsync(WorkspaceView workspace) =>
-        Press(workspace, workspace.SyncButton, () => workspace.PushReview.Push.IsEffectivelyVisible);
+        Press(workspace, workspace.CompareButton.IsVisible ? workspace.CompareButton : workspace.SyncButton,
+            () => workspace.PushReview.Push.IsEffectivelyVisible);
 
     // Reviews what the sync button would push, and pushes it.
     internal static async Task ConfirmAsync(WorkspaceView workspace)
@@ -86,6 +87,31 @@ public sealed class PushReviewTests : IDisposable
         {
             await Until(() => !workspace.IsBusy);
             await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PushStartsImmediatelyAndShowsProgress()
+    {
+        var (window, workspace, _, sync) = await Open(true, (_, _) => Plan(Origin, "feature/login", known: true));
+        var pending = new TaskCompletionSource<PushResult>();
+        sync.OnPush = (_, token) => pending.Task.WaitAsync(token);
+        try
+        {
+            workspace.SyncButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Pushing…", workspace.SyncText.Text);
+            Assert.False(workspace.SyncButton.IsEnabled);
+            await Until(() => sync.Pushes == 1);
+            Assert.False(Assert.Single(sync.Requests).Follow);
+            pending.SetResult(new PushResult(false));
+            await WindowTests.WaitFor(() => workspace.SyncButton.IsEnabled);
+            Assert.False(workspace.PushReview.IsVisible);
+            Assert.StartsWith("Pushed", window.StatusBar.Message.Text);
+            Assert.Single(sync.Requests);
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

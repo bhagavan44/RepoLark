@@ -84,8 +84,6 @@ public class KeyboardFlowTests
             await Until(() => workspace.SyncText.Text?.StartsWith("Pull", StringComparison.Ordinal) == true, "the fetch brought nothing to pull");
             await IdleAsync(window);
             await PressAsync(window, workspace.SyncButton);
-            await Until(() => workspace.PullReview.IsVisible && workspace.PullReview.Pull.IsEffectivelyEnabled);
-            await PressAsync(window, workspace.PullReview.Pull);
             await Until(() => !workspace.IsBusy && sample.Git(sample.Local, "log", "-1", "--format=%s").Trim() == "Explain Orchard");
             await IdleAsync(window);
             Assert.Equal("src/Tree.cs", sample.Git(sample.Local, "diff", "--name-only").Trim());
