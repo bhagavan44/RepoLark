@@ -1,0 +1,37 @@
+name: macOS
+
+# Tests a branch on macOS, only when started by hand: Actions, macOS, Run workflow. No other run waits for it. A release
+# runs these tests itself.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run on the same branch replaces the one before it.
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.runtime }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            runtime: osx-arm64
+          - os: macos-15-intel
+            runtime: osx-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - shell: pwsh
+        run: ./build/mac-tests.ps1
+      - uses: ./.github/actions/packages
+        with:
+          runtime: ${{ matrix.runtime }}
+          preview: true

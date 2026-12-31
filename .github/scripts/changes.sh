@@ -59,6 +59,7 @@ if changed . "${version[@]}" \
   ':(exclude).github/CODEOWNERS' \
   ':(exclude).github/FUNDING.yml' \
   ':(exclude).github/dependabot.yml' \
+  ':(exclude).github/workflows/macos.yml' \
   ':(exclude).github/workflows/release.yml' \
   ':(exclude).github/workflows/package.yml' \
   ':(exclude).github/workflows/store.yml' \
