@@ -22,8 +22,6 @@
       <TextBlock x:Name="EffectText" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
       <TextBlock x:Name="Blocked" TextWrapping="Wrap" IsVisible="False" Foreground="{DynamicResource Modified}"
                  AutomationProperties.LiveSetting="Polite" />
-      <CheckBox x:Name="Confirm" IsVisible="False" IsCheckedChanged="ConfirmationChanged"
-                Content="I reviewed the commits and want to delete this local branch." />
       <local:ErrorNote x:Name="Problem" />
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <Button x:Name="Delete" Classes="danger" Click="DeleteClicked" />

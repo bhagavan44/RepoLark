@@ -11,11 +11,10 @@ branches are already merged into the default branch, **Delete merged branches**
 removes them from this computer only. Both offer **Undo**. When the remote does
 not record a default branch, nothing is offered for deletion.
 A branch whose upstream is gone is highlighted, and **Delete merged branches** leaves it out,
-merged or not. **Review deletion…** beside it opens the same preview as **Delete…**, and
+merged or not. **Review deletion…** beside it asks the same as **Delete…**, and
 **Show only affected locals** hides the other local branches. If a highlighted branch has
-commits outside the remote default branch, review their count and the newest 100 commit
-summaries, tick the confirmation box and choose **Delete branch**. RepoLark keeps the tip
-in **Recover lost commits** and offers **Undo**. Nothing is deleted on the remote. Remote branches,
+commits outside the remote default branch, the question says how many. Choose **Delete branch**
+and RepoLark keeps the tip in **Recover lost commits** and offers **Undo**. Nothing is deleted on the remote. Remote branches,
 tags and submodules follow in a tree. **+** beside a local branch, **New branch…**
 beside a tag and **Check out…** beside a remote branch make a local branch there.
 The form above the views shows the commit it starts at and the branch and changes
@@ -33,9 +32,9 @@ changes to tracked files, writes over no untracked or ignored file, and merges o
 you were shown. It never squashes.
 **Rename…** gives a local branch another name. It keeps its settings, so it still follows
 the remote branch it did, under that branch's own name, and every working tree that has it checked
-out stays on it. **Delete…** first shows the exact tip, the last commit shared with the
-default branch, what it follows and where it is checked out. Except for the missing-upstream
-review above, the branch must be merged into the remote's default branch. RepoLark always
+out stays on it. **Delete…** first asks you to confirm, and says why when the branch cannot be deleted.
+Except for the missing-upstream
+case above, the branch must be merged into the remote's default branch. RepoLark always
 protects the default branch, workflow stages and branches checked out in any working tree. **New tag…**, also beside a
 commit in **History**, names that commit. With a message the tag is annotated, and signed if
 your Git settings say so; without one it is lightweight. An existing tag is never moved. The

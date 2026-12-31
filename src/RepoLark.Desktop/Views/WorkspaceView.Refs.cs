@@ -34,12 +34,16 @@ public partial class WorkspaceView
             else if (_tagging is { } start) await CreateTagAsync(new(name, start) { Message = message });
         };
         RefForm.Closed += () => (_renaming, _tagging) = (null, null);
-        RefReview.DeleteRequested += async () =>
+        BranchDelete.DeleteRequested += async () =>
         {
             if (_deleting is { } branch) await DeleteBranchAsync(branch.Branch, branch.Base, branch.MissingReview ? branch.BaseTip : null);
-            else if (_removing is { } tag) await DeleteTagAsync(tag);
         };
-        RefReview.Closed += () => (_deleting, _removing) = (null, null);
+        BranchDelete.Closed += () => _deleting = null;
+        RefReview.DeleteRequested += async () =>
+        {
+            if (_removing is { } tag) await DeleteTagAsync(tag);
+        };
+        RefReview.Closed += () => _removing = null;
         // One question at a time.
         NewBranch.PropertyChanged += (_, e) =>
         {
@@ -49,6 +53,7 @@ public partial class WorkspaceView
         {
             RefForm.Fit(Bounds.Height);
             RefReview.Fit(Bounds.Height);
+            BranchDelete.Fit(Bounds.Height);
         };
     }
 
@@ -57,6 +62,7 @@ public partial class WorkspaceView
         _previewed++;
         RefForm.Close();
         RefReview.Close();
+        BranchDelete.Close();
     }
 
     private bool ReadyToAsk()
@@ -132,7 +138,7 @@ public partial class WorkspaceView
         if (_deleting is { } deleting && (Local(deleting.Branch.Name) != deleting.Branch
                 || _refs.Workflow?.HasStage(deleting.Branch.Name) == true || deleting.Base != _refs.Report.Base
                 || deleting.Branch.Name == _currentBranch || BaseTip() != deleting.BaseTip))
-            RefReview.Block($"{deleting.Branch.Name} or the default branch changed since this was read. Close this and look again.");
+            BranchDelete.Block($"{deleting.Branch.Name} or the default branch changed since this was read. Close this and look again.");
         // Which object the tag holds is checked again before it is deleted.
         if (_removing is { } tag && (!_refs.All.Tags.Contains(tag.Name)
                 || tag.TargetType == "commit" && _refs.All.Commits.GetValueOrDefault("refs/tags/" + tag.Name) is { } at && at != tag.Target))
@@ -219,17 +225,6 @@ public partial class WorkspaceView
         if (asked != _previewed || Repository != repository || _writing || Local(name) != branch || BaseTip() != baseTip) return;
 
         var own = comparison?.Ahead ?? 0;
-        var facts = new List<RefFact>
-        {
-            At("Tip", branch.Tip, (own > 0 ? comparison!.OnlyOurs : comparison?.Base == null ? [] : [comparison.Base])
-                .FirstOrDefault(commit => commit.Id == branch.Tip)?.Subject)
-        };
-        if (comparison != null)
-            facts.Add(comparison.Base is { } parted ? parted.Id == branch.Tip ? new("Merge base", $"The tip itself, which is in {into}")
-                : At("Merge base", parted.Id, parted.Subject) : new("Merge base", $"None with {into}"));
-        facts.Add(new("Upstream", branch.Upstream == null ? "None" : branch.Ahead == null ? $"{branch.Upstream}, which is gone"
-            : branch.Ahead > 0 ? $"{branch.Upstream}, which lacks {branch.Ahead:N0} of its commits" : branch.Upstream));
-        facts.Add(new("Checked out", name == _currentBranch ? "Here" : branch.Worktree ?? "Nowhere"));
         var missingReview = own > 0 && BranchRow.IsMissing(branch);
         var blocked = name == _currentBranch ? $"You are on {name}. Switch to another branch first."
             : branch.Worktree != null ? $"{name} is checked out in another working tree, so it cannot be deleted."
@@ -242,31 +237,35 @@ public partial class WorkspaceView
                 + "This branch must be merged before deletion."
             : null;
         var effect = $"Every commit on it is in {into}. Only the branch on this computer is deleted. Any copy on a remote stays.";
-        if (missingReview && blocked == null)
+        if (missingReview)
         {
-            var commits = comparison!.OnlyOurs;
-            facts.AddRange(commits.Select(c => At("Unmerged", c.Id[..8], c.Subject)));
             var count = own == 1 ? "1 commit is" : $"{own:N0} commits are";
-            var shown = commits.Count < own ? $" Showing the newest {commits.Count:N0}." : "";
-            effect = $"{count} not in {into}.{shown} RepoLark will keep the tip in Recover lost commits before deleting the local branch.";
+            effect = $"{count} not in {into}. Only the branch on this computer is deleted, and RepoLark keeps its tip in Recover lost commits.";
         }
         _deleting = (branch, report.Base ?? "", baseTip, missingReview);
-        RefReview.Open($"Delete {name}?", facts, effect, "Delete branch", blocked, opener, missingReview);
+        BranchDelete.Open($"Delete {name}?", [], effect, "Delete branch", blocked, opener);
     }
 
     private async Task DeleteBranchAsync(LocalBranch branch, string baseRef, string? reviewedBase)
     {
         if (Editor is not { } editor || Repository is not { } repository) return;
         HideBar();
-        RefReview.Problem.Text = null;
+        BranchDelete.Problem.Text = null;
         DeletedBranch? deleted = null;
         var done = await ChangeAsync(OperationKind.DeleteBranch, $"Deleting {branch.Name}…",
             async token => deleted = reviewedBase == null
                 ? await editor.DeleteBranchAsync(repository, baseRef, branch, token)
                 : await editor.DeleteMissingAsync(repository, baseRef, reviewedBase, branch, token),
-            $"Cannot delete {branch.Name}. Check what Git says, then try again.", "", RefReview.Problem, refs: true);
-        if (!done) return;
-        RefReview.Close();
+            $"Cannot delete {branch.Name}. Check what Git says, then try again.", "", BranchDelete.Problem, refs: true);
+        if (!done)
+        {
+            // Errors are shown in the view, not kept in the dialog.
+            if (BranchDelete.Problem.Text is not { } problem) return;
+            (Branches.Problem.Text, Branches.Problem.Detail) = (problem, BranchDelete.Problem.Detail);
+            BranchDelete.Dismiss();
+            return;
+        }
+        BranchDelete.Close();
         Offer($"Deleted {branch.Name} from this computer.", "Undo", () => RestoreBranchesAsync([deleted!]));
     }
 

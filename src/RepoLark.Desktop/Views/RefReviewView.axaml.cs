@@ -9,7 +9,7 @@ internal sealed record RefFact(string Label, string Value)
     public string Automation => $"{Label}: {Value}";
 }
 
-// What is known about one branch or tag, before it is deleted.
+// Asks before a branch or tag is deleted, with what is known about a tag.
 public partial class RefReviewView : UserControl
 {
     private bool _ready;
@@ -39,16 +39,14 @@ public partial class RefReviewView : UserControl
         Parts.Spacing = compact ? 6 : 10;
     }
 
-    internal void Open(string title, IReadOnlyList<RefFact> facts, string effect, string accept, string? blocked, Control? opener,
-        bool confirm = false)
+    internal void Open(string title, IReadOnlyList<RefFact> facts, string effect, string accept, string? blocked, Control? opener)
     {
         _opener = opener;
         Problem.Text = null;
         Title.Text = title;
         Facts.ItemsSource = facts;
+        Details.IsVisible = facts.Count > 0;
         Details.Offset = default;
-        Confirm.IsChecked = false;
-        Confirm.IsVisible = confirm;
         EffectText.Text = effect;
         Delete.Content = accept;
         IsVisible = true;
@@ -61,7 +59,6 @@ public partial class RefReviewView : UserControl
     // Says why it cannot be deleted. Null allows it.
     internal void Block(string? reason)
     {
-        if (reason != null) Confirm.IsVisible = false;
         Blocked.Text = reason;
         Blocked.IsVisible = reason != null;
         EffectText.IsVisible = Delete.IsVisible = reason == null;
@@ -69,9 +66,7 @@ public partial class RefReviewView : UserControl
         Update();
     }
 
-    private void ConfirmationChanged(object? sender, RoutedEventArgs e) => Update();
-
-    private void Update() => Delete.IsEnabled = _ready && !Blocked.IsVisible && (!Confirm.IsVisible || Confirm.IsChecked == true);
+    private void Update() => Delete.IsEnabled = _ready && !Blocked.IsVisible;
 
     internal void Close()
     {
@@ -83,7 +78,10 @@ public partial class RefReviewView : UserControl
 
     private void DeleteClicked(object? sender, RoutedEventArgs e) => DeleteRequested?.Invoke();
 
-    private void CancelClicked(object? sender, RoutedEventArgs e)
+    private void CancelClicked(object? sender, RoutedEventArgs e) => Dismiss();
+
+    // Closes it and gives the focus back to what opened it.
+    internal void Dismiss()
     {
         Close();
         if (_opener is { IsEffectivelyVisible: true } opener) opener.Focus(NavigationMethod.Tab);
@@ -94,7 +92,7 @@ public partial class RefReviewView : UserControl
     {
         base.OnKeyDown(e);
         if (e.Handled || e.Key != Key.Escape) return;
-        CancelClicked(this, e);
+        Dismiss();
         e.Handled = true;
     }
 }

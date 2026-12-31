@@ -435,7 +435,7 @@ public class AccessibilityTests
                 () => Choose(window, branches, row, item, () => card.IsVisible), elsewhere: 0);
             await Row("rename branch", "feature/login", "Rename", workspace.RefForm);
             await Row("new tag", "feature/login", "New tag", workspace.RefForm);
-            await Row("delete branch", "done", "Delete", workspace.RefReview);
+            await Row("delete branch", "done", "Delete", workspace.BranchDelete);
             await Row("delete tag", "v1.0", "Delete tag", workspace.RefReview);
             await Row("merge", "feature/login", "Merge", workspace.MergeReview);
             await CommitAsync(window, 1);
@@ -444,8 +444,8 @@ public class AccessibilityTests
 
             // The row a card was opened from goes with what the card did.
             await ViewAsync(window, 2);
-            await Choose(window, branches, "done", "Delete", () => workspace.RefReview.IsVisible);
-            await Press(window, workspace.RefReview.Delete, () => !workspace.RefReview.IsVisible);
+            await Choose(window, branches, "done", "Delete", () => workspace.BranchDelete.IsVisible);
+            await Press(window, workspace.BranchDelete.Delete, () => !workspace.BranchDelete.IsVisible);
             await Until(() => workspace.Bar.IsVisible);
             await IdleAsync(window);
             if (!await PlacedAsync(audit)) audit.Report("[focus] deleted branch: the focus is nowhere");
