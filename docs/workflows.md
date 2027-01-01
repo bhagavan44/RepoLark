@@ -19,9 +19,10 @@ the server.
 
 **Release flow**, beside **Repositories** on the home tab, shows for each repository that follows a
 workflow what waits at each stage and what is not yet released. It compares what was last fetched
-from the remote. **Fetch all** on this page brings every repository here up to date, each from the remote it
-is compared with, and **Stop** ends it. It opens no sign-in window; a row's **Fetch** may. A count is flagged
-once its oldest commit is older than the stage allows. Select a count to see its commits and **Copy list**.
+from the remote. **Fetch all**, beside **Edit workflow**, brings every repository of the open workflow up to
+date, each from the remote it is compared with, and **Stop** ends it. It opens no sign-in window; a row's
+**Fetch** may. A count is flagged once its oldest commit is older than the stage allows. Select a count to
+see its commits and **Copy list**.
 
 For the next step, **Create pull request** (or **merge request**) opens your host's page, and
 **Draft release** opens its new-release page with the next version filled in; GitHub and GitLab

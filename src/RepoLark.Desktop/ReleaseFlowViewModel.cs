@@ -232,7 +232,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     partial void OnIsFetchingAllChanged(bool value) => UpdateFetchAll();
 
     private void UpdateFetchAll() => CanFetchAll = IsFetchingAll || IsIdle && _load == null && Sync() != null
-        && Followers().Any(pair => Of(pair.Item, pair.Workflow)?.State?.Remote != null);
+        && Shown().Any(pair => Of(pair.Item, pair.Workflow)?.State?.Remote != null);
 
     public async Task FetchAsync(RepositoryItem item)
     {
@@ -266,8 +266,8 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         }
     }
 
-    // Fetches every repository on the page, each from the remote it is compared with, or stops doing so. As when
-    // the list fetches several, no sign-in window is shown.
+    // Fetches every repository of the open workflow, filtered out or not, each from the remote it is compared
+    // with, or stops doing so. As when the list fetches several, no sign-in window is shown.
     public async Task FetchAllAsync()
     {
         if (_stopAll != null)
@@ -276,7 +276,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
             return;
         }
         if (!IsIdle || Sync() is not { } sync) return;
-        var wanted = Followers().Where(pair => state.IsTrusted(pair.Item))
+        var wanted = Shown().Where(pair => state.IsTrusted(pair.Item))
             .Select(pair => (pair.Item, Of(pair.Item, pair.Workflow)?.State?.Remote))
             .Where(pair => pair.Remote != null).ToArray();
         if (wanted.Length == 0) return;
@@ -394,6 +394,10 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     private IEnumerable<(RepositoryItem Item, Workflow Workflow)> Followers() => state.Repositories
         .Select(item => (Item: item, Workflow: state.WorkflowOf(item)!))
         .Where(pair => pair.Workflow != null);
+
+    // Those of the open tab.
+    private IEnumerable<(RepositoryItem Item, Workflow Workflow)> Shown() =>
+        Followers().Where(pair => pair.Workflow.Id == SelectedTab?.Id);
 
     // After a row fetch, compare only that repository and its linked worktrees. If a full
     // comparison was still running, replace it so no pending repositories are left unread.
@@ -518,7 +522,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
 
     private void Show()
     {
-        var followers = Followers().Where(pair => pair.Workflow.Id == SelectedTab?.Id).ToArray();
+        var followers = Shown().ToArray();
         var (late, lacking, cannotCheck) = (0, 0, false);
         var groups = new List<ReleaseGroup>();
         ReleaseGroup? heading = null;
