@@ -97,7 +97,7 @@ public partial class ReleaseFlowView : UserControl
     private async void FetchAllClicked(object? sender, RoutedEventArgs e) => await Model.FetchAllAsync();
 
     private void EditClicked(object? sender, RoutedEventArgs e) =>
-        SetUpRequested?.Invoke(((ReleaseGroup)((Control)sender!).DataContext!).Id);
+        SetUpRequested?.Invoke(Model.Heading!.Id);
 
     private void SetUpClicked(object? sender, RoutedEventArgs e) => SetUpRequested?.Invoke(null);
     private void ActClicked(object? sender, RoutedEventArgs e) => Model.ActCommand.Execute(null);

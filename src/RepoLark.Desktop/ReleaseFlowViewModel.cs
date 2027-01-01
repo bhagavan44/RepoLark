@@ -192,6 +192,10 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
     [ObservableProperty]
     public partial IReadOnlyList<ReleaseGroup> Groups { get; private set; } = [];
 
+    // The workflow above its table. It stays when a filter leaves no row.
+    [ObservableProperty]
+    public partial ReleaseGroup? Heading { get; private set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<WorkflowTab> Tabs { get; private set; } = [];
 
@@ -517,6 +521,7 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
         var followers = Followers().Where(pair => pair.Workflow.Id == SelectedTab?.Id).ToArray();
         var (late, lacking, cannotCheck) = (0, 0, false);
         var groups = new List<ReleaseGroup>();
+        ReleaseGroup? heading = null;
         if (state.Workflows.FirstOrDefault(w => w.Id == SelectedTab?.Id) is { } workflow)
         {
             var rows = new List<ReleaseRow>();
@@ -535,9 +540,12 @@ internal sealed partial class ReleaseFlowViewModel(AppState state) : ObservableO
                 cannotCheck |= reading?.CannotCheck == true;
                 if (FilterIndex switch { 1 => isLate, 2 => isLacking, _ => true }) rows.Add(row);
             }
-            if (rows.Count > 0) groups.Add(Group(workflow, rows));
+            var group = Group(workflow, rows);
+            if (followers.Length > 0) heading = group;
+            if (rows.Count > 0) groups.Add(group);
         }
         Groups = groups;
+        Heading = heading;
 
         (Filters[0].Count, Filters[1].Count, Filters[2].Count) = (followers.Length, late, lacking);
         EmptyText = groups.Count > 0 ? null

@@ -137,7 +137,7 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <Grid x:Name="Page" RowDefinitions="Auto,Auto,*" MaxWidth="1376" Margin="32,24,32,12" RowSpacing="18">
-    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
       <ListBox x:Name="Pages" Classes="segmented" SelectedIndex="1" AutomationProperties.Name="Page">
         <ListBoxItem Content="Repositories" />
         <ListBoxItem Content="Release flow" />
@@ -153,13 +153,7 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <Button Grid.Column="3" x:Name="FetchAll" MinHeight="36" Click="FetchAllClicked" IsEnabled="{Binding CanFetchAll}">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Fetch}" IsVisible="{Binding !IsFetchingAll}" />
-          <TextBlock Text="{Binding FetchAllText}" />
-        </StackPanel>
-      </Button>
-      <Button Grid.Column="4" x:Name="SetUp" Content="Set up workflows" MinHeight="36" Click="SetUpClicked" />
+      <Button Grid.Column="3" x:Name="SetUp" Content="Set up workflows" MinHeight="36" Click="SetUpClicked" />
     </Grid>
     <StackPanel Grid.Row="1" Spacing="8">
       <ListBox x:Name="WorkflowTabs" Classes="workflowTabs" ItemsSource="{Binding Tabs}"
@@ -184,36 +178,47 @@
       <Grid x:Name="Body" Margin="0,0,16,0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20"
             RowSpacing="20">
         <StackPanel Spacing="20">
-          <ItemsControl x:Name="Groups" ItemsSource="{Binding Groups}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="20" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="local:ReleaseGroup">
-                <StackPanel Spacing="8">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="30">
-                    <TextBlock Classes="heading" Text="Stages" />
-                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Path}" VerticalAlignment="Center">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <WrapPanel ItemSpacing="6" />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:PathStep">
-                          <StackPanel Orientation="Horizontal" Spacing="6">
-                            <local:LineIcon Width="12" Height="12" IsVisible="{Binding Arrow}"
-                                            Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.ArrowRight}" />
-                            <TextBlock Classes="muted" Text="{Binding Name}" />
-                          </StackPanel>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Grid.Column="2" Classes="link" Content="Edit workflow" FontWeight="SemiBold" Click="EditClicked"
-                            AutomationProperties.Name="{Binding EditName}" />
-                  </Grid>
+          <StackPanel Spacing="8">
+            <!-- Outside the groups, which are made anew while a fetch runs: Stop has to stay under the pointer. -->
+            <Grid x:Name="Stages" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="30"
+                  IsVisible="{Binding Heading, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="heading" Text="Stages" />
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding Heading.Path}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:PathStep">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <local:LineIcon Width="12" Height="12" IsVisible="{Binding Arrow}"
+                                      Foreground="{DynamicResource Faint}" Data="{x:Static local:Icons.ArrowRight}" />
+                      <TextBlock Classes="muted" Text="{Binding Name}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
+                <Button x:Name="FetchAll" Classes="link" FontWeight="SemiBold" Click="FetchAllClicked"
+                        IsEnabled="{Binding CanFetchAll}" AutomationProperties.Name="{Binding FetchAllText}">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <local:LineIcon Width="14" Height="14" Data="{x:Static local:Icons.Fetch}" IsVisible="{Binding !IsFetchingAll}" />
+                    <TextBlock Text="{Binding FetchAllText}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="EditWorkflow" Classes="link" Content="Edit workflow" FontWeight="SemiBold" Click="EditClicked"
+                        AutomationProperties.Name="{Binding Heading.EditName}" />
+              </StackPanel>
+            </Grid>
+            <ItemsControl x:Name="Groups" ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="20" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:ReleaseGroup">
                   <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                           CornerRadius="12" ClipToBounds="True">
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
@@ -260,10 +265,10 @@
                       </StackPanel>
                     </ScrollViewer>
                   </Border>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <Border x:Name="Empty" Classes="card" IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock x:Name="EmptyMessage" Classes="muted" Text="{Binding EmptyText}" TextAlignment="Center" FontSize="14" />
           </Border>

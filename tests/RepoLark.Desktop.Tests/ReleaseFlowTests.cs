@@ -348,6 +348,7 @@ public class ReleaseFlowTests
             await Loaded(window);
             var page = window.ReleaseFlow;
             Assert.True(page.FetchAll.IsEnabled);
+            page.FetchAll.Focus();
             Click(window, page.FetchAll);
             // Valley cannot be compared, so it has no remote to fetch. Brook is on the other tab.
             Assert.Equal(["Brook origin", "Meadow origin", "Orchard origin"], sync.RemotesFetched.Order());
@@ -356,6 +357,13 @@ public class ReleaseFlowTests
             Assert.Equal("Fetching 3 repositories… 0 fetched", window.StatusBar.Message.Text);
             Assert.True(Row(window, "Orchard").Fetching);
             WindowTests.Capture(window, "Light-release-fetch-all");
+            // It stays there to stop the fetch, also when a filter leaves no row.
+            Assert.True(page.FetchAll.IsFocused);
+            window.Releases.FilterIndex = 2;
+            window.UpdateLayout();
+            Assert.Empty(window.Releases.Groups);
+            Assert.True(page.FetchAll.IsEffectivelyVisible && page.FetchAll.IsEffectivelyEnabled);
+            window.Releases.FilterIndex = 0;
 
             sync.Wait.SetResult();
             await WindowTests.WaitFor(() => window.Releases.IsIdle);
@@ -688,7 +696,7 @@ public class ReleaseFlowTests
 
             page.WorkflowTabs.SelectedIndex = 1;
             window.UpdateLayout();
-            Click(window, All<Button>(page).Single(b => b.DataContext is ReleaseGroup { Name: "Trunk" }));
+            Click(window, page.EditWorkflow);
             Assert.True(window.Workflows.IsVisible);
             Assert.Equal("Trunk", ((WorkflowSetupViewModel)window.Workflows.DataContext!).Selected!.Name);
             Click(window, window.Workflows.Done);
