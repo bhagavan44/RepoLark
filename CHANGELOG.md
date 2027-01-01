@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.0](https://github.com/bhagavan44/RepoLark/compare/v1.11.0...v1.12.0) (2027-01-01)
+
+
+### Features
+
+* add fetch all to the Release flow page ([#182](https://github.com/bhagavan44/RepoLark/issues/182)) ([eec0142](https://github.com/bhagavan44/RepoLark/commit/eec0142606365db48cc6556f9c5046422a59418143ef73703cf164f5b7665c2a))
+* confirm branch deletion in a simple dialog ([#183](https://github.com/bhagavan44/RepoLark/issues/183)) ([6ce497d](https://github.com/bhagavan44/RepoLark/commit/6ce497d0a6ecb3716060862d8954643c9cf7a8e4cdde158da2a2cdfc11b0b95f))
+
+
+### Bug Fixes
+
+* compact local branch rows and hide worktrees when there are none ([#186](https://github.com/bhagavan44/RepoLark/issues/186)) ([841c72f](https://github.com/bhagavan44/RepoLark/commit/841c72fd63062c9d71e5e7f13d0511b1c49397e66fcbcb9f2e2cce626a08f896))
+
 ## [1.11.0](https://github.com/bhagavan44/RepoLark/compare/v1.10.0...v1.11.0) (2026-12-31)
 
 
