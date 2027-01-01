@@ -19,9 +19,8 @@ internal sealed class AccessibilitySample : IDisposable
         Directory.CreateDirectory(Remote);
         Git(Remote, "init", "--quiet", "--bare", "--initial-branch=main", "--template=");
         Git(_root.FullName, "clone", "--quiet", Remote, Local);
-        foreach (var (key, value) in new[] { ("user.name", "Avery Chen"), ("user.email", "avery@example.invalid"), ("commit.gpgSign", "false"),
-                     ("tag.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            Git(Local, "config", key, value);
+        TestConfig.Add(Local, ("user.name", "Avery Chen"), ("user.email", "avery@example.invalid"), ("commit.gpgSign", "false"),
+            ("tag.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
         Git(Local, "switch", "--quiet", "-c", "main");
         Commit("Create Orchard workspace", ("README.md", "Orchard\n"), ("src/Sidebar.cs", "a\nb\nc\n"), ("src/Tree.cs", "tree\n"));
         Git(Local, "branch", "done");
@@ -88,6 +87,7 @@ internal sealed class AccessibilitySample : IDisposable
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_root.FullName, "empty.gitconfig");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;

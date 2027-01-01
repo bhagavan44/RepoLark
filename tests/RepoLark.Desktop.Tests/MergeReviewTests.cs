@@ -21,9 +21,8 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
     private void Prepare()
     {
         Git("init", "--quiet", "--initial-branch=main", "--template=");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            Git("config", key, value);
+        TestConfig.Add(_root.FullName, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
         Commit("Create Orchard workspace", ("src/Sidebar.cs", "a\nb\nc\n"), ("docs/old.md", "old\n"));
         Git("switch", "--quiet", "-c", "feat_login");
         Commit("Add the sign-in form", ("src/auth/LoginForm.cs", "form\n"));
@@ -44,6 +43,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
         foreach (var key in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.Environment.Remove(key);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        start.Environment["GIT_TEST_FSYNC"] = "0";
         start.Environment["GIT_CONFIG_GLOBAL"] = At("empty.gitconfig");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;

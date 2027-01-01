@@ -20,9 +20,8 @@ public sealed class GitEditTests(GitRepositoryTemplate template) : IClassFixture
     private void CreateHistory(string format)
     {
         _repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
-        foreach (var (key, value) in new[] { ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
-                     ("user.name", "Committer"), ("user.email", "committer@example.invalid") })
-            _repo.Run("config", key, value);
+        TestConfig.Add(_repo.Root, ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
+            ("user.name", "Committer"), ("user.email", "committer@example.invalid"));
         Commit("Base", ("base.txt", "base\n"), ("same.txt", "0\n"), (".gitignore", "*.log\n"));
         Commit("One", ("one.txt", "1\n"));
         Commit("Two", ("two.txt", "2\n"), ("same.txt", "2\n"));
@@ -94,10 +93,9 @@ public sealed class GitEditTests(GitRepositoryTemplate template) : IClassFixture
         File.WriteAllText(At("notes.txt"), "untracked\n");
         File.WriteAllText(At("build.log"), "ignored\n");
         // Settings that would change the plan or open something.
-        foreach (var (key, value) in new[] { ("rebase.autoSquash", "true"), ("rebase.updateRefs", "true"), ("rebase.autoStash", "true"),
-                     ("rebase.rebaseMerges", "true"), ("rebase.abbreviateCommands", "true"), ("rebase.instructionFormat", "%an %s"), ("core.commentChar", "p"),
-                     ("commit.cleanup", "strip"), ("rebase.missingCommitsCheck", "error"), ("core.editor", "false"), ("sequence.editor", "false") })
-            _repo.Run("config", key, value);
+        TestConfig.Add(_repo.Root, ("rebase.autoSquash", "true"), ("rebase.updateRefs", "true"), ("rebase.autoStash", "true"),
+            ("rebase.rebaseMerges", "true"), ("rebase.abbreviateCommands", "true"), ("rebase.instructionFormat", "%an %s"), ("core.commentChar", "p"),
+            ("commit.cleanup", "strip"), ("rebase.missingCommitsCheck", "error"), ("core.editor", "false"), ("sequence.editor", "false"));
         var (old, tree, before) = (Head, Tree(), Snapshot());
         var untouched = Id("HEAD~3");
 
