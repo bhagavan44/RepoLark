@@ -143,31 +143,28 @@ public class RefTests
         var review = view.Locals.GetVisualDescendants().OfType<Button>().Single(b =>
             b.Content is "Review deletion…" && b.DataContext is BranchRow { Name: "done" });
         await screen.ClickAsync(review);
-        Assert.Contains("Upstream: origin/done, which is gone", Facts(screen.Workspace));
+        Assert.Equal("Delete done?", screen.Workspace.BranchDelete.Title.Text);
         Assert.Empty(reader.Writes);
-        await screen.ClickAsync(screen.Workspace.RefReview.Delete);
+        await screen.ClickAsync(screen.Workspace.BranchDelete.Delete);
         Assert.Equal("delete done at bbbbbbbb on refs/remotes/origin/main", reader.Writes[^1]);
     }
 
     [AvaloniaFact]
-    public async Task MissingUpstreamWithExtraCommitsNeedsConfirmation()
+    public async Task MissingUpstreamWithExtraCommitsSaysSoBeforeDeletion()
     {
         var reader = Repository();
         using var screen = new Screen(reader);
         await screen.OpenAsync(2);
-        var review = screen.Workspace.RefReview;
+        var review = screen.Workspace.BranchDelete;
         await screen.ChooseAsync("mine", "Delete…");
-        Assert.Contains("Unmerged: cccccccc · Try a wider sidebar", Facts(screen.Workspace));
         Assert.Contains("1 commit is not in origin/main", review.EffectText.Text);
-        Assert.True(review.Confirm.IsVisible);
-        Assert.False(review.Delete.IsEnabled);
+        Assert.False(review.Details.IsVisible);
+        Assert.True(review.Delete.IsEnabled);
         screen.Capture("missing-upstream-review");
-        review.Confirm.IsChecked = true;
         await screen.ClickAsync(review.Cancel);
-        await screen.ChooseAsync("mine", "Delete…");
-        Assert.False(review.Delete.IsEnabled);
+        Assert.False(review.IsVisible);
         Assert.Empty(reader.Writes);
-        review.Confirm.IsChecked = true;
+        await screen.ChooseAsync("mine", "Delete…");
         await screen.ClickAsync(review.Delete);
         Assert.Equal("delete mine at cccccccc on refs/remotes/origin/main", reader.Writes[^1]);
     }
@@ -302,7 +299,7 @@ public class RefTests
     [AvaloniaTheory]
     [InlineData(ThemePreference.Light)]
     [InlineData(ThemePreference.Dark)]
-    public async Task ShowsWhatIsKnownOfABranchBeforeDeletingIt(ThemePreference theme)
+    public async Task AsksBeforeDeletingABranch(ThemePreference theme)
     {
         var reader = Repository();
         reader.Report = reader.Report! with
@@ -312,11 +309,12 @@ public class RefTests
         using var screen = new Screen(reader, theme);
         await screen.OpenAsync(2);
         var workspace = screen.Workspace;
-        var review = workspace.RefReview;
+        var review = workspace.BranchDelete;
 
         await screen.ChooseAsync("done", "Delete…");
-        Assert.Equal([$"Tip: {Old} · Tidy the toolbar", "Merge base: The tip itself, which is in origin/main",
-            "Upstream: origin/done", "Checked out: Nowhere"], Facts(workspace));
+        Assert.Equal(("Delete done?", "Every commit on it is in origin/main. Only the branch on this computer is deleted. "
+            + "Any copy on a remote stays."), (review.Title.Text, review.EffectText.Text));
+        Assert.False(review.Details.IsVisible);
         Assert.True(review.Cancel.IsFocused);
         Assert.True(review.Delete.IsEnabled);
         Assert.Empty(reader.Writes);
@@ -336,7 +334,6 @@ public class RefTests
             Assert.False(review.Delete.IsVisible || review.Delete.IsEnabled || review.EffectText.IsVisible);
         }
         await Blocked("mine", "1 commit on mine is not in origin/main. This branch must be merged before deletion.");
-        Assert.Equal([$"Tip: {Mine} · Try a wider sidebar", $"Merge base: {Old} · Tidy the toolbar"], Facts(workspace)[..2]);
         screen.Capture($"{theme}-ref-delete-blocked");
         await Blocked("feat/small-windows", "You are on feat/small-windows. Switch to another branch first.");
         await Blocked("elsewhere", "elsewhere is checked out in another working tree, so it cannot be deleted.");
@@ -345,6 +342,19 @@ public class RefTests
         screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Assert.False(review.IsVisible);
         Assert.True(screen.More("main").IsFocused);
+    }
+
+    [AvaloniaFact]
+    public async Task ARefusedDeletionClosesTheDialogAndIsSaidInTheView()
+    {
+        var reader = Repository();
+        using var screen = new Screen(reader);
+        await screen.OpenAsync(2);
+        screen.Git.Error = new RefusedException("done has moved.");
+        await screen.ChooseAsync("done", "Delete…");
+        await screen.ClickAsync(screen.Workspace.BranchDelete.Delete);
+        Assert.False(screen.Workspace.BranchDelete.IsVisible);
+        Assert.Equal("done has moved.", screen.Workspace.Branches.Problem.Text);
     }
 
     [AvaloniaFact]
@@ -357,15 +367,15 @@ public class RefTests
         reader.Report = reader.Report! with { Branches = reader.Report.Branches.Select(b => b.Name == "done" ? b with { Tip = Mine } : b).ToArray() };
         screen.Workspace.Reload();
         await screen.IdleAsync();
-        Assert.Equal("done or the default branch changed since this was read. Close this and look again.", screen.Workspace.RefReview.Blocked.Text);
-        Assert.False(screen.Workspace.RefReview.Delete.IsEnabled);
+        Assert.Equal("done or the default branch changed since this was read. Close this and look again.", screen.Workspace.BranchDelete.Blocked.Text);
+        Assert.False(screen.Workspace.BranchDelete.Delete.IsEnabled);
 
         // Without a default branch nothing counts as merged.
         reader.Report = reader.Report with { Base = null, BaseName = null };
         screen.Workspace.Reload();
         await screen.IdleAsync();
         await screen.ChooseAsync("done", "Delete…");
-        Assert.StartsWith("The remote does not record a default branch", screen.Workspace.RefReview.Blocked.Text);
+        Assert.StartsWith("The remote does not record a default branch", screen.Workspace.BranchDelete.Blocked.Text);
         Assert.Empty(reader.Writes);
     }
 
@@ -380,8 +390,8 @@ public class RefTests
         screen.Window.Shell.State.Assign(screen.Window.Shell.State.Repositories[0], workflow.Id);
         await screen.IdleAsync();
         await screen.ChooseAsync("done", "Delete…");
-        Assert.Equal("done is a stage of the workflow Test environments, so it is not deleted.", screen.Workspace.RefReview.Blocked.Text);
-        Assert.False(screen.Workspace.RefReview.Delete.IsEnabled);
+        Assert.Equal("done is a stage of the workflow Test environments, so it is not deleted.", screen.Workspace.BranchDelete.Blocked.Text);
+        Assert.False(screen.Workspace.BranchDelete.Delete.IsEnabled);
         await screen.ChooseAsync("done", "Rename…");
         screen.Workspace.RefForm.NameBox.Text = "finished";
         Assert.Contains("done is a stage of the workflow Test environments, which does not know it by another name.",

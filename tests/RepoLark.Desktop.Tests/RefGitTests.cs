@@ -132,9 +132,10 @@ public sealed class RefGitTests : IDisposable
             await Choose(window, workspace, "v1.0", "Delete tag…", () => review.IsVisible);
             Assert.Contains(review.Facts.Items.Cast<RefFact>(), fact => fact.Label == "Points at" && fact.Value.EndsWith("First", StringComparison.Ordinal));
             await Press(window, workspace, review.Delete, () => !review.IsVisible);
-            await Choose(window, workspace, "finished", "Delete…", () => review.IsVisible);
-            Assert.Null(review.Blocked.Text);
-            await Press(window, workspace, review.Delete, () => !review.IsVisible);
+            var dialog = workspace.BranchDelete;
+            await Choose(window, workspace, "finished", "Delete…", () => dialog.IsVisible);
+            Assert.Null(dialog.Blocked.Text);
+            await Press(window, workspace, dialog.Delete, () => !dialog.IsVisible);
             Assert.Equal("refs/heads/main", Git(Local, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags"));
             Assert.False(Jumps("finished"));
             Assert.Empty(workspace.Refs!.Tags);

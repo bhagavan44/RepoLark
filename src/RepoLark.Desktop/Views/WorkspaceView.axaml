@@ -48,7 +48,7 @@
     <local:ErrorNote x:Name="PendingProblem" HorizontalAlignment="Center" />
     <Button x:Name="Retry" Content="Try again" HorizontalAlignment="Center" IsVisible="False" Click="TryAgain" />
   </StackPanel>
-  <Grid x:Name="Body" IsVisible="False" RowDefinitions="Auto,Auto,*">
+  <Grid x:Name="Body" IsVisible="False" IsEnabled="{Binding !#BranchDelete.IsVisible}" RowDefinitions="Auto,Auto,*">
     <Border Padding="20,16" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
       <StackPanel Spacing="12">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
@@ -172,5 +172,9 @@
       </Grid>
     </Border>
   </Grid>
+  <!-- Deleting a branch is asked about in a dialog over the repository, which waits turned off. -->
+  <Border Classes="scrim" IsVisible="{Binding #BranchDelete.IsVisible}">
+    <local:RefReviewView x:Name="BranchDelete" IsVisible="False" MaxWidth="440" Margin="20" VerticalAlignment="Center" />
+  </Border>
   </Panel>
 </UserControl>

@@ -247,7 +247,7 @@ public partial class WorkspaceView : UserControl
         LocalView.Resolver.Ready = !busy;
         Refused.Ready = !busy;
         MergeReview.Ready = !busy;
-        RefForm.Ready = RefReview.Ready = !busy && Writer != null;
+        RefForm.Ready = RefReview.Ready = BranchDelete.Ready = !busy && Writer != null;
         NewBranch.Ready = !busy && Writer != null;
         PullReview.Ready = CompareButton.IsEnabled = !busy;
         RemoteForm.Ready = !busy && Writer != null;
