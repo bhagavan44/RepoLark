@@ -21,11 +21,10 @@ public class GitCreateBranchTests
 
     private static void Configure(RepositoryFixture repo)
     {
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
-                     // The app never relies on this, so the tests ask for what it must not do by itself.
-                     ("branch.autoSetupMerge", "always") })
-            repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"),
+            // The app never relies on this, so the tests ask for what it must not do by itself.
+            ("branch.autoSetupMerge", "always"));
     }
 
     // main has two commits and is checked out. origin/topic and the tag v1 are elsewhere. Returns the first commit.

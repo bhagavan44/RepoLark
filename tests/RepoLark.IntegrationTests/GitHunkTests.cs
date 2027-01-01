@@ -162,12 +162,8 @@ public class GitHunkTests
     {
         using var repo = new RepositoryFixture();
         var root = Prepare(repo);
-        foreach (var (key, value) in new[]
-                 {
-                     ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("diff.context", "0"),
-                     ("diff.interHunkContext", "50"), ("diff.suppressBlankEmpty", "true"), ("apply.whitespace", "fix")
-                 })
-            repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("diff.context", "0"),
+            ("diff.interHunkContext", "50"), ("diff.suppressBlankEmpty", "true"), ("apply.whitespace", "fix"));
         var text = Lines("\n", 2, 38).Replace("changed 2\n", "changed 2  \n\n");
         Write(repo, "file.txt", text);
 

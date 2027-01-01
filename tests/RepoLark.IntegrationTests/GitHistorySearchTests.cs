@@ -306,9 +306,8 @@ public class GitHistorySearchTests
         var root = Head(repo);
         Write(repo, "hello world.txt", "second\n");
         var edited = Commit(repo, "Edit", "-a");
-        foreach (var (name, value) in new[] { ("log.showRoot", "false"), ("log.follow", "true"), ("grep.patternType", "perl"),
-                     ("diff.renames", "false"), ("log.diffMerges", "separate"), ("format.pretty", "oneline"), ("color.ui", "always") })
-            repo.Run("config", name, value);
+        TestConfig.Add(repo.Root, ("log.showRoot", "false"), ("log.follow", "true"), ("grep.patternType", "perl"),
+            ("diff.renames", "false"), ("log.diffMerges", "separate"), ("format.pretty", "oneline"), ("color.ui", "always"));
         var query = new HistoryQuery([edited]) { Path = "hello world.txt" };
         Assert.Equal([edited, root], (await AllAsync(repo, query)).Matches.Select(m => m.Commit.Id));
         Assert.Equal([edited, root], (await AllAsync(repo, query with { Follow = true })).Matches.Select(m => m.Commit.Id));

@@ -18,8 +18,8 @@ public class GitAmendTests(GitRepositoryTemplate template) : IClassFixture<GitRe
     private static void CreateHistory(RepositoryFixture repo, string format, bool commit)
     {
         repo.Run("init", "--initial-branch=main", "--object-format=" + format, "--template=");
-        foreach (var (key, value) in new[] { ("user.name", "Amender"), ("user.email", "amender@example.invalid"), ("commit.gpgSign", "false"),
-                     ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") }) repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("user.name", "Amender"), ("user.email", "amender@example.invalid"), ("commit.gpgSign", "false"),
+            ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
         if (commit)
         {
             Commit(repo, "First", ("a.txt", "one\n"));

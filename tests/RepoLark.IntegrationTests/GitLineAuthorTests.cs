@@ -237,13 +237,9 @@ public class GitLineAuthorTests
         Directory.CreateDirectory(Path.Combine(repo.Root, ".git/info"));
         File.WriteAllText(Path.Combine(repo.Root, ".git/info/attributes"), "f.txt diff=shout\n");
         repo.Run("config", "diff.shout.textconv", "echo changed >");
-        foreach (var (name, value) in new[]
-                 {
-                     ("blame.ignoreRevsFile", "ignored"), ("blame.showRoot", "true"), ("blame.blankBoundary", "true"),
-                     ("blame.showEmail", "true"), ("blame.date", "relative"), ("blame.coloring", "highlightRecent"),
-                     ("color.ui", "always"), ("i18n.logOutputEncoding", "ISO-8859-1"), ("log.showSignature", "true"), ("core.quotePath", "false")
-                 })
-            repo.Run("config", name, value);
+        TestConfig.Add(repo.Root, ("blame.ignoreRevsFile", "ignored"), ("blame.showRoot", "true"), ("blame.blankBoundary", "true"),
+            ("blame.showEmail", "true"), ("blame.date", "relative"), ("blame.coloring", "highlightRecent"),
+            ("color.ui", "always"), ("i18n.logOutputEncoding", "ISO-8859-1"), ("log.showSignature", "true"), ("core.quotePath", "false"));
         Assert.Equal(expected, Flatten(await ReadAsync(repo, last, "f.txt")));
         // Git itself refuses to go on without this file.
         repo.Run("config", "blame.ignoreRevsFile", "gone");

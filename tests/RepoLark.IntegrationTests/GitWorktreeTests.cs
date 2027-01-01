@@ -48,8 +48,7 @@ public sealed class GitWorktreeTests : IDisposable
     {
         Directory.CreateDirectory(Main);
         Run(Main, "init", "--quiet", "--initial-branch=main", "--object-format=" + format);
-        foreach (var (key, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false"), ("core.autocrlf", "false") })
-            Run(Main, "config", key, value);
+        TestConfig.Add(Main, ("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false"), ("core.autocrlf", "false"));
         File.WriteAllText(Path.Combine(Main, "readme.txt"), "apples\n");
         File.WriteAllText(Path.Combine(Main, ".gitignore"), "*.log\nbuild/\n");
         Run(Main, "add", "--all");

@@ -1,7 +1,17 @@
 # The tests on macOS, after a Release build. Hosted Macs, Intel ones above all, have slow runs in
 # which a test that waits on the clock gives up, so tests that fail are run once more. Windows and Linux are held
 # to the first run.
+param(
+    # macos.yml runs the Desktop tests on a runner of their own.
+    [ValidateSet('All', 'Desktop', 'NoDesktop')]
+    [string]$Tests = 'All'
+)
+
 $ErrorActionPreference = 'Stop'
+
+# The runner is thrown away afterwards, so Git need not wait for the disk. RepoLark clears GIT_* variables for the Git
+# it starts, which leaves only the settings of the user. The fixtures use GIT_TEST_FSYNC.
+if ($env:GITHUB_ACTIONS) { git config --global core.fsync none }
 
 $root = Split-Path $PSScriptRoot
 $results = Join-Path $root 'artifacts/test-results'
@@ -39,10 +49,14 @@ function Read-Run([string]$file) {
     }
 }
 
-$projects = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Filter '*Tests.csproj')
+$projects = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Filter '*Tests.csproj' | Where-Object {
+    $Tests -eq 'All' -or ($_.BaseName -eq 'RepoLark.Desktop.Tests') -eq ($Tests -eq 'Desktop')
+})
 if (!$projects) { throw 'No test project found.' }
 Remove-Item $results -Recurse -Force -ErrorAction Ignore
-if (!(Invoke-Tests (Join-Path $root 'RepoLark.sln') $results)) { return }
+$targets = $Tests -eq 'All' ? @(Join-Path $root 'RepoLark.sln') : $projects.FullName
+$codes = @($targets | ForEach-Object { Invoke-Tests $_ $results })
+if (!($codes -ne 0)) { return }
 
 $files = @(Get-ChildItem $results -Filter '*.trx' -ErrorAction Ignore)
 if ($files.Count -ne $projects.Count) { throw 'Tests failed, and not every project left its results.' }

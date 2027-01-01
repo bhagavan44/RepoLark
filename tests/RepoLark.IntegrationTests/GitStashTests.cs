@@ -32,9 +32,8 @@ public sealed class GitStashTests : IDisposable
 
     private void Configure()
     {
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            Git("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
     }
 
     private void Write(string path, string text)

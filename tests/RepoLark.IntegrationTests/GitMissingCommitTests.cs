@@ -193,9 +193,8 @@ public sealed class GitMissingCommitTests : IDisposable
     // Picking onto a new branch is done in the clone, which has its own branches and files.
     private GitWriter Writer()
     {
-        foreach (var (name, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgsign", "false"), ("core.autocrlf", "false") })
-            _local.Run("config", name, value);
+        TestConfig.Add(_local.Root, ("user.name", "Test"), ("user.email", "test@example.invalid"),
+            ("commit.gpgsign", "false"), ("core.autocrlf", "false"));
         return new(GitReader.Discover()!);
     }
 

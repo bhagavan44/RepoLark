@@ -25,9 +25,10 @@ public abstract class CrashRecoveryTests : IDisposable
     protected CrashRecoveryTests()
     {
         _repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
-                     ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"), ("credential.helper", "") })
-            Git("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"), ("commit.gpgSign", "false"),
+            ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"), ("credential.helper", ""),
+            // Git's own maintenance runs after a commit, in the background, and has a lock too. The tests look at every lock.
+            ("maintenance.auto", "false"));
         _remote = In("remote-" + Secret);
         Git("init", "--quiet", "--bare", "--object-format=sha1", "--template=", "--initial-branch=main", _remote);
         Git("remote", "add", "origin", _remote);
@@ -232,7 +233,8 @@ public sealed class CommitCrashTests : CrashRecoveryTests
     {
         var before = Id("HEAD");
         Stage("new.txt");
-        Hold("pre-commit");
+        // Git reads the message from RepoLark after pre-commit, so stopped there, RepoLark may not have sent it yet.
+        Hold("commit-msg");
         await CrashAloneAsync(OperationKind.Commit, () => Id("HEAD") != before && Locks.Length == 0);
         Assert.Equal((before, 1, ""), (Id("HEAD~1"), Made, Git("status", "--porcelain")));
     }

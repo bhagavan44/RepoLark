@@ -15,9 +15,8 @@ public class GitRecoveryTests
     private static Repository Prepare(RepositoryFixture repo, string format = "sha1", params string[] more)
     {
         repo.Run(["init", "--initial-branch=main", "--object-format=" + format, "--template=", .. more]);
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false") })
-            repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"));
         Commit(repo, "first");
         return new(repo.Root);
     }
