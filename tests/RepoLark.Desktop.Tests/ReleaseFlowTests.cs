@@ -336,6 +336,86 @@ public class ReleaseFlowTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task FetchAllFetchesEveryRepositoryOfTheOpenWorkflowAndSaysWhichFailed()
+    {
+        var environments = Environments();
+        var releases = Sample(environments);
+        var sync = new RemoteWorkTests.Sync { Wait = new() };
+        var window = Open(releases, environments, sync: sync);
+        try
+        {
+            await Loaded(window);
+            var page = window.ReleaseFlow;
+            Assert.True(page.FetchAll.IsEnabled);
+            page.FetchAll.Focus();
+            Click(window, page.FetchAll);
+            // Valley cannot be compared, so it has no remote to fetch. Brook is on the other tab.
+            Assert.Equal(["Meadow origin", "Orchard origin"], sync.RemotesFetched.Order());
+            Assert.False(sync.LastInteractive);
+            Assert.Equal("Stop", window.Releases.FetchAllText);
+            Assert.Equal("Fetching 2 repositories… 0 fetched", window.StatusBar.Message.Text);
+            Assert.True(Row(window, "Orchard").Fetching);
+            WindowTests.Capture(window, "Light-release-fetch-all");
+            // It stays there to stop the fetch, also when a filter leaves no row.
+            Assert.True(page.FetchAll.IsFocused);
+            window.Releases.FilterIndex = 2;
+            window.UpdateLayout();
+            Assert.Empty(window.Releases.Groups);
+            Assert.True(page.FetchAll.IsEffectivelyVisible && page.FetchAll.IsEffectivelyEnabled);
+            window.Releases.FilterIndex = 0;
+
+            sync.Wait.SetResult();
+            await WindowTests.WaitFor(() => window.Releases.IsIdle);
+            Assert.Equal("Fetched 2 repositories.", window.StatusBar.Message.Text);
+            Assert.Equal("Fetch all", window.Releases.FetchAllText);
+            Assert.False(Row(window, "Orchard").Fetching);
+            Assert.Null(window.Releases.FetchProblem);
+            Assert.Empty(sync.Fetches);
+
+            sync.SignIn = "Orchard";
+            Click(window, page.FetchAll);
+            await WindowTests.WaitFor(() => window.Releases.IsIdle);
+            Assert.Equal("Fetched 1 of 2 repositories.", window.StatusBar.Message.Text);
+            Assert.Equal("Orchard: Sign-in is needed.", window.Releases.FetchProblem);
+            Assert.True(window.Shell.State.Repositories.Single(item => item.Name == "Orchard").SignInNeeded);
+
+            sync.RemotesFetched.Clear();
+            page.WorkflowTabs.SelectedIndex = 1;
+            window.UpdateLayout();
+            Click(window, page.FetchAll);
+            await WindowTests.WaitFor(() => window.Releases.IsIdle);
+            Assert.Equal(["Brook origin"], sync.RemotesFetched);
+            Assert.Equal("Fetched 1 repository.", window.StatusBar.Message.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task FetchAllCanBeStopped()
+    {
+        var environments = Environments();
+        var sync = new RemoteWorkTests.Sync { Wait = new() };
+        var window = Open(Sample(environments), environments, sync: sync);
+        try
+        {
+            await Loaded(window);
+            Click(window, window.ReleaseFlow.FetchAll);
+            Click(window, window.ReleaseFlow.FetchAll);
+            await WindowTests.WaitFor(() => window.Releases.IsIdle);
+            Assert.Equal("Fetch stopped.", window.Releases.FetchProblem);
+            Assert.Equal("Fetched 0 of 2 repositories.", window.StatusBar.Message.Text);
+            Assert.True(window.ReleaseFlow.FetchAll.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static readonly string Hotfix = new('1', 40), OnQa = new('2', 40);
 
     private static MissingCommit Missing(string id, int stage, string subject) =>
@@ -624,7 +704,7 @@ public class ReleaseFlowTests
 
             page.WorkflowTabs.SelectedIndex = 1;
             window.UpdateLayout();
-            Click(window, All<Button>(page).Single(b => b.DataContext is ReleaseGroup { Name: "Trunk" }));
+            Click(window, page.EditWorkflow);
             Assert.True(window.Workflows.IsVisible);
             Assert.Equal("Trunk", ((WorkflowSetupViewModel)window.Workflows.DataContext!).Selected!.Name);
             Click(window, window.Workflows.Done);

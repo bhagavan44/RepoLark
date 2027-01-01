@@ -127,6 +127,7 @@ Minimum window size: 960 × 600.
 - A cell shows the count and its destination ("4 for main") and the age. Past the stage's limit, the age reads "Waiting 16 days" in `Modified`.
 - Other cell texts: "Nothing", "All released", and "No branch" when the repo lacks that stage's branch.
 - Under a repo's name, "1 commit not on dev" with a warning icon in `Modified` when a later stage has a change the first stage lacks (see Missing commits in section 4). Selecting it lists those commits on the right, each with Not needed, and offers the merge back or Cherry-pick.
+- Fetch all, beside Edit workflow, fetches every repo of the open workflow tab from the remote it is compared with, without sign-in windows. It reads Stop while it runs.
 - Filters: All, Past limit and Missing commits. Repos without a workflow are listed in one row at the bottom with Assign.
 - Selecting a cell lists its commits on the right, with the next action and Copy list.
 
