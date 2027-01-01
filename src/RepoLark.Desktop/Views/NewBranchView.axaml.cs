@@ -49,7 +49,7 @@ public partial class NewBranchView : UserControl
     }
 
     // Subject is the commit's message when it was picked in the history. Switching to the branch is offered either way.
-    internal void Open(BranchStart start, string? subject, Control? opener, bool switching = true)
+    internal void Open(BranchStart start, string? subject, Control? opener, bool switching, bool follow)
     {
         _opener = opener;
         Problem.Text = null;
@@ -57,10 +57,10 @@ public partial class NewBranchView : UserControl
         FollowBox.IsVisible = start.CanFollow;
         FollowText.Text = $"Follow {start.Name}, so Pull and Push use it";
         AutomationProperties.SetName(FollowBox, FollowText.Text);
-        FollowBox.IsChecked = start.CanFollow;
+        FollowBox.IsChecked = start.CanFollow && follow;
         SwitchBox.IsChecked = switching;
         ShowStart(start, subject);
-        NameBox.Text = start.LocalName;
+        NameBox.Text = follow ? start.LocalName : null;
         IsVisible = true;
         Check();
         UpdateLayout(); // The first time, the box is not on screen to take the focus until then.

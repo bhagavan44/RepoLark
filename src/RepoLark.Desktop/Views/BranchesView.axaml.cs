@@ -36,17 +36,17 @@ public partial class BranchesView : UserControl
     internal event Action<string>? SwitchRequested;
     internal event Action? CleanupRequested;
     // A branch is wanted from this one, or from a tag. The control gets the focus back.
-    internal event Action<BranchStart, Control>? StartRequested;
+    internal event Action<BranchStart, Control, bool>? StartRequested;
 
     private void LocalStartClicked(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: BranchRow row } button)
-            StartRequested?.Invoke(new(row.Tip, "refs/heads/" + row.Name), button);
+            StartRequested?.Invoke(new(row.Tip, "refs/heads/" + row.Name), button, false);
     }
 
     private void RefStartClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: RefNode { Start: { } start } } button) StartRequested?.Invoke(start, button);
+        if (sender is Button { DataContext: RefNode { Start: { } start } } button) StartRequested?.Invoke(start, button, start.CanFollow);
     }
 
     private void RefKeyDown(object? sender, KeyEventArgs e)
@@ -62,7 +62,7 @@ public partial class BranchesView : UserControl
         // Enter on a button inside a row presses that button.
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || e.Source is Button
             || node.Start is not { } start) return;
-        StartRequested?.Invoke(start, tree.TreeContainerFromItem(node) ?? tree);
+        StartRequested?.Invoke(start, tree.TreeContainerFromItem(node) ?? tree, start.CanFollow);
         e.Handled = true;
     }
 
@@ -104,19 +104,28 @@ public partial class BranchesView : UserControl
         {
             if (OffersWorktree(local)) Add("Open in a new worktree…", () => WorktreeRequested?.Invoke(source, at));
         }
+        void AddBranch(BranchStart source) =>
+            Add("New branch…", () => StartRequested?.Invoke(source, at, false));
+
         if (row is BranchRow branch)
         {
-            if (!branch.IsCurrent) AddMerge(new(branch.Tip, "refs/heads/" + branch.Name));
-            AddWorktree(branch.Name, new(branch.Tip, "refs/heads/" + branch.Name));
+            var source = new BranchStart(branch.Tip, "refs/heads/" + branch.Name);
+            if (!branch.IsCurrent) AddMerge(source);
+            AddBranch(source);
+            AddWorktree(branch.Name, source);
             Add("Rename…", () => RenameRequested?.Invoke(branch.Name, at));
-            Add("New tag…", () => TagRequested?.Invoke(new(branch.Tip, "refs/heads/" + branch.Name), at));
+            Add("New tag…", () => TagRequested?.Invoke(source, at));
             Add("Delete…", () => DeleteRequested?.Invoke(branch.Name, at));
         }
         else if (row is RefNode { HasMore: true } node)
         {
-            if (node is { Kind: RefKind.Branch, Start: { } remote }) AddMerge(remote);
-            if (node is { Kind: RefKind.Branch, Start: { } other }) AddWorktree(null, other);
-            if (node.Start is { } start) Add("New tag…", () => TagRequested?.Invoke(start, at));
+            if (node.Start is { } start)
+            {
+                if (node.Kind == RefKind.Branch) AddMerge(start);
+                AddBranch(start);
+                if (node.Kind == RefKind.Branch) AddWorktree(null, start);
+                Add("New tag…", () => TagRequested?.Invoke(start, at));
+            }
             if (node.Kind == RefKind.Tag) Add("Delete tag…", () => DeleteTagRequested?.Invoke(node.Name, at));
         }
         else return;
