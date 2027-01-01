@@ -133,6 +133,24 @@ public sealed class WorktreeTests : IDisposable
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void TheListShowsOnlyWhenThereIsALinkedWorktree()
+    {
+        var view = new WorktreesView { DataContext = new RefsViewModel { CanAct = true } };
+        var main = new Worktree("checkout") { Branch = "refs/heads/main", IsMain = true };
+        view.Show([main], true, null);
+        Assert.False(view.Section.IsVisible);
+        view.Show([main, new Worktree("other") { Branch = "refs/heads/topic" }], true, null);
+        Assert.True(view.Section.IsVisible);
+        Assert.Equal("topic", Assert.IsType<WorktreeRow>(Assert.Single(view.Rows.Items)).At);
+        view.Show([main], true, null);
+        Assert.False(view.Section.IsVisible);
+        // A list that cannot be read still says so.
+        view.Show(null, true, "Cannot read the worktrees.");
+        Assert.True(view.Section.IsVisible);
+        Assert.False(view.Tree.IsVisible);
+    }
+
     private static Button Remove(WorkspaceView workspace, string path) => workspace.Branches.WorktreeList.GetVisualDescendants().OfType<Button>()
         .Single(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == $"Remove worktree {path}");
 
@@ -162,7 +180,7 @@ public sealed class WorktreeTests : IDisposable
             var sibling = await TabAsync(window, At("sibling"));
             window.Shell.ActiveTab = window.Shell.Tabs[1];
             await IdleAsync(window, workspace);
-            Assert.Equal([("main", "This one · Main"), ("sibling", "")], Rows(workspace).Select(row => (row.At, row.Note)));
+            Assert.Equal([("sibling", "")], Rows(workspace).Select(row => (row.At, row.Note)));
 
             var form = workspace.WorktreeForm;
             await Choose(window, workspace, "feature/login", () => form.IsVisible);
@@ -192,7 +210,7 @@ public sealed class WorktreeTests : IDisposable
                 await Until(() => Rows(sibling).Length == rows && !sibling.IsBusy);
                 Assert.Equal(free, BranchTests.Rows(sibling.Branches.Locals).Single(row => row.Name == "feature/login").CanSwitch);
             }
-            await SiblingAsync(3, free: false);
+            await SiblingAsync(2, free: false);
 
             // Back in the first tab, it goes. The branch is taken there, so its menu does not offer it again.
             window.Shell.ActiveTab = window.Shell.Tabs[1];
@@ -214,7 +232,7 @@ public sealed class WorktreeTests : IDisposable
             Both(window, "worktree-remove");
             review.Confirm.IsChecked = true;
             await Press(window, workspace, review.Accept, () => !review.IsVisible && !Path.Exists(folder));
-            await Until(() => Rows(workspace).Length == 2 && added.Item.IsMissing);
+            await Until(() => Rows(workspace).Length == 1 && added.Item.IsMissing);
 
             Assert.Equal(3, window.Shell.Tabs.Count);
             Assert.DoesNotContain(window.Shell.Tabs.OfType<RepositoryTab>(), tab => tab.Item == added.Item);
@@ -225,7 +243,7 @@ public sealed class WorktreeTests : IDisposable
             Assert.Contains("feature/login is still here", workspace.BarText.Text);
             workspace.Branches.WorktreeList.BringIntoView();
             Both(window, "worktree-list");
-            await SiblingAsync(2, free: true);
+            await SiblingAsync(1, free: true);
         }
         finally { window.Close(); }
         await store.FlushAsync();
@@ -236,6 +254,8 @@ public sealed class WorktreeTests : IDisposable
     {
         Prepare();
         Git(Main, "remote", "add", "origin", "https://example.invalid/orchard.git");
+        // The list and its button show only once there is a linked worktree.
+        Git(Main, "worktree", "add", "--quiet", "--detach", At("spare"));
         var (window, workspace) = await OpenAsync();
         try
         {
@@ -328,7 +348,7 @@ public sealed class WorktreeTests : IDisposable
         var (window, workspace) = await OpenAsync();
         try
         {
-            Assert.Equal(["This one · Main", "Missing", "Missing · Locked: on a stick"], Rows(workspace).Select(row => row.Note));
+            Assert.Equal(["Missing", "Missing · Locked: on a stick"], Rows(workspace).Select(row => row.Note));
             Assert.DoesNotContain(Rows(workspace), row => row.CanRemove);
             var review = workspace.WorktreeReview;
             await Press(window, workspace, workspace.Branches.WorktreeList.Clear, () => review.IsVisible);
@@ -336,7 +356,7 @@ public sealed class WorktreeTests : IDisposable
             Assert.Contains("Loose end", Facts(review.Facts));
             Both(window, "worktree-clear");
             await Press(window, workspace, review.Accept, () => !review.IsVisible);
-            Assert.Equal(["This one · Main", "Missing · Locked: on a stick"], Rows(workspace).Select(row => row.Note));
+            Assert.Equal(["Missing · Locked: on a stick"], Rows(workspace).Select(row => row.Note));
             Assert.False(workspace.Branches.WorktreeList.Clear.IsVisible);
             Assert.Contains("refs/repolark/recovery/", Git(Main, "for-each-ref"));
         }

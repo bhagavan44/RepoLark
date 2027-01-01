@@ -88,13 +88,15 @@ public partial class WorktreesView : UserControl
     // Null when the list could not be read, with what to say about it.
     internal void Show(IReadOnlyList<Worktree>? trees, bool canEdit, string? problem)
     {
-        var rows = trees?.Select(tree => WorktreeRow.Create(tree, canEdit)).ToArray() ?? [];
+        // The main working tree is the repository itself, so only the others are listed.
+        var rows = trees?.Where(tree => !tree.IsMain).Select(tree => WorktreeRow.Create(tree, canEdit)).ToArray() ?? [];
         // The same rows keep the focus where it is.
         ShowRows(rows);
         Problem.Text = problem;
         Add.IsVisible = canEdit && trees != null;
         Clear.IsVisible = canEdit && trees?.Any(tree => tree is { IsMissing: true, IsLocked: false, IsTemporary: false, IsMain: false }) == true;
-        Section.IsVisible = trees != null || problem != null;
+        Tree.IsVisible = rows.Length > 0;
+        Section.IsVisible = rows.Length > 0 || problem != null;
     }
 
     private void AddClicked(object? sender, RoutedEventArgs e) => AddRequested?.Invoke(Add);
