@@ -66,8 +66,9 @@ settings from outside the repository are left for Git where a change would lose 
 
 ## Worktrees
 
-**Worktrees**, in **Branches**, lists every worktree of the repository in folders that follow its
-branch name, and says whether it is locked or its folder is missing. **Add worktree…**, or **Open in a new worktree…** in the **⋯** of a branch, checks out
+**Worktrees**, in **Branches**, lists the repository's linked worktrees, not the main one, in folders that follow
+their branch names, and says whether one is locked or its folder is missing. The section is shown only when there
+is one. **Add worktree…** there, or **Open in a new worktree…** in the **⋯** of a branch, checks out
 a branch, or a new one, in a folder of its own, and opens it in a tab. Files that Git does not track or
 ignores are not copied. Once Git has started, adding or removing one cannot be stopped part way.
 **Remove…** deletes the folder of a linked worktree after a review, from the tab of another one. Its branch
