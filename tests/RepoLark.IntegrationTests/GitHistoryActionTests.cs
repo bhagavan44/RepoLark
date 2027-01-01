@@ -34,9 +34,8 @@ public class GitHistoryActionTests
     private static Repository Prepare(RepositoryFixture repo)
     {
         repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
         repo.Run("branch", "release");
         return new(repo.Root);
     }

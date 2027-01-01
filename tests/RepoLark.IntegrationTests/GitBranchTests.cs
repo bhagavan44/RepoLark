@@ -18,9 +18,8 @@ public class GitBranchTests
 
     private static void Configure(RepositoryFixture repo)
     {
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            repo.Run("config", key, value);
+        TestConfig.Add(repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
     }
 
     // A clone, so that origin/HEAD names main. "done" is on main already and "open" is not.

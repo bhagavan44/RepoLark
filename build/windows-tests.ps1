@@ -9,8 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # Chosen by how long they took on Windows, to keep the two jobs of a pair about as long as each other.
-$desktop = 'AmendTests', 'EditCommitsTests', 'MergeReviewTests', 'PullReviewTests', 'RefreshMeasurementTests',
-    'StashTests', 'SubmoduleTests' |
+$desktop = 'AmendTests', 'AutomaticRefreshTests', 'EditCommitsTests', 'MergeReviewTests', 'PullReviewTests',
+    'RefreshMeasurementTests', 'ResetTests', 'StashTests', 'SubmoduleTests', 'WorktreeTests' |
     ForEach-Object { "RepoLark.Desktop.Tests.$_." }
 $integration = 'GitAmendTests', 'GitConflictTests', 'GitEditTests', 'GitRemoteEditTests', 'GitResetTests',
     'GitResolutionTests', 'GitStashTests', 'GitSubmoduleTests' |
@@ -25,6 +25,22 @@ $target, $filter = switch ($Shard) {
     'integration-1' { 'tests/RepoLark.IntegrationTests', (Only $integration) }
     # The rest of the solution, which takes in Core and any project added later.
     'integration-2' { 'RepoLark.sln', (Without (@('RepoLark.Desktop.Tests.') + $integration)) }
+}
+
+# The runner is thrown away afterwards, so save the time that Git spends on it.
+if ($env:GITHUB_ACTIONS) {
+    # Git need not wait for the disk. RepoLark clears GIT_* variables for the Git it starts, which leaves only the
+    # settings of the user. The fixtures use GIT_TEST_FSYNC.
+    git config --global core.fsync none
+    # The repositories of the tests go on the work drive, which is faster than the system drive.
+    $env:TEMP = $env:TMP = $env:RUNNER_TEMP
+    # The git.exe on PATH is a launcher that starts the real one as a second process. One job keeps the launcher, as that
+    # is what RepoLark finds for most users.
+    if ($Shard -ne 'integration-2') {
+        $real = [IO.Path]::GetFullPath((Join-Path (git --exec-path) '../../bin'))
+        if (!(Test-Path (Join-Path $real 'git.exe'))) { throw "No git.exe in $real" }
+        $env:PATH = "$real;$env:PATH"
+    }
 }
 
 $root = Split-Path $PSScriptRoot

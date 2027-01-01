@@ -1,6 +1,7 @@
 namespace RepoLark.Tests;
 
-// xUnit gives each test class its own instance and runs that class's cases serially.
+// Not safe for use from two tests at once. As a class fixture it needs no lock: xUnit gives each test class its own
+// instance and runs its cases one after another.
 // Only use for small, self-contained repositories of ordinary files, before adding
 // executable hooks, linked worktrees, symlinks or configuration with absolute paths.
 public sealed class GitRepositoryTemplate

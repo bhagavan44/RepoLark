@@ -46,9 +46,8 @@ public sealed class GitConflictTests : IDisposable
     private void Diverge()
     {
         _repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks") })
-            _repo.Run("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"), ("core.hooksPath", ".git/hooks"));
         Commit("Base", ("both.txt", "a\nb\nc\n"), ("gone.txt", "x\n"));
         _repo.Run("switch", "--quiet", "-c", "dev");
         Commit("#12 Theirs", ("both.txt", "a\ntheirs\nc\n"), ("gone.txt", "x\nchanged\n"), ("only-theirs.txt", "new\n"));
@@ -302,9 +301,8 @@ public sealed class GitConflictTests : IDisposable
     public async Task PullingADivergedBranchWithoutConflictsBringsBothSidesTogether(bool rebase)
     {
         _repo.Initialize();
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("core.autocrlf", "false") })
-            _repo.Run("config", key, value);
+        TestConfig.Add(_repo.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("core.autocrlf", "false"));
         _repo.Run("switch", "--quiet", "-c", "dev");
         Commit("Theirs", ("theirs.txt", "theirs\n"));
         _repo.Run("switch", "--quiet", "main");

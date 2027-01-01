@@ -26,10 +26,9 @@ public class GitRefTests
         remote.Initialize();
         remote.Run("branch", "topic");
         local.Run("clone", "--quiet", remote.Root, ".");
-        foreach (var (key, value) in new[] { ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
-                     ("commit.gpgSign", "false"), ("tag.gpgSign", "false"), ("gpg.format", "openpgp"), ("core.autocrlf", "false"),
-                     ("core.ignoreCase", "false"), ("core.hooksPath", ".git/hooks") })
-            local.Run("config", key, value);
+        TestConfig.Add(local.Root, ("user.name", "Fixture"), ("user.email", "test@example.invalid"),
+            ("commit.gpgSign", "false"), ("tag.gpgSign", "false"), ("gpg.format", "openpgp"), ("core.autocrlf", "false"),
+            ("core.ignoreCase", "false"), ("core.hooksPath", ".git/hooks"));
         local.Run("branch", "done");
         local.Run("branch", "--set-upstream-to=origin/topic", "done");
         local.Run("config", "branch.done.pushRemote", "elsewhere");
