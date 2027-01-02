@@ -37,7 +37,8 @@ result. Do nothing else on the computer meanwhile, and repeat a run with a high 
 These are **not** from the SSD computer the plan asks for, and say nothing about Windows
 or macOS. 25 December 2026, a shared virtual machine with 4 processors (Intel Xeon,
 2.10 GHz) and 16 GB of memory, Ubuntu 24.04, .NET 10.0.16, Git 2.43.0, disk type unknown.
-The load was 1.4 at the start. The benchmark was published self-contained, as packages are.
+The load was 1.4 at the start. The benchmark was published self-contained, as packages were
+then. The two start rows are from before `PublishReadyToRun`: see **Start** below.
 
 | Milliseconds | Median | p95 | Highest | Target |
 | --- | ---: | ---: | ---: | ---: |
@@ -80,11 +81,22 @@ Open, refresh and close the large repository and a small one, 20 times.
 
 ### What misses its target
 
-**Start.** p95 was 3.2 to 3.6 seconds in two runs, against 1 second. The time goes to
-.NET compiling the app's code while it starts. Published with `PublishReadyToRun`, the
-median was 0.8 to 0.9 seconds, but p95 still missed when cold (1.1 and 2.3 seconds) and
-was 0.9 and 1.7 seconds when warm. That published folder of the benchmark was 130 MB, not 110 MB.
-Packages do not use the option today.
+**Start.** p95 misses the 1 second target. Packages are published with
+`PublishReadyToRun`, which compiles the app's code ahead of time instead of while it
+starts. On 2 January 2027 the same code was published for linux-x64 with and without
+it, and the two were run alternately, twice each, on a shared virtual machine with 4
+processors (Intel Xeon, 2.30 GHz) and 16 GB of memory, Ubuntu 24.04, .NET 10.0.16,
+Git 2.43.0. Each cell gives the first and the second run.
+
+| Start, milliseconds | Median without | p95 without | Median with | p95 with |
+| --- | ---: | ---: | ---: | ---: |
+| Cold | 2244, 2268 | 2440, 2522 | 698, 1375 | 1505, 1726 |
+| Warm | 1983, 2193 | 2094, 2790 | 884, 654 | 1152, 1213 |
+
+The other times differ about as much between two runs of one build as between the builds,
+and memory is the same. With the option the packages are larger: on linux-x64 the installed
+program grows from 115 to 137 MB, the tar.gz from 49 to 59 MB and the Debian package from
+39 to 47 MB. Windows and macOS have not been measured.
 
 **Opening a large repository.** Usually a key press waits about 50 ms. In a few of the
 20 runs it waited 100 to 230 ms, cold and warm. Most of these runs, but not all, were ones
