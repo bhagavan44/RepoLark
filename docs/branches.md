@@ -15,8 +15,13 @@ merged or not. **Review deletion…** beside it asks the same as **Delete…**, 
 **Show only affected locals** hides the other local branches. If a highlighted branch has
 commits outside the remote default branch, the question says how many. Choose **Delete branch**
 and RepoLark keeps the tip in **Recover lost commits** and offers **Undo**. Nothing is deleted on the remote. Remote branches,
-tags and submodules follow in a tree. **+** beside a local branch, **New branch…**
-beside a tag and **Check out…** beside a remote branch make a local branch there.
+tags and submodules follow in a tree.
+
+To start a local branch from any local branch, remote branch or tag pointing to a commit,
+open **⋯** on its row (or press **Shift+F10**) and choose **New branch…**.
+Enter a new name. Following a remote source is optional and starts off.
+The **+** shortcut beside a local branch and **New branch…** beside a tag open the same form.
+**Check out…** beside a remote branch suggests its name and selects Follow for you.
 The form above the views shows the commit it starts at and the branch and changes
 you have now. Choose a name, whether to switch to it, and for a remote branch
 whether to follow it. Nothing is made when the name is taken, when what it starts

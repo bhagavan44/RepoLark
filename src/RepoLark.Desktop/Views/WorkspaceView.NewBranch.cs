@@ -10,15 +10,15 @@ public partial class WorkspaceView
     {
         HistoryView.Details.BranchRequested += commit =>
             AskForBranch(new(commit.Id), commit.Subject, HistoryView.Details.BranchButton);
-        Branches.StartRequested += (start, opener) => AskForBranch(start, null, opener);
+        Branches.StartRequested += (start, opener, follow) => AskForBranch(start, null, opener, follow: follow);
         NewBranch.CreateRequested += async request => await CreateBranchAsync(request);
         SizeChanged += (_, _) => NewBranch.Fit(Bounds.Height);
     }
 
-    internal void AskForBranch(BranchStart start, string? subject, Control? opener, bool switching = true)
+    internal void AskForBranch(BranchStart start, string? subject, Control? opener, bool switching = true, bool follow = true)
     {
         if (Writer == null || Repository == null || IsBusy) return;
-        NewBranch.Open(start, subject, opener, switching);
+        NewBranch.Open(start, subject, opener, switching, follow);
         UpdateNewBranch();
     }
 

@@ -225,6 +225,28 @@ public class RefTests
         public void Dispose() => Window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData("main", "refs/heads/main", "aaaaaaaa")]
+    [InlineData("done", "refs/heads/done", "bbbbbbbb")]
+    [InlineData("origin/main", "refs/remotes/origin/main", "aaaaaaaa")]
+    [InlineData("v1.2.4", "refs/tags/v1.2.4", "aaaaaaaa")]
+    public async Task CreatesAnIndependentBranchFromTheRowMenu(string name, string reference, string tip)
+    {
+        var reader = Repository();
+        using var screen = new Screen(reader);
+        await screen.OpenAsync(2);
+        await screen.ChooseAsync(name, "New branch…");
+        var form = screen.Workspace.NewBranch;
+        Assert.Equal(reference, form.Start?.Ref);
+        Assert.True(form.NameBox.IsFocused);
+        Assert.True(string.IsNullOrEmpty(form.NameBox.Text));
+        Assert.Equal(name == "origin/main", form.FollowBox.IsVisible);
+        Assert.False(form.FollowBox.IsChecked);
+        form.NameBox.Text = "feature/new";
+        await screen.ClickAsync(form.Create);
+        Assert.Equal($"create feature/new at {tip} from {name} switching", reader.Writes[^1]);
+    }
+
     private static string[] Facts(WorkspaceView workspace) =>
         workspace.RefReview.Facts.Items.Cast<RefFact>().Select(fact => fact.Automation).ToArray();
 
@@ -244,7 +266,7 @@ public class RefTests
         more.Focus();
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Assert.Equal(["Rename…", "New tag…", "Delete…"], workspace.Branches.RowMenu!.Items.Cast<MenuItem>().Select(i => i.Header));
+        Assert.Equal(["New branch…", "Rename…", "New tag…", "Delete…"], workspace.Branches.RowMenu!.Items.Cast<MenuItem>().Select(i => i.Header));
         window.UpdateLayout();
         screen.Capture($"{theme}-ref-menu");
         await screen.PickAsync("Rename…");

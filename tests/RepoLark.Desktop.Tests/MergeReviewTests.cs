@@ -131,7 +131,7 @@ public sealed class MergeReviewTests : IClassFixture<GitRepositoryTemplate>, IDi
         var (window, workspace) = await OpenAsync();
         try
         {
-            Assert.Equal(["Rename…", "New tag…", "Delete…"], Menu(workspace, "main").Select(item => item.Header));
+            Assert.Equal(["New branch…", "Rename…", "New tag…", "Delete…"], Menu(workspace, "main").Select(item => item.Header));
             workspace.Branches.RowMenu!.Hide();
             Assert.Equal("Merge into main…", Menu(workspace, "feat_login")[0].Header);
             workspace.Branches.RowMenu!.Hide();
