@@ -3,6 +3,8 @@
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>Assets/RepoLark.ico</ApplicationIcon>
+    <!-- Compiles the code when publishing, so that a package starts faster: docs/performance.md. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
