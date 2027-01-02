@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/bhagavan44/RepoLark/compare/v1.12.0...v1.13.0) (2027-01-02)
+
+
+### Features
+
+* create a branch from any branch or tag in the row menu ([#187](https://github.com/bhagavan44/RepoLark/issues/187)) ([6d45ba7](https://github.com/bhagavan44/RepoLark/commit/6d45ba729e847b01165e159c1e2cdad8ca5093f02f22a5335a243d8ccf8c2a1e))
+
 ## [1.12.0](https://github.com/bhagavan44/RepoLark/compare/v1.11.0...v1.12.0) (2027-01-01)
 
 
